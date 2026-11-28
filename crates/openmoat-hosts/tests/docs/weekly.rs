@@ -49,7 +49,10 @@ const COMMENT: &str = "Generated from each host's spec (`weekly`, crates/openmoa
     proves no hook call; values are what a record's script reads. sessions is where a hook \
     host writes a file per session under dir (each level a name, * for every directory; the \
     end of the file's name; ADR-104), which `check.py sessions` looks in after the real \
-    agent ran; sessions_unknown says why no such place is known.";
+    agent ran; sessions_unknown says why no such place is known. confined_run_checked lists \
+    the runners on which the spec records that the confined step passed with the real agent \
+    (`weekly.confined_run_checked`, ADR-136): there a failed confined step fails the job, \
+    elsewhere it is reported.";
 
 /// Each host's weekly records, in [`Host::EVERY`] order.
 fn runs() -> Vec<(&'static HostSpec, &'static WeeklyRun)> {
@@ -175,6 +178,15 @@ fn record(spec: &HostSpec, run: &WeeklyRun) -> Vec<(&'static str, Value)> {
     }
     let runners: Vec<&str> = run.runners.iter().map(|r| r.label()).collect();
     fields.push(("runners", json!(runners)));
+    let confined: Vec<&str> = spec
+        .weekly
+        .confined_run_checked
+        .runners
+        .iter()
+        .filter(|r| run.runners.contains(r))
+        .map(|r| r.label())
+        .collect();
+    fields.push(("confined_run_checked", json!(confined)));
     if !run.values.is_empty() {
         let values: serde_json::Map<String, Value> = run
             .values

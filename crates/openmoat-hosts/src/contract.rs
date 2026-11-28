@@ -71,8 +71,8 @@ pub use settings::{SettingsFile, SettingsReader};
 pub use system_settings::{SystemFile, SystemSettingsSpec};
 pub use tool_token::ToolToken;
 pub use weekly::{
-    Checked, ConfigFormat, Proves, Runner, Weekly, WeeklyInstall, WeeklyPayload, WeeklyRun,
-    WeeklyRuns,
+    Checked, ConfigFormat, ConfinedRunChecked, Proves, Runner, Weekly, WeeklyInstall,
+    WeeklyPayload, WeeklyRun, WeeklyRuns,
 };
 pub use windows_sandbox::{WindowsSandboxLevel, WindowsSandboxMode, WindowsSandboxReader};
 pub(crate) use workspace::Unchecked;

@@ -29,4 +29,5 @@ pub(super) const WEEKLY: Weekly = Weekly {
         ..WeeklyRun::BASE
     }]),
     env: &[("COPILOT_CACHE_HOME", "{ROOT}/copilot-cache")],
+    confined_run_checked: crate::contract::ConfinedRunChecked::NONE,
 };

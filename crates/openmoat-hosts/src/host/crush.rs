@@ -239,6 +239,7 @@ pub(crate) static SPEC: HostSpec = HostSpec {
              archives is not written",
         ),
         env: &[],
+        confined_run_checked: crate::contract::ConfinedRunChecked::NONE,
     },
     hook_off: hook_off::HOOK_OFF,
     plugin: crate::contract::Plugin::None {
