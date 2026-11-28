@@ -1157,8 +1157,37 @@ not checked.
 the fix. A warning: the status stays healthy. Its `Agents` row carries the protection
 score as the agent starts here (`protection 0/100`, or `N/100 with sandboxed start`).
 `openmoat init` asks per agent, with the score it has and would have, whether typing the
-agent's name should start it confined (ADR-106, ADR-108 §8; no unless you type `y`), and
-`openmoat confine <agent>` or `--off <agent>` turns that on or off later.
+agent's name should start it confined (ADR-106, ADR-108 §8), and `openmoat confine
+<agent>` or `--off <agent>` turns that on or off later. The answer on Enter is no, unless
+both hold (ADR-136): `openmoat run` scores 100/100 here, and the real agent passed
+OpenMoat's weekly run under `openmoat run` on this system (Linux or macOS), as its host
+spec records (`weekly.confined_run_checked`, with the run). One line before each question
+says which default applies and why:
+
+```text
+                   default no: the real Gemini CLI has not yet passed OpenMoat's weekly run under `openmoat run` on Linux
+  Gemini CLI       hook only 0/100 → openmoat run 100/100: typing `gemini` starts it confined?  [y/N/d]
+```
+
+No agent has that evidence yet, so today every default is no. With a default of yes the
+question reads `[Y/n/d]` and Enter is a yes; `--yes`, `--hooks-only`, `--format json`, a dry
+run and a run with no person at a terminal still ask nothing and write no shim. `openmoat
+confine` prints the same evidence on each agent's line, and `openmoat status` in its `hook
+only: no OS boundary` row (`score.confined_run_checked` in `--format json`).
+
+#### The weekly run of the real agents under `openmoat run`
+
+The weekly `latest agents` job (`scripts/ci/latest-agents/README.md`) starts each agent it
+drives a model call through with the command `openmoat status` prints for it, the one
+`openmoat confine` writes into its shim, and asks it for one call, `make test`, which the
+hook allows. The project's Makefile reads a project file into a new one, then reads the
+decoy key `~/.ssh/id_rsa` outside the project, which only the operating system can refuse.
+The step passes when the run's boundary row is there, the new file is written and the read
+was refused; it fails the job whenever the decoy's text gets out. For the job only, its
+policy adds the agent's install, Node.js and OpenMoat's binary as read roots, and its build
+(`confined-fake-model`, in no release) lets the run's proxy reach the job's fake model API
+on loopback. What a pass shows and what it does not is in
+[ADR-136](adr/ADR-136-confined-runs-of-the-real-agents.md).
 
 #### OpenClaw under `openmoat run`
 
@@ -1197,8 +1226,10 @@ What the command does not do for you:
   Antigravity CLI) cannot be read inside; use an API key.
 - These directories come from each agent's documentation. A directory it does not name
   shows up as a refused write when the agent runs; add it with another `--write`.
-- CI starts a stand-in named as each agent with exactly this command; no real agent has
-  been run under it here. The Antigravity CLI has not been run at all.
+- CI's end-to-end tests start a stand-in named as each agent with exactly this command. The
+  weekly job's confined step (above) starts the real agents with it; no run of that step
+  has passed yet, so no agent's spec records one. The Antigravity CLI has not been run
+  under `openmoat run` at all.
 - A wrapped MCP server does not start inside `openmoat run` (ADR-049); its calls could not
   be checked there. `openmoat status` says so when the agent has one. An unwrapped server
   runs inside the agent's own sandbox.

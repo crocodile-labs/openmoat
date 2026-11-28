@@ -95,9 +95,14 @@ Each agent's gaps and the reasons are in
   that holds writes, and after `openmoat agent-account setup` denied reads in your
   profile and the network but name lookups too, below; the Continue CLI has no command, nor has OpenClaw on
   Windows, [SANDBOX.md](SANDBOX.md#agents-openmoat-writes-no-sandbox-for)).
-  The command is proved with a stand-in program, not the real agent. Confining stays
-  your choice: `openmoat init` asks per agent and `openmoat confine` turns it on later;
-  until then each such agent's row says `protection 0/100`. Claude Code's sandbox covers only `Bash`,
+  The end-to-end tests prove the command with a stand-in program; the weekly job starts
+  the real agents with it (ADR-136), and no agent has a passing run recorded yet.
+  Confining stays your choice: `openmoat init` asks per agent and `openmoat confine` turns
+  it on later; until then each such agent's row says `protection 0/100`. `init`'s answer
+  on Enter is no unless `openmoat run` scores 100/100 here and the agent's spec records a
+  passing real run on this system; on Windows it is always no, since the weekly job runs
+  no real agent there. A pass shows one call working and one secret read refused under
+  the boundary, not every directory or feature an agent uses. Claude Code's sandbox covers only `Bash`,
   `PowerShell` and `Monitor`; its file tools, `WebFetch` and MCP servers run outside it.
   Cursor runs some commands outside its sandbox.
 - **OpenClaw under `openmoat run` confines the Gateway only (preview, ADR-108 §7).**

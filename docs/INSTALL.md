@@ -165,8 +165,10 @@ that changes later, or of a new one, are refused until you run `openmoat mcp acc
 ### Two choices `init` offers: decoy keys and sandboxed start
 
 After the agents, `openmoat init` at a terminal asks two more questions. Both default to
-no (Enter), `d` shows every file the yes would write, and `openmoat uninstall` takes them
-back. `--yes`, `--dry-run`, `--hooks-only`, `--format json` and a run without a terminal
+no (Enter), except sandboxed start for an agent whose real release passed OpenMoat's
+weekly run under `openmoat run` on this system where `openmoat run` scores 100/100 here
+(ADR-136; no agent has such a run recorded yet). `d` shows every file the yes would write,
+and `openmoat uninstall` takes them back. `--yes`, `--dry-run`, `--hooks-only`, `--format json` and a run without a terminal
 never ask and change nothing here (ADR-106).
 
 ```
@@ -195,7 +197,9 @@ never ask and change nothing here (ADR-106).
   changes how an agent starts until a new shell reads that line. `openmoat status` and
   `openmoat doctor` say whether typing each agent's command starts it sandboxed in the
   current shell. Outside a project `openmoat run` refuses to start, as always; the shim
-  names the real program if you need it there.
+  names the real program if you need it there. Each agent's question follows one line
+  saying what Enter answers and why ([USAGE.md](USAGE.md), ADR-136): yes only with the
+  whole score here and a passing real run on this system recorded in the agent's spec.
 
 Hooks run the `openmoat` you ran `openmoat init` with, by its stable path (ADR-016). After
 moving or reinstalling the binary somewhere else, run `openmoat init` again; `openmoat doctor`

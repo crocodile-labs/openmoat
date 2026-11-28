@@ -218,11 +218,18 @@ protection 0/100`, or `protection 100/100 with sandboxed start` once this shell 
 its shim first (`score` in `--format json`).
 
 `openmoat init` asks, per such agent, whether typing its name should start it confined,
-with the score it has and would have here; the answer is no unless you type `y`:
+with the score it has and would have here, after one line saying what Enter answers and
+why:
 
 ```text
+                   default no: the real Gemini CLI has not yet passed OpenMoat's weekly run under `openmoat run` on Linux
   Gemini CLI       hook only 0/100 → openmoat run 100/100: typing `gemini` starts it confined?  [y/N/d]
 ```
+
+Enter answers yes (`[Y/n/d]`) only when `openmoat run` scores 100/100 here and the real
+agent passed OpenMoat's weekly run under `openmoat run` on this system, which its host
+spec records with the run (ADR-136); no agent has that yet, so today Enter is no for
+every agent. `y` is always a yes, and any other answer a no.
 
 No question appears when `openmoat run` cannot start the agent on this machine: macOS
 before 13 (`openmoat status` says so in one line), or an agent that serves a port where
@@ -238,8 +245,10 @@ openmoat confine --off gemini-cli  # or --all
 
 `openmoat confine` writes the same shim in `~/.moat/bin` and, once, the two lines that put
 that folder first on `PATH` in your shell's start-up file (after a backup), prints each
-file, and re-pins the lock. `--off` deletes the shims still as written, and the lines with
-the last. Both are for a person at a terminal; an agent that cannot be confined is named
+file, and re-pins the lock. Each agent's line also says whether the real agent passed
+OpenMoat's weekly run under `openmoat run` on this system, as the `Needs your attention`
+row in `openmoat status` does (`score.confined_run_checked` in `--format json`). `--off`
+deletes the shims still as written, and the lines with the last. Both are for a person at a terminal; an agent that cannot be confined is named
 with why. For OpenClaw the shim confines `openclaw gateway` alone
 ([SANDBOX.md](SANDBOX.md#openclaw-under-openmoat-run)).
 
