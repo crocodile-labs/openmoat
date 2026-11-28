@@ -268,7 +268,9 @@ denies, as well as its writes outside the project (ADR-129, a preview). Setup al
 installs Windows Filtering Platform filters for the account, so Windows refuses every
 connection and listen it makes but one to the run's proxy, whether or not a program
 honours `HTTP_PROXY`. Name lookups still leave through Windows' DNS Client service; the
-run's record names that as a `dns` downgrade.
+run's record names that as a `dns` downgrade and its score is 95/100, so `sandbox.strict:
+true` and `require.run: full-boundary` refuse the run. Without them it starts; with them,
+run the agent in WSL2 under Linux's tier instead (ADR-135).
 
 #### Try it
 
@@ -281,7 +283,7 @@ openmoat agent-account setup       # creates openmoat-<you> and its network filt
 Then from any terminal, as before:
 
 ```powershell
-openmoat run --print-boundary -- claude   # agent_account, job_object, wfp_network, windows_read_deny; 100/100, network wfp_account, downgrade dns
+openmoat run --print-boundary -- claude   # agent_account, job_object, wfp_network, windows_read_deny; 95/100 (windows_dns missing), network wfp_account, downgrade dns
 openmoat run -- claude                    # "Windows preview tier, as the agent account (ADR-129)"
 openmoat run -- cmd /c type $HOME\.ssh\id_ed25519   # refused by Windows: Access is denied
 openmoat run -- curl.exe --noproxy * https://example.com   # refused by Windows: only the proxy is reachable

@@ -137,18 +137,25 @@ Each agent's gaps and the reasons are in
   account's (an agent that keeps its login there signs in again). A command line longer
   than 1024 characters is refused. Setup changes the machine (an account, two HKLM values,
   a persistent filtering provider, sublayer and eight filters, an inherited read entry on
-  your profile); `openmoat agent-account remove` undoes it. Such a run scores 100/100 with
-  its `dns` downgrade named, and 70/100 after a setup that has no filters yet (`openmoat
-  agent-account setup` again adds them) or from a terminal that cannot read them back.
+  your profile); `openmoat agent-account remove` undoes it. Such a run scores 95/100: its
+  name lookups lack `windows_dns`'s 5 points (ADR-135). It scores 70/100 after a setup that
+  has no filters yet (`openmoat agent-account setup` again adds them) or from a terminal
+  that cannot read them back.
+- **On Windows, `sandbox.strict: true` and `require.run: full-boundary` refuse every
+  run.** Nothing in OpenMoat holds name lookups there yet, and a lookup alone can carry
+  data out in the name it asks for, so no Windows run has the whole boundary (ADR-135).
+  The refusal says so. To run the agent there, turn strict mode or the requirement off,
+  or run the agent in WSL2, where Linux's tier lets no lookup leave but through the proxy.
 - **`require.run: full-boundary` is about `openmoat run`.** It refuses a run without an OS
-  sandbox or, on Linux, without the Isolated tier (ADR-080). An agent started without
+  sandbox, on Linux without the Isolated tier (ADR-080), and a run whose name lookups
+  leave the machine (Windows, ADR-135). An agent started without
   `openmoat run` is not refused
   ([POLICY.md §9.3](POLICY.md#93-requiring-openmoat-runs-full-boundary-requirerun)).
 - **The protection score counts kernel features, not how well they hold.** It says which
   of the features `openmoat run` can use are in force, weighted to 100; a bug in one of
   them, or in OpenMoat's rules for it, does not lower it. It compares runs on one system,
   not systems, and the hook alone scores 0. `sandbox.strict: true` refuses any run below
-  100, so on Linux before 7.2 (Landlock ABI 10) it refuses every run; it is read from your
+  100, so on Linux before 7.2 (Landlock ABI 10) and on Windows it refuses every run; it is read from your
   own policy only and, like `require.run`, says nothing about an agent started without
   `openmoat run` ([SANDBOX.md](SANDBOX.md#the-protection-score-and-strict-mode), ADR-108).
 - **`openmoat run` scrubs the environment only when asked.** With `sandbox.env: scrubbed`,

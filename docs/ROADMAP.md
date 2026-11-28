@@ -157,7 +157,9 @@ Planned for 1.0 or after, not yet scheduled:
   for `openmoat run` are in its spec (ADR-106 §4).
 - Windows enforcement out of preview: the Windows tier of `openmoat run` (ADR-115,
   ADR-129) stays a preview until a test runs a real agent under it, and name lookups
-  under the agent account still leave through Windows' DNS Client service.
+  under the agent account still leave through Windows' DNS Client service, so strict
+  mode refuses every Windows run; ADR-135 §3 names what holding them would take (an RPC
+  filter for the account on the DNS Client service, once a Windows test shows it holds).
 - A user service for `openmoat proxy` on Windows (#272).
 - The Isolated tier on macOS: `openmoat run --isolate` in an Apple Virtualization guest (#175, ADR-023).
 - HTTPS injection of brokered secrets in the standalone `openmoat proxy`, and keep-alive

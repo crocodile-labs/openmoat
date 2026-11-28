@@ -362,7 +362,9 @@ something OpenMoat claims to stop.
   can change its filters (a filter of higher weight in another sublayer cannot override
   their hard blocks, but an administrator can delete them). `openmoat agent-account
   status` then reports the drift, and the next run warns and uses the token instead. Such
-  a run scores 100/100 with the `dns` downgrade named, 70/100 without the filters.
+  a run scores 95/100, its name lookups the missing `windows_dns` (ADR-135), so
+  `sandbox.strict: true` and `require.run: full-boundary` refuse it; 70/100 without the
+  filters.
 - **What the Standard tier does not cover.** It is as strong as each host's sandbox
   and OpenMoat's translation, and every host version bump must keep the generated keys
   working (`openmoat doctor` names a weakened setting; the differential suite executes

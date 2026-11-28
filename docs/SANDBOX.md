@@ -486,14 +486,21 @@ start, only when the launch confirmed it.
 
 On macOS the Seatbelt profile is the whole 100: it holds files, the network (the
 proxy's address alone) and Mach services in one. On Windows (ADR-115) the weights are
-`restricted_token` 45, `job_object` 10, `wfp_network` 30 and `windows_read_deny` 15. A run
-under the token scores at most 55. A run as the agent account (ADR-129) counts
-`agent_account` in the token's place and `windows_read_deny` once its launch check
-confirmed the account, and `wfp_network` once its network filters were read back as
-setup recorded them: 100, with the name lookups that leave through Windows' resolver
-named as a `dns` downgrade beside the number (downgrades are named, not subtracted), so
-`sandbox.strict: true` and `require.run: full-boundary` accept it. Without the filters
-(an earlier setup, or a terminal that cannot read them back) it scores 70. A score compares runs on one system,
+`restricted_token` 45, `job_object` 10, `wfp_network` 25, `windows_dns` 5 and
+`windows_read_deny` 15. A run under the token scores at most 55. A run as the agent account
+(ADR-129) counts `agent_account` in the token's place and `windows_read_deny` once its
+launch check confirmed the account, and `wfp_network` once its network filters were read
+back as setup recorded them: 95. The last 5 are the name lookups (`windows_dns`, ADR-135):
+Windows' DNS Client service sends them under its own account, which no filter of the
+agent account matches, so a lookup the agent asks for leaves the machine, and a lookup is
+all a name that carries data (`hostname-data`) needs. Nothing in OpenMoat holds them on
+Windows yet, so no Windows run is whole: `sandbox.strict: true` and `require.run:
+full-boundary` refuse every one there, and say so. The way out is to start the agent
+without them, or to run it in WSL2, under Linux's tier. Linux and macOS lose nothing for
+lookups: the seccomp filter refuses UDP and Unix sockets and Landlock lets TCP reach the
+proxy's port alone, and the Seatbelt profile allows the proxy's address and no resolver,
+so a lookup there fails (`run/bypass` tests it). Without the filters (an earlier setup, or
+a terminal that cannot read them back) a run as the account scores 70. A score compares runs on one system,
 not systems. The hook alone scores 0: an allowed call runs with your permissions. The
 microVM tier (design, ADR-128) has a table of its own: `vm_hypervisor` 35,
 `vm_proxy_network` 25, `vm_project_only` 20, `vm_guard_relay` 10 and `vm_image_pinned`
@@ -514,9 +521,17 @@ feature (exit 64, naming each), `--print-boundary` prints the plan and then refu
 same way, and after the start a feature the launch did not confirm stops the agent and
 its processes, with a `deny` boundary row. On Linux that means the Isolated tier on
 Landlock ABI 10 (Linux 7.2) or later; on a kernel or system without it, strict mode
-refuses every run, which is what it is for. A repository policy or a pack cannot set it.
-`require.run: full-boundary` (ADR-077) stays the lighter requirement: a sandbox and a
-network of the agent's own, whatever the kernel's newer steps.
+refuses every run, which is what it is for. On Windows it refuses every run, since nothing
+holds name lookups there yet (`windows_dns`, ADR-135). A repository policy or a pack cannot
+set it. `require.run: full-boundary` (ADR-077) stays the lighter requirement: a sandbox and
+a network of the agent's own, whatever the kernel's newer steps, whose name lookups do not
+leave the machine; on Windows it too refuses every run, naming the same way out.
+
+```text
+$ openmoat run -- claude          # Windows, as the agent account, sandbox.strict: true
+openmoat: `sandbox.strict: true` in your policy: `openmoat run` starts only with every kernel feature of its protection score in force, and this run has 95/100; missing: windows_dns (name lookups leave the machine: …); nothing starts
+Windows: name lookups go through Windows' DNS Client service, … Start it without them, or run the agent in WSL2, where Linux's tier lets no lookup leave but through the proxy
+```
 
 An empty network allowlist is no network: the proxy refuses every host and every
 address no rule allows, the Landlock and Seatbelt rules reach only the proxy's port,
@@ -953,7 +968,7 @@ the network too ([As the agent account](#as-the-agent-account-reads-and-the-netw
 ```powershell
 openmoat run --write $HOME\.claude -- claude          # the agent's .exe, not an npm .cmd shim
 openmoat run --print-boundary -- claude               # the plan: score 55/100, what is missing
-openmoat doctor                                       # protection  lightweight 55/100; missing: wfp_network (…); windows_read_deny (…)
+openmoat doctor                                       # protection  lightweight 55/100; missing: wfp_network (…); windows_dns (…); windows_read_deny (…)
 ```
 
 | What | On Windows |
@@ -1001,7 +1016,7 @@ the system as setup left it (otherwise the run warns and uses the token).
 ```powershell
 openmoat agent-account setup                      # administrator terminal, once
 openmoat run -- claude                            # any terminal: the agent runs as openmoat-<you>
-openmoat run --print-boundary -- claude           # agent_account, wfp_network, windows_read_deny: 100/100, network wfp_account
+openmoat run --print-boundary -- claude           # agent_account, wfp_network, windows_read_deny: 95/100 (windows_dns missing), network wfp_account
 openmoat agent-account status                     # exit 1 when the system differs from the record
 openmoat agent-account remove                     # administrator terminal: undoes all of it
 ```
@@ -1013,7 +1028,7 @@ openmoat agent-account remove                     # administrator terminal: undo
 | Writes | the account gets one inherited write entry on the project, the run's temp directory and `--write` paths, and deny entries on the places the token holds (`.git`, `.moat`, …); everything else in your profile is read-only to it. Outside the profile the system's own lists apply, as for any standard user |
 | Reads | each read deny of the policy that names one place in your profile or a write root that exists when the run starts (`~/.ssh`, `~/.aws`, other agents' logins) gets a deny entry for the account, so Windows refuses the read. The running agent's own login is left out. Globs, places made later and places outside your profile stay the hook's; the run's report names them. Each run takes out the denies the last one set that it does not need |
 | Network | **held by Windows Filtering Platform filters** that setup installs for the account: a persistent OpenMoat provider and sublayer, and at the connect, listen and receive-accept layers (IPv4 and IPv6) a block whose user condition names the account, so every connection and listen of its processes is refused, whether or not a program honours `HTTP_PROXY`. A permit of higher weight lets it reach `127.0.0.1` and `::1` on a range of eight ports setup chooses and records; the run's proxy listens on the first free one and checks it holds that port itself. The record says `wfp_account`. `openmoat run --listen` stays refused |
-| Name lookups | **not held**: they go through Windows' DNS Client service, which resolves under its own account, so a lookup the agent asks for leaves the machine (as `mDNSResponder` does for the macOS profile). The record names it as a `dns` downgrade |
+| Name lookups | **not held**: they go through Windows' DNS Client service, which resolves under its own account, so a lookup the agent asks for leaves the machine. The record names it as a `dns` downgrade, the score lacks `windows_dns`'s 5 points (95/100), and `sandbox.strict: true` and `require.run: full-boundary` refuse the run (ADR-135). Without strict mode the run starts |
 | An earlier setup without filters | `openmoat agent-account status` says so; `openmoat agent-account setup` again, from an administrator terminal, adds them. Until then the network is held as under the token (`proxy_variables`) and the run scores 70 |
 | Git | the project's files are yours, so the run adds `safe.directory` for the project through `GIT_CONFIG_*` |
 | Hooks | a hook the agent starts runs as the account and cannot open the lock for writing; the guard relays its call to the run when its token's user is a SID setup registered under `HKLM\SOFTWARE\OpenMoat`, where only an administrator can write |

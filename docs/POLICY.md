@@ -2610,6 +2610,7 @@ require:
 | No OS sandbox: macOS before 13, a missing backend, Windows | refused | refused, naming the policy that asks |
 | Linux where the Isolated tier cannot start (bubblewrap missing or blocked) | starts the Lightweight tier, network restricted by port only, warns and records it | refused; install bubblewrap |
 | Linux, `openmoat run --no-isolate` | starts the Lightweight tier, records it | refused |
+| Windows as the agent account with its network filters (ADR-129) | starts; name lookups leave through Windows' DNS Client service, recorded as a `dns` downgrade (95/100) | refused: nothing holds the lookups there yet (ADR-135); turn the requirement off, or run the agent in WSL2 under Linux's tier |
 
 On Linux the full boundary is the Isolated tier, which `openmoat run` starts by default
 where bubblewrap works (ADR-080). No `--netns` value and no `--no-isolate` lowers it. Your
@@ -2772,12 +2773,17 @@ platform, weighted to 100, and which are in force. With `strict: true`, `openmoa
 starts only when all of them are: it refuses before anything starts (exit 64, naming
 each missing feature and what brings it), and stops the agent when the check after the
 start cannot confirm one. On Linux that is the Isolated tier on Landlock ABI 10 or
-later; on macOS, the Seatbelt profile. It fails closed: an unknown score is a refusal.
+later; on macOS, the Seatbelt profile. On Windows no run has it: the agent's name lookups
+leave through Windows' DNS Client service, which nothing in OpenMoat holds yet, so a run as
+the agent account with its filters scores 95 and strict mode refuses every Windows run,
+saying why and that a run without strict mode, or in WSL2 under Linux's tier, is the way
+out (ADR-135). It fails closed: an unknown score is a refusal.
 
 Only your own policy reads it: a repository policy or a pack with `sandbox:` is
 refused, so a project can neither turn strict mode on for you nor off. It asks more
 than `require.run: full-boundary` (§9.3), which a repository may set and which accepts
-any Landlock ABI from 4.
+any Landlock ABI from 4. Neither accepts a run whose name lookups leave the machine.
+`protection-required` levels (§9.2) ask for a hook and a sandbox, not the score.
 
 ### 9.8 The microVM tier's image (`sandbox.vm`, design)
 
