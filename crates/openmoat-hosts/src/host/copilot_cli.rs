@@ -154,6 +154,20 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         tool_names: &mcp::Dashed,
         call_ids: None,
         auto_start: None,
+        // `type: http` (or the older `sse`) with a `url` and `headers`; a
+        // local server is `type: local`.
+        remote: Some(crate::contract::McpRemoteForm {
+            url_keys: &[("url", crate::contract::McpTransport::Either)],
+            kind_key: "type",
+            kinds: &[
+                ("http", crate::contract::McpTransport::StreamableHttp),
+                ("sse", crate::contract::McpTransport::Sse),
+            ],
+            kind_required: true,
+            remote_keys: &["headers"],
+            stdio_kind: Some("local"),
+            source: "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers",
+        }),
     }),
     // A repository's settings are merged over the user's, and
     // `disableAllHooks: true` there skips the user hook files too. Its

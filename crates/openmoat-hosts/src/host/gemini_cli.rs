@@ -181,6 +181,20 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         tool_names: &Prefixed,
         call_ids: None,
         auto_start: None,
+        // `httpUrl` is Streamable HTTP and `url` the older SSE transport; the
+        // transport follows the key, with no `type`.
+        remote: Some(crate::contract::McpRemoteForm {
+            url_keys: &[
+                ("httpUrl", crate::contract::McpTransport::StreamableHttp),
+                ("url", crate::contract::McpTransport::Sse),
+            ],
+            kind_key: "type",
+            kinds: &[],
+            kind_required: false,
+            remote_keys: &["headers", "authProviderType", "oauth"],
+            stdio_kind: None,
+            source: "https://geminicli.com/docs/tools/mcp-server/",
+        }),
     }),
     // A trusted folder's `.gemini/settings.json` is merged over the user's:
     // `hooksConfig.disabled` lists are joined, and its `BeforeTool` hooks run

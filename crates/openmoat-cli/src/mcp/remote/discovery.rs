@@ -2,12 +2,15 @@
 //! Resource Metadata, RFC 9728, which MCP's authorization uses), read for the
 //! person running `openmoat mcp login` (ADR-127 §3).
 //!
-//! Nothing here signs in: it names the authorization servers so the person
-//! knows where to get a token. The metadata is fetched only over `https`, from
-//! the server's own origin, through the same address checks as every request,
-//! with no redirect followed; its `resource` must be the server it was asked
-//! about, and an authorization server must be an `https` URL OpenMoat would
-//! send to. Anything else is refused and named.
+//! It names the authorization servers, for the person and for the OAuth
+//! sign-in (`oauth.rs`, ADR-137). The metadata is fetched from the server's
+//! own origin (at its path, then at the origin's root, as MCP's authorization
+//! spec orders them), over `https` or plain `http` to a loopback literal an
+//! allow rule names with its port, through the same address checks as every
+//! request, with no redirect followed; its `resource` must be the server it
+//! was asked about or a path above it on the same origin, and an
+//! authorization server must be a URL OpenMoat would send to. Anything else
+//! is refused and named.
 
 use anyhow::{Result, bail};
 use openmoat_proxy::{Endpoint, Scheme};
@@ -27,6 +30,10 @@ pub struct Metadata {
     /// The authorization servers that issue its tokens.
     #[serde(default)]
     pub authorization_servers: Vec<String>,
+    /// The scopes basic use needs, the scope a sign-in asks for when the
+    /// server named none.
+    #[serde(default)]
+    pub scopes_supported: Vec<String>,
 }
 
 /// What an answer asking for a sign-in tells the person.
@@ -86,10 +93,21 @@ fn split_params(params: &str) -> Vec<&str> {
     out.into_iter().filter(|p| !p.is_empty()).collect()
 }
 
+/// Whether metadata may be read from `endpoint`: `https`, or plain `http` to a
+/// loopback literal, which the connect reaches only when an allow rule names
+/// it with its port (a person's own server).
+pub fn readable(endpoint: &Endpoint) -> bool {
+    endpoint.scheme == Scheme::Https
+        || endpoint
+            .host
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback())
+}
+
 /// The metadata document of the server at `server` (RFC 9728 §3.1): on its
-/// own origin, `https` only.
+/// own origin, at its path.
 pub fn well_known(server: &Endpoint) -> Result<Endpoint> {
-    if server.scheme != Scheme::Https {
+    if !readable(server) {
         bail!("sign-in metadata is read only over https");
     }
     let path = server.path.split('?').next().unwrap_or("/");
@@ -100,9 +118,25 @@ pub fn well_known(server: &Endpoint) -> Result<Endpoint> {
     })
 }
 
-/// `body`, the metadata of `server`, checked: its `resource` names `server`
-/// (same origin and path), and every authorization server is an `https` URL
-/// OpenMoat would send to.
+/// Where the metadata of `server` is looked for, in MCP's order: at its path,
+/// then at its origin's root.
+pub fn candidates(server: &Endpoint) -> Result<Vec<Endpoint>> {
+    let at_path = well_known(server)?;
+    let root = Endpoint {
+        path: WELL_KNOWN.to_owned(),
+        ..server.clone()
+    };
+    Ok(if at_path.path == root.path {
+        vec![at_path]
+    } else {
+        vec![at_path, root]
+    })
+}
+
+/// `body`, the metadata of `server`, checked: its `resource` names `server`,
+/// or a path above it on the same origin (a document at the origin's root
+/// about the whole origin), and every authorization server is a URL OpenMoat
+/// would send to, over `https` unless it is a loopback literal.
 pub fn check(server: &Endpoint, body: &[u8]) -> Result<Metadata> {
     let metadata: Metadata = serde_json::from_slice(body)
         .map_err(|e| anyhow::Error::msg(format!("the sign-in metadata is not readable: {e}")))?;
@@ -115,7 +149,9 @@ pub fn check(server: &Endpoint, body: &[u8]) -> Result<Metadata> {
             .trim_end_matches('/')
             .to_owned()
     };
-    if super::origin(&resource) != super::origin(server) || path(&resource) != path(server) {
+    let (above, below) = (path(&resource), path(server));
+    let covers = below == above || below.starts_with(&format!("{above}/"));
+    if super::origin(&resource) != super::origin(server) || !covers {
         bail!(
             "the sign-in metadata is about {}, not this server ({})",
             super::origin(&resource),
@@ -124,7 +160,7 @@ pub fn check(server: &Endpoint, body: &[u8]) -> Result<Metadata> {
     }
     for issuer in &metadata.authorization_servers {
         let endpoint = super::endpoint(issuer)?;
-        if endpoint.scheme != Scheme::Https {
+        if !readable(&endpoint) {
             bail!(
                 "authorization server {} is not https",
                 super::origin(&endpoint)

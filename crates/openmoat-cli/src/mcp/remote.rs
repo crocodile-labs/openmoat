@@ -28,13 +28,18 @@ use zeroize::Zeroizing;
 use crate::home::Home;
 
 pub mod discovery;
+pub mod http;
+pub mod legacy;
+pub mod loopback;
+pub mod oauth;
 pub mod sse;
 pub mod transport;
 
 #[cfg(test)]
 mod tests;
 
-/// What `openmoat mcp login` pinned for one remote server.
+/// What a person pinned for one remote server: with `openmoat mcp login`, or
+/// by letting `openmoat mcp wrap` put the gateway in place of its entry.
 #[derive(Serialize, Deserialize)]
 pub struct Record {
     /// The server's URL, as the person gave it.
@@ -43,6 +48,23 @@ pub struct Record {
     /// needs no sign-in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub token: Option<String>,
+    /// How the token was signed in for, when OAuth issued it (ADR-137): what
+    /// renewing it needs, bound to this server.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sign_in: Option<oauth::SignIn>,
+    /// The agents' entries for this server as they were before `openmoat mcp
+    /// wrap` put the gateway in their place, for `openmoat mcp unwrap`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub originals: Vec<Original>,
+}
+
+/// One agent's entry for a remote server before the gateway took its place.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Original {
+    pub host: String,
+    pub file: PathBuf,
+    pub pointer: String,
+    pub entry: serde_json::Value,
 }
 
 impl Drop for Record {
@@ -58,6 +80,8 @@ impl std::fmt::Debug for Record {
         f.debug_struct("Record")
             .field("url", &self.url)
             .field("token", &self.token.as_ref().map(|_| "…"))
+            .field("sign_in", &self.sign_in)
+            .field("originals", &self.originals.len())
             .finish()
     }
 }
@@ -74,6 +98,16 @@ pub fn path(home: &Home, name: &str) -> PathBuf {
 }
 
 impl Record {
+    /// A record pinning `url` alone.
+    pub fn new(url: &str) -> Self {
+        Self {
+            url: url.to_owned(),
+            token: None,
+            sign_in: None,
+            originals: Vec::new(),
+        }
+    }
+
     /// The record of server `name`, if a person made one.
     pub fn load(home: &Home, name: &str) -> Result<Option<Self>> {
         let path = path(home, name);

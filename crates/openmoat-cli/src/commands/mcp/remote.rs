@@ -13,6 +13,10 @@
 //! which sends each line as a `POST` ([`Transport`]) on a thread of its own and
 //! writes the server's answers into a pipe the relay reads as the server's
 //! output. A request that cannot be sent is answered with OpenMoat's error.
+//!
+//! A token a person signed in for is renewed here, with no person, when the
+//! server refuses it: only through the sign-in the record keeps, for the URL
+//! this gateway started with (ADR-137 §5).
 
 use std::io::{self, BufReader, PipeWriter, Write};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -26,15 +30,19 @@ use crate::cli::McpRemoteArgs;
 use crate::exit::Code;
 use crate::home::Home;
 use crate::mcp::relay::{self, Relay, Save};
-use crate::mcp::remote::{self, transport::Transport};
+use crate::mcp::remote::{self, oauth, transport::Transport};
 use crate::mcp::tools::{self, ToolPins};
 
 /// How long one request may wait for its answer: a tool call may be slow.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(300);
+/// How long renewing the token may take.
+const RENEW_TIMEOUT: Duration = Duration::from_secs(30);
 
 pub fn run(args: &McpRemoteArgs) -> Result<Code> {
     let home = Home::locate()?;
-    let transport = match admit(&home, args) {
+    let (from_server, to_relay) = io::pipe().context("making the gateway's pipe")?;
+    let out = Arc::new(Mutex::new(to_relay));
+    let transport = match admit(&home, args, &out) {
         Ok(transport) => Arc::new(transport),
         Err(why) => return refuse(home, args, &format!("{why:#}")),
     };
@@ -54,10 +62,9 @@ pub fn run(args: &McpRemoteArgs) -> Result<Code> {
         )
         .allowing_sampling(policy.allow_mcp_sampling()),
     );
-    let (from_server, to_relay) = io::pipe().context("making the gateway's pipe")?;
     let sink = Sink {
         transport,
-        out: Arc::new(Mutex::new(to_relay)),
+        out,
         line: Vec::new(),
     };
     let to_server = Arc::new(Mutex::new(Some(sink)));
@@ -90,8 +97,8 @@ pub fn run(args: &McpRemoteArgs) -> Result<Code> {
 }
 
 /// The transport to the server `args` names, once its URL, the lock and the
-/// policy let it be reached.
-fn admit(home: &Home, args: &McpRemoteArgs) -> Result<Transport> {
+/// policy let it be reached; what the server sends on its own goes to `out`.
+fn admit(home: &Home, args: &McpRemoteArgs, out: &Arc<Mutex<PipeWriter>>) -> Result<Transport> {
     let record = remote::admitted(home, &args.server, &args.url)?;
     crate::integrity::refuse_drift(home, "reach a remote MCP server")?;
     let policy = home.load_policy()?;
@@ -120,14 +127,71 @@ fn admit(home: &Home, args: &McpRemoteArgs) -> Result<Transport> {
         .token
         .as_ref()
         .map(|t| zeroize::Zeroizing::new(t.clone()));
-    Transport::new(
-        endpoint,
+    // Weak: once the agent closed its input and the requests in flight are
+    // answered, the pipe closes and the relay ends, whatever stream is open.
+    let listen = Arc::downgrade(out);
+    let mut transport = Transport::new(
+        endpoint.clone(),
         token,
         &policy,
-        ctx,
+        ctx.clone(),
         Box::new(openmoat_proxy::SystemResolver),
         REQUEST_TIMEOUT,
-    )
+    )?
+    .listening(Box::new(move |message| {
+        if let Some(out) = listen.upgrade() {
+            write_answers(&out, std::iter::once(message));
+        }
+    }));
+    if record.sign_in.is_some() {
+        // The token endpoint is another origin: a transport of its own, with
+        // the same address checks and no token.
+        let probe = Transport::new(
+            endpoint.clone(),
+            None,
+            &policy,
+            ctx,
+            Box::new(openmoat_proxy::SystemResolver),
+            RENEW_TIMEOUT,
+        )?;
+        let (home, server) = (home.clone(), args.server.clone());
+        transport =
+            transport.renewing_with(Box::new(move || renew(&home, &server, &endpoint, &probe)));
+    }
+    Ok(transport)
+}
+
+/// A new token for `server` from the sign-in a person made, with no person:
+/// only while the record still pins `pinned`, and only for the resource that
+/// sign-in recorded (ADR-137). The renewed token is kept for the next start.
+fn renew(
+    home: &Home,
+    server: &str,
+    pinned: &openmoat_proxy::Endpoint,
+    probe: &Transport,
+) -> Result<zeroize::Zeroizing<String>> {
+    let mut record = remote::Record::load(home, server)?
+        .with_context(|| format!("no person has named remote MCP server `{server}`"))?;
+    anyhow::ensure!(
+        remote::endpoint(&record.url)? == *pinned,
+        "remote MCP server `{server}` was pinned at another URL since this gateway started"
+    );
+    let resource = oauth::canonical(&record.url);
+    let sign_in = record
+        .sign_in
+        .as_mut()
+        .context("the server's token was not signed in for")?;
+    anyhow::ensure!(
+        sign_in.resource == resource,
+        "the server's sign-in was for another resource; a person runs `openmoat mcp login` again"
+    );
+    let token = oauth::refresh(probe, sign_in)?;
+    record.token = Some(token.to_string());
+    if let Err(e) = record.save(home, server) {
+        note(&format!("the renewed token could not be kept: {e:#}"));
+    }
+    note("renewed the server's token through its sign-in");
+    Ok(token)
 }
 
 /// Send nothing: record and print `why`, and answer the agent with it until
@@ -188,15 +252,21 @@ impl Write for Sink {
 /// Send `message` and write the answers for the relay; a request that could
 /// not be sent is answered with OpenMoat's error instead, so the agent does
 /// not wait for it.
-fn deliver(transport: &Transport, out: &Mutex<PipeWriter>, message: &str) {
-    let answers = match transport.send(message) {
-        Ok(answers) => answers,
-        Err(e) => {
-            let why = format!("{e:#}");
-            note(&why);
-            remote::failed_answer(message, &why).into_iter().collect()
-        }
-    };
+fn deliver(transport: &Arc<Transport>, out: &Mutex<PipeWriter>, message: &str) {
+    // Each message goes to the relay as it arrives: a server's progress
+    // before its answer, and a stream that stays open.
+    let sent = transport.send_each(message, &mut |answer| {
+        write_answers(out, std::iter::once(answer));
+    });
+    if let Err(e) = sent {
+        let why = format!("{e:#}");
+        note(&why);
+        write_answers(out, remote::failed_answer(message, &why));
+    }
+}
+
+/// Write `answers` for the relay, one line each.
+fn write_answers(out: &Mutex<PipeWriter>, answers: impl IntoIterator<Item = String>) {
     let mut out = out.lock().unwrap_or_else(PoisonError::into_inner);
     for answer in answers {
         let line = answer.replace(['\r', '\n'], " ");

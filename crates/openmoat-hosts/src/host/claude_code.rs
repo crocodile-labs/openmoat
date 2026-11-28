@@ -160,6 +160,22 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         tool_names: &Prefixed,
         call_ids: None,
         auto_start: Some(&mcp::AutoStartSettings),
+        // An entry with a `url` must name its `type`; with none it is stdio.
+        // `headers` and `headersHelper` are read for HTTP and SSE only, and
+        // `oauth` holds a remote server's own sign-in settings.
+        remote: Some(crate::contract::McpRemoteForm {
+            url_keys: &[("url", crate::contract::McpTransport::Either)],
+            kind_key: "type",
+            kinds: &[
+                ("http", crate::contract::McpTransport::Either),
+                ("streamable-http", crate::contract::McpTransport::StreamableHttp),
+                ("sse", crate::contract::McpTransport::Sse),
+            ],
+            kind_required: true,
+            remote_keys: &["headers", "headersHelper", "oauth"],
+            stdio_kind: Some("stdio"),
+            source: "https://code.claude.com/docs/en/mcp",
+        }),
     }),
     // Claude Code's sandbox runs on macOS, Linux and WSL2 only, and with
     // `failIfUnavailable` Claude Code exits at startup where it cannot run:

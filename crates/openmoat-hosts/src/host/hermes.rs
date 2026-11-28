@@ -166,6 +166,17 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         tool_names: &mcp::HermesNames,
         call_ids: None,
         auto_start: None,
+        // A `url` with `headers` is Streamable HTTP, `transport: sse` the
+        // older one. The file is YAML: `openmoat mcp wrap` names what to set.
+        remote: Some(crate::contract::McpRemoteForm {
+            url_keys: &[("url", crate::contract::McpTransport::StreamableHttp)],
+            kind_key: "transport",
+            kinds: &[("sse", crate::contract::McpTransport::Sse)],
+            kind_required: false,
+            remote_keys: &["headers"],
+            stdio_kind: None,
+            source: "https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp",
+        }),
     }),
     protect: protect::PROTECT,
     process: protect::PROCESS,

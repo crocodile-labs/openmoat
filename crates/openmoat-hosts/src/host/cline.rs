@@ -173,6 +173,20 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         tool_names: &mcp::Spelled,
         call_ids: None,
         auto_start: None,
+        // `type: streamableHttp` or `sse` with a `url`; a `url` with no
+        // `type` is the older SSE transport. A stdio server has no `type`.
+        remote: Some(crate::contract::McpRemoteForm {
+            url_keys: &[("url", crate::contract::McpTransport::Sse)],
+            kind_key: "type",
+            kinds: &[
+                ("streamableHttp", crate::contract::McpTransport::StreamableHttp),
+                ("sse", crate::contract::McpTransport::Sse),
+            ],
+            kind_required: false,
+            remote_keys: &["headers"],
+            stdio_kind: None,
+            source: "https://docs.cline.bot/mcp/configuring-mcp-servers",
+        }),
     }),
     protect: protect::PROTECT,
     process: protect::PROCESS,

@@ -199,6 +199,17 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         tool_names: &mcp::Joined,
         call_ids: None,
         auto_start: None,
+        // `type: remote` with a `url`, `headers` and `oauth`; a local server
+        // is `type: local` with one `command` list.
+        remote: Some(crate::contract::McpRemoteForm {
+            url_keys: &[("url", crate::contract::McpTransport::Either)],
+            kind_key: "type",
+            kinds: &[("remote", crate::contract::McpTransport::Either)],
+            kind_required: true,
+            remote_keys: &["headers", "oauth"],
+            stdio_kind: Some("local"),
+            source: "https://opencode.ai/docs/mcp-servers/",
+        }),
     }),
     // A project's `opencode.json[c]` and `.opencode/opencode.json[c]` add
     // plugins, MCP servers and permission rules, and its `.opencode/plugins/`

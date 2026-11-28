@@ -21,11 +21,14 @@ use crate::mcp::wrap::{self, Done};
 use crate::mcp::{self, Change};
 use crate::render::{Deferred, Named, clean};
 
+mod applied;
 mod gate;
 mod login;
 mod proxy;
 mod remote;
+mod remote_wrap;
 
+pub(super) use applied::Applied;
 pub use login::run as login;
 pub use proxy::run as proxy;
 pub use remote::run as remote;
@@ -134,6 +137,7 @@ pub(super) fn review_and_accept(
     // (ADR-117).
     let pass = crate::gate::pass(home, "openmoat mcp accept")?;
     mcp::accept(home, &changes)?;
+    remote_wrap::repin_accepted(home, &hosts, &changes, out)?;
     let mut count = 0;
     for (path, pins) in &mut held {
         count += pins.held_count();
@@ -186,35 +190,6 @@ pub fn wrap(args: &McpWrapArgs) -> Result<Code> {
     }
     out.finish()?;
     Ok(applied.code(&args.servers))
-}
-
-/// What a wrap or unwrap did.
-#[derive(Debug, Clone, Copy)]
-pub(super) struct Applied {
-    done: usize,
-    by_hand: usize,
-    /// Named and left as they are: a definition OpenMoat cannot put behind
-    /// the proxy, or one with a change nobody accepted.
-    left: usize,
-}
-
-impl Applied {
-    /// Every server handled, those left to set by hand or left as they are
-    /// (each named, with why) included.
-    pub(super) fn total(self) -> usize {
-        self.done + self.by_hand + self.left
-    }
-
-    /// Asked for by name and not done (left to set by hand, or left as it
-    /// is): what was asked was not done. A sweep of every server goes on past
-    /// such a server and succeeds.
-    fn code(self, names: &[String]) -> Code {
-        if self.by_hand + self.left > 0 && !names.is_empty() {
-            Code::Usage
-        } else {
-            Code::Ok
-        }
-    }
 }
 
 /// What [`wrap_plan`] found to write.
@@ -284,9 +259,26 @@ pub(super) fn wrap_plan(
     let mut left = 0;
     let servers = wrap::user_servers(home, hosts)?;
     left += unknown_names(&servers, names, "wrap", out)?;
+    let mut planned = std::collections::BTreeMap::new();
     for (source, server) in servers {
         if !names.is_empty() && !names.contains(&server.name) {
             continue;
+        }
+        // A remote server goes behind `openmoat mcp remote` (ADR-137).
+        match remote_wrap::plan(home, binary, &server, &mut planned, out)? {
+            remote_wrap::Plan::NotRemote => {}
+            remote_wrap::Plan::Wrapped => continue,
+            remote_wrap::Plan::Wrap(done) if !pending.contains(&server.id) => {
+                edits.push((source, done));
+                continue;
+            }
+            plan => {
+                if matches!(plan, remote_wrap::Plan::Wrap(_)) {
+                    skipped(out, &server.name)?;
+                }
+                left += 1;
+                continue;
+            }
         }
         let form = server.form;
         let entry = wrap::wrapped_as(&server.entry, binary, &server.name, new_sandbox, form)
@@ -481,7 +473,9 @@ pub(super) fn unwrap_servers(
         } else {
             names.contains(&server.name)
         };
-        let Some(entry) = wrap::unwrapped(&server.entry, server.form).filter(|_| chosen) else {
+        let entry = wrap::unwrapped(&server.entry, server.form)
+            .or_else(|| remote_wrap::restored(home, &server));
+        let Some(entry) = entry.filter(|_| chosen) else {
             continue;
         };
         if pending.contains(&server.id) {
@@ -559,6 +553,7 @@ fn finish_edits(
     }
     let done: Vec<Done> = edits.iter().map(|(_, d)| d.clone()).collect();
     wrap::record(home, &done, wrapping)?;
+    remote_wrap::keep(home, &done, wrapping)?;
     if home.lock_path().is_file() {
         // Without this, the change to the pinned `hosts.json` is drift that
         // denies every tool call (`kernel-integrity`).

@@ -8,7 +8,8 @@
 mod command;
 mod copy;
 mod keychain;
-mod mint;
+// Its encodings serve the remote MCP sign-in too (`mcp/remote/oauth.rs`).
+pub(crate) mod mint;
 mod program;
 mod refresh;
 #[cfg(all(test, unix))]

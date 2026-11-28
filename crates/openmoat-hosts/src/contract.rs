@@ -23,6 +23,7 @@ mod ledger;
 mod linux_sandbox;
 mod location;
 mod mcp;
+mod mcp_remote;
 mod plugin;
 mod protect;
 mod relaxed;
@@ -58,6 +59,7 @@ pub use mcp::{
 pub(crate) use mcp::{
     McpServersJson, Prefixed, SinglePrefixed, escape, server, servers_at, spelled,
 };
+pub use mcp_remote::{McpRemoteForm, McpTransport, RemoteEntry};
 pub use plugin::{Marketplace, Meta, Plugin, PluginFile, PluginSpec, StandAside};
 pub use protect::{Helper, Paths, ProcessSpec, Protect, RunsLater};
 pub use relaxed::{KeyShape, RelaxedCheck, RelaxedKey};

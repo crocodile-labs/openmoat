@@ -106,6 +106,9 @@ fn mcp(spec: &HostSpec) -> String {
     match &spec.mcp {
         None => NONE.to_owned(),
         Some(m) if m.user_reader.syntax() == McpSyntax::Yaml => "pinned".to_owned(),
+        Some(m) if m.remote.is_some() => {
+            "pinned; stdio and remote servers can be wrapped".to_owned()
+        }
         Some(_) => "pinned; stdio servers can be wrapped".to_owned(),
     }
 }

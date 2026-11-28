@@ -137,6 +137,20 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         tool_names: &mcp::Underscored,
         call_ids: None,
         auto_start: None,
+        // A `url` is Streamable HTTP; `type`, when given, is `stdio`, `http`
+        // or `streamable-http`.
+        remote: Some(crate::contract::McpRemoteForm {
+            url_keys: &[("url", crate::contract::McpTransport::StreamableHttp)],
+            kind_key: "type",
+            kinds: &[
+                ("http", crate::contract::McpTransport::StreamableHttp),
+                ("streamable-http", crate::contract::McpTransport::StreamableHttp),
+            ],
+            kind_required: false,
+            remote_keys: &["headers", "oauth"],
+            stdio_kind: None,
+            source: "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/mcp.md",
+        }),
     }),
     // A trusted project's `.pi/settings.json` can turn the user's extensions
     // off and add packages, and its `.pi/extensions/` load with the agent's

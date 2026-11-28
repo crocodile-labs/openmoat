@@ -172,6 +172,20 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         tool_names: &crate::contract::SinglePrefixed,
         call_ids: None,
         auto_start: None,
+        // `serverUrl` (or `url`) is Streamable HTTP; the older SSE transport
+        // and Gemini CLI's `httpUrl` are not read.
+        remote: Some(crate::contract::McpRemoteForm {
+            url_keys: &[
+                ("serverUrl", crate::contract::McpTransport::StreamableHttp),
+                ("url", crate::contract::McpTransport::StreamableHttp),
+            ],
+            kind_key: "type",
+            kinds: &[],
+            kind_required: false,
+            remote_keys: &["headers"],
+            stdio_kind: None,
+            source: "https://antigravity.google/docs/mcp",
+        }),
     }),
     // `<workspace>/.agents/` holds a project's hooks, MCP servers and plugins.
     project_settings: Some(ProjectSettingsSpec {

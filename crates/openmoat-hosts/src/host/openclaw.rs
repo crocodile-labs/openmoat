@@ -156,6 +156,30 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         tool_names: &mcp::OpenClawNames,
         call_ids: None,
         auto_start: None,
+        // A `url` is the older SSE transport unless `transport:
+        // streamable-http`; `headers`, `auth`, the TLS settings and timeouts
+        // are read for remote servers only.
+        remote: Some(crate::contract::McpRemoteForm {
+            url_keys: &[("url", crate::contract::McpTransport::Sse)],
+            kind_key: "transport",
+            kinds: &[
+                ("streamable-http", crate::contract::McpTransport::StreamableHttp),
+                ("sse", crate::contract::McpTransport::Sse),
+            ],
+            kind_required: false,
+            remote_keys: &[
+                "headers",
+                "auth",
+                "sslVerify",
+                "clientCert",
+                "clientKey",
+                "connectionTimeoutMs",
+                "requestTimeoutMs",
+                "supportsParallelToolCalls",
+            ],
+            stdio_kind: None,
+            source: "https://docs.openclaw.ai/cli/mcp/transports",
+        }),
     }),
     protect: protect::PROTECT,
     process: protect::PROCESS,

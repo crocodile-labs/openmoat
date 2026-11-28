@@ -5,15 +5,31 @@
 
 use std::io::{self, BufRead as _, BufReader, Read, Write};
 use std::net::TcpListener;
+use std::sync::Arc;
 use std::time::Duration;
 
 use openmoat_core::{EvalContext, Policy};
 use serde_json::{Value, json};
 
-use super::transport::{Transport, read_reply};
-use super::{discovery, endpoint, sse};
+use super::http::{Flow, read_reply};
+use super::transport::Transport;
+use super::{discovery, endpoint, legacy, sse};
 
-fn ctx() -> EvalContext {
+mod streams;
+
+/// A loopback listener, or `None` (the test skips) where binding is refused.
+pub(super) fn bind() -> Option<TcpListener> {
+    match TcpListener::bind("127.0.0.1:0") {
+        Ok(listener) => Some(listener),
+        Err(e) if e.kind() == io::ErrorKind::PermissionDenied => {
+            eprintln!("skipped: this sandbox refuses binding a loopback port ({e})");
+            None
+        }
+        Err(e) => panic!("binding a loopback port: {e}"),
+    }
+}
+
+pub(super) fn ctx() -> EvalContext {
     EvalContext {
         home: "/home/u".to_owned(),
         project: None,
@@ -25,7 +41,11 @@ fn ctx() -> EvalContext {
     }
 }
 
-fn transport(url: &str, policy: &str, token: Option<&str>) -> Transport {
+pub(super) fn transport(url: &str, policy: &str, token: Option<&str>) -> Arc<Transport> {
+    Arc::new(plain(url, policy, token))
+}
+
+pub(super) fn plain(url: &str, policy: &str, token: Option<&str>) -> Transport {
     Transport::new(
         endpoint(url).unwrap(),
         token.map(|t| zeroize::Zeroizing::new(t.to_owned())),
@@ -115,7 +135,16 @@ fn a_bearer_challenge_names_its_metadata() {
         discovery::well_known(&server).unwrap().path,
         "/.well-known/oauth-protected-resource/mcp"
     );
-    assert!(discovery::well_known(&endpoint("http://127.0.0.1:1/mcp").unwrap()).is_err());
+    // A loopback literal is read over plain http (the connect reaches it only
+    // when an allow rule names it); MCP's second place is the origin's root.
+    let local = discovery::candidates(&endpoint("http://127.0.0.1:1/mcp").unwrap()).unwrap();
+    assert_eq!(
+        local.iter().map(|e| e.path.as_str()).collect::<Vec<_>>(),
+        [
+            "/.well-known/oauth-protected-resource/mcp",
+            "/.well-known/oauth-protected-resource"
+        ]
+    );
 }
 
 #[test]
@@ -124,10 +153,16 @@ fn metadata_about_another_resource_or_with_a_plain_issuer_is_refused() {
     let ok = json!({"resource": "https://mcp.example.com/mcp", "authorization_servers": ["https://auth.example.com"]});
     let read = discovery::check(&server, ok.to_string().as_bytes()).unwrap();
     assert_eq!(read.authorization_servers, ["https://auth.example.com"]);
+    // A document at the origin's root about the whole origin covers the server.
+    let root = json!({"resource": "https://mcp.example.com", "authorization_servers": []});
+    assert!(discovery::check(&server, root.to_string().as_bytes()).is_ok());
     for bad in [
         json!({"resource": "https://evil.example/mcp"}),
         json!({"resource": "https://mcp.example.com/other"}),
-        json!({"resource": "https://mcp.example.com/mcp", "authorization_servers": ["http://127.0.0.1:9"]}),
+        json!({"resource": "https://mcp.example.com/mc"}),
+        json!({"resource": "https://mcp.example.com/mcp/deeper"}),
+        json!({"resource": "https://mcp.example.com/mcp", "authorization_servers": ["http://auth.example.com"]}),
+        json!({"resource": "https://mcp.example.com/mcp", "authorization_servers": ["https://169.254.169.254.nip.io.0x1"]}),
         json!({"resource": "https://mcp.example.com/mcp", "authorization_servers": ["javascript:alert(1)"]}),
     ] {
         assert!(
@@ -172,13 +207,20 @@ fn answers_are_read_by_length_chunks_and_events() {
         canned("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}");
     let reply = read_reply(json, b"POST / HTTP/1.1\r\n\r\n", b"", None).unwrap();
     assert_eq!((reply.status, reply.body.as_slice()), (200, &b"{}"[..]));
-    // An event stream the server leaves open ends at the response to the request.
+    // An event stream the server leaves open is handed on event by event,
+    // and ends where the reader says (the response to the request).
     let events = canned(
         "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\n\r\n\
          1d\r\ndata: {\"id\":7,\"result\":{}}\n\n\r\n",
     );
-    let reply = read_reply(events, b"", b"", Some(&json!(7))).unwrap();
-    assert_eq!(sse::events(&reply.body), ["{\"id\":7,\"result\":{}}"]);
+    let mut got = Vec::new();
+    let mut on_event = |e: sse::Event| {
+        got.push(e.data);
+        Flow::Stop
+    };
+    let reply = read_reply(events, b"", b"", Some(&mut on_event)).unwrap();
+    assert!(reply.body.is_empty());
+    assert_eq!(got, ["{\"id\":7,\"result\":{}}"]);
     let cut = canned("HTTP/1.1 200 OK\r\nContent-Length: 40\r\n\r\n{}");
     assert!(read_reply(cut, b"", b"", None).is_err());
     let huge =
@@ -210,7 +252,7 @@ fn a_failed_request_is_answered_and_a_notification_is_not() {
 /// token is added, and an event stream's response is read (binds loopback).
 #[test]
 fn a_named_local_server_gets_the_token_and_its_session() {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let Some(listener) = bind() else { return };
     let port = listener.local_addr().unwrap().port();
     let server = std::thread::spawn(move || {
         let mut seen = Vec::new();

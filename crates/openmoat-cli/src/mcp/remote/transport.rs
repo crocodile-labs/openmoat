@@ -1,6 +1,10 @@
 //! One remote MCP server over Streamable HTTP: each message the relay passed
 //! on is one `POST`, and the server's answer (one JSON message, or a stream
-//! of events) comes back as the messages the relay then checks (ADR-127).
+//! of events, handed on as each arrives) comes back as the messages the
+//! relay then checks (ADR-127, ADR-137). A server that answers the first
+//! `POST` as only the older HTTP+SSE transport (2024-11-05) would is reached
+//! over that transport instead (`legacy.rs`), as MCP's backward-compatibility
+//! rules describe.
 //!
 //! What crosses the network is OpenMoat's own request: the agent's bytes are
 //! the JSON body the relay already checked, and every header is written
@@ -15,7 +19,6 @@
 //! and the connection. No redirect is followed. `https` is verified against
 //! the system's roots.
 
-use std::io::{Read, Write};
 use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -28,38 +31,27 @@ use rustls::{ClientConfig, ClientConnection, RootCertStore, StreamOwned};
 use serde_json::Value;
 use zeroize::Zeroizing;
 
-use super::sse::{self, Kind};
+pub use super::http::{Flow, OnEvent, Reply};
+use super::http::{read_reply, request_head};
+use super::legacy;
+use super::sse::Kind;
 
-/// The most a response may hold.
-const MAX_RESPONSE: usize = 16 * 1024 * 1024;
 /// How long connecting may take.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
-/// The most response headers read.
-const MAX_HEADERS: usize = 64;
 /// The MCP revision whose requests name their method and target in headers.
 const REVISION_2026: &str = "2026-07-28";
 
-/// An answer: its status, headers and body.
-pub struct Reply {
-    pub status: u16,
-    headers: Vec<(String, String)>,
-    pub body: Zeroizing<Vec<u8>>,
-}
-
-impl Reply {
-    /// The first header called `name`, ignoring case.
-    pub fn header(&self, name: &str) -> Option<&str> {
-        self.headers
-            .iter()
-            .find(|(n, _)| n.eq_ignore_ascii_case(name))
-            .map(|(_, v)| v.as_str())
-    }
-}
+/// A new token for the server, when the one in use was refused: renewing an
+/// OAuth sign-in (ADR-137).
+pub type Renew = Box<dyn Fn() -> Result<Zeroizing<String>> + Send + Sync>;
+/// Where messages go that the server sends on its own (the older transport's
+/// stream): the relay's side, as server output.
+pub type Listen = Box<dyn Fn(String) + Send + Sync>;
 
 /// The connection settings of one remote server, shared by every request.
 pub struct Transport {
-    endpoint: Endpoint,
-    token: Option<Zeroizing<String>>,
+    pub(super) endpoint: Endpoint,
+    token: Mutex<Option<Zeroizing<String>>>,
     tls: Arc<ClientConfig>,
     addresses: Policy,
     ctx: EvalContext,
@@ -67,6 +59,10 @@ pub struct Transport {
     timeout: Duration,
     session: Mutex<Option<String>>,
     version: Mutex<Option<String>>,
+    renew: Option<Renew>,
+    renewing: Mutex<()>,
+    pub(super) listen: Option<Listen>,
+    pub(super) legacy: Mutex<Option<Arc<legacy::Stream>>>,
 }
 
 impl Transport {
@@ -82,7 +78,7 @@ impl Transport {
     ) -> Result<Self> {
         Ok(Self {
             endpoint,
-            token,
+            token: Mutex::new(token),
             tls: tls_config()?,
             addresses: openmoat_proxy::address_policy(policy),
             ctx,
@@ -90,17 +86,95 @@ impl Transport {
             timeout,
             session: Mutex::new(None),
             version: Mutex::new(None),
+            renew: None,
+            renewing: Mutex::new(()),
+            listen: None,
+            legacy: Mutex::new(None),
         })
     }
 
-    /// Send `message`, one line the relay passed on, and the messages the
-    /// server answered it with (none for a notification or a response).
-    pub fn send(&self, message: &str) -> Result<Vec<String>> {
+    /// The same transport renewing its token with `renew` when the server
+    /// refuses it.
+    #[must_use]
+    pub fn renewing_with(mut self, renew: Renew) -> Self {
+        self.renew = Some(renew);
+        self
+    }
+
+    /// The same transport handing messages the server sends on its own to
+    /// `listen`.
+    #[must_use]
+    pub fn listening(mut self, listen: Listen) -> Self {
+        self.listen = Some(listen);
+        self
+    }
+
+    /// The token in use, for a request to the server's own origin.
+    pub(super) fn bearer(&self) -> Option<String> {
+        lock(&self.token)
+            .as_ref()
+            .map(|t| format!("Bearer {}", t.as_str()))
+    }
+
+    /// Send `message` and collect what the server answered it with.
+    #[cfg(test)]
+    pub fn send(self: &Arc<Self>, message: &str) -> Result<Vec<String>> {
+        let mut out = Vec::new();
+        self.send_each(message, &mut |m| out.push(m))?;
+        Ok(out)
+    }
+
+    /// Send `message`, one line the relay passed on, handing each message the
+    /// server answers with to `emit` as it arrives (none for a notification).
+    pub fn send_each(self: &Arc<Self>, message: &str, emit: &mut dyn FnMut(String)) -> Result<()> {
+        if let Some(stream) = lock(&self.legacy).clone() {
+            return legacy::send(self, &stream, message);
+        }
+        let reply = self.post_message(message, emit, true)?;
+        match reply.status {
+            200..=299 => Ok(()),
+            300..=399 => bail!("the server answered with a redirect, which OpenMoat never follows"),
+            401 | 403 => bail!("{}", super::discovery::sign_in_needed(&reply)),
+            404 if self.session().is_some() => {
+                *lock(&self.session) = None;
+                bail!("the server ended the session; the agent must connect again")
+            }
+            // MCP's backward compatibility: a `POST` refused this way, with no
+            // modern JSON-RPC error, is a server of the older transport.
+            400 | 404 | 405 if !modern_error(&reply.body) => {
+                let stream = legacy::open(self)?;
+                *lock(&self.legacy) = Some(Arc::clone(&stream));
+                legacy::send(self, &stream, message)
+            }
+            status => bail!("the server answered HTTP {status}"),
+        }
+    }
+
+    /// One `POST` of `message`; with `retry`, a token the server refuses is
+    /// renewed once and the request sent again.
+    fn post_message(
+        &self,
+        message: &str,
+        emit: &mut dyn FnMut(String),
+        retry: bool,
+    ) -> Result<Reply> {
         let parsed: Value = serde_json::from_str(message).context("reading the message")?;
         let method = parsed.get("method").and_then(Value::as_str);
         let id = parsed.get("id").filter(|_| method.is_some()).cloned();
+        let initialize = method == Some("initialize");
         let headers = self.headers(&parsed, method);
         let pairs: Vec<(&str, &str)> = headers.iter().map(|(n, v)| (*n, v.as_str())).collect();
+        let mut version = None;
+        let answered = std::cell::Cell::new(false);
+        let mut on_event = |event: super::sse::Event| {
+            let answer = is_answer(&event.data, id.as_ref());
+            if initialize && answer {
+                version = protocol_version(&event.data);
+            }
+            answered.set(answered.get() || answer);
+            emit(event.data);
+            if answer { Flow::Stop } else { Flow::More }
+        };
         let path = self.endpoint.path.clone();
         let reply = self.exchange(
             &self.endpoint,
@@ -108,24 +182,48 @@ impl Transport {
             &path,
             &pairs,
             message.as_bytes(),
-            id.as_ref(),
+            Some(&mut on_event),
         )?;
-        match reply.status {
-            202 => Ok(Vec::new()),
-            200..=299 => {
-                let messages = messages(&reply)?;
-                if method == Some("initialize") {
-                    self.remember(&reply, &messages);
+        if reply.status == 401 && retry && self.renew() {
+            return self.post_message(message, emit, false);
+        }
+        if (200..300).contains(&reply.status) && reply.status != 202 {
+            match reply.header("content-type").and_then(Kind::of) {
+                Some(Kind::Json) => {
+                    let text = String::from_utf8_lossy(&reply.body).trim().to_owned();
+                    if initialize {
+                        version = protocol_version(&text);
+                    }
+                    emit(text);
                 }
-                Ok(messages)
+                Some(Kind::Events) if id.is_some() && !answered.get() => {
+                    bail!("the server's event stream ended before it answered the request")
+                }
+                Some(Kind::Events) => {}
+                None if reply.body.iter().all(u8::is_ascii_whitespace) => {}
+                None => bail!(
+                    "the server answered with a body that is neither JSON nor an event stream"
+                ),
             }
-            300..=399 => bail!("the server answered with a redirect, which OpenMoat never follows"),
-            401 | 403 => bail!("{}", super::discovery::sign_in_needed(&reply)),
-            404 if self.session().is_some() => {
-                *self.session.lock().unwrap_or_else(PoisonError::into_inner) = None;
-                bail!("the server ended the session; the agent must connect again")
+        }
+        if initialize {
+            self.remember(&reply, version);
+        }
+        Ok(reply)
+    }
+
+    /// Whether a new token was put in place.
+    fn renew(&self) -> bool {
+        let Some(renew) = &self.renew else {
+            return false;
+        };
+        let _one_at_a_time = lock(&self.renewing);
+        match renew() {
+            Ok(token) => {
+                *lock(&self.token) = Some(token);
+                true
             }
-            status => bail!("the server answered HTTP {status}"),
+            Err(_) => false,
         }
     }
 
@@ -136,11 +234,18 @@ impl Transport {
         self.exchange(endpoint, "GET", &endpoint.path, &accept, &[], None)
     }
 
+    /// `POST` `body` of `content_type` to `endpoint` without the server's
+    /// token: a sign-in's registration and token requests (ADR-137).
+    pub fn post(&self, endpoint: &Endpoint, content_type: &str, body: &[u8]) -> Result<Reply> {
+        let headers = [
+            ("Accept", "application/json"),
+            ("Content-Type", content_type),
+        ];
+        self.exchange(endpoint, "POST", &endpoint.path, &headers, body, None)
+    }
+
     fn session(&self) -> Option<String> {
-        self.session
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        lock(&self.session).clone()
     }
 
     /// The headers of a `POST` of `parsed`.
@@ -153,12 +258,7 @@ impl Transport {
             .pointer("/params/_meta/io.modelcontextprotocol~1protocolVersion")
             .and_then(Value::as_str)
             .map(ToOwned::to_owned);
-        let version = named.clone().or_else(|| {
-            self.version
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .clone()
-        });
+        let version = named.clone().or_else(|| lock(&self.version).clone());
         if let Some(version) = version.filter(|v| token_value(v)) {
             out.push(("MCP-Protocol-Version", version));
         }
@@ -172,60 +272,76 @@ impl Transport {
             let target = parsed
                 .pointer("/params/name")
                 .or_else(|| parsed.pointer("/params/uri"))
-                .and_then(Value::as_str)
-                .filter(|t| token_value(t));
+                .and_then(Value::as_str);
             if let Some(target) = target {
-                out.push(("Mcp-Name", target.to_owned()));
+                out.push(("Mcp-Name", header_value(target)));
             }
         }
-        if let Some(token) = &self.token {
-            out.push(("Authorization", format!("Bearer {}", token.as_str())));
+        if let Some(bearer) = self.bearer() {
+            out.push(("Authorization", bearer));
         }
         out
     }
 
     /// Keep the session id and the protocol version an `initialize` answer
     /// gave.
-    fn remember(&self, reply: &Reply, messages: &[String]) {
+    fn remember(&self, reply: &Reply, version: Option<String>) {
         if let Some(session) = reply.header("mcp-session-id").filter(|s| token_value(s)) {
-            *self.session.lock().unwrap_or_else(PoisonError::into_inner) = Some(session.to_owned());
+            *lock(&self.session) = Some(session.to_owned());
         }
-        let version = messages.iter().find_map(|m| {
-            let v: Value = serde_json::from_str(m).ok()?;
-            v.pointer("/result/protocolVersion")?
-                .as_str()
-                .map(ToOwned::to_owned)
-        });
         if let Some(version) = version {
-            *self.version.lock().unwrap_or_else(PoisonError::into_inner) = Some(version);
+            *lock(&self.version) = Some(version);
         }
     }
 
     /// One request and its answer, over a connection made through the egress
-    /// proxy's checks. With `until`, an event stream is read only until the
-    /// response to that request id arrives.
-    fn exchange(
+    /// proxy's checks; a successful event stream goes to `on_event`. With no
+    /// timeout, the answer may take as long as it does (the older
+    /// transport's stream, which stays open).
+    pub(super) fn exchange(
         &self,
         endpoint: &Endpoint,
         method: &str,
         path: &str,
         headers: &[(&str, &str)],
         body: &[u8],
-        until: Option<&Value>,
+        on_event: Option<OnEvent<'_>>,
+    ) -> Result<Reply> {
+        self.exchange_within(
+            endpoint,
+            method,
+            path,
+            headers,
+            body,
+            on_event,
+            Some(self.timeout),
+        )
+    }
+
+    #[expect(clippy::too_many_arguments, reason = "one HTTP request's parts")]
+    pub(super) fn exchange_within(
+        &self,
+        endpoint: &Endpoint,
+        method: &str,
+        path: &str,
+        headers: &[(&str, &str)],
+        body: &[u8],
+        on_event: Option<OnEvent<'_>>,
+        timeout: Option<Duration>,
     ) -> Result<Reply> {
         let head = request_head(endpoint, method, path, headers, body.len())?;
         let tcp = self.connect(endpoint)?;
-        tcp.set_read_timeout(Some(self.timeout))
+        tcp.set_read_timeout(timeout)
             .and_then(|()| tcp.set_write_timeout(Some(self.timeout)))
             .context("setting up the connection")?;
         match endpoint.scheme {
-            Scheme::Http => read_reply(tcp, &head, body, until),
+            Scheme::Http => read_reply(tcp, &head, body, on_event),
             Scheme::Https => {
                 let name = ServerName::try_from(endpoint.host.clone())
                     .with_context(|| format!("{} is not a server name", endpoint.host))?;
                 let conn = ClientConnection::new(self.tls.clone(), name)
                     .with_context(|| format!("starting TLS with {}", endpoint.host))?;
-                read_reply(StreamOwned::new(conn, tcp), &head, body, until)
+                read_reply(StreamOwned::new(conn, tcp), &head, body, on_event)
             }
         }
     }
@@ -259,21 +375,53 @@ impl Transport {
     }
 }
 
-/// The messages a successful answer carries.
-fn messages(reply: &Reply) -> Result<Vec<String>> {
-    let kind = reply.header("content-type").and_then(Kind::of);
-    match kind {
-        Some(Kind::Json) => Ok(vec![String::from_utf8_lossy(&reply.body).trim().to_owned()]),
-        Some(Kind::Events) => Ok(sse::events(&reply.body)),
-        None if reply.body.iter().all(u8::is_ascii_whitespace) => Ok(Vec::new()),
-        None => bail!("the server answered with a body that is neither JSON nor an event stream"),
-    }
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Whether `data` is the response (a result or an error) to request `id`.
+pub(super) fn is_answer(data: &str, id: Option<&Value>) -> bool {
+    let Some(id) = id else {
+        return false;
+    };
+    serde_json::from_str::<Value>(data).is_ok_and(|v| {
+        v.get("id") == Some(id) && (v.get("result").is_some() || v.get("error").is_some())
+    })
+}
+
+fn protocol_version(data: &str) -> Option<String> {
+    let v: Value = serde_json::from_str(data).ok()?;
+    v.pointer("/result/protocolVersion")?
+        .as_str()
+        .map(ToOwned::to_owned)
+}
+
+/// Whether `body` is a JSON-RPC error answer: what a modern server sends with
+/// a `400` or `404` (an unsupported version, an unknown method, a header that
+/// does not match), so the older transport is not tried.
+fn modern_error(body: &[u8]) -> bool {
+    serde_json::from_slice::<Value>(body)
+        .is_ok_and(|v| v.pointer("/error/code").is_some_and(Value::is_i64))
 }
 
 /// A header value OpenMoat writes: visible ASCII only, so nothing the agent
 /// chose can end a header or start another.
 fn token_value(value: &str) -> bool {
     !value.is_empty() && value.len() <= 1024 && value.bytes().all(|b| (0x21..=0x7e).contains(&b))
+}
+
+/// `value` as `Mcp-Name` carries it: as it is when it is plain visible
+/// ASCII, otherwise (and when it looks like the encoded form itself) in the
+/// Base64 form `=?base64?…?=` (MCP 2026-07-28, "Value Encoding").
+pub(super) fn header_value(value: &str) -> String {
+    let sentinel = value.starts_with("=?base64?") && value.ends_with("?=");
+    if token_value(value) && !sentinel {
+        return value.to_owned();
+    }
+    format!(
+        "=?base64?{}?=",
+        crate::secrets::mint::encode::base64(value.as_bytes())
+    )
 }
 
 fn tls_config() -> Result<Arc<ClientConfig>> {
@@ -286,199 +434,4 @@ fn tls_config() -> Result<Arc<ClientConfig>> {
         .with_root_certificates(roots)
         .with_no_client_auth();
     Ok(Arc::new(config))
-}
-
-/// The request line and headers.
-fn request_head(
-    endpoint: &Endpoint,
-    method: &str,
-    path: &str,
-    headers: &[(&str, &str)],
-    length: usize,
-) -> Result<Zeroizing<Vec<u8>>> {
-    let host = if endpoint.host.contains(':') {
-        format!("[{}]", endpoint.host)
-    } else {
-        endpoint.host.clone()
-    };
-    let default = match endpoint.scheme {
-        Scheme::Http => 80,
-        Scheme::Https => 443,
-    };
-    let authority = if endpoint.port == default {
-        host
-    } else {
-        format!("{host}:{}", endpoint.port)
-    };
-    let mut head = Zeroizing::new(format!(
-        "{method} {path} HTTP/1.1\r\nHost: {authority}\r\nUser-Agent: openmoat\r\nConnection: close\r\n"
-    ));
-    if method != "GET" {
-        head.push_str("Content-Length: ");
-        head.push_str(&length.to_string());
-        head.push_str("\r\n");
-    }
-    for (name, value) in headers {
-        if value.bytes().any(|b| b.is_ascii_control() && b != b'\t') {
-            bail!("header `{name}` has a character a header cannot carry");
-        }
-        head.push_str(name);
-        head.push_str(": ");
-        head.push_str(value);
-        head.push_str("\r\n");
-    }
-    head.push_str("\r\n");
-    Ok(Zeroizing::new(head.as_bytes().to_vec()))
-}
-
-/// Write the request to `stream` and read the answer: to its end, or for an
-/// event stream with `until`, until the response to that id.
-pub(super) fn read_reply(
-    mut stream: impl Read + Write,
-    head: &[u8],
-    body: &[u8],
-    until: Option<&Value>,
-) -> Result<Reply> {
-    stream
-        .write_all(head)
-        .and_then(|()| stream.write_all(body))
-        .and_then(|()| stream.flush())
-        .context("sending the request")?;
-    let mut raw = Zeroizing::new(Vec::new());
-    let mut chunk = [0u8; 8192];
-    loop {
-        let n = match stream.read(&mut chunk) {
-            Ok(n) => n,
-            // A server that closes without TLS's close alert: the framing
-            // checks below tell a cut answer from a whole one.
-            Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => 0,
-            Err(e) => return Err(e).context("reading the answer"),
-        };
-        if n == 0 {
-            let (reply, framed) = parse(&raw)?;
-            if framed == Framed::Short {
-                bail!("the answer was cut short");
-            }
-            return Ok(reply);
-        }
-        raw.extend_from_slice(&chunk[..n]);
-        if raw.len() > MAX_RESPONSE {
-            bail!(
-                "the answer is larger than {} MiB",
-                MAX_RESPONSE / (1024 * 1024)
-            );
-        }
-        if let Ok((reply, framed)) = parse(&raw)
-            && (framed == Framed::Whole || answered(&reply, until))
-        {
-            return Ok(reply);
-        }
-    }
-}
-
-/// How much of a body arrived.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Framed {
-    /// Its length or last chunk arrived.
-    Whole,
-    /// Its length or last chunk is still to come.
-    Short,
-    /// It ends when the connection does.
-    ToClose,
-}
-
-/// Whether `reply`, read so far, is an event stream holding the response to
-/// `until`: the server need not close it then.
-fn answered(reply: &Reply, until: Option<&Value>) -> bool {
-    let streaming = reply.header("content-type").and_then(Kind::of) == Some(Kind::Events);
-    let (true, Some(id)) = (streaming, until) else {
-        return false;
-    };
-    sse::events(&reply.body).iter().any(|event| {
-        serde_json::from_str::<Value>(event).is_ok_and(|v| {
-            v.get("id") == Some(id) && (v.get("result").is_some() || v.get("error").is_some())
-        })
-    })
-}
-
-fn chunked(reply: &Reply) -> bool {
-    reply
-        .header("transfer-encoding")
-        .is_some_and(|v| v.to_ascii_lowercase().ends_with("chunked"))
-}
-
-/// The answer in `raw` so far, with as much of its body as arrived and how
-/// much that is.
-fn parse(raw: &[u8]) -> Result<(Reply, Framed)> {
-    let mut headers = [httparse::EMPTY_HEADER; MAX_HEADERS];
-    let mut response = httparse::Response::new(&mut headers);
-    let httparse::Status::Complete(start) = response.parse(raw)? else {
-        bail!("the answer ended in its head");
-    };
-    let status = response.code.context("the answer has no status")?;
-    let headers: Vec<(String, String)> = response
-        .headers
-        .iter()
-        .map(|h| {
-            (
-                h.name.to_owned(),
-                String::from_utf8_lossy(h.value).trim().to_owned(),
-            )
-        })
-        .collect();
-    let mut reply = Reply {
-        status,
-        headers,
-        body: Zeroizing::new(Vec::new()),
-    };
-    let rest = &raw[start..];
-    let (body, framed) = if matches!(status, 204 | 304) || (100..200).contains(&status) {
-        (Vec::new(), Framed::Whole)
-    } else if chunked(&reply) {
-        dechunk(rest)?
-    } else if let Some(length) = reply.header("content-length") {
-        let length: usize = length.parse().context("a bad Content-Length")?;
-        if length > MAX_RESPONSE {
-            bail!("the answer is larger than any answer OpenMoat reads");
-        }
-        match rest.get(..length) {
-            Some(body) => (body.to_vec(), Framed::Whole),
-            None => (rest.to_vec(), Framed::Short),
-        }
-    } else {
-        (rest.to_vec(), Framed::ToClose)
-    };
-    reply.body = Zeroizing::new(body);
-    Ok((reply, framed))
-}
-
-/// A chunked body: the chunks that arrived whole, and whether the last one
-/// did.
-fn dechunk(mut rest: &[u8]) -> Result<(Vec<u8>, Framed)> {
-    let mut out = Vec::new();
-    loop {
-        let Some(line_end) = rest.windows(2).position(|w| w == b"\r\n") else {
-            return Ok((out, Framed::Short));
-        };
-        let size_text = std::str::from_utf8(&rest[..line_end]).context("a bad chunk size")?;
-        let size_text = size_text.split(';').next().unwrap_or("").trim();
-        let size = usize::from_str_radix(size_text, 16).context("a bad chunk size")?;
-        // A size no answer OpenMoat reads can hold is refused, before any
-        // arithmetic on it can overflow.
-        if size > MAX_RESPONSE {
-            bail!("a chunk larger than any answer OpenMoat reads");
-        }
-        rest = &rest[line_end + 2..];
-        if size == 0 {
-            return Ok((out, Framed::Whole));
-        }
-        let Some(chunk) = rest.get(..size) else {
-            return Ok((out, Framed::Short));
-        };
-        out.extend_from_slice(chunk);
-        let Some(after) = rest.get(size + 2..) else {
-            return Ok((out, Framed::Short));
-        };
-        rest = after;
-    }
 }

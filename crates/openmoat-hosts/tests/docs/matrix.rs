@@ -256,6 +256,12 @@ pub fn mcp(host: Host, os: Os, ev: &Evidence<'_>) -> Cell {
             }
         )
     };
+    if m.remote.is_some() && m.user_reader.syntax() != McpSyntax::Yaml {
+        text.push_str(
+            ", and its remote ones behind `openmoat mcp remote` (preview), which keeps their \
+             tokens from the agent",
+        );
+    }
     if !m.project_files.is_empty() {
         let files = code_list(m.project_files.iter().map(|(f, _)| (*f).to_owned()));
         let _ = write!(

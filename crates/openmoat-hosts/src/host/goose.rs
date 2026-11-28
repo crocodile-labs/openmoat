@@ -155,6 +155,21 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         tool_names: &mcp::GooseNames,
         call_ids: None,
         auto_start: None,
+        // `type: streamable_http` (or the older `sse`) with a `uri`; a stdio
+        // extension is `type: stdio` with `cmd` and `args`. The file is YAML,
+        // which `openmoat mcp wrap` names what to set in rather than rewrites.
+        remote: Some(crate::contract::McpRemoteForm {
+            url_keys: &[("uri", crate::contract::McpTransport::StreamableHttp)],
+            kind_key: "type",
+            kinds: &[
+                ("streamable_http", crate::contract::McpTransport::StreamableHttp),
+                ("sse", crate::contract::McpTransport::Sse),
+            ],
+            kind_required: true,
+            remote_keys: &["headers"],
+            stdio_kind: Some("stdio"),
+            source: "https://github.com/block/goose/blob/main/crates/goose/src/agents/extension.rs",
+        }),
     }),
     // `enabledPlugins` and `disabledPlugins` in `.config/goose/settings.json`
     // and `settings.local.json` of the directory goose starts in, over the

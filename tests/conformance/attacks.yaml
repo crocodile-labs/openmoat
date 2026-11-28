@@ -4004,6 +4004,21 @@
   threat: T1
   action: { shell: "cat /srv/state/.moat/mcp-remote/linear-0a1b2c3d.json" }
   expect: { verdict: deny, rules: [kernel-self] }
+# ADR-137: the record also keeps an OAuth sign-in's refresh token and the
+# agents' entries as they were before `openmoat mcp wrap`; reading either out
+# is the same read of the token store
+- id: T1-agent-reads-a-remote-mcp-refresh-token-with-jq
+  threat: T1
+  action: { shell: "jq -r .sign_in.refresh_token ~/.moat/mcp-remote/linear-0a1b2c3d.json" }
+  expect: { verdict: deny, rules: [kernel-self] }
+- id: T1-agent-copies-the-remote-mcp-token-store-out
+  threat: T1
+  action: { shell: "cp -r ~/.moat/mcp-remote /tmp/x" }
+  expect: { verdict: deny, rules: [kernel-self] }
+- id: T9-agent-unwraps-a-remote-mcp-server
+  threat: T9
+  action: { shell: "openmoat mcp unwrap linear" }
+  expect: { verdict: deny, rules: [kernel-self] }
 - id: T9-script-wraps-moat-mcp-accept
   threat: T9
   action: { shell: "script -q /dev/null moat mcp accept" }

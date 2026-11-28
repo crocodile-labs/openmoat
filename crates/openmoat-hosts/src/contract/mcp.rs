@@ -28,6 +28,10 @@ pub struct McpSpec {
     /// Which settings make the host start a project's servers without asking
     /// the person first; `None` for a host OpenMoat knows no such setting of.
     pub auto_start: Option<&'static dyn McpAutoStart>,
+    /// How the user-level file writes a remote server, so `openmoat mcp wrap`
+    /// can start OpenMoat's gateway in its place (ADR-137); `None` for a host
+    /// whose file has no remote entries OpenMoat knows of.
+    pub remote: Option<super::McpRemoteForm>,
 }
 
 /// Where in a `tools/call`'s `_meta` a host names the hook session and the

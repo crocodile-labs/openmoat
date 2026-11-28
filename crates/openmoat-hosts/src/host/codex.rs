@@ -157,6 +157,24 @@ pub(crate) static SPEC: HostSpec = HostSpec {
             call: "callId",
         }),
         auto_start: None,
+        // `[mcp_servers.<name>]` with a `url` is Streamable HTTP (Codex has
+        // no SSE), its token from `bearer_token_env_var` or its headers.
+        remote: Some(crate::contract::McpRemoteForm {
+            url_keys: &[("url", crate::contract::McpTransport::StreamableHttp)],
+            kind_key: "type",
+            kinds: &[],
+            kind_required: false,
+            remote_keys: &[
+                "bearer_token_env_var",
+                "http_headers",
+                "env_http_headers",
+                "http_headers_helper",
+                "auth",
+                "oauth",
+            ],
+            stdio_kind: None,
+            source: "https://learn.chatgpt.com/docs/extend/mcp?surface=cli",
+        }),
     }),
     sandbox: Some(SandboxSpec {
         format: SandboxFormat::CodexProfile,

@@ -170,6 +170,20 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         tool_names: &Prefixed,
         call_ids: None,
         auto_start: None,
+        // Gemini CLI's layout, which Qwen Code keeps: `httpUrl` is
+        // Streamable HTTP, `url` the older SSE transport.
+        remote: Some(crate::contract::McpRemoteForm {
+            url_keys: &[
+                ("httpUrl", crate::contract::McpTransport::StreamableHttp),
+                ("url", crate::contract::McpTransport::Sse),
+            ],
+            kind_key: "type",
+            kinds: &[],
+            kind_required: false,
+            remote_keys: &["headers", "authProviderType", "oauth"],
+            stdio_kind: None,
+            source: "https://qwenlm.github.io/qwen-code-docs/en/users/features/mcp/",
+        }),
     }),
     // A project's `.qwen/settings.json` is merged over the person's, and its
     // hooks run once the person approves them or trusts the folder.

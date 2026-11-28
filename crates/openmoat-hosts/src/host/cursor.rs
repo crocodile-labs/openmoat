@@ -119,6 +119,20 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         tool_names: &Prefixed,
         call_ids: None,
         auto_start: None,
+        // A `url` (Streamable HTTP or SSE) with `headers` and its own sign-in
+        // in `auth`; a stdio server has a `command`.
+        remote: Some(crate::contract::McpRemoteForm {
+            url_keys: &[("url", crate::contract::McpTransport::Either)],
+            kind_key: "type",
+            kinds: &[
+                ("http", crate::contract::McpTransport::Either),
+                ("sse", crate::contract::McpTransport::Sse),
+            ],
+            kind_required: false,
+            remote_keys: &["headers", "auth"],
+            stdio_kind: None,
+            source: "https://cursor.com/docs/context/mcp",
+        }),
     }),
     // Cursor documents its sandbox for macOS and Linux only.
     sandbox: Some(SandboxSpec {
