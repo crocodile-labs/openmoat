@@ -150,7 +150,18 @@ fn setup_then_a_run_as_the_account_then_remove() {
     // the policy is put back so the rest of the test runs without it.
     let policy_path = sb.home.join(".moat/policy.yaml");
     let policy = std::fs::read_to_string(&policy_path).unwrap();
-    let strict = policy.replacen("\nsandbox:\n", "\nsandbox:\n  strict: true\n", 1);
+    // the installed default has CRLF line endings where Git checks it out
+    // that way (Windows CI)
+    let eol = if policy.contains("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    let strict = policy.replacen(
+        &format!("{eol}sandbox:{eol}"),
+        &format!("{eol}sandbox:{eol}  strict: true{eol}"),
+        1,
+    );
     assert_ne!(
         policy, strict,
         "the default policy has a `sandbox:` section"
