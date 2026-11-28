@@ -2098,6 +2098,18 @@ mcp:
   trust_first_sight: false          # optional, default false: pin a new server's tools unseen
 ```
 
+A remote server's definition (one the agent reaches over HTTP) is pinned the same way.
+`openmoat mcp wrap`, and `openmoat init` with the person's yes, put `openmoat mcp remote
+--server <name> --host <agent> --url <url>` in its place as a stdio entry, in the layout
+the agent's spec names (ADR-137), and pin the URL in `~/.moat/mcp-remote/`, which
+`kernel-self` keeps every agent from reading and writing. That gateway runs the same
+relay as `openmoat mcp proxy` and refuses any URL but the pinned one; a changed wrapped
+entry denies its tool calls (`mcp-server-changed`) until `openmoat mcp accept`, which
+then pins the URL it names. The token (typed, or signed in for with `openmoat mcp login`,
+OAuth with PKCE) is added by the gateway and reaches only the pinned origin; every
+address the gateway or the sign-in connects to is checked by this policy's address
+rules as the egress proxy checks them (USAGE.md "Remote MCP servers").
+
 `trust_first_sight: true` has the proxy pin a new server's first listing as it is, as
 releases before ADR-032 did. A server that is malicious from its first start then gets
 its tool descriptions pinned as good, so `openmoat policy lint` warns while it is on. The

@@ -1457,41 +1457,73 @@ $ openmoat audit export --session 9f2c…
 
   Its tool calls are refused, and a wrapped one does not start, until you accept it again.
 
-The gateway covers stdio servers, and remote servers you name (below). A remote (HTTP)
-server the agent reaches directly is checked by the hook alone, and its results are not
-kept for the flow check. Tool results reach the model as the server sent them (they mark
+The gateway covers stdio servers, and remote servers `openmoat mcp wrap` or you put
+behind it (below). A remote (HTTP) server the agent still reaches directly is checked by
+the hook alone, and its results are not kept for the flow check; `openmoat status` names
+each one. Tool results reach the model as the server sent them (they mark
 the session untrusted).
 
 ### Remote MCP servers
 
-Preview (ADR-127). A remote server (Streamable HTTP, `https://…/mcp`) can go through the
-same gateway as a stdio server: its tools and identity pinned, every call held for the
-hook's decision, every result checked. You name the server once in your own terminal;
-OpenMoat pins its URL and keeps its token in its own state directory, which the agents
-cannot read, and adds the token to each request itself. The agent's configuration holds
-only the command that starts the gateway, never the token.
+Preview (ADR-127, ADR-137). A remote server (Streamable HTTP, `https://…/mcp`, or the
+older HTTP+SSE transport) goes through the same gateway as a stdio server: its tools and
+identity pinned, every call held for the hook's decision, every result checked. OpenMoat
+pins its URL, keeps its token in its own state directory, which the agents cannot read,
+and adds the token to each request itself. The agent's configuration holds only the
+command that starts the gateway, `openmoat mcp remote`, never the token.
 
-```bash
-openmoat mcp login linear --url https://mcp.linear.app/mcp
-```
+Two steps, both in your own terminal:
 
-```text
-https://mcp.linear.app:443 issues tokens through: https://mcp.linear.app
-Token for `linear` (hidden; empty for a server without sign-in):
-OpenMoat will reach `linear` only at https://mcp.linear.app:443, adding the token to each request; the agent never holds the token.
-Pin it? [y/N] y
-Pinned. Point the agent's configuration for `linear` at the gateway:
-  {"command": "openmoat", "args": ["mcp", "remote", "--server", "linear", "--url", "https://mcp.linear.app/mcp"]}
-```
+1. **Put the gateway in the server's place.** `openmoat init` asks about every remote
+   server in the agents' own files, as it asks about stdio servers; `openmoat mcp wrap
+   <server>` does it later. It shows the change (`d` for the diff), backs the file up,
+   and pins the URL. The entry as it was, headers included, is kept where the agents
+   cannot read it, and `openmoat mcp unwrap <server>` puts it back.
 
-Then replace the server's `url` entry in the agent's MCP configuration with that stdio
-entry (`openmoat mcp wrap` does not rewrite remote entries yet), run `openmoat mcp
-accept`, start the agent, and accept the server's tools the first time it lists them.
+   ```text
+   · linear: the gateway does not send its headers on; if the server needs a sign-in, run `openmoat mcp login linear --url https://mcp.linear.app:443`
+   ✔ wrapped linear in ~/.claude.json
+   ```
+
+   `{"type": "http", "url": "https://mcp.linear.app/mcp", "headers": {…}}` became
+   `{"type": "stdio", "command": "/usr/local/bin/openmoat", "args": ["mcp", "remote",
+   "--server", "linear", "--host", "claude-code", "--url", "https://mcp.linear.app/mcp"]}`.
+   Each agent's own layout is read from its spec (ADR-137 lists them): Gemini CLI's
+   `httpUrl` and `url`, Antigravity's `serverUrl`, OpenCode's `type: remote`, Codex's
+   `url` in `config.toml`, and so on. goose and Hermes Agent keep theirs in YAML, which
+   OpenMoat does not rewrite: it names the keys to set and remove.
+
+2. **Sign in.** `openmoat mcp login` reads where the server's tokens come from and signs
+   you in there (OAuth, with PKCE): it prints an address, you open it in your browser and
+   sign in, and the browser comes back to OpenMoat on `127.0.0.1`.
+
+   ```bash
+   openmoat mcp login linear --url https://mcp.linear.app/mcp
+   ```
+
+   ```text
+   https://mcp.linear.app:443 issues tokens through: https://mcp.linear.app
+   OpenMoat will reach `linear` only at https://mcp.linear.app:443, adding the token you sign in for at https://mcp.linear.app to each request (and renewing it there); the agent never holds the token.
+   Pin it? [y/N] y
+   Open this address in your browser and sign in; OpenMoat waits up to 5 minutes on 127.0.0.1 for the answer:
+     https://mcp.linear.app/authorize?response_type=code&client_id=…&code_challenge=…&code_challenge_method=S256&state=…&resource=https%3A%2F%2Fmcp.linear.app%2Fmcp
+   ✔ signed in through https://mcp.linear.app
+   ```
+
+   Then start the agent, and accept the server's tools the first time it lists them
+   (`openmoat mcp accept linear`). When the token runs out, the gateway renews it on its
+   own, at the same token endpoint and for the same server. `--token` types a token
+   instead (an API key); `--no-token` is for a server without sign-in; `--client-id`
+   gives the client id an authorization server issued you, for one that does not
+   register clients itself.
+
+You can also do step 2 first and write the entry by hand: `openmoat mcp login` prints it.
 
 What the gateway checks before anything is sent:
 
 - the URL is the one you pinned (an agent that edits its configuration to another URL
-  gets every request refused, naming `openmoat mcp login`);
+  gets its tool calls denied and every request refused until you accept the change with
+  `openmoat mcp accept`, which pins the new URL and drops the old token);
 - `https`, or plain `http` only to `127.0.0.1` or `[::1]`; no user name or password in
   the URL; no address in an unusual notation (`2852039166`);
 - every address the name resolves to: loopback, private and shared (`100.64.0.0/10`)
@@ -1500,10 +1532,12 @@ What the gateway checks before anything is sent:
   connection goes to one of exactly the addresses checked;
 - no deny rule of your policy names the host; no redirect is followed.
 
-`openmoat mcp login` reads the server's sign-in metadata (RFC 9728, over `https`, through
-the same checks) to name where its tokens come from; it does not sign in for you. Get a
-token there (a personal API key or an OAuth access token) and type it at the prompt, or
-pass `--no-token` for a server without sign-in.
+The sign-in goes through the same checks, every address of it: the server's metadata,
+the authorization server's, the registration, the token and each renewal. Besides, the
+authorization server must name itself exactly as the server named it, offer PKCE with
+`S256`, come back with its own name (`iss`) when it says it does, and come back to
+exactly the address OpenMoat gave it with this sign-in's `state`; otherwise nothing it
+sent is used.
 
 #### Try it
 
@@ -1522,9 +1556,22 @@ echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | \
 openmoat mcp login demo --url http://127.0.0.1:9/mcp --forget         # undo
 ```
 
-Limits: no sign-in flow (you bring the token); Streamable HTTP only, not the older
-HTTP+SSE transport; no stream for messages the server starts on its own; no
-`Mcp-Param-*` headers; one connection per request ([LIMITS.md](LIMITS.md)).
+And the sign-in, against an MCP server with OAuth of your own on this machine, at port
+3000 here, once an allow rule of your policy names its address and port (`openmoat edit`,
+then an `allow` rule with `net: ["127.0.0.1:3000"]`):
+
+```bash
+openmoat mcp login local --url http://127.0.0.1:3000/mcp     # answer y, open the address
+openmoat mcp login local --url http://127.0.0.1:3000/mcp --forget   # undo
+```
+
+A server or authorization server at an address no rule names, such as `10.0.0.5` or
+`169.254.169.254`, is refused before any connection, with the address named.
+
+Limits: no Client ID Metadata Documents (an authorization server that offers neither them
+nor registration needs `--client-id`); no step-up sign-in for more scopes (run `openmoat
+mcp login … --scope`); no `Mcp-Param-*` headers; one connection per request
+([LIMITS.md](LIMITS.md)).
 
 ## If OpenMoat gets in your way
 

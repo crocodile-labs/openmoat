@@ -1,6 +1,8 @@
 # ADR-127: The MCP gateway for remote servers: a pinned URL, a token the agent never holds, every address checked
 
-Status: accepted, released as a preview in 0.28.0; its "Not built" part stays proposed · Date: 2026-11-24 · Builds on ADR-020, ADR-026, ADR-045, ADR-069,
+Status: accepted, released as a preview in 0.28.0; amended by ADR-137 (§2, §3, §4; signing
+in, the HTTP+SSE transport and `openmoat mcp wrap` for remote entries built); the rest of its
+"Not built" part stays proposed · Date: 2026-11-24 · Builds on ADR-020, ADR-026, ADR-045, ADR-069,
 ADR-081, ADR-114 and ADR-117
 
 ## Context
@@ -87,16 +89,18 @@ client.
 
 ## Not built (this ADR's remaining work)
 
-- **Signing in.** The OAuth authorization code flow with PKCE, dynamic client
-  registration, the browser hand-off and a loopback redirect, token refresh, and the
-  issuer check of an authorization response (RFC 9207). Today the person types a token
+- **Signing in.** (Built by ADR-137 §4 and §5: the OAuth authorization code flow with
+  PKCE, dynamic client registration, a printed address and a loopback redirect, token
+  renewal, and the issuer check of an authorization response.) The person typed a token
   (an API key, or an access token the authorization server issued); one that expires is
   replaced with `openmoat mcp login` again.
-- **The older HTTP+SSE transport** (2024-11-05), and a `GET` stream for messages the
-  server starts on its own (notifications, 2025 server requests).
+- **The older HTTP+SSE transport** (2024-11-05; built by ADR-137 §8), and a `GET` stream
+  for messages the server starts on its own (notifications, 2025 server requests; MCP
+  2026-07-28 removed it from Streamable HTTP, and it stays not built).
 - **`Mcp-Param-*` headers** from a tool's pinned `x-mcp-header` mappings (ADR-114 §6).
 - **`openmoat mcp wrap` for remote entries**, which would write the `openmoat mcp remote`
-  entry and run the login itself; and the token in the system keychain instead of a file.
+  entry (built by ADR-137 §1 to §3; the login stays its own command); and the token in the
+  system keychain instead of a file.
 - **Keeping connections open.** Each request is its own connection (`Connection:
   close`); a slow server costs a TLS handshake per message.
 

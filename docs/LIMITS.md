@@ -339,17 +339,23 @@ Each agent's gaps and the reasons are in
   named with what to set by hand; a goose extension of inline Python has no command to
   wrap. `openmoat status` lists the
   servers that start outside OpenMoat.
-- **The MCP gateway covers stdio servers, and remote servers only once a person names
-  them.** A remote (Streamable HTTP) server goes through the gateway when a person runs
-  `openmoat mcp login` and points the agent at `openmoat mcp remote` (preview,
-  [ADR-127](adr/ADR-127-remote-mcp-gateway.md)); `openmoat mcp wrap` does not rewrite a
-  remote definition yet. A remote server the agent reaches directly, plugin servers and
-  managed MCP configuration are checked by the hook alone: their definitions are pinned,
-  their calls decided, but nothing pins what they list or holds their tokens. The remote
-  gateway does not sign in for you (you type a token the server's authorization server
-  issued; the OAuth authorization code flow is not built), speaks only Streamable HTTP
-  (not the older HTTP+SSE transport), opens no stream for messages the server starts,
-  sends no `Mcp-Param-*` header, and sends each request on its own connection.
+- **The MCP gateway covers stdio servers, and remote servers once a person says yes.**
+  `openmoat init` and `openmoat mcp wrap` put `openmoat mcp remote` in place of a remote
+  entry in the agents' own files, with the person's consent (preview,
+  [ADR-127](adr/ADR-127-remote-mcp-gateway.md),
+  [ADR-137](adr/ADR-137-remote-mcp-wrap-and-oauth-sign-in.md)). Not covered: a project's
+  own remote entries (shared through its repository, where this machine's `openmoat`
+  path means nothing), goose's and Hermes Agent's YAML (named with what to set by hand),
+  a transport an agent's spec does not list (Claude Code's `ws`), a URL the gateway never
+  reaches (`http` to a name, a `${VAR}` in it), and a remote server the person declined;
+  those, plugin servers and managed MCP configuration are checked by the hook alone:
+  their definitions are pinned, their calls decided, but nothing pins what they list or
+  holds their tokens. A wrapped entry's headers are not sent on: a server that needs them
+  needs `openmoat mcp login`. The sign-in uses a client id a person gives or one the
+  server registers (no Client ID Metadata Documents), asks no more scopes on its own
+  (step-up), and OpenMoat prints the address rather than starting a browser. The gateway
+  sends no `Mcp-Param-*` header, resumes no stream, and sends each request on its own
+  connection.
 - **A package release is read offline, from what the package manager left.** A wrapped
   or unwrapped stdio server's release is recorded when you accept it, from `npx`'s and
   `uv tool`'s own files and an image digest on the command line
@@ -674,8 +680,8 @@ call.
   `-v /:/host`, the Docker socket) is checked by `container-host`; a folder mounted
   some other way is not.
 - **The MCP flow check sees servers that go through the gateway, and exact text only.**
-  Results of a server that runs neither through `openmoat mcp wrap` nor, for a remote
-  HTTP server, through `openmoat mcp login` (plugin or managed servers, or a remote server
+  Results of a server that runs neither through `openmoat mcp proxy` nor, for a remote
+  HTTP server, through `openmoat mcp remote` (plugin or managed servers, or a remote server
   the agent reaches directly) are not recorded, and text the agent rewrites, encodes, splits or shortens below eight words
   is not found; a tool's own annotations or its name decide whether it writes or sends
   ([ADR-058](adr/ADR-058-mcp-cross-server-flow.md), [ADR-127](adr/ADR-127-remote-mcp-gateway.md)).
