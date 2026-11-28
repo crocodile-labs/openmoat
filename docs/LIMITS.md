@@ -534,18 +534,40 @@ call.
   --managed` puts OpenMoat's hook where a project cannot turn it off for Claude Code
   and GitHub Copilot CLI; the other agents have no such place OpenMoat writes.
 - **Other hooks run beside OpenMoat's.** A plugin update or a settings edit can add a
-  hook command the agent runs at an event OpenMoat never sees, and git runs what a
-  repository's `.git/config` names before any hook. OpenMoat cannot stop those programs
-  from running; it records each one in the lock (ADR-109) and, while one is new or
-  changed, names it in `openmoat status`, `doctor` and `watch` until a person runs
-  `openmoat hooks accept`. Only one whose command the policy denies changes the
-  agent's calls (they are denied); any other new hook, harmful or not, runs beside
-  them unheld unless your policy says `hooks.foreign: hold`. A `SessionStart` hook
-  has already run by then. Places the agents' specs do not name
-  are not read: Gemini CLI and Qwen Code extensions, GitHub Copilot CLI and Codex
-  plugins, other OpenClaw and Hermes Agent plugins, and pi's and OpenCode's user
-  extension folders. Calls of tools OpenMoat does not check and MCP calls held by their
-  own pins are decided before the ledger.
+  hook command the agent runs at an event OpenMoat never sees, a plugin dropped into an
+  agent's plugin folder loads at its next start, and git runs what its configuration
+  names (the repository's, yours, the system's) before any hook. OpenMoat records each
+  one in the lock (ADR-109, ADR-138) and, while one is new or changed and no person ran
+  `openmoat hooks accept`, the default policy's `hooks.foreign: hold` holds the calls of
+  the agent that loads it for review (a git program: every agent's commands, the calls
+  that can run git), and one whose command the policy denies denies every call. What
+  OpenMoat cannot do: stop a program that runs before any call reaches it (a
+  `SessionStart` hook, the git an agent runs by itself when a session starts, git in your
+  own terminal); see an in-place edit of a plugin deeper than two folders, past its
+  64th file, or, on Windows, one that keeps a file's size and modification time (plugins
+  are stamped by their files' metadata, not read); read places no spec names
+  (OpenCode's npm plugins from `opencode.json`, Hermes Agent's pip plugins, OpenClaw's
+  `plugins.load.paths`). A repository whose `.git/config` names a program of its own
+  holds commands the first time an agent works there, until you accept it. In a lock
+  from before ADR-138, what is found in your own git configuration and the agents'
+  plugin folders holds nothing but a denied command until the next `openmoat init` or
+  `openmoat hooks accept`. Calls of tools OpenMoat does not check and MCP calls held by
+  their own pins are decided before the ledger. The plugin folders it reads:
+
+  <!-- generated:hosts-code-dirs -->
+  | Agent | Folder, in its configuration directory | What loads from it | Source |
+  |---|---|---|---|
+  | Codex | `plugins/cache/*/*/` | plugin (hooks and MCP servers it starts) | [docs](https://developers.openai.com/plugins/build/plugins) |
+  | OpenClaw | `npm/projects/` | npm plugin (code the Gateway loads) | [docs](https://docs.openclaw.ai/plugins/dependency-resolution) |
+  | OpenClaw | `git/` | git plugin (code the Gateway loads) | [docs](https://docs.openclaw.ai/plugins/dependency-resolution) |
+  | GitHub Copilot CLI | `installed-plugins/*/` (OpenMoat's own `openmoat` left out) | plugin (hooks and MCP servers it starts) | [docs](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference) |
+  | pi | `extensions/` | extension (code it loads at start) | [docs](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md) |
+  | Gemini CLI | `extensions/` (OpenMoat's own `openmoat` left out) | extension (hooks and MCP servers it starts) | [docs](https://geminicli.com/docs/extensions/reference/) |
+  | OpenCode | `plugins/` | plugin (code it loads at start) | [docs](https://opencode.ai/docs/plugins/) |
+  | OpenCode | `plugin/` | plugin (code it loads at start) | [docs](https://opencode.ai/docs/plugins/) |
+  | Hermes Agent | `plugins/` (OpenMoat's own `openmoat` left out) | plugin (Python Hermes Agent loads into its process) | [docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/plugins) |
+  | Qwen Code | `extensions/` | extension (MCP servers and code it starts) | [docs](https://qwenlm.github.io/qwen-code-docs/en/users/extension/introduction/) |
+  <!-- /generated -->
 - **Other plugins share the agent's process.** OpenCode loads other plugins and a
   project's `.opencode/plugins/` at start, with no prompt, and they can change what
   OpenMoat's plugin does; `openmoat status` and `openmoat doctor` warn about a

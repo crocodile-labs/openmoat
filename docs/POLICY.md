@@ -1792,29 +1792,73 @@ unattended: review    # the default policy's; absent, or `defer`, leaves the cal
 ### 5.5 Other hooks the agents run (`hooks.foreign`)
 
 OpenMoat records in the policy lock every hook command, plugin hook, program-running
-setting and git program the agents load besides its own hook (ADR-109, USAGE.md "Other
-hooks the agents run"). While one is new or changed and no person has run `openmoat
-hooks accept`, its commands are decided as shell commands under this policy, and:
+setting, plugin and extension, and git program the agents load besides its own hook
+(ADR-109, ADR-138, USAGE.md "Other hooks the agents run"). The places it reads: each
+agent's hook file and settings, a project's settings, hook and plugin folders, the git
+configuration (the repository's `.git/config` and `config.worktree`, your
+`~/.gitconfig` and `~/.config/git/config`, and the system's), and these plugin and
+extension folders, each entry of which is pinned by its files' names, sizes and change
+times, two levels deep:
 
-| `hooks.foreign` | Its command is denied | Anything else (review, defer, allow, a file of code) |
+<!-- generated:hosts-code-dirs -->
+| Agent | Folder, in its configuration directory | What loads from it | Source |
+|---|---|---|---|
+| Codex | `plugins/cache/*/*/` | plugin (hooks and MCP servers it starts) | [docs](https://developers.openai.com/plugins/build/plugins) |
+| OpenClaw | `npm/projects/` | npm plugin (code the Gateway loads) | [docs](https://docs.openclaw.ai/plugins/dependency-resolution) |
+| OpenClaw | `git/` | git plugin (code the Gateway loads) | [docs](https://docs.openclaw.ai/plugins/dependency-resolution) |
+| GitHub Copilot CLI | `installed-plugins/*/` (OpenMoat's own `openmoat` left out) | plugin (hooks and MCP servers it starts) | [docs](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference) |
+| pi | `extensions/` | extension (code it loads at start) | [docs](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md) |
+| Gemini CLI | `extensions/` (OpenMoat's own `openmoat` left out) | extension (hooks and MCP servers it starts) | [docs](https://geminicli.com/docs/extensions/reference/) |
+| OpenCode | `plugins/` | plugin (code it loads at start) | [docs](https://opencode.ai/docs/plugins/) |
+| OpenCode | `plugin/` | plugin (code it loads at start) | [docs](https://opencode.ai/docs/plugins/) |
+| Hermes Agent | `plugins/` (OpenMoat's own `openmoat` left out) | plugin (Python Hermes Agent loads into its process) | [docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/plugins) |
+| Qwen Code | `extensions/` | extension (MCP servers and code it starts) | [docs](https://qwenlm.github.io/qwen-code-docs/en/users/extension/introduction/) |
+<!-- /generated -->
+
+While one is new or changed and no person has run `openmoat hooks accept`, its commands
+are decided as shell commands under this policy (a plugin or extension, which is code,
+counts as `review`), and:
+
+| `hooks.foreign` | Its command is denied | Anything else (review, defer, allow, code) |
 |---|---|---|
-| `warn` (absent, the default) | every call of the agent that loads it is denied, rule `foreign-hook`; `openmoat status` exits 64 | the calls keep their verdicts; `openmoat status`, `doctor` and `watch` name it as a warning |
-| `hold` | as with `warn` | every call of the agent that loads it is a `review`, rule `foreign-hook`; `status` exits 64 |
+| `hold` (the default policy's) | every call of the agent that loads it is denied, rule `foreign-hook` (a git program: every call of every agent); `openmoat status` exits 64 | every call of the agent that loads it is a `review`, rule `foreign-hook`; a git program holds every agent's commands (shell calls: git runs directly or from a script or build), not its file reads and writes, which start no git; `status` exits 64 |
+| `warn` (what a policy without the key means) | as with `hold` | the calls keep their verdicts; `openmoat status`, `doctor` and `watch` name it as a warning |
 
 ```yaml
 hooks:
-  foreign: hold    # default warn
+  foreign: hold    # the default policy's; `warn` only names a new one
 ```
 
+- **Accept once.** `openmoat hooks list` shows what is recorded and what waits;
+  `openmoat hooks accept`, in your own terminal, shows each one with its verdict and
+  records it on yes. A changed one waits again. An agent cannot accept for you: the
+  default policy denies the command to agents, and it refuses without a terminal.
+- **What you have at set-up is not held.** `openmoat init` records what the agents
+  load when you set OpenMoat up (and, run by you, everything it finds), so your own
+  hooks, plugins and git configuration wait for nothing. What `init` cannot see is a
+  repository you have not opened since: a program its `.git/config` names waits for
+  `openmoat hooks accept` the first time an agent runs a command there. The hooks
+  folders husky and similar tools set (`.husky`, `.githooks`, …), Git LFS's filters and
+  a credential helper named without a path are not counted as programs.
+- **Places read since ADR-138.** In a lock from an earlier release, what OpenMoat finds
+  in your own and the system's git configuration and in the agents' plugin folders holds
+  nothing (but a denied command) until the next `openmoat init` or `openmoat hooks
+  accept` records it, as on the ledger's first record; `openmoat status` and `doctor`
+  say so until then.
 - **Who may set it.** The person's policy only, pinned by the lock like every other key:
   a repository policy (§10) or a pack (§11) with the key does not parse.
 - **Older OpenMoat.** A release from before this key refuses the policy (unknown keys
   are rejected, §1), so its guard denies every call: update the binary first.
-- **Why `warn` is the default.** A plugin update or a project's git configuration that
-  adds an ordinary command is common, and the program has usually run before any tool
-  call anyway; holding every call stops the session for something you will almost
-  always accept. A command the policy denies still stops it. Set `hold` where every
-  new hook must wait for a person.
+- **Why `hold` is the default (ADR-138).** A plugin, extension or git program no person
+  accepted runs with your permissions, at events OpenMoat may not see; a planted
+  `core.fsmonitor` runs on the next `git status`. Holding the agent until you look is
+  the stop that lets you see it before more work runs on top of it. The cost is one
+  `openmoat hooks accept` after you install or update a plugin yourself. `warn` (as
+  before ADR-138) names a new one and holds nothing but a denied command; `openmoat
+  policy diff --widen` reports that as a widening.
+- **An existing policy.** `openmoat init` keeps your policy, so the key reaches it
+  through `openmoat policy upgrade`, which shows it under "New protections"; it is a
+  tightening, so no `--accept-widening` is needed (§8.3).
 
 ## 6. The default policy, in one table
 

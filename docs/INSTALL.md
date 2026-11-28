@@ -496,7 +496,13 @@ Then, in a terminal of your own:
    OpenMoat would leave to the agent is held, and where no prompt reaches you it is a deny
    that says how to approve it (`openmoat allow --last`). Until you take it, `openmoat
    doctor` warns that such calls run unasked ([POLICY.md
-   §5.4](POLICY.md#54-when-no-one-is-asked-unattended), ADR-134).
+   §5.4](POLICY.md#54-when-no-one-is-asked-unattended), ADR-134). A policy from before
+   `hooks.foreign: hold` was the default is offered it too: a hook, plugin, extension or
+   git program an agent loads that you have not accepted holds that agent's calls (a git
+   program: its commands) until you run `openmoat hooks accept`. Run `openmoat hooks
+   accept` once after the upgrade: it records what OpenMoat now also reads (your own git
+   configuration, the agents' plugin folders), so nothing you already had is held
+   ([POLICY.md §5.5](POLICY.md#55-other-hooks-the-agents-run-hooksforeign), ADR-138).
 
 ### From 0.29.0 to 0.30.0
 
