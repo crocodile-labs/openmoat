@@ -1,4 +1,4 @@
-//! When no one is asked (ADR-102, ADR-133): under the default policy's
+//! When no one is asked (ADR-102, ADR-134): under the default policy's
 //! `unattended: review`, each agent whose hook is shown a mode that asks no
 //! person holds a deferred call there, as a deny that says how to approve it
 //! where no prompt reaches a person, or as the agent's prompt where one does;

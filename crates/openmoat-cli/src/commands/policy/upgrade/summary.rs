@@ -414,7 +414,7 @@ fn sections(before: &Policy, after: &Policy, summary: &mut Summary) {
         if old.get(key) == new.get(key) {
             continue;
         }
-        // A tightening a person should read as one (ADR-133). The policy key
+        // A tightening a person should read as one (ADR-134). The policy key
         // and its rule share the name.
         if key == openmoat_core::rule_id::UNATTENDED && after.unattended() == Unattended::Review {
             summary.protections.push(UNATTENDED_REVIEW.to_owned());

@@ -75,7 +75,7 @@ fn the_default_policy_is_proven_against_itself() {
 /// `staging-egress`), and a line written to hide what it runs is held
 /// (ADR-116, `obfuscated`), and one MCP server's data sent through another
 /// server's acting tool is held (ADR-126, `data-flow`), and a deferred call in
-/// a mode that asks no one is held (ADR-133, `unattended: review`, the one
+/// a mode that asks no one is held (ADR-134, `unattended: review`, the one
 /// setting that changed). Every change holds more, nothing else.
 #[test]
 fn the_upgrade_from_the_0_24_default_only_narrows() {

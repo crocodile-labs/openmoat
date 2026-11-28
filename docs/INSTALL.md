@@ -496,7 +496,7 @@ Then, in a terminal of your own:
    OpenMoat would leave to the agent is held, and where no prompt reaches you it is a deny
    that says how to approve it (`openmoat allow --last`). Until you take it, `openmoat
    doctor` warns that such calls run unasked ([POLICY.md
-   §5.4](POLICY.md#54-when-no-one-is-asked-unattended), ADR-133).
+   §5.4](POLICY.md#54-when-no-one-is-asked-unattended), ADR-134).
 
 ### From 0.29.0 to 0.30.0
 

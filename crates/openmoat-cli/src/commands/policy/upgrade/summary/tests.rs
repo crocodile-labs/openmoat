@@ -203,7 +203,7 @@ fn a_section_besides_the_rules_is_named() {
 }
 
 /// `unattended: review` arriving from the default is a new protection, named
-/// as one (ADR-133); going back to `defer` is not.
+/// as one (ADR-134); going back to `defer` is not.
 #[test]
 fn unattended_review_is_named_a_new_protection() {
     let after = format!("{BEFORE}unattended: review\n");

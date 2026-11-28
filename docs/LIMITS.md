@@ -21,7 +21,7 @@ Each agent's gaps and the reasons are in
   The default policy's `unattended: review` (`openmoat policy upgrade` offers it to an
   older policy) holds a deferred call where the hook is shown
   the mode, and a review there is a deny that says how to approve it wherever the agent
-  would not ask (POLICY.md §5.4, ADR-102, ADR-133). In Claude Code's `auto` and
+  would not ask (POLICY.md §5.4, ADR-102, ADR-134). In Claude Code's `auto` and
   `acceptEdits` and in Qwen Code's modes the hold is the agent's prompt, so it holds only
   while someone answers it. Where the hook is not shown the mode, a deferred call still
   runs unasked, and where the agent also approves reviews itself (OpenCode 2's `--auto`,

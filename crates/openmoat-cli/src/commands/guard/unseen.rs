@@ -2,7 +2,7 @@
 //! what the hook's process can see ([`openmoat_hosts::Reviews::unseen`]): Hermes
 //! Agent in YOLO mode (`HERMES_YOLO_MODE`, which `--yolo` sets) or with
 //! `approvals.mode: off`, Antigravity CLI's `always-proceed`, GitHub Copilot
-//! CLI's `COPILOT_ALLOW_ALL` and goose's `GOOSE_MODE=auto` (ADR-133). A call
+//! CLI's `COPILOT_ALLOW_ALL` and goose's `GOOSE_MODE=auto` (ADR-134). A call
 //! there is [`HookEvent::PreToolUseNoPrompt`], so its `review` reaches the host
 //! as a deny that says how to approve it.
 //!

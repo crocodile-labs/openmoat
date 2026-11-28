@@ -1,4 +1,4 @@
-# ADR-133: `unattended: review` by default, and every agent's modes that ask no one
+# ADR-134: `unattended: review` by default, and every agent's modes that ask no one
 
 Status: accepted · Date: 2026-11-28 · Builds on ADR-025 (`defer`), ADR-102 (the
 `unattended` profile), ADR-111 (the never-widen check) · Reverses ADR-102's "Default:

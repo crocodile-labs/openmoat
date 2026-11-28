@@ -113,7 +113,7 @@ deferred call there, and a review there becomes a deny that says how to approve 
 (Claude Code's `auto`, Qwen Code's modes), the person is asked. Where the hook is not
 shown the mode, OpenMoat cannot tell such a run from one a person watches, so it does
 not hold the call: use `openmoat run` or the agent's own setting that refuses the mode
-([POLICY.md §5.4](POLICY.md#54-when-no-one-is-asked-unattended), ADR-102, ADR-133).
+([POLICY.md §5.4](POLICY.md#54-when-no-one-is-asked-unattended), ADR-102, ADR-134).
 
 <!-- generated:hosts-unattended -->
 | Agent | The hook is shown | A call held there (`unattended: review`) | Not shown to the hook | Source |

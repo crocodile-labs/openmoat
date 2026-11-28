@@ -1739,7 +1739,7 @@ Seatbelt and Landlock rules of `openmoat run` are generated from it.
 A `defer` leaves the call to the agent's own permission flow (ADR-025), and a `review` is
 put to a person through the agent's own prompt. Some agents have modes in which neither
 reaches a person: the flow runs the call. `unattended: review` holds such a call for
-review instead (ADR-102), and the default policy says it (ADR-133):
+review instead (ADR-102), and the default policy says it (ADR-134):
 
 ```yaml
 unattended: review    # the default policy's; absent, or `defer`, leaves the call to the agent

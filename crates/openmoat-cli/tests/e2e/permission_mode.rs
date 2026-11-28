@@ -97,7 +97,7 @@ fn unattended_defer_leaves_a_deferred_call_to_the_agent() {
     assert_eq!(out.status.code(), Some(DENY), "{}", stderr(&out));
 }
 
-/// `unattended: review`, the default (ADR-102, ADR-133): in `bypassPermissions`
+/// `unattended: review`, the default (ADR-102, ADR-134): in `bypassPermissions`
 /// and `auto`, where Claude Code runs a deferred call with no one asked, the
 /// defer is held for review. In `bypassPermissions` no one sees a prompt, so
 /// it reaches Claude Code as a deny that says how to approve it; in `auto`

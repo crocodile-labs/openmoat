@@ -1,4 +1,4 @@
-//! Which calls run unasked in Codex's and Qwen Code's modes (ADR-133).
+//! Which calls run unasked in Codex's and Qwen Code's modes (ADR-134).
 
 use crate::{HookEvent, HookRequest, Host};
 
@@ -15,7 +15,7 @@ fn call_in_mode(host: Host, tool: &str, input: &serde_json::Value, mode: &str) -
 }
 
 /// Codex names its approval policy `never` `bypassPermissions` and every
-/// other `default` (ADR-133): only the first runs a deferred call unasked,
+/// other `default` (ADR-134): only the first runs a deferred call unasked,
 /// and a review stays a `PreToolUse`, which Codex receives as a deny.
 #[test]
 fn codex_calls_under_approval_policy_never_are_unattended() {
@@ -33,7 +33,7 @@ fn codex_calls_under_approval_policy_never_are_unattended() {
     assert!(!shell("default").unattended);
 }
 
-/// Qwen Code's approval modes (ADR-133): `yolo` and `auto` run a deferred
+/// Qwen Code's approval modes (ADR-134): `yolo` and `auto` run a deferred
 /// call unasked, `auto_edit` only an edit, `default` and `plan` none; a
 /// review is put to the person in each, so the event stays `PreToolUse`.
 #[test]

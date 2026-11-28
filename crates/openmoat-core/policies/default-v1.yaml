@@ -1784,7 +1784,7 @@ executables: {}
 # approval policy `never`, Qwen Code's `yolo`, pi without a screen, …), a call that would
 # defer is held for review, and where no prompt reaches a person the review is a deny
 # that says how to approve it (`openmoat allow --last`). Only modes the agent's hook is
-# shown count (POLICY.md §5.4, ADR-102, ADR-133); `defer` turns it off.
+# shown count (POLICY.md §5.4, ADR-102, ADR-134); `defer` turns it off.
 unattended: review
 
 # Method and path rules for hosts the rules above allow (ADR-062). `registries` opens

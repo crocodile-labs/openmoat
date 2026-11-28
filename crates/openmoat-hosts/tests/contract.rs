@@ -507,7 +507,7 @@ fn defer_is_no_decision_for_every_pre_tool_use_host() {
 /// the payload names, or what the guard reads, ADR-102) says why its review
 /// becomes a deny where no prompt reaches a person (`on_no_prompt`, or
 /// `on_pre_tool_use` for a host that never prompts), and names where its
-/// modes are documented (ADR-133). A mode whose review the host still puts
+/// modes are documented (ADR-134). A mode whose review the host still puts
 /// to the person (Claude Code's `auto`, Qwen Code's `yolo`) is answered as
 /// any `PreToolUse`.
 #[test]
@@ -527,7 +527,7 @@ fn every_unattended_mode_has_a_no_prompt_reason() {
                     .sources
                     .iter()
                     .all(|s| s.starts_with("https://")),
-            "{host}: its modes name no source (ADR-133)"
+            "{host}: its modes name no source (ADR-134)"
         );
         if let Some(unseen) = &reviews.unseen {
             assert!(

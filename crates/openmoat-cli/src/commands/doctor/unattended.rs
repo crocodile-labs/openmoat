@@ -1,4 +1,4 @@
-//! When no one is asked (ADR-133): a policy that leaves deferred calls to an
+//! When no one is asked (ADR-134): a policy that leaves deferred calls to an
 //! agent's auto-approve modes (`unattended: defer`) is a warning, and an
 //! installed agent whose own setting refuses a mode its hook is not shown
 //! (Gemini CLI's `security.disableYoloMode: true`) gets a note recommending it

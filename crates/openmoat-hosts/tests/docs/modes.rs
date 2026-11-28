@@ -1,5 +1,5 @@
 //! "When no one is asked" in `docs/PROTECTION.md` and `docs/LIMITS.md`
-//! (ADR-133): for each agent, what its hook is shown of the modes in which a
+//! (ADR-134): for each agent, what its hook is shown of the modes in which a
 //! call runs with no person asked, what a call held there becomes, and what
 //! the hook is not shown, from [`openmoat_hosts::Reviews`].
 

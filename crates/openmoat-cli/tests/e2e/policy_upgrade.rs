@@ -74,7 +74,7 @@ fn a_new_policy_records_its_base_and_has_nothing_to_upgrade() {
     assert!(text(&out).contains("has every change"), "{}", text(&out));
 }
 
-/// The default before `unattended: review` (ADR-133), as the previous release
+/// The default before `unattended: review` (ADR-134), as the previous release
 /// wrote it and recorded it as the base.
 fn before_unattended_review() -> String {
     let before = default_lf().replace("\nunattended: review\n", "\n");

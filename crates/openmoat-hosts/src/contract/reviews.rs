@@ -54,12 +54,12 @@ pub struct Reviews {
     /// it, or whose reviews always reach a person.
     pub unseen: Option<Unseen>,
     /// What the host's documentation says of its modes in which no person is
-    /// asked, for the "When no one is asked" tables (ADR-133).
+    /// asked, for the "When no one is asked" tables (ADR-134).
     pub modes: Modes,
 }
 
 /// A host's modes in which a call runs, or a `review` is approved, with no
-/// person asked, as its documentation states them (ADR-133). What the hook is
+/// person asked, as its documentation states them (ADR-134). What the hook is
 /// shown of them is in [`Reviews::prompt_free_modes`],
 /// [`Reviews::unattended_modes`], [`Reviews::edit_modes`] and
 /// [`Reviews::unseen`]; this names the rest and the sources.
