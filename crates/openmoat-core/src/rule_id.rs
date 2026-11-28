@@ -194,6 +194,9 @@ pub const PROXY_SNI: &str = "proxy-sni";
 pub const PROXY_REQUEST: &str = "proxy-request";
 /// A destination that could not be resolved or reached.
 pub const PROXY_UPSTREAM: &str = "proxy-upstream";
+/// The weekly job's fake model API, which only a `confined-fake-model` build
+/// of the CLI lets `openmoat run`'s proxy reach (ADR-136); it only allows.
+pub const WEEKLY_FAKE_MODEL: &str = "weekly-fake-model";
 /// A connection refused because it could not be recorded.
 pub const PROXY_AUDIT: &str = "proxy-audit";
 /// A terminated tunnel refused for its TLS: a handshake that failed on either
@@ -379,6 +382,7 @@ pub const BUILTIN_RULES: &[BuiltinRule] = &[
     quiet(PROXY_SNI),
     quiet(PROXY_REQUEST),
     quiet(PROXY_UPSTREAM),
+    quiet(WEEKLY_FAKE_MODEL),
     quiet(PROXY_AUDIT),
     quiet(PROXY_TLS),
     quiet(PROXY_PORT),

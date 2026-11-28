@@ -44,6 +44,7 @@ use crate::taint::run::RunTaint;
 
 use super::service;
 
+mod fake_model;
 mod service_lines;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 use super::service::State;
@@ -390,7 +391,9 @@ impl Exit {
         // `moat run` knows its project: the repository policy's deny rules
         // refuse hosts at its proxy too (its allow rules never widen it).
         let policy = if credential.is_some() {
-            crate::repo::with_repo_denies(home, &ctx, policy)?
+            let policy = crate::repo::with_repo_denies(home, &ctx, policy)?;
+            // The weekly job's build alone: its fake model API (ADR-136).
+            fake_model::allowed(policy, &fake_model::upstream(true))
         } else {
             policy
         };
@@ -486,12 +489,13 @@ impl Exit {
     pub(super) fn serve(self, listener: &TcpListener) -> Result<()> {
         let compiled = CompiledPolicy::compile(&self.policy, &self.ctx)?;
         let limits = Limits::default();
+        let fake_model = fake_model::upstream(self.run.is_some());
         let proxy = |sessions| Proxy {
             policy: &compiled,
             resolver: &SystemResolver,
             recorder: &self.recorder,
             limits: &limits,
-            loopback_ok: &[],
+            loopback_ok: &fake_model,
             broker: &self.broker,
             allow_ech: self
                 .policy

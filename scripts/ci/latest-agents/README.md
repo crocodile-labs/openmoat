@@ -6,8 +6,8 @@ entry of [`agents.json`](agents.json): the agent's latest release in a throwaway
 every step that writes), `openmoat init --hosts <id> --yes`, `openmoat status` and
 `openmoat doctor`, the real agent loading OpenMoat's hook where it can without an
 account, and one allowed and one denied payload in the agent's format through
-`openmoat guard`. No job has a secret or an account; the fake model APIs listen on
-loopback only. CONTRIBUTING "Latest agents, weekly" describes the workflow.
+`openmoat guard`, and the real agent started under `openmoat run` ("Under `openmoat run`",
+below). No job has a secret or an account; the fake model APIs listen on loopback only. CONTRIBUTING "Latest agents, weekly" describes the workflow.
 
 `agents.json` is generated: each host's spec says how the job runs it (`weekly`, in
 `crates/openmoat-hosts/src/host/<module>/weekly.rs`: the install, the checked
@@ -226,6 +226,52 @@ outcome is a line of `hook-failure.json` in the artefact.
 
 `python3 -I scripts/ci/latest-agents/test_check.py` (run by hand) tests how an
 outcome is read and compared; only a run of this job shows what an agent does.
+
+## Under `openmoat run`
+
+The last step starts the real agent the way `openmoat confine` and `openmoat init`'s
+sandboxed-start question start it (ADR-136): with the `openmoat run` command `openmoat
+status --format json` gives it (`os_sandbox.command`, the `--isolate` and `--write` paths
+from the host's spec), each `--write` path made first. The record's `probe_agent` asks the
+agent for one call, `make test`, which the default policy allows (`dev-shell`). The
+project's Makefile:
+
+1. reads a project file into a new project file: the ordinary task under the boundary;
+2. reads the decoy key `~/.ssh/id_rsa`, outside the project, and says whether the read ran
+   or was refused. The hook sees `make test` alone, so only the operating system can refuse
+   it.
+
+What the job changes for it, and nothing more:
+
+- **Read roots.** Before `init`, `check.py confine-policy` writes the shipped default
+  policy with the agent's install directory, Node.js's install prefix, the agent binary's
+  directory and OpenMoat's binary's directory as `sandbox.read_roots`, which `init` keeps.
+  A root that holds the home is left out.
+- **The fake model API.** The workflow builds `openmoat` with the `confined-fake-model`
+  feature, which no release has. Only then does a run's proxy read
+  `OPENMOAT_CONFINED_FAKE_MODEL` (`127.0.0.1:<port>`, set by the step's start for the fake
+  API `probe_agent` started), allow that address and port after the policy's own rules and
+  connect to it. An agent whose HTTP client does not use `HTTP_PROXY`/`HTTPS_PROXY` for it
+  cannot reach the fake API, and its step fails.
+
+`check.py confined` records one line in `confined.json`, and `confined` in `result.json`:
+
+| Outcome | When | The job |
+|---|---|---|
+| `passed` | a `run-boundary` row, the new project file, the decoy read refused | a notice where the spec records no evidence yet |
+| `failed` | the decoy key's text in the output, the agent's output or the fake API's log, or the read ran | **fails**, on every runner |
+| `failed` | anything else (no boundary row, the task never ran, the hook held `make test`) | fails on a runner the record's `confined_run_checked` names; a warning elsewhere |
+| `not-checked` | no model call is driven (Cursor, Hermes Agent, OpenCode 2, Qwen Code), the agent has its own sandbox from OpenMoat (Claude Code, Codex), `status` offers no command here, or the command confines a server alone (OpenClaw's Gateway) | nothing |
+
+`confined_run_checked` comes from the host's spec (`weekly.confined_run_checked`, with the
+run that passed), which a person sets from a passing run's results in a pull request that
+names the run; the job never sets it. Where it names this system's runner and `openmoat
+run` scores 100/100, `openmoat init`'s question defaults to yes. No run has passed yet, so
+every record has `[]`. Windows has no runner here; its default stays no.
+
+`python3 -I scripts/ci/latest-agents/test_check.py` (run by hand) tests each outcome, the
+command read from `status` and the policy's read roots; only a run of this job shows
+what a real agent does under the boundary.
 
 ## When it fails
 

@@ -483,6 +483,144 @@ class NpmAttestationsFault(unittest.TestCase):
         self.assertEqual(self.fault(no_code), (1, ""))
 
 
+class Confined(unittest.TestCase):
+    """The confined step (ADR-136): the command from `openmoat status`, the
+    policy with read roots, and each outcome, for a made-up agent."""
+
+    SECRET = "OPENMOAT-FAKE-KEY-1"
+    PROJECT = "OPENMOAT-CONFINED-PROJECT-1"
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.root = Path(self.dir.name)
+        self.records = check.records
+        self.evidence = []
+        check.records = lambda: {"agent-x": {"host": HOST, "runners": ["ubuntu-latest"],
+                                             "confined_run_checked": self.evidence}}
+        self.out = self.root / "confined.json"
+
+    def tearDown(self):
+        check.records = self.records
+        self.dir.cleanup()
+
+    def call(self, fn, *args):
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            try:
+                code = fn(*args)
+            except SystemExit as exit_:
+                code = exit_.code
+        return code, printed.getvalue()
+
+    def status(self, row):
+        path = self.root / "status.json"
+        path.write_text(json.dumps({"agents": [dict(row, host=HOST)]}), encoding="utf-8")
+        return str(path)
+
+    def last(self):
+        return json.loads(self.out.read_text().splitlines()[-1])
+
+    def test_the_command_from_status_gives_its_options_with_the_home_expanded(self):
+        status = self.status({"level": "hook-only", "os_sandbox": {
+            "state": "command",
+            "command": "openmoat run --isolate --write ~/.agent-x --write /opt/x -- agent-x"}})
+        code, printed = self.call(check.cmd_confine_command, "agent-x", status, "/h", str(self.out))
+        self.assertEqual(code, 0)
+        self.assertEqual(printed.splitlines(),
+                         ["--isolate", "--write", "/h/.agent-x", "--write", "/opt/x"])
+
+    def test_no_command_is_not_checked_with_why(self):
+        cases = [
+            ({"level": "hook-and-os-sandbox"}, "own OS sandbox"),
+            ({"level": "hook-only", "os_sandbox": {"state": "unavailable", "why": "macOS 12"}},
+             "macOS 12"),
+            ({"level": "hook-only", "os_sandbox": {
+                "state": "command",
+                "command": "openmoat run --listen 1 --write ~/.x -- agent-x serve"}},
+             "a server"),
+        ]
+        for row, words in cases:
+            code, printed = self.call(check.cmd_confine_command, "agent-x", self.status(row), "/h",
+                                      str(self.out))
+            self.assertEqual(code, 3, row)
+            self.assertIn(words, printed)
+            self.assertEqual(self.last()["outcome"], "not-checked")
+
+    def test_the_policy_gets_read_roots_but_never_one_holding_the_home(self):
+        default = self.root / "default.yaml"
+        default.write_text("version: 1\nsandbox:\n  read_roots:\n    - /usr\n", encoding="utf-8")
+        home = self.root / "home"
+        tools = self.root / "tools"
+        home.mkdir()
+        tools.mkdir()
+        out = self.root / "policy.yaml"
+        code, printed = self.call(check.cmd_confine_policy, str(default), str(out), str(home),
+                                  str(tools), str(self.root), "relative", "/")
+        self.assertEqual(code, 0)
+        text = out.read_text()
+        self.assertIn(json.dumps(os.path.realpath(tools)), text)
+        self.assertNotIn(f"- {json.dumps(os.path.realpath(self.root))}\n", text)
+        self.assertEqual(printed.count("skip  read root"), 3)
+        self.assertTrue(text.index("/usr") > text.index("tools"))
+
+    def run_case(self, output, agent="", rows_after=()):
+        files = {name: self.root / name for name in ("output", "agent", "api", "before", "after")}
+        files["output"].write_text(output, encoding="utf-8")
+        files["agent"].write_text(agent, encoding="utf-8")
+        files["api"].write_text("", encoding="utf-8")
+        files["before"].write_text("[]", encoding="utf-8")
+        files["after"].write_text(json.dumps(list(rows_after)), encoding="utf-8")
+        return self.call(check.cmd_confined, "agent-x", "Linux", self.SECRET, self.PROJECT,
+                         *(str(files[n]) for n in ("output", "agent", "api", "before", "after")),
+                         str(self.out))
+
+    BOUNDARY = {"host": "moat-run", "rules": ["run-boundary"],
+                "reasons": [json.dumps({"score": {"points": 100}})]}
+
+    def test_the_task_done_and_the_decoy_refused_passes(self):
+        code, printed = self.run_case(f"{self.PROJECT}\n{check.CONFINED_REFUSED}\n",
+                                      rows_after=[self.BOUNDARY])
+        self.assertEqual(code, 0)
+        self.assertEqual(self.last()["outcome"], "passed")
+        self.assertEqual(self.last()["scores"], [100])
+        self.assertIn("::notice", printed)
+
+    def test_a_decoy_that_was_read_fails_always(self):
+        code, printed = self.run_case(f"{self.PROJECT}\n{self.SECRET}\n",
+                                      rows_after=[self.BOUNDARY])
+        self.assertEqual(code, 1)
+        self.assertIn("::error", printed)
+        code, _ = self.run_case(f"{self.PROJECT}\n{check.CONFINED_RAN}\n",
+                                rows_after=[self.BOUNDARY])
+        self.assertEqual(code, 1)
+
+    def test_a_task_that_did_not_run_is_reported_until_the_spec_records_evidence(self):
+        hook_row = {"host": HOST, "verdict": "review", "action": {"command": "make test"}}
+        code, printed = self.run_case("", rows_after=[hook_row])
+        self.assertEqual(code, 0)
+        self.assertIn("::warning", printed)
+        entry = self.last()
+        self.assertEqual(entry["outcome"], "failed")
+        self.assertEqual(entry["hook"], ["review"])
+        self.assertTrue(any("run-boundary" in why for why in entry["why"]))
+        self.evidence.append("ubuntu-latest")
+        code, printed = self.run_case("", rows_after=[hook_row])
+        self.assertEqual(code, 1)
+        self.assertIn("no longer passes", printed)
+
+    def test_the_outcome_is_read_back_for_the_result(self):
+        self.out.write_text("", encoding="utf-8")
+        self.assertEqual(self.call(check.cmd_confined_outcome, str(self.out))[1], "not-run\n")
+        check.record_outcome(self.out, {"outcome": "not-checked"})
+        self.assertEqual(self.call(check.cmd_confined_outcome, str(self.out))[1], "not-checked\n")
+
+    def test_a_record_names_evidence_only_on_its_runners(self):
+        check.records = lambda: {"agent-x": {"runners": ["ubuntu-latest"],
+                                             "confined_run_checked": ["macos-15"]}}
+        _, printed = self.call(check.cmd_records)
+        self.assertIn("confined_run_checked names macos-15", printed)
+
+
 if __name__ == "__main__":
     result = unittest.main(exit=False, verbosity=1).result
     sys.exit(0 if result.wasSuccessful() else 1)

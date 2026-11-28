@@ -27,6 +27,11 @@ path = "src/bin/moat.rs"
 # payload into `OPENMOAT_CAPTURE_DIR` (commands/guard/capture.rs), for the
 # adapters' captured fixtures. Never on by default, so no release reads it.
 capture-payloads = []
+# The weekly latest-agents job's build only: `openmoat run`'s proxy reaches the
+# one loopback fake model API `OPENMOAT_CONFINED_FAKE_MODEL` names
+# (commands/proxy/fake_model.rs, ADR-136), so a real agent can make a model
+# call under the run's boundary. Never on by default, so no release reads it.
+confined-fake-model = []
 
 [dependencies]
 openmoat-core.workspace = true

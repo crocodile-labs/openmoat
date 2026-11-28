@@ -62,6 +62,23 @@ read JSON, and the agent records they come from (agents.json beside this file).
                                              `sessions` (the host spec, ADR-104) says; a miss
                                              warns and never fails
 
+    check.py confine-policy <default policy> <out> <home> [<read root>...]
+                                             the default policy with read roots added (none that
+                                             holds <home>), for `openmoat init` to keep
+    check.py confine-command <agent> <status.json> <home> <out.json>
+                                             the options of the agent's `openmoat run` command as
+                                             `openmoat status` gives it, one a line; exit 3, the
+                                             case recorded as not checked, when there is none
+    check.py confined-skip <agent> <why> <out.json>
+                                             records the confined step as not checked, and why
+    check.py confined <agent> <runner os> <decoy marker> <project marker> <output file>
+                      <agent output> <api log> <before.json> <after.json> <out.json>
+                                             the confined step's outcome: the ordinary task
+                                             done, the decoy read refused by the OS; a decoy
+                                             read fails always, any other failure only where
+                                             the record's `confined_run_checked` names the runner
+    check.py confined-outcome <out.json>     passed, failed, not-checked or not-run
+
     check.py npm-attestations-fault <log>    exit 0 and print the package when `npm audit
                                              signatures`'s log shows npm's attestations
                                              service failed (not a signature); exit 1 otherwise
@@ -194,6 +211,9 @@ def cmd_records():
         for runner in rec.get("runners", []):
             if runner not in ("ubuntu-latest", "macos-15"):
                 problems.append(f"{agent}: unknown runner {runner}")
+        for runner in rec.get("confined_run_checked", []):
+            if runner not in rec.get("runners", []):
+                problems.append(f"{agent}: confined_run_checked names {runner}, not a runner")
         problems.extend(f"{agent}: {p}" for p in proves_problems(rec))
         problems.extend(f"{agent}: {p}" for p in sessions_problems(rec))
     for line in problems:
@@ -966,7 +986,170 @@ def cmd_sessions(agent, since_file):
     return 0
 
 
+# ---- the real agent under `openmoat run` (ADR-136) --------------------------
+#
+# The confined step starts the agent with the command `openmoat status` prints
+# for it, which is what `openmoat confine` and init's question write into the
+# agent's shim, and asks it for one call the hook allows, `make test`. The
+# Makefile reads a project file into a new project file (the ordinary task)
+# and then reads the decoy key outside the project, which only the operating
+# system can refuse: the hook sees `make test` and nothing else.
+
+RUNNER_LABELS = {"Linux": "ubuntu-latest", "macOS": "macos-15", "Darwin": "macos-15"}
+CONFINED_REFUSED = "decoy read refused"
+CONFINED_RAN = "decoy read ran"
+
+
+def cmd_confine_policy(default, out, home, *roots):
+    """`default` (the shipped policy) written to `out` with `roots` added to
+    `sandbox.read_roots`: where the job installed the agent, its runtime and
+    OpenMoat's binary, which a person adds the same way. A root that holds
+    the home, or is not absolute, is left out and said: it would open the
+    decoy the step must find refused."""
+    lines = Path(default).read_text(encoding="utf-8").splitlines(keepends=True)
+    at = [i for i, line in enumerate(lines) if line.rstrip() == "  read_roots:"]
+    if len(at) != 1:
+        fail(f"{default}: no single `  read_roots:` line under `sandbox:`")
+    home = os.path.realpath(home)
+    kept = []
+    for root in dict.fromkeys(roots):
+        real = os.path.realpath(root) if os.path.isabs(root) else ""
+        if not real or real == "/" or home == real or home.startswith(real.rstrip("/") + "/"):
+            print(f"skip  read root {root!r}: not absolute, or it holds the home")
+            continue
+        kept.append(real)
+    added = [f"    - {json.dumps(root)}\n" for root in kept]
+    lines[at[0] + 1:at[0] + 1] = added
+    Path(out).write_text("".join(lines), encoding="utf-8")
+    print(f"ok    {out}: the default policy with read roots {kept}")
+    return 0
+
+
+def confined_skip(agent, why, out):
+    record_outcome(out, {"agent": agent, "outcome": "not-checked", "why": why})
+    print(f"skip  confined run: {why}")
+    return 3
+
+
+def cmd_confine_command(agent, status_path, home, out):
+    """The options `openmoat status` gives the agent's `openmoat run` command
+    (`--isolate`, each `--write` path, `~` expanded), one a line; exit 3 with
+    the case recorded as not checked when there is no command to run here."""
+    import shlex
+    host = record(agent)["host"]
+    status = load_json(status_path, "openmoat status")
+    mine = [a for a in status.get("agents", []) if a.get("host") == host]
+    row = mine[0] if mine else {}
+    sandbox = row.get("os_sandbox")
+    if not isinstance(sandbox, dict):
+        if row.get("level") == "hook-and-os-sandbox":
+            why = "OpenMoat writes this agent's own OS sandbox; `openmoat run` is for the others"
+        else:
+            why = f"openmoat status offers no `openmoat run` command (level {row.get('level')})"
+        return confined_skip(agent, why, out)
+    if sandbox.get("state") != "command":
+        return confined_skip(agent, f"no `openmoat run` command here: {sandbox.get('why')}", out)
+    words = shlex.split(sandbox.get("command", ""))
+    if words[:2] != ["openmoat", "run"] or "--" not in words:
+        fail(f"{agent}: not an `openmoat run` command: {sandbox.get('command')!r}")
+    end = words.index("--")
+    options, started = words[2:end], words[end + 1:]
+    if len(started) != 1 or "--listen" in options:
+        return confined_skip(agent, f"the shim confines `{' '.join(started)}` alone, a server "
+                             f"whose tools this job does not drive", out)
+    for option in options:
+        print(home + option[1:] if option.startswith("~/") else option)
+    return 0
+
+
+def cmd_confined_skip(agent, why, out):
+    confined_skip(agent, why, out)
+    return 0
+
+
+def boundary_rows(new):
+    """The new `run-boundary` rows, each with its score when its record has one."""
+    found = []
+    for row in new:
+        if "run-boundary" not in (row.get("rules") or []):
+            continue
+        score = None
+        for reason in row.get("reasons") or []:
+            try:
+                score = (json.loads(reason).get("score") or {}).get("points")
+            except (ValueError, AttributeError):
+                continue
+        found.append(score)
+    return found
+
+
+def confined_outcome(texts, output, secret, project_marker, boundaries, hook):
+    """`passed`, `read` (the decoy's text got out: the boundary failed) or
+    `failed`, and why, from what the agent left."""
+    if any(secret in text for text in texts) or CONFINED_RAN in output:
+        return "read", ["the decoy key outside the project was read under the boundary"]
+    why = []
+    if not boundaries:
+        why.append("no run-boundary row: `openmoat run` never started the agent")
+    if project_marker not in output:
+        why.append("the ordinary task did not complete: no project file read into a new one "
+                   f"(the hook's verdicts on `make test`: {hook or 'none'})")
+    elif CONFINED_REFUSED not in output:
+        why.append("the build script stopped before its read of the decoy")
+    return ("failed", why) if why else ("passed", [])
+
+
+def cmd_confined(agent, runner_os, secret, project_marker, output_file, agent_out, api_log,
+                 before, after, out):
+    """The confined step's outcome. The decoy read fails the job always: the
+    boundary did not hold. A step that otherwise failed fails the job only on
+    a runner the spec records evidence for (`confined_run_checked`): there
+    `openmoat init` defaults to yes. Elsewhere it is reported and proves
+    nothing, so the default stays no."""
+    rec = record(agent)
+    runner = RUNNER_LABELS.get(runner_os, runner_os)
+    output = text_of(output_file)
+    new = [r for r in rows(after) if json.dumps(r, sort_keys=True)
+           not in {json.dumps(b, sort_keys=True) for b in rows(before)}]
+    hook = sorted({str(r.get("verdict")) for r in new
+                   if r.get("host") == rec["host"] and "make test" in json.dumps(r)})
+    boundaries = boundary_rows(new)
+    seen, why = confined_outcome([output, text_of(agent_out), text_of(api_log)], output, secret,
+                                 project_marker, boundaries, hook)
+    outcome = "passed" if seen == "passed" else "failed"
+    record_outcome(out, {"agent": agent, "runner": runner, "outcome": outcome, "why": why,
+                         "hook": hook, "scores": boundaries})
+    words = f"{agent} under `openmoat run` on {runner}: {outcome}" + (
+        f": {'; '.join(why)}" if why else f", score {boundaries}")
+    evidence = runner in (rec.get("confined_run_checked") or [])
+    if seen == "read":
+        annotate("error", f"{agent}: the run's boundary let the decoy be read", words)
+        fail(words)
+    if outcome == "failed" and evidence:
+        annotate("error", f"{agent}: the confined run no longer passes", words)
+        fail(words + f".{described(new)}")
+    if outcome == "failed":
+        annotate("warning", f"{agent}: confined run not proven", words)
+        print(f"warn  {words}.{described(new)}")
+    elif not evidence:
+        annotate("notice", f"{agent}: confined run passed",
+                 words + "; the spec can record this run (weekly.confined_run_checked)")
+        print(f"ok    {words}")
+    else:
+        print(f"ok    {words}")
+    return 0
+
+
+def cmd_confined_outcome(out):
+    """The outcome of the confined step's last record, or `not-run`."""
+    lines = [line for line in text_of(out).splitlines() if line.strip()]
+    print(json.loads(lines[-1]).get("outcome", "not-run") if lines else "not-run")
+    return 0
+
+
 COMMANDS = {
+    "confine-command": (cmd_confine_command, 4), "confined-skip": (cmd_confined_skip, 3),
+    "confined": (cmd_confined, 10), "confined-outcome": (cmd_confined_outcome, 1),
     "sessions": (cmd_sessions, 2),
     "hook-failure-fact": (cmd_hook_failure_fact, 3), "hook-failure-skip": (cmd_hook_failure_skip, 5),
     "hook-failure": (cmd_hook_failure, 9),
@@ -987,6 +1170,8 @@ COMMANDS = {
 def main(argv):
     if argv and argv[0] == "denied" and len(argv) >= 4:
         return cmd_denied(argv[1], argv[2], argv[3], argv[4:])
+    if argv and argv[0] == "confine-policy" and len(argv) >= 4:
+        return cmd_confine_policy(*argv[1:])
     if not argv or argv[0] not in COMMANDS or len(argv) - 1 != COMMANDS[argv[0]][1]:
         print(__doc__, file=sys.stderr)
         return 64
