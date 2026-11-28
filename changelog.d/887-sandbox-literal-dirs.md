@@ -1,0 +1,2 @@
+### Security
+- A home, project or moved directory whose name holds `*`, `?`, `[`, `]`, `{`, `}` or `,` now gets sandbox rules that name exactly that directory: its own path in Seatbelt, Landlock, bubblewrap and the Windows tier, and each agent's own syntax in Claude Code's and Codex's sandbox settings. Where an agent's settings cannot name it, the grant is left out and reported, never widened ([#887](https://github.com/crocodile-labs/openmoat/pull/887))
