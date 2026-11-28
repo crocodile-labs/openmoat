@@ -189,6 +189,11 @@ What a lockfile does not record is not checked: yarn and `Cargo.lock` keep no in
 script flag, and pnpm 9 dropped `requiresBuild`; a look-alike that is the popular name
 itself in another registry, or one far from every popular name, is not a near miss.
 
+The hook runs the same four checks in a session, before an install reads a lockfile
+or requirements file (`npm ci`, `uv sync`, `pip install -r`, `cargo build`, …), against
+the copy the last commit holds (`lockfile-install`,
+[POLICY.md §4.2.1](POLICY.md#421-the-lockfile-check-at-install), ADR-139).
+
 #### Try it
 
 Without `--base`, `check-diff` reads a unified diff on stdin, so no repository is needed

@@ -319,6 +319,8 @@ pub(crate) struct Sink {
     depth: u8,
     /// Commands that publish commits (`push.rs`).
     pushes: Vec<push::Push>,
+    /// Installs that read a lockfile or requirements file (`installs/locked.rs`).
+    lock_installs: Vec<installs::locked::LockInstall>,
     /// Files the command runs as code (`executes.rs`), each with whether its
     /// word is a glob the shell expands.
     executed: Vec<(String, bool)>,

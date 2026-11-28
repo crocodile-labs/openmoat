@@ -306,6 +306,7 @@ fn classify_as_written(
     let program = program_name(&argv[0]);
     sink.refuse_dot_dirs(program);
     super::push::note(&argv, program, ctx, sink);
+    super::installs::locked::note(&argv, program, ctx, sink);
     super::executes::note(&argv, program, &cmd.reads, ctx, sink);
     super::installs::note(&argv, program, sink)?;
     let substituted = cmd.substitutions_of_last(argv.len());

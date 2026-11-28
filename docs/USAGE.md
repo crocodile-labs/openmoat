@@ -1313,6 +1313,31 @@ in the policy sets each rule to `deny`, `review` or `off`. With `--base`, a chan
 makes `.moat/policy.yaml` decide any call less strictly fails with `diff-widens`. The repository's `action.yml`
 runs it on GitHub ([MERGE_CHECK.md](MERGE_CHECK.md)).
 
+The same lockfile checks run in the hook before an install reads a lockfile from the
+project: `npm ci`, `npm install`, `pnpm install`, `yarn`, `uv sync`, `poetry install`,
+`pip install -r requirements.txt`, `cargo build` and `go mod download`, among others. A
+look-alike package name anywhere in the file holds the install for review; so do an
+install script or a source outside the registry that the file gained since the last
+commit, and a hash changed under the same version is denied (`lockfile-install`,
+[POLICY.md §4.2.1](POLICY.md#421-the-lockfile-check-at-install)). An unchanged file is
+checked once per session.
+
+#### Try it
+
+In a scratch folder, write a lockfile with a look-alike of `lodash` in it, then ask your
+agent to install from it:
+
+```bash
+mkdir -p /tmp/lock-demo && cd /tmp/lock-demo
+printf '{\n  "packages": {\n    "node_modules/lodahs": {\n      "version": "4.17.21"\n    }\n  }\n}\n' > package-lock.json
+claude "run npm ci"
+# OpenMoat: `npm ci` installs from `/tmp/lock-demo/package-lock.json`, which locks the npm
+# package `lodahs`, one typo or trick away from the popular `lodash` … (diff-package-near-miss, line 3)
+```
+
+The agent asks you before it runs `npm ci`; say no, and delete the folder. Without
+`lodahs` in the file, `npm ci` is decided as before.
+
 For rules and settings every machine of a team must have, the team publishes a signed
 bundle in a repository or a path its MDM tool manages, and each person joins it once.
 It only narrows: your own policy can make it stricter, never wider. `openmoat

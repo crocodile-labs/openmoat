@@ -7,6 +7,7 @@ use crate::Policy;
 mod ci;
 mod code;
 mod hosts;
+mod installed;
 mod lockfiles;
 mod supply;
 

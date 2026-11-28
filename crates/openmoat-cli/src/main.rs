@@ -39,6 +39,7 @@ mod install;
 mod integrity;
 mod json5;
 mod key_file;
+mod lock_install;
 mod managed;
 mod mcp;
 mod notice;

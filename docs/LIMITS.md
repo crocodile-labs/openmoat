@@ -721,6 +721,17 @@ call.
   line can match (set its level in `check_diff.levels`). A finding is a report: it
   holds a merge only where the job is a required status check
   ([MERGE_CHECK.md](MERGE_CHECK.md#limits)).
+- **The lockfile check at install reads the file, not the registry.** Before `npm ci`,
+  `pnpm install`, `yarn`, `uv sync`, `poetry install`, `pip install -r`, `cargo build` or
+  `go mod download`, the guard checks the lockfile or requirements file the tool would
+  read with the pull request check's supply-chain rules (`lockfile-install`). It finds a
+  look-alike name, and, against the copy the last commit holds, a new install script, a
+  new source outside the registry or a changed hash; a package that is malicious under a
+  name of its own, its age and its owner are not checked. A file git does not track has
+  no committed copy, so every install script in it holds the install and no hash is
+  compared. Bun's lockfiles, `Gemfile.lock`, requirements `--hash` values and a file a
+  later part of the same command line writes are not read
+  ([POLICY.md §4.2.1](POLICY.md#421-the-lockfile-check-at-install)).
 - **Provenance notes are local evidence of what the hook saw.** `openmoat provenance`
   knows the writes agent sessions made through calls OpenMoat decided, on the machine
   that made them; a script, an editor or an agent without OpenMoat leaves no record.

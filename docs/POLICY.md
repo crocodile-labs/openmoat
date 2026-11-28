@@ -1264,6 +1264,66 @@ pushed yet. `gh pr merge` publishes nothing local and is not checked.
   that moves git to another repository exported by an earlier tool call, and a push
   through a program other than `git` and `gh` (an API call, a script) are not seen.
 
+### 4.2.1 The lockfile check at install
+
+A lockfile names every package an install fetches, the ones a dependency pulls in
+included, and an install runs their install scripts. `openmoat policy check-diff`
+reads lockfiles in a pull request (ADR-125); the same checks run in `openmoat guard`
+before an install reads one from the project (ADR-139). After the steps above, and only
+when the call is not already denied:
+
+- **Which installs.** `npm ci`, `npm install` (any of its spellings, with or without
+  package names: npm installs the whole locked tree) and `npm install-test`; `pnpm
+  install`, `pnpm i`, `pnpm add`; `yarn`, `yarn install`, `yarn add`; `uv sync`, `uv run`,
+  `uv add`; `poetry install`, `poetry sync`, `poetry add`; `cargo build`, `check`,
+  `test`, `run`, `bench`, `doc`, `clippy`, `fetch`, `vendor`; `go build`, `test`, `run`,
+  `install`, `get`, `vet`, `mod download`, `mod tidy`, `mod vendor`, `mod verify`; and
+  `pip install -r FILE` (`pip3`, `python -m pip`), `uv pip install -r FILE` and `uv pip
+  sync FILE`. Every spelling the classifier reads counts (`cd app &&`, `sh -c`, `sudo`).
+- **Which files.** Where the tool starts (the working directory, moved by `--prefix`,
+  `-C`, `--dir`, `--cwd`, `--project`, `--directory` or `--manifest-path`), the lockfiles
+  of its kind (`npm-shrinkwrap.json` and `package-lock.json`, `pnpm-lock.yaml`,
+  `yarn.lock`, `uv.lock`, `poetry.lock`, `Cargo.lock`, `go.sum` and `go.work.sum`) in that
+  directory and each parent up to the project root, so a workspace's root lockfile is
+  read from inside a member; outside the project, that directory only. For `pip`, the
+  requirements files the command names and the ones they include (`-r other.txt`). A
+  file that is absent is nothing to check.
+- **What is checked.** Every entry's name gets the near-miss test of
+  `diff-package-near-miss`, whether or not the last commit holds it: a look-alike that
+  came with the repository is installed as surely as one just written. An install
+  script (`diff-install-script`), a source outside the registry (`diff-package-source`)
+  and a hash changed or removed under the same version (`diff-lock-integrity`) are
+  checked on what changed since the copy the last commit holds (`git rev-parse
+  HEAD:./<file>`, `git cat-file`, read-only, the git `openmoat init` recorded). A file git
+  does not track has no committed copy: every entry counts as new, as in a first
+  lockfile, and no hash has an earlier value to compare.
+- **`lockfile-install`.** A finding holds the call at its `check-diff` level: review,
+  and deny for a changed hash. `check_diff.levels` sets it as it does for the merge
+  check (`diff-install-script: off` stops new install scripts holding an install). The
+  reason names the install, the file, the entry, the content check and the line:
+
+  ```text
+  `npm ci` installs from `package-lock.json`, which locks the npm package `lodahs`, one typo or trick away from the popular `lodash` … (diff-package-near-miss, line 12)
+  ```
+
+- **What could not be checked needs review** (`lockfile-install`): a file over 16 MiB,
+  one that is not text, more than 16 files for one call, a directory that is not known
+  (`cd "$X" && npm ci`), a committed copy git could not read in time, or a file not
+  reached within 3 s of the first (the time is checked between files and git calls; one
+  file's check, bounded by the 16 MiB limit, is not cut short).
+- **Cost.** An unchanged file is read and hashed on every such call and checked once:
+  its findings are kept in the session's cache rows of the audit log, keyed by a
+  digest of the file, its committed copy's id and the release. Every install call
+  also starts git once to find that id.
+- **Limits.** The check reads the files as they are when the call is decided; a file a
+  later part of the same line writes (`curl -o package-lock.json … && npm ci`) is not
+  seen. Bun's lockfiles, `Gemfile.lock` and a requirements file's `--hash` values are
+  not read, nor are files outside the project's tree. A package's age, owner and
+  publish date are not checked: the lockfiles record none the check reads, and the
+  guard asks no registry (`openmoat run` sets npm's and uv's release-age cut-off, §9.1).
+  An `openmoat allow` grant for the command does not answer a finding, since it
+  approved the command and not the file.
+
 ### 4.3 Code the session wrote
 
 An agent can write a script and run it: the hook sees `python3 x.py`, which names no
@@ -1631,6 +1691,7 @@ your words. `default.<kind>` and the ids of `openmoat mcp proxy`, `openmoat prox
 | `push-secret` | deny | a commit a `git push` or `gh pr create` would publish adds a known token format or a brokered secret's value (§4.2) |
 | `push-runs-later` | review | the session read untrusted content or a secret, and the push changes a file `runs-later` names (§4.2) |
 | `push-unchecked` | review | what a push would publish could not be checked within 10 s or 8 MiB, or where it runs is not known (§4.2) |
+| `lockfile-install` | review, deny | an install's lockfile or requirements file names a look-alike package, or since the last commit gains an install script or a source outside the registry (review), or changes a hash under the same version (deny); or it could not be checked (review) (§4.2.1) |
 | `diff-path`, `diff-secret` | deny | `openmoat policy check-diff` only ([MERGE_CHECK.md](MERGE_CHECK.md), ADR-050): a changed path that leaves the repository or is not a file name; an added line that holds a known token format (the push check's scanner, §4.2) |
 | `diff-widens` | deny | `openmoat policy check-diff --base` only: the change makes a policy file the check reads decide a call less strictly (§8.3, ADR-111); `review` for a changed setting whose direction is not ranked |
 | `diff-policy`, `diff-link`, `diff-submodule`, `diff-unchecked` | review | `openmoat policy check-diff` only: a change to a policy file the check read; a symbolic link the change makes, with where it points; a submodule it changes; a diff too large to search its added lines |

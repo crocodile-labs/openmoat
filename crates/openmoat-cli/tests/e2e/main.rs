@@ -62,6 +62,7 @@ mod install_path;
 mod listings;
 mod lock;
 mod lock_settings;
+mod lockfile_install;
 mod mcp;
 mod mcp_gateway;
 mod mcp_init_wrap;

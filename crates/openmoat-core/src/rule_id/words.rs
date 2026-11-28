@@ -168,6 +168,16 @@ pub(super) const PUSH_UNCHECKED: Words = Words {
     next: None,
 };
 
+pub(super) const LOCKFILE_INSTALL: Words = Words {
+    title: "installing from a lockfile with a look-alike, a new install script or a new hash",
+    why: "an install fetches and runs every package its lockfile names, ones no manifest lists \
+          included, so one planted entry runs its code here",
+    next: Some((
+        Verdict::Review,
+        "approve it only after you checked the lockfile entries the reason names",
+    )),
+};
+
 pub(super) const PROJECT_SETTINGS: Words = Words {
     title: "loading project settings that could turn OpenMoat off or run a program",
     why: "a project's settings file is input the agent or a repository can write",

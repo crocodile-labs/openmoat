@@ -96,6 +96,10 @@ pub const PUSH_SECRET: &str = "push-secret";
 pub const PUSH_RUNS_LATER: &str = "push-runs-later";
 /// A push OpenMoat could not check.
 pub const PUSH_UNCHECKED: &str = "push-unchecked";
+/// An install whose lockfile or requirements file holds what `policy
+/// check-diff`'s supply-chain checks report, or that could not be checked
+/// (ADR-139).
+pub const LOCKFILE_INSTALL: &str = "lockfile-install";
 
 /// A tool call denied because its MCP server's definition is not the one a
 /// person accepted.
@@ -337,6 +341,7 @@ pub const BUILTIN_RULES: &[BuiltinRule] = &[
     worded(PUSH_SECRET, &words::PUSH_SECRET),
     worded(PUSH_RUNS_LATER, &words::PUSH_RUNS_LATER),
     worded(PUSH_UNCHECKED, &words::PUSH_UNCHECKED),
+    worded(LOCKFILE_INSTALL, &words::LOCKFILE_INSTALL),
     worded(MCP_SERVER_CHANGED, &words::MCP_SERVER_CHANGED),
     worded(FOREIGN_HOOK, &words::FOREIGN_HOOK),
     quiet(MCP_PROXY),

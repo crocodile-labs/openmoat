@@ -597,6 +597,10 @@ fn evaluate(
         policy: compiled.policy(),
     };
     let decision = crate::mcp::flow::checked(&flow, decision)?;
+    // The lockfile or requirements file an install reads (ADR-139); only
+    // tightens, after the grant, which approved the command and not the file.
+    let installs = crate::lock_install::Installs::of(&compiled, action, &ctx, &snapshot);
+    let decision = installs.checked(&store, session_of, decision);
     drop(store);
     // Last: a push is checked for what it would publish (push.rs); only tightens.
     let tainted = session.taint.untrusted.is_some() || !session.taint.secrets.is_empty();

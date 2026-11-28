@@ -429,6 +429,23 @@ impl CompiledPolicy<'_> {
         )
     }
 
+    /// The installs of `action` that read a lockfile or a requirements file
+    /// from the project (`npm ci`, `uv sync`, `pip install -r r.txt`), each
+    /// with the directory it starts from (ADR-139). Only a shell command has any.
+    #[must_use]
+    pub fn lock_installs(&self, action: &Action) -> Vec<crate::LockInstall> {
+        let Action::Shell { command } = action.shown() else {
+            return Vec::new();
+        };
+        crate::shell::installs::locked::lock_installs(
+            command,
+            &crate::shell::ShellContext {
+                home: &self.ctx.home,
+                cwd: &[Some(self.ctx.cwd.clone())],
+            },
+        )
+    }
+
     /// The files `action` runs as code (ADR-039): a script an interpreter or a
     /// shell runs (`python3 x.py`, `bash x.sh`, `source x`), a file it loads
     /// first (`node -r ./x.js`) and a program named by a path (`./x`), through
