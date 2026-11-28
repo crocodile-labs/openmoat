@@ -106,8 +106,9 @@ fn upgrade_offers_unattended_review_as_a_protection() {
         });
         verdict(&sb.guard(Host::ClaudeCode.id(), &payload.to_string()))
     };
-    // a defer prints no decision
-    assert_eq!(bypass(), "");
+    // before the upgrade the call is left to Claude Code, which in
+    // `bypassPermissions` runs it unasked
+    assert_eq!(bypass(), "defer");
 
     let out = sb.moat(&["policy", "upgrade", "--dry-run"]);
     let shown = text(&out);

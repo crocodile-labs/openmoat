@@ -64,14 +64,16 @@ fn a_review_under_bypass_permissions_is_a_deny_a_person_can_approve() {
 fn set_unattended(sb: &Sandbox, value: &str) {
     let path = sb.home.join(".moat/policy.yaml");
     let policy = std::fs::read_to_string(&path).unwrap();
-    assert!(
-        policy.contains("\nunattended: review\n"),
-        "the default holds it"
-    );
-    let policy = policy.replace(
-        "\nunattended: review\n",
-        &format!("\nunattended: {value}\n"),
-    );
+    // the default policy file has CRLF line endings where Git checks it out
+    // that way (Windows CI)
+    let eol = if policy.contains("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    let line = format!("{eol}unattended: review{eol}");
+    assert!(policy.contains(&line), "the default holds it");
+    let policy = policy.replace(&line, &format!("{eol}unattended: {value}{eol}"));
     std::fs::write(&path, policy).unwrap();
     let out = sb.moat_as_person(&["doctor", "--accept"]);
     assert_eq!(out.status.code(), Some(OK), "{}", stderr(&out));
