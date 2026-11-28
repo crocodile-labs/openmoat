@@ -67,8 +67,32 @@ pub(crate) static SPEC: HostSpec = HostSpec {
     display_name: "GitHub Copilot CLI",
     reviews: Reviews {
         on_pre_tool_use: None,
-        on_no_prompt: None,
+        on_no_prompt: Some(
+            "GitHub Copilot CLI runs with every permission allowed (`COPILOT_ALLOW_ALL`)",
+        ),
         defer_is_review_on_no_prompt: false,
+        // `COPILOT_ALLOW_ALL=true` gives the run every permission, as
+        // `--allow-all` does (programmatic reference); the hook's process
+        // inherits it from the CLI. The payload names no mode.
+        unseen: Some(crate::Unseen {
+            env: &["COPILOT_ALLOW_ALL"],
+            env_values: &[],
+            file: None,
+            config: None,
+        }),
+        modes: crate::Modes {
+            payload: None,
+            not_shown: "`--allow-all-tools`, `--allow-all` (`--yolo`) and the in-session \
+                        `/allow-all` (`/yolo`, `/permissions allow-all`): a call OpenMoat \
+                        defers runs unasked, and whether Copilot still asks about a review \
+                        there is not documented; autopilot denies a review itself",
+            sources: &[
+                "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-hooks-reference",
+                "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-programmatic-reference",
+                "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference",
+            ],
+            refusal: None,
+        },
         ..Reviews::BASE
     },
     on_hook_failure: "blocks the call when the hook cannot start, crashes or exits non-zero; \

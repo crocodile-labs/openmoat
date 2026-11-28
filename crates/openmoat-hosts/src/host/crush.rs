@@ -75,6 +75,18 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         on_pre_tool_use: Some("Crush has no hook answer that asks the person"),
         on_no_prompt: None,
         defer_is_review_on_no_prompt: false,
+        // Neither the hook input nor its `CRUSH_*` variables name YOLO mode
+        // (hooks guide). Every review is a deny.
+        modes: crate::Modes {
+            payload: None,
+            not_shown: "`--yolo`, which skips every permission prompt, and the tools \
+                        `permissions allow` names: a call OpenMoat defers runs unasked there",
+            sources: &[
+                "https://github.com/charmbracelet/crush/blob/main/docs/hooks/README.md",
+                "https://github.com/charmbracelet/crush/blob/main/README.md",
+            ],
+            refusal: None,
+        },
         ..Reviews::BASE
     },
     on_hook_failure: "blocks the call when `openmoat` is missing, cannot start or is killed \

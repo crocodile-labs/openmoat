@@ -84,6 +84,28 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         on_pre_tool_use: None,
         on_no_prompt: None,
         defer_is_review_on_no_prompt: false,
+        // The hook input names no approval mode (hooks reference). A review
+        // is a forced confirmation even in YOLO (`HOST.md`, "Reviews").
+        modes: crate::Modes {
+            payload: None,
+            not_shown: "`--yolo` and `--approval-mode=yolo`, flags of one run (YOLO cannot be \
+                        saved in the settings; `security.disableYoloMode: true` refuses it), \
+                        and `general.defaultApprovalMode: auto_edit`, which approves edit \
+                        tools unasked; a review is still put to the person in both",
+            sources: &[
+                "https://geminicli.com/docs/hooks/reference/",
+                "https://geminicli.com/docs/reference/configuration/",
+            ],
+            refusal: Some(crate::Refusal {
+                setting: "`security.disableYoloMode: true`",
+                refuses: "`--yolo`, which OpenMoat's hook is not shown",
+                set: |doc| {
+                    doc.pointer("/security/disableYoloMode")
+                        .and_then(serde_json::Value::as_bool)
+                        == Some(true)
+                },
+            }),
+        },
         ..Reviews::BASE
     },
     on_hook_failure: "blocks the call when `openmoat` is missing or killed, which the hook \

@@ -61,7 +61,7 @@ pub(crate) use mcp::{
 pub use plugin::{Marketplace, Meta, Plugin, PluginFile, PluginSpec, StandAside};
 pub use protect::{Helper, Paths, ProcessSpec, Protect, RunsLater};
 pub use relaxed::{KeyShape, RelaxedCheck, RelaxedKey};
-pub use reviews::{Reviews, Unseen};
+pub use reviews::{Modes, Refusal, Reviews, Unseen};
 pub(crate) use reviews::{answer, decided};
 pub use run_facts::{RunFacts, RunListen, RunWrite};
 pub(crate) use settings::set;

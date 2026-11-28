@@ -72,6 +72,14 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         on_pre_tool_use: None,
         on_no_prompt: Some("pi runs without a screen to prompt on (print or JSON mode)"),
         defer_is_review_on_no_prompt: false,
+        modes: crate::Modes {
+            payload: Some("`hasUI: false` (print and JSON mode)"),
+            not_shown: "",
+            sources: &[
+                "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/CHANGELOG.md",
+            ],
+            refusal: None,
+        },
         ..Reviews::BASE
     },
     on_hook_failure: "blocks the call when OpenMoat's extension throws (pi's `tool_call` \

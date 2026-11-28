@@ -76,6 +76,25 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         on_pre_tool_use: None,
         on_no_prompt: None,
         defer_is_review_on_no_prompt: false,
+        // The payload's `permission_mode` is the approval mode (hooks page):
+        // `yolo` approves every call and `auto` lets a classifier approve
+        // calls in place of the person; `auto_edit` approves the edit tools
+        // only, and asks before shell commands (approval-mode page). A hook's
+        // `ask` still pauses for the person in every one of them, YOLO
+        // included, so a review there is a prompt, not a deny; a headless
+        // run turns it into a deny itself.
+        unattended_modes: &["yolo", "auto"],
+        edit_modes: &["auto_edit"],
+        edit_mode_commands: &[],
+        modes: crate::Modes {
+            payload: None,
+            not_shown: "",
+            sources: &[
+                "https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/",
+                "https://qwenlm.github.io/qwen-code-docs/en/users/features/approval-mode/",
+            ],
+            refusal: None,
+        },
         ..Reviews::BASE
     },
     on_hook_failure: "blocks the call when `openmoat` is missing, cannot start or is killed \

@@ -87,6 +87,15 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         on_pre_tool_use: None,
         on_no_prompt: None,
         defer_is_review_on_no_prompt: false,
+        // OpenClaw puts `requireApproval` to the person and blocks when no
+        // one can answer (`HOST.md`, "Reviews"), so a review never runs unseen.
+        modes: crate::Modes {
+            payload: None,
+            not_shown: "the approval settings of OpenClaw's own tools: a call OpenMoat defers \
+                        runs as those settings say",
+            sources: &["https://docs.openclaw.ai/plugins/hooks/tool-policy"],
+            refusal: None,
+        },
         ..Reviews::BASE
     },
     on_hook_failure: "blocks the call when OpenMoat's plugin throws or times out (OpenClaw's \

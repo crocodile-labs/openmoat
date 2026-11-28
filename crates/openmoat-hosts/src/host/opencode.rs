@@ -110,6 +110,17 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         on_pre_tool_use: None,
         on_no_prompt: Some("OpenCode 1 gives plugins no way to ask the person"),
         defer_is_review_on_no_prompt: false,
+        // No documented field, variable or setting tells the plugin `--auto`
+        // is on (`HOST.md`, "Reviews").
+        modes: crate::Modes {
+            payload: None,
+            not_shown: "OpenCode 2's `--auto` (and the hidden `--yolo` and \
+                        `--dangerously-skip-permissions`), which approves OpenMoat's review as \
+                        it approves OpenCode's own prompts; a call OpenMoat defers is left to \
+                        OpenCode's rules, which allow most tools by default",
+            sources: &["https://opencode.ai/docs/plugins", "https://opencode.ai/docs/cli/"],
+            refusal: None,
+        },
         ..Reviews::BASE
     },
     on_hook_failure: "blocks the call when OpenMoat's plugin throws (OpenCode's \

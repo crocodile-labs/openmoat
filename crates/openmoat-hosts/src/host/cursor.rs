@@ -56,6 +56,14 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         // Cursor's hooks have no "no decision"; the tools it sends ungoverned
         // are checked by their own hook events or name no path (`pre_tool.rs`).
         ungoverned: Verdict::Allow,
+        // The hook input names no run mode (hooks reference).
+        modes: crate::Modes {
+            payload: None,
+            not_shown: "Run Everything (auto-run) and the CLI's headless runs; what Cursor \
+                        does with a hook's `ask` there is not documented",
+            sources: &["https://cursor.com/docs/agent/hooks"],
+            refusal: None,
+        },
         ..Reviews::BASE
     },
     on_hook_failure: "runs the call when the hook is missing, crashes or times out, unless \

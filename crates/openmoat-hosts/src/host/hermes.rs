@@ -89,9 +89,17 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         defer_is_review_on_no_prompt: false,
         unseen: Some(Unseen {
             env: &["HERMES_YOLO_MODE"],
+            env_values: &[],
             file: None,
-            config: settings::approves_unseen,
+            config: Some(settings::approves_unseen),
         }),
+        modes: crate::Modes {
+            payload: None,
+            not_shown: "the in-session `/yolo` toggle and a `hermes -z` one-shot run, which \
+                        approve a review unseen",
+            sources: &["https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.0"],
+            refusal: None,
+        },
         ..Reviews::BASE
     },
     on_hook_failure: "blocks the call when the hook cannot start, times out, exits non-zero \

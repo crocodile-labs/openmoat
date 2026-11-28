@@ -74,6 +74,28 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         on_pre_tool_use: Some("goose hooks cannot prompt"),
         on_no_prompt: None,
         defer_is_review_on_no_prompt: false,
+        // `GOOSE_MODE=auto` runs every tool with no approval, and a variable
+        // wins over goose's settings (environment variables guide); the
+        // hook's process inherits it from goose. `approve` and
+        // `smart_approve` ask before the hook runs.
+        unseen: Some(crate::Unseen {
+            env: &[],
+            env_values: &[("GOOSE_MODE", "auto")],
+            file: None,
+            config: None,
+        }),
+        modes: crate::Modes {
+            payload: None,
+            not_shown: "autonomous mode when no `GOOSE_MODE` variable sets it: goose's \
+                        default, a mode saved with `goose configure` and the in-session \
+                        `/mode auto`, so a call OpenMoat defers usually runs unasked whether or \
+                        not a person watches",
+            sources: &[
+                "https://github.com/block/goose/blob/main/documentation/docs/guides/managing-tools/goose-permissions.md",
+                "https://github.com/block/goose/blob/main/documentation/docs/guides/environment-variables.md",
+            ],
+            refusal: None,
+        },
         ..Reviews::BASE
     },
     on_hook_failure: "blocks the call when the hook cannot start (goose runs it with `sh`, on \

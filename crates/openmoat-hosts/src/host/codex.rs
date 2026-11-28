@@ -64,6 +64,21 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         on_pre_tool_use: Some("Codex hooks cannot prompt"),
         on_no_prompt: None,
         defer_is_review_on_no_prompt: false,
+        // The payload's `permission_mode` is `bypassPermissions` for the
+        // approval policy `never` (which `--dangerously-bypass-approvals-and-sandbox`
+        // also sets) and `default` for every other
+        // (`hook_permission_mode`, `core/src/hook_runtime.rs`). There Codex
+        // runs a deferred call unasked; a review is a deny everywhere.
+        unattended_modes: &["bypassPermissions"],
+        modes: crate::Modes {
+            payload: None,
+            not_shown: "",
+            sources: &[
+                "https://learn.chatgpt.com/docs/hooks",
+                "https://github.com/openai/codex/blob/rust-v0.166.0/codex-rs/core/src/hook_runtime.rs",
+            ],
+            refusal: None,
+        },
         ..Reviews::BASE
     },
     on_hook_failure: "blocks the call when `openmoat` is missing, cannot start or is killed \

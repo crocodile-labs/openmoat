@@ -74,9 +74,20 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         defer_is_review_on_no_prompt: false,
         unseen: Some(Unseen {
             env: &[],
+            env_values: &[],
             file: Some("settings.json"),
-            config: settings::approves_unseen,
+            config: Some(settings::approves_unseen),
         }),
+        modes: crate::Modes {
+            payload: None,
+            not_shown: "`--dangerously-skip-permissions`, a flag of one run, which approves \
+                        its requests unseen (a review included)",
+            sources: &[
+                "https://antigravity.google/docs/permissions/",
+                "https://antigravity.google/docs/cli/reference",
+            ],
+            refusal: None,
+        },
         ..Reviews::BASE
     },
     on_hook_failure: "blocks the call when the hook cannot start or exits non-zero without \

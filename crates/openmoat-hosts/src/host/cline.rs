@@ -82,6 +82,16 @@ pub(crate) static SPEC: HostSpec = HostSpec {
     display_name: "Cline CLI",
     reviews: Reviews {
         on_pre_tool_use: Some("Cline's hooks cannot prompt (Cline ignores a hook's `review` field)"),
+        // The payload names no approval mode. Every review is a deny.
+        modes: crate::Modes {
+            payload: None,
+            not_shown: "`--auto-approve`, on by default, so a call OpenMoat defers usually runs \
+                        unasked whether or not a person watches; `--yolo` runs no hooks at all",
+            sources: &[
+                "https://github.com/cline/cline/blob/cli-v3.0.74/sdk/packages/core/src/hooks/hook-file-hooks.ts",
+            ],
+            refusal: None,
+        },
         ..Reviews::BASE
     },
     on_hook_failure: "blocks the call when `openmoat` is missing, crashes or answers nothing \

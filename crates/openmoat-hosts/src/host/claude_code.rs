@@ -93,6 +93,15 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         // directory's paths from others there, so it counts every such call.
         edit_modes: &["acceptEdits"],
         edit_mode_commands: &["mkdir", "touch", "rm", "rmdir", "mv", "cp", "sed"],
+        modes: crate::Modes {
+            payload: None,
+            not_shown: "",
+            sources: &[
+                "https://code.claude.com/docs/en/hooks",
+                "https://code.claude.com/docs/en/settings",
+            ],
+            refusal: None,
+        },
         ..Reviews::BASE
     },
     resume_hint: Some("`claude --continue` resumes this one"),

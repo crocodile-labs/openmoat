@@ -3,6 +3,7 @@ use openmoat_core::Verdict;
 use super::*;
 
 mod contents;
+mod modes;
 
 const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/src/host");
 
