@@ -51,9 +51,11 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       # `capture-payloads`: `openmoat guard` copies each payload a real agent
       # sends into OPENMOAT_CAPTURE_DIR, for the adapters' captured fixtures
-      # (scripts/ci/latest-agents/README.md, "Captured payloads"). No release
-      # build has the feature.
-      - run: cargo build --locked --release -p openmoat --bin openmoat --features capture-payloads
+      # (scripts/ci/latest-agents/README.md, "Captured payloads").
+      # `confined-fake-model`: `openmoat run`'s proxy reaches the one loopback
+      # fake model API OPENMOAT_CONFINED_FAKE_MODEL names, for the confined step
+      # (README "Under `openmoat run`", ADR-136). No release build has either.
+      - run: cargo build --locked --release -p openmoat --bin openmoat --features capture-payloads,confined-fake-model
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: openmoat-${{ runner.os }}
@@ -191,10 +193,10 @@ jobs:
           {
             echo "## Latest agents"
             echo
-            echo "| agent | runner | installed | checked against | outcome | failed step |"
-            echo "|---|---|---|---|---|---|"
+            echo "| agent | runner | installed | checked against | outcome | failed step | under openmoat run |"
+            echo "|---|---|---|---|---|---|---|"
             for f in "${results[@]}"; do
-              jq -r '"| \(.agent) | \(.os) | \(.version | gsub("[^0-9A-Za-z.+_-]"; "")) | \(.checked) | \(.outcome) | \(if .outcome == "failed" then .step else "" end) |"' "$f"
+              jq -r '"| \(.agent) | \(.os) | \(.version | gsub("[^0-9A-Za-z.+_-]"; "")) | \(.checked) | \(.outcome) | \(if .outcome == "failed" then .step else "" end) | \(.confined // "not-run") |"' "$f"
             done
             echo
             echo "A version newer than the checked one is reported, not failed: read that release's changes."
