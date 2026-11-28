@@ -28,6 +28,9 @@ pub(super) fn lines(report: &mut Report, home: &Home, lock: &Lock, binary: &Path
         }
         return;
     }
+    if let Some(line) = hook_ledger::scopes_line(&found) {
+        report.warn(&line);
+    }
     if found.changes.is_empty() {
         report.line(
             Area::Hooks,

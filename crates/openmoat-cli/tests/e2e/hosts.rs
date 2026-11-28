@@ -14,6 +14,7 @@ use serde_json::Value;
 
 use crate::common::{OK, Sandbox, output, squash, stdout, text};
 
+mod plugins;
 pub mod rows;
 mod settings;
 mod verdicts;

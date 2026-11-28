@@ -195,6 +195,8 @@ const PROTECTED_WRITES: &[&str] = &[
     "**/.openclaw/openmoat",
     "**/.openclaw/openmoat/**",
     "**/.openclaw/extensions/**",
+    "**/.openclaw/npm/projects/**",
+    "**/.openclaw/git/**",
     // the database where the Gateway keeps cron jobs and exec approvals
     "**/.openclaw/state/**",
     // GitHub Copilot CLI: its hooks, settings, MCP servers, plugins and custom

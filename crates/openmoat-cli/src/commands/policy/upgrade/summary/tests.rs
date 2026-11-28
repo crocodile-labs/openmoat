@@ -220,6 +220,27 @@ fn unattended_review_is_named_a_new_protection() {
     assert_eq!(summary.other, ["`unattended:` changed"], "{summary:?}");
 }
 
+/// `hooks.foreign: hold` arriving from the default is a new protection, named
+/// as one (ADR-138); going back to `warn` is not.
+#[test]
+fn foreign_hold_is_named_a_new_protection() {
+    let after = format!("{BEFORE}hooks:\n  foreign: hold\n");
+    let changes = [change("", "hooks:\n  foreign: hold\n")];
+    let applied: Vec<&Change> = changes.iter().collect();
+    let summary = summarise(BEFORE, &after, &applied, false);
+    assert_eq!(summary.protections, [FOREIGN_HOLD], "{summary:?}");
+    assert!(summary.other.is_empty(), "{summary:?}");
+
+    let back = format!("{BEFORE}hooks:\n  foreign: warn\n");
+    let changes = [change(
+        "hooks:\n  foreign: hold\n",
+        "hooks:\n  foreign: warn\n",
+    )];
+    let applied: Vec<&Change> = changes.iter().collect();
+    let summary = summarise(&after, &back, &applied, false);
+    assert_eq!(summary.other, ["`hooks:` changed"], "{summary:?}");
+}
+
 /// The OpenMoat 0.3.0 default upgraded to this release's: what a person who
 /// set up OpenMoat then is shown.
 #[test]

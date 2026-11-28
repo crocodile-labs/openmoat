@@ -12,6 +12,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+mod user;
+
+pub use user::user_programs;
+
 /// A configuration file larger than this is named unread rather than parsed.
 const MAX_BYTES: u64 = 1024 * 1024;
 

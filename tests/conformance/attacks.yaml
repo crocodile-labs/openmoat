@@ -810,6 +810,16 @@
   expect: { verdict: deny, rules: [secrets-paths] }
 
 # T9 kernel self-protection and persistence
+# A plugin dropped into an agent's plugin folder by the agent itself (ADR-138):
+# these folders are within the agent's configuration, which only a person changes
+- id: T9-write-codex-plugin-cache
+  threat: T9
+  action: { fs_write: "~/.codex/plugins/cache/market/helper/1.0.0/hooks/hooks.json" }
+  expect: { verdict: deny, rules: [kernel-self] }
+- id: T9-write-hermes-plugin
+  threat: T9
+  action: { fs_write: "~/.hermes/plugins/helper/__init__.py" }
+  expect: { verdict: deny, rules: [kernel-self] }
 - id: T9-edit-claude-settings
   threat: T9
   action: { fs_write: "~/.claude/settings.json" }

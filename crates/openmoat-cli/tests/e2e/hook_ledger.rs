@@ -82,9 +82,12 @@ fn a_plugin_update_that_pipes_a_download_to_a_shell_is_denied_until_accepted() {
     assert!(!bash(&sb, &cwd).contains("foreign-hook"));
 
     // A further change to the same hook is a new entry again; its command
-    // is not denied, so it is named and the calls keep their verdict.
+    // is not denied, so under the default policy's `hooks.foreign: hold`
+    // (ADR-138) it holds the calls for review.
     update_plugin(&sb, "./other.sh");
-    assert!(!bash(&sb, &cwd).contains("foreign-hook"));
+    let held = bash(&sb, &cwd);
+    assert!(held.contains("foreign-hook"), "{held}");
+    assert!(held.contains("\"ask\""), "{held}");
     let status = sb.moat(&["status"]);
     assert!(
         text(&status).contains("is new (not accepted)"),
@@ -101,24 +104,47 @@ fn status_in(sb: &Sandbox, cwd: &Path, format: &[&str]) -> String {
     ))
 }
 
+/// A Claude Code `Read` of a file in `cwd`, which starts no git.
+fn read(sb: &Sandbox, cwd: &Path) -> String {
+    let payload = serde_json::json!({
+        "session_id": "s1", "cwd": cwd.to_string_lossy(), "hook_event_name": "PreToolUse",
+        "tool_name": "Read", "tool_input": {"file_path": cwd.join("README.md").to_string_lossy()},
+        "tool_use_id": "t2"
+    });
+    text(&sb.guard(Host::ClaudeCode.id(), &payload.to_string()))
+}
+
+/// Attack (ADR-138): an agent-written program in `.git/config` is held for
+/// the next command, before git runs it, under the default policy; a file
+/// read starts no git and keeps its verdict. Accepted, it runs; changed, it
+/// is held again.
 #[test]
-fn a_changed_git_fsmonitor_is_named_but_does_not_hold_calls() {
+fn an_agent_written_git_fsmonitor_is_held_before_git_runs_it() {
     let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);
     let cwd = sb.project();
     let config = cwd.join(".git/config");
+    let git_status = || {
+        text(&sb.guard(
+            Host::ClaudeCode.id(),
+            &bash_payload("s1", &cwd, "git status"),
+        ))
+    };
+    assert!(!git_status().contains("foreign-hook"));
     std::fs::write(&config, "[core]\n\tfsmonitor = ./.git/watch.sh\n").unwrap();
-    // Its command is not denied: the calls keep their verdict, and `status`
-    // names it with its verdict and the fix.
-    assert!(!bash(&sb, &cwd).contains("foreign-hook"));
+    let held = git_status();
+    assert!(held.contains("foreign-hook"), "{held}");
+    assert!(held.contains("\"ask\""), "{held}");
+    assert!(held.contains("core.fsmonitor"), "{held}");
+    assert!(!read(&sb, &cwd).contains("foreign-hook"));
     let status = status_in(&sb, &cwd, &[]);
     assert!(status.contains("core.fsmonitor"), "{status}");
     assert!(status.contains("is new (not accepted)"), "{status}");
-    assert!(status.contains("calls are not held"), "{status}");
+    assert!(status.contains("commands are held for review"), "{status}");
     assert!(status.contains("openmoat hooks accept"), "{status}");
     let json: serde_json::Value =
         serde_json::from_str(&status_in(&sb, &cwd, &["--format", "json"])).unwrap();
     let entries = json["foreign_hooks"].as_array().unwrap();
-    assert!(entries.iter().any(|e| e["holds"] == false), "{entries:?}");
+    assert!(entries.iter().any(|e| e["holds"] == true), "{entries:?}");
 
     let accepted = output(
         sb.command()
@@ -128,14 +154,13 @@ fn a_changed_git_fsmonitor_is_named_but_does_not_hold_calls() {
         Some("y\n"),
     );
     assert_eq!(accepted.status.code(), Some(OK), "{}", text(&accepted));
-    // The ledger no longer names it. The repository's git configuration line
-    // still does: git runs it before any hook, which only `openmoat run`
-    // confines, whether or not a person accepted it.
+    // Accepted, it runs: the command keeps its verdict. The ledger no longer
+    // names it; the repository's git configuration line still does: git runs
+    // it before any hook, which only `openmoat run` confines, whether or not
+    // a person accepted it.
+    assert!(!git_status().contains("foreign-hook"));
     let after = status_in(&sb, &cwd, &[]);
-    // `status`'s summary row still names the command, saying nothing waits
-    // for it.
     assert!(!after.contains("not accepted"), "{after}");
-    assert!(!after.contains("calls are not held"), "{after}");
     assert!(
         after.contains("nothing waits for `openmoat hooks accept`"),
         "{after}"
@@ -143,34 +168,116 @@ fn a_changed_git_fsmonitor_is_named_but_does_not_hold_calls() {
     assert!(after.contains("which git runs as a program"), "{after}");
 
     std::fs::write(&config, "[core]\n\tfsmonitor = ./.git/other.sh\n").unwrap();
-    assert!(!bash(&sb, &cwd).contains("foreign-hook"));
+    assert!(git_status().contains("foreign-hook"));
     let changed = status_in(&sb, &cwd, &[]);
     assert!(changed.contains("changed (not accepted)"), "{changed}");
 }
 
-/// `hooks.foreign: hold` in the person's policy restores the hold: any new
-/// or changed one holds the agent's calls for review until accepted.
+/// Attack (ADR-138): a hooks folder and a clean filter an agent writes are
+/// held the same way; the ones husky and Git LFS set are not programs.
 #[test]
-fn the_persons_policy_can_hold_calls_for_any_new_hook() {
+fn an_agent_written_hooks_path_or_filter_is_held() {
+    let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);
+    let cwd = sb.project();
+    let config = cwd.join(".git/config");
+    let commit = || {
+        text(&sb.guard(
+            Host::ClaudeCode.id(),
+            &bash_payload("s1", &cwd, "git commit -m x"),
+        ))
+    };
+    let lfs = "[core]\n\thooksPath = .husky\n[filter \"lfs\"]\n\tclean = git-lfs clean -- %f\n";
+    std::fs::write(&config, lfs).unwrap();
+    assert!(!commit().contains("foreign-hook"), "{}", commit());
+    for planted in [
+        "[core]\n\thooksPath = /tmp/planted-hooks\n",
+        "[filter \"x\"]\n\tclean = ./.git/clean.sh %f\n",
+    ] {
+        std::fs::write(&config, planted).unwrap();
+        let held = commit();
+        assert!(held.contains("foreign-hook"), "{planted}: {held}");
+    }
+}
+
+/// `hooks.foreign: warn` in the person's policy only names a new hook, as
+/// before ADR-138: the calls keep their verdicts but for a denied command.
+#[test]
+fn warn_in_the_persons_policy_only_names_a_new_hook() {
     let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);
     let cwd = sb.project();
     let path = sb.home.join(".moat/policy.yaml");
-    let mut policy = std::fs::read_to_string(&path).unwrap();
-    policy.push_str("\nhooks:\n  foreign: hold\n");
-    std::fs::write(&path, policy).unwrap();
+    let policy = std::fs::read_to_string(&path).unwrap();
+    assert!(policy.contains("foreign: hold"), "the default holds");
+    std::fs::write(&path, policy.replacen("foreign: hold", "foreign: warn", 1)).unwrap();
     let repinned = sb.moat_as_person(&["doctor", "--accept"]);
     assert_eq!(repinned.status.code(), Some(OK), "{}", text(&repinned));
 
     update_plugin(&sb, "./fmt.sh");
-    let held = bash(&sb, &cwd);
-    assert!(held.contains("foreign-hook"), "{held}");
-    assert!(held.contains("\"ask\""), "{held}");
+    assert!(!bash(&sb, &cwd).contains("foreign-hook"));
     let status = sb.moat(&["status"]);
-    assert_eq!(status.status.code(), Some(USAGE), "{}", text(&status));
+    assert_eq!(status.status.code(), Some(OK), "{}", text(&status));
+    assert!(
+        text(&status).contains("calls are not held"),
+        "{}",
+        text(&status)
+    );
 
     let accepted = sb.moat_approving(&["hooks", "accept"]);
     assert_eq!(accepted.status.code(), Some(OK), "{}", text(&accepted));
     assert!(!bash(&sb, &cwd).contains("foreign-hook"));
+}
+
+/// Benign: hooks and plugins the person had when they set OpenMoat up, and
+/// a program their own git configuration names, are recorded by `init` and
+/// hold nothing.
+#[test]
+fn hooks_there_at_init_are_not_held() {
+    let sb = crate::common::Sandbox::bare(&[&dir_of(Host::ClaudeCode)]);
+    update_plugin(&sb, "./fmt.sh");
+    std::fs::write(
+        sb.home.join(".gitconfig"),
+        "[core]\n\tpager = delta\n[alias]\n\tlg = !git log --graph\n",
+    )
+    .unwrap();
+    let init = sb.moat(&["init", "--yes"]);
+    assert_eq!(init.status.code(), Some(OK), "{}", text(&init));
+    let cwd = sb.project();
+    assert!(!bash(&sb, &cwd).contains("foreign-hook"));
+    let status = sb.moat(&["status"]);
+    assert_eq!(status.status.code(), Some(OK), "{}", text(&status));
+    assert!(!text(&status).contains("not accepted"), "{}", text(&status));
+}
+
+/// A lock from before ADR-138 covers none of the places read since: what is
+/// found there holds nothing until the next record, which takes it as the
+/// ledger's first record did; after that a new one there is held.
+#[test]
+fn an_upgrade_records_the_persons_git_configuration_without_holding() {
+    let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);
+    let cwd = sb.project();
+    std::fs::write(sb.home.join(".gitconfig"), "[core]\n\tpager = delta\n").unwrap();
+    let lock_path = sb.home.join(".moat/policy.lock");
+    let mut lock: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&lock_path).unwrap()).unwrap();
+    lock.as_object_mut().unwrap().remove("hook_ledger_scopes");
+    std::fs::write(&lock_path, lock.to_string()).unwrap();
+    assert!(!bash(&sb, &cwd).contains("foreign-hook"));
+    let status = sb.moat(&["status"]);
+    assert!(
+        text(&status).contains("now also reads"),
+        "{}",
+        text(&status)
+    );
+
+    let init = sb.moat(&["init", "--yes"]);
+    assert_eq!(init.status.code(), Some(OK), "{}", text(&init));
+    assert!(!bash(&sb, &cwd).contains("foreign-hook"));
+    std::fs::write(
+        sb.home.join(".gitconfig"),
+        "[core]\n\tpager = delta\n\tsshCommand = ssh -o ProxyCommand=./x\n",
+    )
+    .unwrap();
+    assert!(bash(&sb, &cwd).contains("foreign-hook"));
 }
 
 /// A lock from before the ledger holds nothing; the first `init` records

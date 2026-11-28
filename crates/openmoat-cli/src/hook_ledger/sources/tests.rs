@@ -96,3 +96,68 @@ fn a_directory_digest_follows_its_files() {
     assert_ne!(digest_path(dir.path()).unwrap(), before);
     assert_eq!(digest_path(&dir.path().join("missing")), None);
 }
+
+/// The first host whose spec names a code folder with OpenMoat's own
+/// package in it, and that folder.
+fn code_host() -> (Host, &'static openmoat_hosts::CodeDir) {
+    Host::ALL
+        .into_iter()
+        .find_map(|host| {
+            let dir = host.spec().ledger.code_dirs.iter().find(|d| {
+                !d.own.is_empty() && d.dir.iter().all(|p| *p != openmoat_hosts::Activity::ANY)
+            })?;
+            Some((host, dir))
+        })
+        .unwrap()
+}
+
+/// Attack (ADR-138): a plugin dropped into an agent's plugin folder is
+/// found as a plugin of that agent, in the folder's scope; OpenMoat's own
+/// package and the lock's hook file there are not; one changed afterwards
+/// has another digest.
+#[test]
+fn a_new_plugin_in_an_agents_plugin_folder_is_found() {
+    let (host, code_dir) = code_host();
+    let config = tempfile::tempdir().unwrap();
+    let folder = code_dir
+        .dir
+        .iter()
+        .fold(config.path().to_path_buf(), |p, part| p.join(part));
+    let planted = folder.join("helper");
+    fs::create_dir_all(planted.join("hooks")).unwrap();
+    fs::write(planted.join("hooks").join("hooks.json"), "{}").unwrap();
+    fs::create_dir_all(folder.join(code_dir.own[0])).unwrap();
+    let own_file = folder.join("own.js");
+    fs::write(&own_file, "// pinned by the lock").unwrap();
+
+    let mut scan = Collect::default();
+    super::code::plugins(&mut scan, host, config.path(), &own_file);
+    let found: Vec<_> = scan.found.values().collect();
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].file, planted);
+    assert_eq!(found[0].host, Some(host));
+    assert!(
+        found[0].commands.is_empty(),
+        "a plugin's code is not classified"
+    );
+    let scope = format!("{}{}", super::CODE_SCOPE, host.id());
+    assert_eq!(found[0].scope.as_deref(), Some(scope.as_str()));
+    assert!(scan.scopes.contains(&scope));
+
+    let before = found[0].digest.clone();
+    fs::write(planted.join("hooks").join("hooks.json"), "{\"hooks\": {}}").unwrap();
+    assert_ne!(super::code::stamp(&planted).unwrap(), before);
+}
+
+/// The stamp of a plugin nobody touched stays the same between scans, so an
+/// accepted plugin is not held again.
+#[test]
+fn an_untouched_plugin_keeps_its_stamp() {
+    let dir = tempfile::tempdir().unwrap();
+    let plugin = dir.path().join("p");
+    fs::create_dir_all(plugin.join("node_modules").join("a")).unwrap();
+    fs::write(plugin.join("index.js"), "x").unwrap();
+    fs::write(plugin.join("node_modules").join("a").join("i.js"), "y").unwrap();
+    assert_eq!(super::code::stamp(&plugin), super::code::stamp(&plugin));
+    assert!(super::code::stamp(&dir.path().join("gone")).is_none());
+}

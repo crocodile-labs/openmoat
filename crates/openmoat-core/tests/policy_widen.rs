@@ -71,12 +71,15 @@ fn the_default_policy_is_proven_against_itself() {
 /// to `kernel-self`; since then `kernel-self` also names the audit signing key
 /// and `hooks accept` (ADR-109, ADR-110), and the outside benchmarks' gaps
 /// (ADR-112) grew `secrets-paths` and `persistence` and added three review
-/// rules, and staging holds a send of packed or private data (ADR-113,
+/// rules, `runs-later` names OpenClaw's npm and git plugin roots (ADR-138),
+/// and staging holds a send of packed or private data (ADR-113,
 /// `staging-egress`), and a line written to hide what it runs is held
 /// (ADR-116, `obfuscated`), and one MCP server's data sent through another
 /// server's acting tool is held (ADR-126, `data-flow`), and a deferred call in
-/// a mode that asks no one is held (ADR-134, `unattended: review`, the one
-/// setting that changed). Every change holds more, nothing else.
+/// a mode that asks no one is held (ADR-134, `unattended: review`), and a hook,
+/// plugin or git program no person accepted holds the agent (ADR-138,
+/// `hooks.foreign: hold`), the two settings that changed. Every change holds
+/// more, nothing else.
 #[test]
 fn the_upgrade_from_the_0_24_default_only_narrows() {
     let old = Policy::parse(DEFAULT_V0_24_0).unwrap();
@@ -89,7 +92,10 @@ fn the_upgrade_from_the_0_24_default_only_narrows() {
         .collect();
     assert_eq!(
         settings,
-        [("unattended", Effect::Narrows)],
+        [
+            ("unattended", Effect::Narrows),
+            ("hooks.foreign", Effect::Narrows)
+        ],
         "{:#?}",
         report.settings
     );
@@ -105,6 +111,7 @@ fn the_upgrade_from_the_0_24_default_only_narrows() {
             ("deny", "env-dump", "changed"),
             ("deny", "kernel-self", "changed"),
             ("review", "persistence", "changed"),
+            ("review", "runs-later", "changed"),
             ("deny", "secrets-paths", "changed"),
             ("review", "credential-egress", "added"),
             ("review", "data-flow", "added"),

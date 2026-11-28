@@ -605,7 +605,9 @@ fn evaluate(
     // A hook, plugin hook or git program this agent loads that no person
     // accepted since it was added or changed; only tightens, and after the
     // grant, which cannot answer it (ADR-109).
-    let hold = crate::hook_ledger::violation(&home, &verified.lock, host, Some(&cwd), &compiled);
+    let kind = crate::hook_ledger::CallKind::of(action);
+    let hold =
+        crate::hook_ledger::violation(&home, &verified.lock, host, Some(&cwd), &compiled, kind);
     let decision = crate::hook_ledger::tightened(decision, hold);
     // After every check that matches the compile's globs (ADR-132).
     unbuilt::checked(&compiled, out)?;

@@ -10,10 +10,14 @@
 //! while one is new or differs from its pin, `openmoat status`, `openmoat
 //! doctor` and `openmoat watch` name it with the shell classifier's verdict
 //! on its command, until a person accepts it (`openmoat hooks accept`, from
-//! a terminal). Only one whose command the classifier denies changes the
-//! agent's calls: `openmoat guard` denies every call of the agent that loads
-//! it. The person's policy can hold the calls for every one instead
-//! (`hooks.foreign: hold`): review, or deny where the command is denied.
+//! a terminal). One whose command the classifier denies makes `openmoat
+//! guard` deny every call of the agent that loads it. Under `hooks.foreign:
+//! hold`, the default policy's since ADR-138, any other holds those calls for
+//! review; a git program holds every agent's commands, the calls that can
+//! run git. ADR-138 also reads the person's and the system's git
+//! configuration and the agents' plugin folders; what a lock's records do not
+//! cover yet (`Lock::hook_ledger_scopes`) is first seen and holds nothing but
+//! a denied command until the next record.
 //!
 //! A lock from before the ledger (`hook_ledger: None`) holds nothing: the
 //! first `openmoat init`, `openmoat hooks accept` or `openmoat doctor
@@ -51,9 +55,14 @@ pub struct Found {
     pub what: String,
     /// The command lines it runs; empty for a file of code.
     pub commands: Vec<String>,
-    /// SHA-256 of what is pinned: the entry in canonical JSON, the value, or
-    /// the file's bytes.
+    /// SHA-256 of what is pinned: the entry in canonical JSON, the value, the
+    /// file's bytes, or (a plugin folder's entry) its files' names, sizes and
+    /// change times.
     pub digest: String,
+    /// The place it was read from when that place was added after ADR-109
+    /// (`git-user`, `code:<host>`, ADR-138); `None` for the places every
+    /// ledger has read.
+    pub scope: Option<String>,
 }
 
 /// What a scan read.
@@ -63,6 +72,8 @@ pub struct Scan {
     /// The files read (their display paths): a pin of one of them that the
     /// scan did not find again was removed.
     pub scanned: BTreeSet<String>,
+    /// The later places ([`Found::scope`]) it read, whatever it found there.
+    pub scopes: BTreeSet<String>,
 }
 
 /// One pinned entry.
@@ -117,14 +128,25 @@ pub struct Change {
     pub verdict: Verdict,
     /// The rules behind that verdict.
     pub rules: Vec<String>,
+    /// Found in a place the lock's records do not cover yet (ADR-138): the
+    /// next record takes it as the ledger's first record does, and until
+    /// then it holds nothing unless its command is denied.
+    pub first_sight: bool,
 }
 
 impl Change {
     /// Whether it changes the calls of the agent that loads it under
-    /// `mode`: one whose command is denied always does; any does under
-    /// `hooks.foreign: hold`.
+    /// `mode`: one whose command is denied always does; any other does under
+    /// `hooks.foreign: hold` (the default policy's, ADR-138), unless it was
+    /// found in a place no record covers yet.
     pub fn holds(&self, mode: ForeignHooks) -> bool {
-        self.verdict == Verdict::Deny || mode == ForeignHooks::Hold
+        self.verdict == Verdict::Deny || (mode == ForeignHooks::Hold && !self.first_sight)
+    }
+
+    /// Whether it is a program the git configuration names, which git runs
+    /// only for a call that runs a command.
+    fn is_git(&self) -> bool {
+        self.found.host.is_none()
     }
 
     /// What it does to the agent's calls until a person accepts it, for the
@@ -132,6 +154,11 @@ impl Change {
     pub fn effect(&self, mode: ForeignHooks) -> &'static str {
         if self.verdict == Verdict::Deny {
             "until then the agent's calls are denied"
+        } else if self.first_sight {
+            "found where OpenMoat did not read before: the next `openmoat init` or `openmoat \
+             hooks accept` records it, and until then the agent's calls are not held"
+        } else if mode == ForeignHooks::Hold && self.is_git() {
+            "until then the agent's commands are held for review (git runs it)"
         } else if mode == ForeignHooks::Hold {
             "until then the agent's calls are held for review"
         } else {
@@ -178,9 +205,29 @@ pub struct Review {
     pub gone: Vec<String>,
     /// The person's `hooks.foreign`: which changes hold the agent's calls.
     pub mode: ForeignHooks,
+    /// The later places the scan read ([`Scan::scopes`]), which a record
+    /// marks as covered.
+    pub scopes: BTreeSet<String>,
+    /// Those of them the lock's records do not cover yet.
+    pub new_scopes: Vec<String>,
 }
 
 impl Review {
+    /// Mark what was found in a place `covered` does not list as first seen
+    /// (ADR-138), and name those places.
+    fn covered_by(mut self, covered: &BTreeSet<String>, scan: &Scan) -> Self {
+        for change in &mut self.changes {
+            change.first_sight = change
+                .found
+                .scope
+                .as_ref()
+                .is_some_and(|scope| !covered.contains(scope));
+        }
+        self.scopes.clone_from(&scan.scopes);
+        self.new_scopes = scan.scopes.difference(covered).cloned().collect();
+        self
+    }
+
     /// Whether one of the changes holds the agent's calls.
     pub fn holds(&self) -> bool {
         self.changes.iter().any(|c| c.holds(self.mode))
@@ -208,6 +255,7 @@ pub fn compare(pins: &Pins, scan: &Scan, classify: &Classify<'_>) -> Review {
             changed: was_pinned,
             verdict,
             rules,
+            first_sight: false,
         });
     }
     let gone = pins
@@ -221,6 +269,8 @@ pub fn compare(pins: &Pins, scan: &Scan, classify: &Classify<'_>) -> Review {
         changes,
         gone,
         mode: ForeignHooks::default(),
+        scopes: BTreeSet::new(),
+        new_scopes: Vec::new(),
     }
 }
 
@@ -262,7 +312,7 @@ fn reviewed(lock: &Lock, scan: &Scan, compiled: &CompiledPolicy<'_>) -> Review {
     // A repository policy or a pack cannot hold the key, so this is the
     // person's own setting.
     found.mode = compiled.policy().foreign_hooks();
-    found
+    found.covered_by(&lock.hook_ledger_scopes, scan)
 }
 
 /// [`review`] under the person's policy, for `status`, `doctor`, `init` and
@@ -272,12 +322,13 @@ fn reviewed(lock: &Lock, scan: &Scan, compiled: &CompiledPolicy<'_>) -> Review {
 /// (the usual case) the review costs the scan alone.
 pub fn review_here(home: &Home, lock: &Lock, hosts: &[Host], cwd: Option<&Path>) -> Result<Review> {
     let scan = sources::scan(home, hosts, cwd);
-    review_lazily(lock.hook_ledger.as_ref(), &scan, || {
+    let review = review_lazily(lock.hook_ledger.as_ref(), &scan, || {
         let ctx = crate::context::eval_context(home, cwd, None)?;
         let policy = crate::repo::effective_policy(home, &ctx)?;
         let compiled = CompiledPolicy::compile(&policy, &ctx)?;
         Ok(reviewed(lock, &scan, &compiled))
-    })
+    })?;
+    Ok(review.covered_by(&lock.hook_ledger_scopes, &scan))
 }
 
 /// `scan` compared with `ledger`, by `classified` (which reads the policy)
@@ -303,29 +354,57 @@ fn review_lazily(
     Ok(found)
 }
 
+/// What a guarded call does, for which entries hold it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CallKind {
+    /// A command: git may run, directly or from a script or a build, and
+    /// with it every program its configuration names.
+    Command,
+    /// Anything else (a file read or write, a fetch, an MCP tool), which
+    /// starts no git.
+    Other,
+}
+
+impl CallKind {
+    /// The kind of `action`.
+    pub fn of(action: &Action) -> Self {
+        if matches!(action, Action::Shell { .. }) {
+            Self::Command
+        } else {
+            Self::Other
+        }
+    }
+}
+
 /// The hold for a call of `host` from `cwd`, while something `host` loads,
-/// or the repository's git configuration names, is not the accepted one:
-/// `deny` when the classifier denies one of the new or changed commands;
-/// under `hooks.foreign: hold`, `review` for any other. `None` when nothing
-/// holds (a new hook whose command is not denied, by default: `status`,
-/// `doctor` and `watch` name it), or the lock predates the ledger.
+/// or the git configuration names, is not the accepted one: `deny` when the
+/// classifier denies one of the new or changed commands; under
+/// `hooks.foreign: hold` (the default policy's, ADR-138), `review` for any
+/// other, a git program's only for a call that runs a command. `None` when
+/// nothing holds, or the lock predates the ledger.
 pub fn violation(
     home: &Home,
     lock: &Lock,
     host: Host,
     cwd: Option<&Path>,
     compiled: &CompiledPolicy<'_>,
+    kind: CallKind,
 ) -> Option<Decision> {
     lock.hook_ledger.as_ref()?;
     let found = review(home, lock, &[host], cwd, compiled);
-    hold(&found.changes, found.mode)
+    hold(&found.changes, found.mode, kind)
 }
 
-/// The decision that holds calls while those of `changes` that hold under
-/// `mode` wait for a person: the strictest of their verdicts, never weaker
-/// than `review`; `None` when none holds.
-fn hold(changes: &[Change], mode: ForeignHooks) -> Option<Decision> {
-    let holding: Vec<&Change> = changes.iter().filter(|c| c.holds(mode)).collect();
+/// The decision that holds a call of `kind` while those of `changes` that
+/// hold under `mode` wait for a person: the strictest of their verdicts,
+/// never weaker than `review`; `None` when none holds. A git program that is
+/// not denied holds only a command, the one kind of call that runs git.
+fn hold(changes: &[Change], mode: ForeignHooks, kind: CallKind) -> Option<Decision> {
+    let holding: Vec<&Change> = changes
+        .iter()
+        .filter(|c| c.holds(mode))
+        .filter(|c| kind == CallKind::Command || !c.is_git() || c.verdict == Verdict::Deny)
+        .collect();
     let verdict = holding
         .iter()
         .map(|c| c.verdict.max(Verdict::Review))
@@ -369,9 +448,15 @@ pub fn tightened(mut decision: Decision, hold: Option<Decision>) -> Decision {
     decision
 }
 
-/// Store `changes` as accepted and drop the pins in `gone`, in the lock at
-/// `home`; a lock without a ledger starts one.
-pub fn accept(home: &Home, changes: &[Change], gone: &[String]) -> Result<()> {
+/// Store `changes` as accepted, drop the pins in `gone` and mark `scopes` as
+/// covered (ADR-138), in the lock at `home`; a lock without a ledger starts
+/// one.
+pub fn accept(
+    home: &Home,
+    changes: &[Change],
+    gone: &[String],
+    scopes: &BTreeSet<String>,
+) -> Result<()> {
     let path = home.lock_path();
     let mut lock = Lock::load(&path)?;
     let pins = lock.hook_ledger.get_or_insert_with(Pins::new);
@@ -381,6 +466,7 @@ pub fn accept(home: &Home, changes: &[Change], gone: &[String]) -> Result<()> {
     for id in gone {
         pins.remove(id);
     }
+    lock.hook_ledger_scopes.extend(scopes.iter().cloned());
     lock.save(&path)
 }
 
@@ -401,7 +487,10 @@ pub struct Recorded {
 /// changed entries are left for `openmoat hooks accept`, as `init` leaves MCP
 /// definitions (ADR-026): recording them unseen would accept a hook a cloned
 /// project planted. A lock that has no ledger yet records everything found
-/// even then, so an upgrade blocks nothing that was there before (ADR-109).
+/// even then, so an upgrade blocks nothing that was there before (ADR-109),
+/// and so does what is found in a place a record did not cover yet (the git
+/// configuration outside the repository, the agents' plugin folders,
+/// ADR-138), but a command the policy denies.
 pub fn record_current(
     home: &Home,
     binary: &Path,
@@ -414,8 +503,10 @@ pub fn record_current(
     let first = !found.recorded;
     let mode = found.mode;
     let (held, accepted): (Vec<Change>, Vec<Change>) =
-        found.changes.into_iter().partition(|_| no_person && !first);
-    accept(home, &accepted, &found.gone)?;
+        found.changes.into_iter().partition(|change| {
+            no_person && !first && !(change.first_sight && change.verdict != Verdict::Deny)
+        });
+    accept(home, &accepted, &found.gone, &found.scopes)?;
     let count = Lock::load(&home.lock_path())?
         .hook_ledger
         .map_or(0, |p| p.len());
@@ -449,11 +540,40 @@ pub fn lines(review: &Review) -> Vec<String> {
                 .to_owned(),
         ];
     }
-    review
+    let mut lines: Vec<String> = review
         .changes
         .iter()
         .map(|change| change.describe().replace('\n', "\n  "))
-        .collect()
+        .collect();
+    lines.extend(scopes_line(review));
+    lines
+}
+
+/// The line that names the places a record does not cover yet (ADR-138);
+/// `None` when every place is covered.
+pub fn scopes_line(review: &Review) -> Option<String> {
+    (!review.new_scopes.is_empty()).then(|| {
+        format!(
+            "hooks            OpenMoat now also reads {}; `openmoat hooks accept` records what \
+             is there, and until then a new or changed one there holds no call",
+            scope_names(&review.new_scopes)
+        )
+    })
+}
+
+/// The places `scopes` name, in words: `git-user` and `code:<host>`.
+fn scope_names(scopes: &[String]) -> String {
+    let names: Vec<String> = scopes
+        .iter()
+        .map(|scope| match scope.strip_prefix(sources::CODE_SCOPE) {
+            Some(id) => {
+                let name = id.parse::<Host>().map_or(id, |h| h.display_name());
+                format!("{name}'s plugin and extension folders")
+            }
+            None => "your own and the system's git configuration".to_owned(),
+        })
+        .collect();
+    names.join(", ")
 }
 
 #[cfg(test)]

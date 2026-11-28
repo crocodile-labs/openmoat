@@ -6,7 +6,7 @@
 //! names; and, for every host, the repository's git configuration. Files are
 //! read, never run.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -26,6 +26,10 @@ const MAX_BYTES: u64 = 1024 * 1024;
 const MAX_DIRS: usize = 256;
 /// How many files of a plugin directory a digest covers.
 const MAX_FILES: usize = 512;
+
+mod code;
+
+pub(super) use code::CODE_SCOPE;
 
 /// What `hosts` load for a session in `cwd` (the current directory when
 /// `None`) besides OpenMoat's hook, and the repository's git programs.
@@ -61,16 +65,21 @@ pub(super) fn scan(home: &Home, hosts: &[Host], cwd: Option<&Path>) -> Scan {
     if let (Some(cwd), Some(user_home)) = (&cwd, &user_home) {
         git(&mut scan, cwd, user_home);
     }
+    if let Some(user_home) = &user_home {
+        git_user(&mut scan, user_home);
+    }
     Scan {
         found: scan.found.into_values().collect(),
         scanned: scan.scanned,
+        scopes: scan.scopes,
     }
 }
 
 #[derive(Default)]
 struct Collect {
     found: BTreeMap<String, Found>,
-    scanned: std::collections::BTreeSet<String>,
+    scanned: BTreeSet<String>,
+    scopes: BTreeSet<String>,
 }
 
 impl Collect {
@@ -125,6 +134,7 @@ impl Collect {
             what: what.to_owned(),
             commands: Vec::new(),
             digest,
+            scope: None,
         });
     }
 
@@ -144,6 +154,7 @@ impl Collect {
                 what: format!("`{key}` command"),
                 digest: sha256_hex(command.as_bytes()),
                 commands: vec![command],
+                scope: None,
             });
         }
     }
@@ -158,16 +169,19 @@ fn entry_found(host: Host, path: &Path, what: &str, entry: &ForeignEntry) -> Fou
         what: format!("{what} `{}`", entry.event),
         commands: entry.commands.clone(),
         digest,
+        scope: None,
     }
 }
 
 /// The person's own files: the hook file's other entries, its helper
-/// commands, and the hooks of every installed plugin.
+/// commands, the hooks of every installed plugin, and the plugins and
+/// extensions its code folders hold (ADR-138).
 fn user_level(scan: &mut Collect, config: &HostConfig, user_home: Option<&Path>) {
     let host = config.host;
     let Some(install) = host.spec().install.as_ref() else {
         return;
     };
+    code::plugins(scan, host, config.dir(), &config.settings_path);
     if let Some(layout) = install.hook_file.entries() {
         scan.scanned
             .insert(config.settings_path.display().to_string());
@@ -292,10 +306,27 @@ fn project_dirs_of(
     }
 }
 
-/// Each git configuration key that runs a program, for every host.
+/// Each key of the repository's git configuration that runs a program, for
+/// every host.
 fn git(scan: &mut Collect, cwd: &Path, user_home: &Path) {
+    let programs = crate::project_settings::git_config::programs(cwd, user_home);
+    git_programs(scan, programs, None);
+}
+
+/// The scope of the person's own and the system's git configuration.
+pub(super) const GIT_USER_SCOPE: &str = "git-user";
+
+/// Each key of the person's own and the system's git configuration that runs
+/// a program (ADR-138): git reads them in every repository.
+fn git_user(scan: &mut Collect, user_home: &Path) {
+    scan.scopes.insert(GIT_USER_SCOPE.to_owned());
+    let programs = crate::project_settings::git_config::user_programs(user_home);
+    git_programs(scan, programs, Some(GIT_USER_SCOPE));
+}
+
+fn git_programs(scan: &mut Collect, programs: Vec<(PathBuf, String, String)>, scope: Option<&str>) {
     let mut seen: BTreeMap<String, usize> = BTreeMap::new();
-    for (file, key, value) in crate::project_settings::git_config::programs(cwd, user_home) {
+    for (file, key, value) in programs {
         let base = format!("{}#{key}", file.display());
         let count = seen.entry(base.clone()).or_insert(0);
         *count += 1;
@@ -313,6 +344,7 @@ fn git(scan: &mut Collect, cwd: &Path, user_home: &Path) {
             what: format!("git config `{key}`"),
             digest: sha256_hex(value.as_bytes()),
             commands: vec![command],
+            scope: scope.map(str::to_owned),
         });
     }
 }

@@ -41,11 +41,13 @@ pub fn list() -> Result<Code> {
         writeln!(out, "no hook commands besides OpenMoat's were found")?;
     }
     out.finish()?;
-    Ok(if found.changes.is_empty() && found.recorded {
-        Code::Ok
-    } else {
-        Code::Usage
-    })
+    Ok(
+        if found.changes.is_empty() && found.recorded && found.new_scopes.is_empty() {
+            Code::Ok
+        } else {
+            Code::Usage
+        },
+    )
 }
 
 /// `openmoat hooks accept`: show each new or changed entry and ask.
@@ -83,6 +85,12 @@ pub(in crate::commands) fn review_and_accept(
     let hosts = crate::mcp::set_up_hosts(home, binary);
     let found = hook_ledger::review_here(home, &lock, &hosts, cwd.as_deref())?;
     if found.changes.is_empty() && found.recorded && found.gone.is_empty() {
+        // A place OpenMoat reads since ADR-138 with nothing in it: recorded,
+        // so what appears there later waits for a person. Nothing is
+        // accepted, so the gate does not ask.
+        if !found.new_scopes.is_empty() {
+            hook_ledger::accept(home, &[], &[], &found.scopes)?;
+        }
         return Ok(false);
     }
     if !found.recorded {
@@ -111,7 +119,7 @@ pub(in crate::commands) fn review_and_accept(
     } else {
         Some(crate::gate::pass(home, "openmoat hooks accept")?)
     };
-    hook_ledger::accept(home, &found.changes, &found.gone)?;
+    hook_ledger::accept(home, &found.changes, &found.gone, &found.scopes)?;
     if let Some(pass) = pass {
         let accepted: Vec<String> = found
             .changes

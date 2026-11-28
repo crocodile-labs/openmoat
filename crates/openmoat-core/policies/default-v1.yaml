@@ -1410,8 +1410,9 @@ review:
       # Continue CLI: its configuration, whose `mcpServers` it starts
       "~/.continue/config.yaml",
       # OpenClaw: the person's plugins, which its Gateway loads and runs with the
-      # agent's rights
-      "~/.openclaw/extensions/**",
+      # agent's rights: the plugin folder, and the npm and git install roots
+      # (`npm/projects/<package>`, `git/<plugin>`; plugin dependency resolution)
+      "~/.openclaw/extensions/**", "~/.openclaw/npm/projects/**", "~/.openclaw/git/**",
       # OpenClaw: a project's plugins
       "**/.openclaw/extensions/**",
       # GitHub Copilot CLI: a repository's hook files, MCP servers and custom agents
@@ -1786,6 +1787,15 @@ executables: {}
 # that says how to approve it (`openmoat allow --last`). Only modes the agent's hook is
 # shown count (POLICY.md §5.4, ADR-102, ADR-134); `defer` turns it off.
 unattended: review
+
+# A hook command, plugin, extension or git program an agent loads besides OpenMoat's hook
+# that no person accepted since it was added or changed (`openmoat hooks list`) holds the
+# agent's calls for review until you run `openmoat hooks accept` in a terminal: a git
+# program holds its commands, anything else every call. One whose command the policy
+# denies denies them either way. `openmoat init` records what is there when you set it
+# up (POLICY.md §5.5, ADR-109, ADR-138); `warn` only names a new one.
+hooks:
+  foreign: hold
 
 # Method and path rules for hosts the rules above allow (ADR-062). `registries` opens
 # api.github.com to git, gh and the agents' GitHub tools, and so to its endpoints that

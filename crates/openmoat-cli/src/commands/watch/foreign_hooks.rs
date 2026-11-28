@@ -99,10 +99,12 @@ mod tests {
                 what: "hook `SessionStart`".to_owned(),
                 commands: vec!["./fmt.sh".to_owned()],
                 digest: "d1".to_owned(),
+                scope: None,
             },
             changed: false,
             verdict,
             rules: Vec::new(),
+            first_sight: false,
         }
     }
 

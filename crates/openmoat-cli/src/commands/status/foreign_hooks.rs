@@ -42,9 +42,15 @@ pub(super) fn line(shown: &mut Shown, home: &Home, binary: &Path) -> bool {
                 hook_ledger::recorded(found.pin_count)
             );
             shown.state(Mark::Ok, "Other hooks", text);
+            if let Some(line) = hook_ledger::scopes_line(&found) {
+                shown.needs(Mark::Attention, "Other hooks", line);
+            }
             true
         }
         Ok(found) => {
+            if let Some(line) = hook_ledger::scopes_line(&found) {
+                shown.needs(Mark::Attention, "Other hooks", line);
+            }
             for change in &found.changes {
                 let mark = if change.holds(found.mode) {
                     Mark::Broken
