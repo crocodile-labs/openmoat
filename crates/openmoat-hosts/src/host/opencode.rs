@@ -259,6 +259,28 @@ pub(crate) static SPEC: HostSpec = HostSpec {
     weekly: weekly::WEEKLY,
     hook_off: hook_off::HOOK_OFF,
     plugin: crate::contract::Plugin::Package(&plugin::SPEC),
+    // Global plugins "use the same discovery layout under the OpenCode
+    // config directory": each `.ts` and `.js` file and each plugin package
+    // folder of `plugins/` (and 1.x's `plugin/`, `config/plugin.ts`) loads
+    // at start. OpenMoat's own `plugins/openmoat.js` is the lock's pinned
+    // hook file, left out (ADR-138).
+    ledger: crate::Ledger {
+        code_dirs: &[
+            crate::CodeDir::new(
+                &["plugins"],
+                "plugin (code it loads at start)",
+                "https://opencode.ai/docs/plugins/",
+            )
+            .with_files(),
+            crate::CodeDir::new(
+                &["plugin"],
+                "plugin (code it loads at start)",
+                "https://opencode.ai/docs/plugins/",
+            )
+            .with_files(),
+        ],
+        ..crate::Ledger::BASE
+    },
     ..HostSpec::BASE
 };
 

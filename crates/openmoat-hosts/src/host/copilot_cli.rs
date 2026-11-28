@@ -210,6 +210,20 @@ pub(crate) static SPEC: HostSpec = HostSpec {
     weekly: weekly::WEEKLY,
     hook_off: hook_off::HOOK_OFF,
     plugin: crate::contract::Plugin::Package(&plugin::SPEC),
+    // Installed plugins are `installed-plugins/MARKETPLACE/PLUGIN-NAME` and
+    // `installed-plugins/_direct/SOURCE-ID/`, each with hooks (`hooks.json`,
+    // `hooks/hooks.json`, `com.github.copilot/hooks/hooks.json`) and MCP
+    // servers (`.mcp.json`, `mcp.json`) Copilot CLI starts (CLI plugin
+    // reference). OpenMoat's own package is `openmoat` (ADR-138).
+    ledger: crate::Ledger {
+        code_dirs: &[crate::CodeDir::new(
+            &["installed-plugins", crate::Activity::ANY],
+            "plugin (hooks and MCP servers it starts)",
+            "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference",
+        )
+        .except(&["openmoat"])],
+        ..crate::Ledger::BASE
+    },
     ..HostSpec::BASE
 };
 

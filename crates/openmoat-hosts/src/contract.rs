@@ -49,7 +49,7 @@ pub use hook_off::{
     HookOff, Managed, ManagedHooks, ManagedShape, ProjectFile, ProjectOff, SessionOverride,
 };
 pub use hook_trust::HookTrust;
-pub use ledger::{Ledger, PluginHooks};
+pub use ledger::{CodeDir, Ledger, PluginHooks};
 pub use linux_sandbox::{LinuxProgram, LinuxSandboxNeeds, UsernsProfileFix};
 pub use location::{Locate, Located, Location, XdgDir};
 pub use mcp::{

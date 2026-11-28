@@ -283,6 +283,16 @@ pub(crate) static SPEC: HostSpec = HostSpec {
     // (ADR-109).
     ledger: crate::Ledger {
         project_hook_files: &["settings.json"],
+        // Gemini CLI "loads extensions from `<home>/.gemini/extensions`", each
+        // with its `gemini-extension.json` (MCP servers it starts) and
+        // `hooks/hooks.json`. OpenMoat's own extension is `openmoat`
+        // (ADR-138).
+        code_dirs: &[crate::CodeDir::new(
+            &["extensions"],
+            "extension (hooks and MCP servers it starts)",
+            "https://geminicli.com/docs/extensions/reference/",
+        )
+        .except(&["openmoat"])],
         ..crate::Ledger::BASE
     },
     ..HostSpec::BASE

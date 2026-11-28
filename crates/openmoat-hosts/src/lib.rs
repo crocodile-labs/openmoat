@@ -22,7 +22,7 @@ mod wire;
 pub use block::{NEVER_SUGGESTED, RULE_PAGE, rule_page};
 pub use contract::{
     AGENT_SKILLS, Activity, Advisories, Advisory, AlsoDir, AutoStart, BuiltinMcp, Bundle, Checked,
-    ConfigFormat, ConsentFile, Convention, DEADLINE_MARGIN_S, Detect, ExtraFile, FailureOutcome,
+    CodeDir, ConfigFormat, ConsentFile, Convention, DEADLINE_MARGIN_S, Detect, ExtraFile, FailureOutcome,
     GUARD_BUDGET_S, HEARTBEAT_FLAG, Heartbeat, Helper, HookDir, HookFailure, HookLayout, HookOff,
     HookSpec, HookTrust, HookVersions, HostDocs, HostSpec, InstallSpec, KeyShape, Ledger,
     LinuxProgram, LinuxSandboxNeeds, Liveness, Locate, Located, Location, MIN_DEADLINE_S, Managed,

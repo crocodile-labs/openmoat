@@ -236,6 +236,26 @@ pub(crate) static SPEC: HostSpec = HostSpec {
     weekly: weekly::WEEKLY,
     hook_off: hook_off::HOOK_OFF,
     plugin: crate::contract::Plugin::Package(&plugin::SPEC),
+    // "npm packages install into per-plugin projects under
+    // `~/.openclaw/npm/projects/<encoded-package>`", "git packages clone
+    // under `~/.openclaw/git`", and the Gateway loads each installed
+    // plugin's entry point at start. OpenMoat's own standalone plugin is
+    // `openmoat/`, which the lock pins (ADR-138).
+    ledger: crate::Ledger {
+        code_dirs: &[
+            crate::CodeDir::new(
+                &["npm", "projects"],
+                "npm plugin (code the Gateway loads)",
+                "https://docs.openclaw.ai/plugins/dependency-resolution",
+            ),
+            crate::CodeDir::new(
+                &["git"],
+                "git plugin (code the Gateway loads)",
+                "https://docs.openclaw.ai/plugins/dependency-resolution",
+            ),
+        ],
+        ..crate::Ledger::BASE
+    },
     ..HostSpec::BASE
 };
 

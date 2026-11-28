@@ -291,6 +291,14 @@ pub(crate) static SPEC: HostSpec = HostSpec {
     // (ADR-109).
     ledger: crate::Ledger {
         project_hook_files: &["hooks.json"],
+        // Plugins install into `plugins/cache/$MARKETPLACE_NAME/$PLUGIN_NAME/
+        // $VERSION/`, each with hooks (`hooks/hooks.json` or the manifest's
+        // `hooks`), MCP servers and skills' helper scripts (ADR-138).
+        code_dirs: &[crate::CodeDir::new(
+            &["plugins", "cache", crate::Activity::ANY, crate::Activity::ANY],
+            "plugin (hooks and MCP servers it starts)",
+            "https://developers.openai.com/plugins/build/plugins",
+        )],
         ..crate::Ledger::BASE
     },
     ..HostSpec::BASE

@@ -234,6 +234,14 @@ pub(crate) static SPEC: HostSpec = HostSpec {
     // (ADR-109).
     ledger: crate::Ledger {
         project_hook_files: &["settings.json"],
+        // Qwen Code "looks for extensions in `<home>/.qwen/extensions`", each
+        // a folder whose `qwen-extension.json` names MCP servers started at
+        // startup and channel entry points it loads (ADR-138).
+        code_dirs: &[crate::CodeDir::new(
+            &["extensions"],
+            "extension (MCP servers and code it starts)",
+            "https://qwenlm.github.io/qwen-code-docs/en/users/extension/introduction/",
+        )],
         ..crate::Ledger::BASE
     },
     ..HostSpec::BASE

@@ -553,3 +553,29 @@ fn every_unattended_mode_has_a_no_prompt_reason() {
         }
     }
 }
+
+/// Every plugin or extension folder the ledger reads names the host's page
+/// that says code loads from it, and lies inside the configuration directory
+/// (ADR-138).
+#[test]
+fn every_code_folder_names_its_source() {
+    for host in Host::EVERY {
+        for dir in host.spec().ledger.code_dirs {
+            assert!(
+                dir.source.starts_with("https://"),
+                "{host}: {:?} names no source",
+                dir.dir
+            );
+            assert!(
+                !dir.dir.is_empty()
+                    && dir
+                        .dir
+                        .iter()
+                        .all(|p| !p.is_empty() && !p.contains(['/', '\\']) && *p != ".."),
+                "{host}: {:?} is not one name per level",
+                dir.dir
+            );
+            assert!(!dir.what.is_empty(), "{host}: a code folder says nothing");
+        }
+    }
+}

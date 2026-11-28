@@ -232,6 +232,20 @@ pub(crate) static SPEC: HostSpec = HostSpec {
     weekly: weekly::WEEKLY,
     hook_off: hook_off::HOOK_OFF,
     plugin: crate::contract::Plugin::Package(&plugin::SPEC),
+    // pi loads every `*.ts` and `*.js` in `extensions/`, and `index.ts` or
+    // a `package.json`'s `pi.extensions` in each folder there, one level
+    // deep (`docs/extensions.md`, "Extension locations"). OpenMoat's own
+    // `extensions/openmoat.js` is the lock's pinned hook file, left out
+    // (ADR-138).
+    ledger: crate::Ledger {
+        code_dirs: &[crate::CodeDir::new(
+            &["extensions"],
+            "extension (code it loads at start)",
+            "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md",
+        )
+        .with_files()],
+        ..crate::Ledger::BASE
+    },
     ..HostSpec::BASE
 };
 

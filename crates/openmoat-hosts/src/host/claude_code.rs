@@ -365,6 +365,8 @@ pub(crate) static SPEC: HostSpec = HostSpec {
             crate::PluginHooks::new(&["skills", crate::Activity::ANY], &["hooks", "hooks.json"])
                 .manifest(&[".claude-plugin", "plugin.json"], "hooks"),
         ],
+        // Its plugins' hooks are read above, entry by entry.
+        code_dirs: &[],
     },
     ..HostSpec::BASE
 };

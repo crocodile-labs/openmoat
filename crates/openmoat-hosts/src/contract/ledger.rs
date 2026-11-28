@@ -25,6 +25,11 @@ pub struct Ledger {
     /// Where the host keeps the plugins the person installed, each of which
     /// may bring hooks of its own.
     pub plugin_hooks: &'static [PluginHooks],
+    /// Folders of the configuration directory each of whose entries is a
+    /// plugin or extension the host loads code from at start (ADR-138):
+    /// Gemini CLI's `extensions/`, pi's `extensions/`, Hermes Agent's
+    /// `plugins/`. Each entry is pinned by what its files are, unread.
+    pub code_dirs: &'static [CodeDir],
 }
 
 impl Ledger {
@@ -32,7 +37,66 @@ impl Ledger {
     pub const BASE: Self = Self {
         project_hook_files: &[],
         plugin_hooks: &[],
+        code_dirs: &[],
     };
+}
+
+/// A folder of plugins or extensions whose code the host loads at start, each
+/// entry (a directory, or a single file of code) one plugin (ADR-138). The
+/// ledger pins each entry by its files' names, sizes and change times, so a
+/// plugin added, removed or updated there waits for a person.
+#[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
+pub struct CodeDir {
+    /// The folder under the configuration directory, one name per level;
+    /// [`super::Activity::ANY`] stands for every directory at its level
+    /// (GitHub Copilot CLI's `installed-plugins/<marketplace>`).
+    pub dir: &'static [&'static str],
+    /// Entry names that are OpenMoat's own package, which the default
+    /// policy's `kernel-self` keeps agents from writing
+    /// ([`super::PluginSpec::installed`]) and an OpenMoat upgrade replaces.
+    pub own: &'static [&'static str],
+    /// Whether a single file there is a plugin too (pi's and OpenCode's
+    /// `*.ts`, `*.js`); where only folders are, a file beside them is the
+    /// host's own record (Gemini CLI's `extension-enablement.json`).
+    pub files: bool,
+    /// What loads from it, in a few words, for the ledger's line.
+    pub what: &'static str,
+    /// The host's documentation that says it loads code from there.
+    pub source: &'static str,
+}
+
+impl CodeDir {
+    /// Every entry of `dir`, which `source` says loads as `what`.
+    #[must_use]
+    pub const fn new(
+        dir: &'static [&'static str],
+        what: &'static str,
+        source: &'static str,
+    ) -> Self {
+        Self {
+            dir,
+            own: &[],
+            files: false,
+            what,
+            source,
+        }
+    }
+
+    /// These entries but OpenMoat's own, named `own`.
+    #[must_use]
+    pub const fn except(self, own: &'static [&'static str]) -> Self {
+        Self { own, ..self }
+    }
+
+    /// These entries, a single file of code among them a plugin too.
+    #[must_use]
+    pub const fn with_files(self) -> Self {
+        Self {
+            files: true,
+            ..self
+        }
+    }
 }
 
 /// A folder of installed plugins, each a directory whose hooks are in

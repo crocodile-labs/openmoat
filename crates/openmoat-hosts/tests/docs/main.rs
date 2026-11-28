@@ -19,6 +19,7 @@ use openmoat_hosts::{Host, HostSpec, SessionDir};
 
 mod cfg;
 mod features;
+mod ledger;
 mod marks;
 mod matrix;
 mod modes;

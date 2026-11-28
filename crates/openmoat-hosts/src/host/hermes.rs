@@ -198,6 +198,18 @@ pub(crate) static SPEC: HostSpec = HostSpec {
     weekly: weekly::WEEKLY,
     hook_off: hook_off::HOOK_OFF,
     plugin: crate::contract::Plugin::Package(&plugin::SPEC),
+    // Each `plugins/<name>/` is in-process Python (`__init__.py`'s
+    // `register`), loaded once `plugins.enabled` names it; OpenMoat's own
+    // package installs as `plugins/openmoat` (ADR-138).
+    ledger: crate::Ledger {
+        code_dirs: &[crate::CodeDir::new(
+            &["plugins"],
+            "plugin (Python Hermes Agent loads into its process)",
+            "https://hermes-agent.nousresearch.com/docs/user-guide/features/plugins",
+        )
+        .except(&["openmoat"])],
+        ..crate::Ledger::BASE
+    },
     ..HostSpec::BASE
 };
 
