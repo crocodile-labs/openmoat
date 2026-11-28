@@ -1780,6 +1780,13 @@ defer:
 
 executables: {}
 
+# In a mode in which the agent asks no one (Claude Code's `bypassPermissions`, Codex's
+# approval policy `never`, Qwen Code's `yolo`, pi without a screen, …), a call that would
+# defer is held for review, and where no prompt reaches a person the review is a deny
+# that says how to approve it (`openmoat allow --last`). Only modes the agent's hook is
+# shown count (POLICY.md §5.4, ADR-102, ADR-133); `defer` turns it off.
+unattended: review
+
 # Method and path rules for hosts the rules above allow (ADR-062). `registries` opens
 # api.github.com to git, gh and the agents' GitHub tools, and so to its endpoints that
 # publish what they are sent: a new gist is public to anyone with its link. The hook

@@ -28,6 +28,7 @@ mod rows;
 mod sandboxes;
 mod signing;
 mod state_files;
+mod unattended;
 mod warnings;
 
 /// What a check is about, so accepting changes clears exactly the problems a
@@ -86,6 +87,7 @@ pub fn run(args: &DoctorArgs) -> Result<Code> {
                 .fix("openmoat policy upgrade"),
         );
     }
+    unattended::lines(&mut report, &home, policy.as_ref());
     let lock = load_lock(&mut report, &home);
     let drift = lock
         .as_ref()

@@ -118,6 +118,7 @@ mod team;
 mod team_mode;
 mod trifecta;
 mod trust;
+mod unattended;
 mod uninstall;
 mod upgrade_path;
 mod windows;

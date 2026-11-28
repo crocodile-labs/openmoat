@@ -74,6 +74,54 @@ fn a_new_policy_records_its_base_and_has_nothing_to_upgrade() {
     assert!(text(&out).contains("has every change"), "{}", text(&out));
 }
 
+/// The default before `unattended: review` (ADR-133), as the previous release
+/// wrote it and recorded it as the base.
+fn before_unattended_review() -> String {
+    let before = default_lf().replace("\nunattended: review\n", "\n");
+    assert_ne!(
+        before,
+        default_lf(),
+        "the default holds `unattended: review`"
+    );
+    before
+}
+
+/// A policy from the release before offers `unattended: review` as a new
+/// protection, with no widening and no `--accept-widening`; once applied, a
+/// deferred call in a mode that asks no one is a deny that says how to
+/// approve it.
+#[test]
+fn upgrade_offers_unattended_review_as_a_protection() {
+    let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);
+    let before = before_unattended_review();
+    std::fs::write(sb.home.join(".moat/policy.yaml"), &before).unwrap();
+    std::fs::write(sb.home.join(".moat/policy.base.yaml"), &before).unwrap();
+    sb.moat_as_person(&["doctor", "--accept"]);
+    let bypass = || {
+        let payload = json!({
+            "session_id": "s1", "cwd": sb.project().to_string_lossy(),
+            "hook_event_name": "PreToolUse", "tool_name": "Bash",
+            "tool_input": {"command": "npm install left-pad"}, "tool_use_id": "t1",
+            "permission_mode": "bypassPermissions",
+        });
+        verdict(&sb.guard(Host::ClaudeCode.id(), &payload.to_string()))
+    };
+    // a defer prints no decision
+    assert_eq!(bypass(), "");
+
+    let out = sb.moat(&["policy", "upgrade", "--dry-run"]);
+    let shown = text(&out);
+    assert_eq!(out.status.code(), Some(OK), "{shown}");
+    assert!(shown.contains("  New protections\n"), "{shown}");
+    assert!(shown.contains("`unattended: review`"), "{shown}");
+    assert!(!shown.contains("widens your policy"), "{shown}");
+
+    let out = sb.moat_as_person(&["policy", "upgrade", "--yes"]);
+    assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
+    assert_eq!(policy(&sb), default_lf());
+    assert_eq!(bypass(), "deny");
+}
+
 /// The changes are shown grouped by what they do; `--diff`, or `d` at the
 /// question, shows the full diff, and the question's default stays no.
 #[test]

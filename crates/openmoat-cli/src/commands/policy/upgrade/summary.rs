@@ -9,7 +9,7 @@
 
 use std::collections::BTreeMap;
 
-use openmoat_core::{Kind, Policy, RuleGroup};
+use openmoat_core::{Kind, Policy, RuleGroup, Unattended};
 use serde_json::Value;
 
 use crate::upgrade::Change;
@@ -411,11 +411,23 @@ fn sections(before: &Policy, after: &Policy, summary: &mut Summary) {
     };
     let keys: std::collections::BTreeSet<&String> = old.keys().chain(new.keys()).collect();
     for key in keys {
-        if old.get(key) != new.get(key) {
+        if old.get(key) == new.get(key) {
+            continue;
+        }
+        // A tightening a person should read as one (ADR-133). The policy key
+        // and its rule share the name.
+        if key == openmoat_core::rule_id::UNATTENDED && after.unattended() == Unattended::Review {
+            summary.protections.push(UNATTENDED_REVIEW.to_owned());
+        } else {
             summary.other.push(format!("`{key}:` changed"));
         }
     }
 }
+
+/// The line for `unattended: review` among the new protections.
+const UNATTENDED_REVIEW: &str = "`unattended: review`: a call the agent would run with no \
+     one asked (an auto-approve mode its hook reports) is held, and where no prompt reaches \
+     you it is a deny that says how to approve it";
 
 /// `text` without comment lines, blank lines, trailing comments and trailing
 /// spaces: what YAML reads of it.

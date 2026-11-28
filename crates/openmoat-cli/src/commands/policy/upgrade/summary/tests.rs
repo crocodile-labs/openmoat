@@ -202,6 +202,24 @@ fn a_section_besides_the_rules_is_named() {
     assert_eq!(summary.unexplained, 0);
 }
 
+/// `unattended: review` arriving from the default is a new protection, named
+/// as one (ADR-133); going back to `defer` is not.
+#[test]
+fn unattended_review_is_named_a_new_protection() {
+    let after = format!("{BEFORE}unattended: review\n");
+    let changes = [change("", "unattended: review\n")];
+    let applied: Vec<&Change> = changes.iter().collect();
+    let summary = summarise(BEFORE, &after, &applied, false);
+    assert_eq!(summary.protections, [UNATTENDED_REVIEW], "{summary:?}");
+    assert!(summary.other.is_empty(), "{summary:?}");
+
+    let back = format!("{BEFORE}unattended: defer\n");
+    let changes = [change("unattended: review\n", "unattended: defer\n")];
+    let applied: Vec<&Change> = changes.iter().collect();
+    let summary = summarise(&after, &back, &applied, false);
+    assert_eq!(summary.other, ["`unattended:` changed"], "{summary:?}");
+}
+
 /// The OpenMoat 0.3.0 default upgraded to this release's: what a person who
 /// set up OpenMoat then is shown.
 #[test]

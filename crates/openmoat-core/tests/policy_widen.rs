@@ -6,7 +6,7 @@
 use std::fs;
 use std::path::Path;
 
-use openmoat_core::widen::{self, Outcome, Probe, Report, WideningSource};
+use openmoat_core::widen::{self, Effect, Outcome, Probe, Report, WideningSource};
 use openmoat_core::{DEFAULT_POLICY, EvalContext, Policy, RuleGroup, Verdict};
 
 /// The default policy as OpenMoat 0.24.0 shipped it.
@@ -74,14 +74,26 @@ fn the_default_policy_is_proven_against_itself() {
 /// rules, and staging holds a send of packed or private data (ADR-113,
 /// `staging-egress`), and a line written to hide what it runs is held
 /// (ADR-116, `obfuscated`), and one MCP server's data sent through another
-/// server's acting tool is held (ADR-126, `data-flow`). Every change holds
-/// more, nothing else.
+/// server's acting tool is held (ADR-126, `data-flow`), and a deferred call in
+/// a mode that asks no one is held (ADR-133, `unattended: review`, the one
+/// setting that changed). Every change holds more, nothing else.
 #[test]
 fn the_upgrade_from_the_0_24_default_only_narrows() {
     let old = Policy::parse(DEFAULT_V0_24_0).unwrap();
     let report = compare(&old, &default());
     assert!(report.widenings.is_empty(), "{:#?}", report.widenings);
-    assert!(report.settings.is_empty(), "{:#?}", report.settings);
+    let settings: Vec<(&str, Effect)> = report
+        .settings
+        .iter()
+        .map(|c| (c.setting.as_str(), c.effect))
+        .collect();
+    assert_eq!(
+        settings,
+        [("unattended", Effect::Narrows)],
+        "{:#?}",
+        report.settings
+    );
+    assert!(!report.widens(), "a narrowing setting is no widening");
     let changed: Vec<(&str, &str, &str)> = report
         .rules
         .iter()
