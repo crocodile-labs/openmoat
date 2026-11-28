@@ -491,7 +491,12 @@ Then, in a terminal of your own:
    diff, `--dry-run` only shows the changes, `--undo` puts the previous policy back
    ([USAGE.md](USAGE.md#after-upgrading-openmoat)). Once applied it updates the agents'
    sandboxes as `openmoat sandbox sync` does. `openmoat` alone offers the same at a
-   terminal.
+   terminal. A policy from before `unattended: review` was the default is offered it
+   here, under "New protections": in a mode in which the agent asks no one, a call
+   OpenMoat would leave to the agent is held, and where no prompt reaches you it is a deny
+   that says how to approve it (`openmoat allow --last`). Until you take it, `openmoat
+   doctor` warns that such calls run unasked ([POLICY.md
+   §5.4](POLICY.md#54-when-no-one-is-asked-unattended), ADR-133).
 
 ### From 0.29.0 to 0.30.0
 

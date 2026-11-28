@@ -21,6 +21,7 @@ mod cfg;
 mod features;
 mod marks;
 mod matrix;
+mod modes;
 mod protection;
 mod weekly;
 

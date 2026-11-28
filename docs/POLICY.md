@@ -75,7 +75,7 @@ require:                            # optional: the least protection level of ea
   agents:                           #   per agent, by host id, in place of `protection` for it
     gemini-cli: hook-only
 
-unattended: defer                   # optional, default defer: `review` holds a defer when the agent asks no one (§5.4)
+unattended: review                  # optional; absent is defer, the default policy says review: holds a defer when the agent asks no one (§5.4)
 
 hooks:                              # optional: the agents' other hooks (§5.5)
   foreign: warn                     #   default warn: a new or changed one is named, and denies calls only when its command is denied; `hold` holds them for any
@@ -1736,25 +1736,33 @@ Seatbelt and Landlock rules of `openmoat run` are generated from it.
 
 ### 5.4 When no one is asked (`unattended:`)
 
-A `defer` leaves the call to the agent's own permission flow (ADR-025). Some agents have
-modes in which that flow asks no one: it runs the call. `unattended: review` in your own
-policy holds such a call for review instead (ADR-102):
+A `defer` leaves the call to the agent's own permission flow (ADR-025), and a `review` is
+put to a person through the agent's own prompt. Some agents have modes in which neither
+reaches a person: the flow runs the call. `unattended: review` holds such a call for
+review instead (ADR-102), and the default policy says it (ADR-133):
 
 ```yaml
-unattended: review    # default defer
+unattended: review    # the default policy's; absent, or `defer`, leaves the call to the agent
 ```
 
-- **Which modes count.** Only what the agent's hook can see, as each agent's spec states:
+- **Which modes count.** Only what the agent's hook is shown, as each agent's spec states
+  (the per-agent table is in [PROTECTION.md](PROTECTION.md#when-no-one-is-asked)):
   Claude Code's `permission_mode` `bypassPermissions` or `auto` in the payload, and
   `acceptEdits` for a file write or a `mkdir`, `touch`, `rm`, `rmdir`, `mv`, `cp` or `sed`
   command (what that mode approves unasked; OpenMoat counts these wherever the paths are);
-  pi without a screen (print and JSON mode); Hermes Agent in YOLO mode or with approvals
-  off, and Antigravity CLI with `toolPermission: always-proceed`, as `openmoat guard` reads
-  them from the hook's variables and the agent's settings. A mode that refuses what it
-  would ask about (Claude Code's `dontAsk`) is not one: a deferred call does not run there.
-  `cline --auto-approve`, OpenCode 2's `--auto`, Codex's approval policy `never`, Gemini
-  CLI's `--yolo` and GitHub Copilot CLI's `--allow-all-tools` are flags or settings the hook
-  is not shown, so they are not detected (ADR-102 lists why).
+  Codex's `permission_mode` `bypassPermissions`, which it sends for the approval policy
+  `never`; Qwen Code's `yolo` and `auto`, and `auto_edit` for a file write; pi without a
+  screen (print and JSON mode); Hermes Agent in YOLO mode or with approvals off,
+  Antigravity CLI with `toolPermission: always-proceed`, GitHub Copilot CLI with
+  `COPILOT_ALLOW_ALL` and goose with `GOOSE_MODE=auto`, as `openmoat guard` reads them from
+  the hook's variables and the agent's settings. A mode that refuses what it would ask
+  about (Claude Code's `dontAsk`) is not one: a deferred call does not run there.
+  Flags, session toggles and defaults the hook is not shown are not detected: Cline's
+  `--auto-approve` (on by default), OpenCode 2's `--auto`, Gemini CLI's `--yolo`, GitHub
+  Copilot CLI's `--allow-all-tools`, Crush's `--yolo`, Antigravity CLI's
+  `--dangerously-skip-permissions`, goose's autonomous mode when no variable sets it.
+  OpenMoat cannot tell such a run from one a person watches, so it does not hold the call
+  there; [LIMITS.md](LIMITS.md#approvals-and-prompts) says what to use instead.
 - **What changes.** A call that would be a `defer` becomes a `review` with the rule
   `unattended` (the `default` and other rules stay). The review is then what the agent
   makes of any review: Claude Code still puts a hook's question to the person in `auto` and
@@ -1768,11 +1776,18 @@ unattended: review    # default defer
   the policy before you add it.
 - **Who may set it.** The person's policy only, pinned by the lock like every other key: a
   repository policy (§10) or a pack (§11) with the key does not parse.
-- **Why `defer` is the default.** Under the default policy most commands an agent runs
-  defer; with `review` every one of them waits for `openmoat allow` in such a mode, which
-  is the point for a run nobody watches and a stop for one a person watches with the
-  prompts off. Set it where agents run unattended (a CI job, a scheduled run, `claude -p`
-  in `bypassPermissions`).
+- **Why `review` is the default.** The protections that answer `review`
+  (`lethal-trifecta`, `staging-egress`, `data-flow`, `encoded-secret-egress`,
+  `hostname-data`, `obfuscated`) and every deferred call would otherwise run with no one
+  looking in such a mode. The cost falls on a person who watches with the agent's prompts
+  off: in `bypassPermissions` each deferred call waits for `openmoat allow --last`, and in
+  Claude Code's `auto` and `acceptEdits` and Qwen Code's modes it is the agent's prompt.
+  Set `unattended: defer` to leave those calls to the agent, as earlier releases did;
+  `openmoat policy diff --widen` reports that as a widening, and `openmoat doctor` warns
+  while it is set.
+- **An existing policy.** `openmoat init` keeps your policy, so the key reaches it through
+  `openmoat policy upgrade`, which shows it under "New protections"; it is a tightening,
+  so no `--accept-widening` is needed (§8.3).
 
 ### 5.5 Other hooks the agents run (`hooks.foreign`)
 

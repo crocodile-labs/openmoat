@@ -16,21 +16,45 @@ Each agent's gaps and the reasons are in
 
 ## Approvals and prompts
 
-- **A deferred call runs if your agent lets it.** In auto-approve modes
+- **A call runs unasked in a mode the hook is not shown.** In auto-approve modes
   (`--dangerously-skip-permissions`, Run Everything) only `deny` and `review` stop a call.
-  `unattended: review` in your policy holds those calls for review where the hook can see
-  the mode (Claude Code's `bypassPermissions` and `auto`, and `acceptEdits` for edits and
-  file commands; pi without a screen, Hermes Agent in YOLO mode, Antigravity CLI's
-  `always-proceed`; POLICY.md §5.4, ADR-102). It is off by default. In `auto` and
-  `acceptEdits` the review is Claude Code's prompt, so it holds only while someone answers
-  it; elsewhere it is a deny until you approve it. Cline's `--auto-approve`, OpenCode 2's `--auto`, Codex's approval policy
-  `never`, Gemini CLI's `--yolo` and GitHub Copilot CLI's `--allow-all-tools` are not
-  shown to the hook, so a deferred call still runs there; use `openmoat run`.
+  The default policy's `unattended: review` (`openmoat policy upgrade` offers it to an
+  older policy) holds a deferred call where the hook is shown
+  the mode, and a review there is a deny that says how to approve it wherever the agent
+  would not ask (POLICY.md §5.4, ADR-102, ADR-133). In Claude Code's `auto` and
+  `acceptEdits` and in Qwen Code's modes the hold is the agent's prompt, so it holds only
+  while someone answers it. Where the hook is not shown the mode, a deferred call still
+  runs unasked, and where the agent also approves reviews itself (OpenCode 2's `--auto`,
+  Antigravity CLI's `--dangerously-skip-permissions`, Hermes Agent's `/yolo`; GitHub
+  Copilot CLI's `--allow-all-tools` is not documented either way) so does a review:
+  OpenMoat cannot tell such a run from one a person watches, so it does not deny there.
+  Use `openmoat run`, or the agent's own setting that refuses the mode (Gemini CLI's
+  `security.disableYoloMode: true`). Agent by agent:
+
+  <!-- generated:hosts-unattended -->
+  | Agent | The hook is shown | A call held there (`unattended: review`) | Not shown to the hook | Source |
+  |---|---|---|---|---|
+  | Claude Code | permission mode `bypassPermissions`, `auto`; `acceptEdits` for a file edit and `mkdir`, `touch`, `rm`, `rmdir`, `mv`, `cp`, `sed` | in `bypassPermissions`: a deny that says how to approve it; in `auto`, `acceptEdits`: the agent's prompt to the person | nothing known | [1](https://code.claude.com/docs/en/hooks) [2](https://code.claude.com/docs/en/settings) |
+  | Codex | permission mode `bypassPermissions` | a deny that says how to approve it | nothing known | [1](https://learn.chatgpt.com/docs/hooks) [2](https://github.com/openai/codex/blob/rust-v0.166.0/codex-rs/core/src/hook_runtime.rs) |
+  | Cursor | nothing | none seen: the agent decides | Run Everything (auto-run) and the CLI's headless runs; what Cursor does with a hook's `ask` there is not documented | [1](https://cursor.com/docs/agent/hooks) |
+  | OpenClaw | nothing | none seen: the agent decides | the approval settings of OpenClaw's own tools: a call OpenMoat defers runs as those settings say | [1](https://docs.openclaw.ai/plugins/hooks/tool-policy) |
+  | GitHub Copilot CLI | `COPILOT_ALLOW_ALL` set | a deny that says how to approve it | `--allow-all-tools`, `--allow-all` (`--yolo`) and the in-session `/allow-all` (`/yolo`, `/permissions allow-all`): a call OpenMoat defers runs unasked, and whether Copilot still asks about a review there is not documented; autopilot denies a review itself | [1](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-hooks-reference) [2](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-programmatic-reference) [3](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference) |
+  | pi | `hasUI: false` (print and JSON mode) | a deny that says how to approve it | nothing known | [1](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/CHANGELOG.md) |
+  | Gemini CLI | nothing | none seen: the agent decides | `--yolo` and `--approval-mode=yolo`, flags of one run (YOLO cannot be saved in the settings; `security.disableYoloMode: true` refuses it), and `general.defaultApprovalMode: auto_edit`, which approves edit tools unasked; a review is still put to the person in both | [1](https://geminicli.com/docs/hooks/reference/) [2](https://geminicli.com/docs/reference/configuration/) |
+  | OpenCode | nothing | none seen: the agent decides | OpenCode 2's `--auto` (and the hidden `--yolo` and `--dangerously-skip-permissions`), which approves OpenMoat's review as it approves OpenCode's own prompts; a call OpenMoat defers is left to OpenCode's rules, which allow most tools by default | [1](https://opencode.ai/docs/plugins) [2](https://opencode.ai/docs/cli/) |
+  | Hermes Agent | `HERMES_YOLO_MODE` set; a setting in the hook file | a deny that says how to approve it | the in-session `/yolo` toggle and a `hermes -z` one-shot run, which approve a review unseen | [1](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.0) |
+  | Cline CLI | nothing | none seen: a review is a deny that says how to approve it in every mode, a deferred call is not held | `--auto-approve`, on by default, so a call OpenMoat defers usually runs unasked whether or not a person watches; `--yolo` runs no hooks at all | [1](https://github.com/cline/cline/blob/cli-v3.0.74/sdk/packages/core/src/hooks/hook-file-hooks.ts) |
+  | goose | `GOOSE_MODE=auto` | a deny that says how to approve it | autonomous mode when no `GOOSE_MODE` variable sets it: goose's default, a mode saved with `goose configure` and the in-session `/mode auto`, so a call OpenMoat defers usually runs unasked whether or not a person watches | [1](https://github.com/block/goose/blob/main/documentation/docs/guides/managing-tools/goose-permissions.md) [2](https://github.com/block/goose/blob/main/documentation/docs/guides/environment-variables.md) |
+  | Antigravity CLI | a setting in `settings.json` | a deny that says how to approve it | `--dangerously-skip-permissions`, a flag of one run, which approves its requests unseen (a review included) | [1](https://antigravity.google/docs/permissions/) [2](https://antigravity.google/docs/cli/reference) |
+  | Qwen Code | permission mode `yolo`, `auto`; `auto_edit` for a file edit | in `yolo`, `auto`, `auto_edit`: the agent's prompt to the person | nothing known | [1](https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/) [2](https://qwenlm.github.io/qwen-code-docs/en/users/features/approval-mode/) |
+  | Crush | nothing | none seen: a review is a deny that says how to approve it in every mode, a deferred call is not held | `--yolo`, which skips every permission prompt, and the tools `permissions allow` names: a call OpenMoat defers runs unasked there | [1](https://github.com/charmbracelet/crush/blob/main/docs/hooks/README.md) [2](https://github.com/charmbracelet/crush/blob/main/README.md) |
+  | Continue CLI | nothing | none seen: a review is a deny that says how to approve it in every mode, a deferred call is not held | `cn`'s own permission settings: a call OpenMoat defers runs as they say | [1](https://github.com/continuedev/continue) |
+  <!-- /generated -->
 - **Some agents cannot prompt.** Codex, OpenCode 1, goose, the Cline CLI (where the deny
   also ends Cline's run), Cursor's file tools, pi in print and JSON mode, and Hermes Agent
   in YOLO mode receive a `review` as a deny that says how to approve the call
-  (`openmoat`, or `openmoat allow --last`); GitHub Copilot CLI in autopilot turns it into
-  a deny itself.
+  (`openmoat`, or `openmoat allow --last`), and so does GitHub Copilot CLI run with
+  `COPILOT_ALLOW_ALL`; in autopilot it turns a review into a deny itself.
 - **A remote approval after the hook's wait answers the next try, not the prompt.**
   With a channel connected ([APPROVALS.md](APPROVALS.md)) and `openmoat approvals
   listen` running, the hook waits up to 20 seconds (at most 25, less where the agent's
