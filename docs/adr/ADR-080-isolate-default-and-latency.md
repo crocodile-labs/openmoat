@@ -329,3 +329,86 @@ rounds the guard's phases together went from 79 to 59 ms at the median.
   together, not split further).
 - **Dropping the compiled policy** took about a tenth of a warm round in the profile; it
   happens after the decision.
+
+## Amendment 2026-11-28: the lock check without repeated work
+
+`openmoat bench` on release 0.30.0, on the user's Mac, put the lock check (`lock`, the
+`integrity::check` of AGENTS.md invariant 9) first among the guard's phases: p50 / p95
+9,681 / 13,553 µs of a 39 ms decision. The change below makes the check do each piece of
+its work once. It changes no decision, no drift and nothing the check trusts: every
+pinned file is still read and hashed on every call.
+
+### What the check does per call
+
+Measured in-process by a scratch test (not committed) in a home `openmoat init --yes`
+set up, with the state directory and the agents' directories moved to names this
+development sandbox lets a process create (`MOAT_HOME`, `CLAUDE_CONFIG_DIR`,
+`CODEX_HOME`, …). The sandbox refused Gemini CLI's `settings.json`, Antigravity CLI's
+directory under `.gemini` and goose's `.agents` plugin directory, so the home has 11 of
+the 14 agents: a lock of 24 files (20 present, 4 pinned as absent) and Codex's
+`config.toml` pinned by the part OpenMoat owns. Built with the test profile at
+`opt-level = 3`; 60 runs per step after one warm-up; this Mac had a load average near
+200 from other builds, so the times are several times the user's and only their
+proportions carry over. p50 in µs, from the quietest round of the code before the change:
+
+| Step | p50 | Notes |
+|---|---|---|
+| read `policy.lock` (13.6 KB) | 179 | |
+| parse it (JSON) | 82 | once per call; no MAC or signature (THREAT_MODEL §5) |
+| the keys of the 11 state files and 3 directories whose bytes are kept | 436 | one `canonicalize` each |
+| each entry's key checked against itself | 742 | one `canonicalize` per entry |
+| each entry read and compared (`check_one`), all 24 | 13,454 | below |
+| Claude Code's `settings.json`, 173 KB: parsed, `theme` removed, written back sorted, hashed, then hashed whole as well | 3,223 | the canonical form 3,062 |
+| `policy.yaml`, 105 KB, read and hashed | 1,685 | its bytes are the ones the guard decides by |
+| `hosts.json`, 86 KB | 934 | the same |
+| each of the 17 other files | 350 to 600 | the read about 190, two more `canonicalize` about 60 |
+| each of the 4 absent probes | 2 to 3 | one `lstat` |
+| Codex's `config.toml` (72 KB), parsed with `toml_edit` for its part | 2,255 | |
+| the binary's check (ADR-071), cache hit: two `canonicalize`, one `stat`, the cache read and parsed | about 340 | |
+| `split` with no drift | 0.1 | |
+| the whole `integrity::check` | 20,805 | |
+
+What repeated work:
+
+1. **Three keys per file.** The loop checked each entry's key against itself, then
+   `check_one` worked the key out twice more to look up the file's owner and pinned
+   form: two `canonicalize` calls per file that could only give the key already checked.
+2. **Two `lstat` per file.** `check_one` asked for the file's metadata to tell a missing
+   file, then `ReadOnce` asked again.
+3. **Every digest, then a comparison.** A file pinned in a canonical or pinned form was
+   hashed in that form and whole as well, though the pin is one of them: Claude Code's
+   173 KB file was hashed twice.
+4. **One `canonicalize` per kept path.** The 11 state files share one directory.
+
+### Change
+
+- `check_one` takes the entry's key, which the loop has just checked still names the
+  file, and looks the owner and form up under it.
+- The metadata read to tell a missing file is the one `ReadOnce` uses.
+- `ReadOnce::matches` computes the digests in the order the lock pins them (canonical or
+  pinned form first, whole file last) and stops at the first that matches. The set of
+  digests a file verifies against is unchanged (`a_file_matches_exactly_the_digests_it_has`).
+- The paths whose bytes are kept are keyed with each directory canonicalised once
+  (`keys_of`). This only names the kept bytes; each pinned file's own key is still
+  checked against the file system one by one (`keys_of_paths_are_their_own_keys`).
+- Hashing feeds the symlink prefix and the bytes to SHA-256 in turn instead of joining
+  them first.
+
+Six rounds of the scratch test, before and after in turn (p50 in ms of the per-file part,
+`Lock::verify_keeping`): 94.4 / 70.6, 114.1 / 70.4, 88.4 / 62.7, 43.0 / 30.4, 27.5 / 20.4,
+34.6 / 20.2; median 65.7 before, 46.6 after. In the same rounds Claude Code's file went
+from 5.5–11.3 ms to 2.8–4.3 ms. The user's figure is for `openmoat bench` on their
+Mac to give.
+
+### Measured and left alone
+
+- **Checking only the calling host's files.** Drift in any pinned file denies every call
+  (invariant 9); skipping another agent's files would change decisions.
+- **Parsing the two large files differently.** Their digests are defined by
+  `serde_json`'s and `toml_edit`'s readings; another parser can read a file differently.
+- **A digest cache for files outside the state directory**, keyed by length, times and
+  inode as ADR-071's is for the binary: it would save most of what is left, and it would
+  trust something the check does not trust today. ADR-133 proposes it with what it
+  trusts; it is not built. The state files the guard decides by are read whatever is
+  cached, since their bytes are what it decides by (`kept.rs`).
+- **The lock's own read and parse** (about 0.26 ms here) happen once per call.

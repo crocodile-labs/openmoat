@@ -288,3 +288,133 @@ fn a_selected_re_pin_over_a_lock_adds_only_the_chosen_hooks() {
     assert!(pins_hook_of(&lock, &home, Host::Codex));
     assert!(!pins_hook_of(&lock, &home, Host::ClaudeCode));
 }
+
+/// Rewrite `path` in place with `contents` of the same length, then put its
+/// modification and access times back: what a writer that wants a cache keyed
+/// by size and time to pass would do. The lock reads and hashes every pinned
+/// file on every check, so this is still drift.
+fn rewrite_keeping_times(path: &Path, contents: &str) {
+    let before = fs::metadata(path).unwrap();
+    assert_eq!(before.len(), contents.len() as u64, "same length");
+    let times = fs::FileTimes::new()
+        .set_modified(before.modified().unwrap())
+        .set_accessed(before.accessed().unwrap());
+    fs::write(path, contents).unwrap();
+    fs::File::options()
+        .write(true)
+        .open(path)
+        .unwrap()
+        .set_times(times)
+        .unwrap();
+    let after = fs::metadata(path).unwrap();
+    assert_eq!(after.len(), before.len());
+    assert_eq!(after.modified().unwrap(), before.modified().unwrap());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt as _;
+        assert_eq!(after.ino(), before.ino(), "rewritten in place");
+    }
+}
+
+#[test]
+fn a_pinned_file_rewritten_with_its_times_restored_is_drift() {
+    let dir = tempfile::tempdir().unwrap();
+    let policy = write(dir.path(), "policy.yaml", "version: 1\n");
+    let claude = dir.path().join("claude");
+    fs::create_dir(&claude).unwrap();
+    let settings = write(&claude, "settings.json", r#"{"hooks":{"PreToolUse":[1]}}"#);
+    let openclaw = write(dir.path(), "openclaw.json", r#"{"plugins":{"a":1}}"#);
+    let owners = [
+        (settings.clone(), Host::ClaudeCode),
+        (openclaw.clone(), Host::OpenClaw),
+    ];
+    let pinned = [policy.clone(), settings.clone(), openclaw.clone()];
+    let lock = Lock::pin_owned(Path::new("/x/moat"), &pinned, &owners).unwrap();
+    assert_eq!(lock.verify(), Vec::<Drift>::new());
+
+    rewrite_keeping_times(&policy, "version: 2\n");
+    rewrite_keeping_times(&settings, r#"{"hooks":{"PreToolUse":[2]}}"#);
+    rewrite_keeping_times(&openclaw, r#"{"plugins":{"a":2}}"#);
+    for path in &pinned {
+        assert!(lock.verify_one(path).is_some(), "{}", path.display());
+    }
+    let (drift, kept) = lock.verify_keeping(&pinned, &[]);
+    assert_eq!(drift.len(), 3, "{drift:?}");
+    assert!(pinned.iter().all(|p| kept.get(p).is_none()));
+    assert!(deny_for(&drift).is_some());
+}
+
+/// A Codex `config.toml` pinned by the part OpenMoat owns is read and parsed
+/// on every check too.
+#[test]
+fn a_codex_profile_rewritten_with_its_times_restored_is_drift() {
+    let dir = tempfile::tempdir().unwrap();
+    let config = write(dir.path(), "config.toml", "default_permissions = \"aa\"\n");
+    let mut lock = Lock::pin(Path::new("/x/moat"), &[]).unwrap();
+    let digest = crate::sandbox::install::part_digest(&config).unwrap();
+    lock.codex_profiles.insert(key(&config), digest);
+    assert_eq!(lock.verify(), Vec::<Drift>::new());
+
+    rewrite_keeping_times(&config, "default_permissions = \"ab\"\n");
+    let stored = PathBuf::from(key(&config));
+    assert!(matches!(lock.verify().as_slice(), [Drift::Modified(p)] if *p == stored));
+}
+
+/// The digests a file verifies against are the ones it is pinned by: one
+/// matches only when it is among them, whichever form the pin is in.
+#[test]
+fn a_file_matches_exactly_the_digests_it_has() {
+    let dir = tempfile::tempdir().unwrap();
+    let files = [
+        (
+            "settings.json",
+            r#"{"theme":"dark","hooks":{}}"#,
+            Some(Host::ClaudeCode),
+        ),
+        ("settings.json", "{ not json", Some(Host::ClaudeCode)),
+        ("openclaw.json", r#"{"plugins":{}}"#, Some(Host::OpenClaw)),
+        ("policy.yaml", "version: 1\n", None),
+    ];
+    for (i, (name, contents, owner)) in files.into_iter().enumerate() {
+        let sub = dir.path().join(i.to_string());
+        fs::create_dir(&sub).unwrap();
+        let path = write(&sub, name, contents);
+        let owners: Vec<(PathBuf, Host)> = owner.map(|h| (path.clone(), h)).into_iter().collect();
+        let lock =
+            Lock::pin_owned(Path::new("/x/moat"), std::slice::from_ref(&path), &owners).unwrap();
+        let stored = key(&path);
+        let (unpinned, form) = (lock.unpinned(&stored), lock.form(&stored));
+        let read = digest::ReadOnce::from(&path).unwrap();
+        let all = read.digests(unpinned, form);
+        assert_eq!(all[0], lock.entries[&stored], "{name}: the first is pinned");
+        for d in &all {
+            assert!(read.matches(unpinned, form, d), "{name}");
+        }
+        assert!(!read.matches(unpinned, form, &"0".repeat(64)), "{name}");
+        assert!(!read.matches(unpinned, form, kept::ABSENT), "{name}");
+    }
+}
+
+/// The keys of the paths the guard asks to keep, worked out with each
+/// directory resolved once, are each path's own key.
+#[test]
+fn keys_of_paths_are_their_own_keys() {
+    let dir = tempfile::tempdir().unwrap();
+    let real = dir.path().join("real");
+    fs::create_dir(&real).unwrap();
+    let mut paths = vec![
+        real.join("a.json"),
+        real.join("b.json"),
+        dir.path().join("missing/c.json"),
+        PathBuf::from("relative.json"),
+        PathBuf::from("/"),
+        dir.path().join("real/../real/d.json"),
+    ];
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(&real, dir.path().join("link")).unwrap();
+        paths.push(dir.path().join("link/a.json"));
+    }
+    let one_by_one: Vec<String> = paths.iter().map(|p| key(p)).collect();
+    assert_eq!(keys_of(paths.iter().map(PathBuf::as_path)), one_by_one);
+}

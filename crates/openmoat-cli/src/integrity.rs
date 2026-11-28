@@ -590,8 +590,9 @@ impl Lock {
 
     /// Drift for one pinned file, or `None` when it is intact or not pinned.
     pub fn verify_one(&self, path: &Path) -> Option<Drift> {
-        let expected = self.entries.get(&key(path))?;
-        self.check_one(&PathBuf::from(key(path)), expected)
+        let stored = key(path);
+        let expected = self.entries.get(&stored)?;
+        self.check_one(&stored, expected)
             .err()
             .map(|(drift, _)| drift)
     }
@@ -635,9 +636,33 @@ impl Lock {
 /// canonicalised so `/var/...` and `/private/var/...` agree on macOS and a
 /// deleted file still has a key.
 fn key(path: &Path) -> String {
+    key_in(path, |parent| fs::canonicalize(parent).ok())
+}
+
+/// [`key`] of each of `paths`, each distinct directory canonicalised once:
+/// the paths the guard asks the lock check to keep the bytes of, most of
+/// them in the state directory. Only names the bytes kept; whether each
+/// pinned file still has its key is checked file by file.
+fn keys_of<'a>(paths: impl IntoIterator<Item = &'a Path>) -> Vec<String> {
+    let mut canonical: BTreeMap<PathBuf, Option<PathBuf>> = BTreeMap::new();
+    paths
+        .into_iter()
+        .map(|path| {
+            key_in(path, |parent| {
+                canonical
+                    .entry(parent.to_path_buf())
+                    .or_insert_with(|| fs::canonicalize(parent).ok())
+                    .clone()
+            })
+        })
+        .collect()
+}
+
+/// [`key`] of `path`, with `canonical` resolving its directory.
+fn key_in(path: &Path, canonical: impl FnOnce(&Path) -> Option<PathBuf>) -> String {
     let located = match (path.parent(), path.file_name()) {
         (Some(parent), Some(name)) => {
-            fs::canonicalize(parent).map_or_else(|_| path.to_path_buf(), |p| p.join(name))
+            canonical(parent).map_or_else(|| path.to_path_buf(), |p| p.join(name))
         }
         _ => path.to_path_buf(),
     };
