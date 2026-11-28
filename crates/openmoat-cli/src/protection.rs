@@ -101,6 +101,9 @@ pub struct Score {
     pub points: u32,
     /// Typing the agent's name starts it in `openmoat run` (a shim).
     pub sandboxed_start: bool,
+    /// The real agent passed the weekly job's confined run on this system
+    /// (its spec's `weekly.confined_run_checked`, ADR-136).
+    pub confined_run_checked: bool,
 }
 
 impl Score {
@@ -251,6 +254,8 @@ fn protection(home: &Home, binary: &Path, inputs: &Inputs, host: Host) -> Result
         Score {
             points: run.filter(|_| sandboxed_start).unwrap_or(0),
             sandboxed_start,
+            confined_run_checked: openmoat_hosts::Runner::this_system()
+                .is_some_and(|r| host.spec().weekly.confined_run_checked.on(r)),
         }
     });
     // Asked only of an agent whose hook is in place: whether its version

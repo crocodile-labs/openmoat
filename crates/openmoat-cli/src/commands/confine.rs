@@ -94,10 +94,11 @@ fn on(home: &Home, binary: &std::path::Path, hosts: &[Host], out: &mut Deferred)
     for shim in &offers {
         writeln!(
             out,
-            "  {:<16} {}: {}",
+            "  {:<16} {}: {}; {}",
             shim.host.display_name(),
             enable::score_change(score),
-            enable::what_starts(shim)
+            enable::what_starts(shim),
+            enable::evidence(shim.host)
         )?;
     }
     let user = user_home()?;

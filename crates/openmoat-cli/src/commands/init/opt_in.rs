@@ -1,8 +1,11 @@
 //! `openmoat init`'s two opt-in questions (ADR-106), asked after the agents'
 //! and only of a person at a terminal: plant decoy keys, and start hook-only
 //! agents in `openmoat run`'s sandbox. Each defaults to no (Enter, or the end
-//! of input), names every file it would write, shows them with `d`, and is
-//! undone by `openmoat uninstall`. A script, `--yes`, a dry run or a run with
+//! of input), except an agent's sandboxed start where `openmoat run` scores
+//! 100 here and the real agent passed the weekly confined run on this system
+//! (ADR-136), which defaults to yes with a line saying why. Each names every
+//! file it would write, shows them with `d`, and is undone by `openmoat
+//! uninstall`. A script, `--yes`, a dry run or a run with
 //! no person over an existing lock is never asked and changes nothing here.
 
 use std::io::Write as _;
@@ -53,7 +56,9 @@ fn decoys(home: &Home, user: &Path, paths: &Paths, out: &mut Deferred) -> Result
         offers.len(),
         files.join(", ")
     );
-    if !yes(&question, out, |out| decoys_diff(&offers, paths, out))? {
+    if !yes(&question, false, out, |out| {
+        decoys_diff(&offers, paths, out)
+    })? {
         return Ok(false);
     }
     let planted = canary::plant(home, &mut record, &offers)?;
@@ -125,14 +130,21 @@ fn sandboxed_start(
     let score = crate::commands::run_default_score();
     let mut chosen = Vec::new();
     for shim in shims {
+        // Yes on Enter only with the whole score here and a real run of this
+        // agent under `openmoat run` on this system (ADR-136).
+        let default = enable::default_answer(shim.host, score);
+        writeln!(out, "  {:<16} {}", "", default.why)?;
         let question = format!(
-            "  {:<16} {}: {}?  [y/N/d] ",
+            "  {:<16} {}: {}?  {} ",
             shim.host.display_name(),
             enable::score_change(score),
-            enable::what_starts(&shim)
+            enable::what_starts(&shim),
+            if default.yes { "[Y/n/d]" } else { "[y/N/d]" }
         );
         let one = std::slice::from_ref(&shim);
-        if yes(&question, out, |out| enable::diff(home, one, user, out))? {
+        if yes(&question, default.yes, out, |out| {
+            enable::diff(home, one, user, out)
+        })? {
             chosen.push(shim);
         }
     }
@@ -148,10 +160,12 @@ fn sandboxed_start(
     Ok(true)
 }
 
-/// Ask `question` until it is answered; `d` runs `diff` and asks again. Only
-/// `y` or `yes` is a yes: Enter, the end of input and anything else are no.
+/// Ask `question` until it is answered; `d` runs `diff` and asks again. `y`
+/// or `yes` is a yes; Enter and the end of input take `default`; anything
+/// else is no.
 fn yes(
     question: &str,
+    default: bool,
     out: &mut Deferred,
     diff: impl Fn(&mut Deferred) -> Result<()>,
 ) -> Result<bool> {
@@ -161,11 +175,12 @@ fn yes(
         let answer = crate::terminal::read_answer()?;
         if answer.is_empty() {
             writeln!(out)?;
-            return Ok(false);
+            return Ok(default);
         }
         match answer.trim().to_ascii_lowercase().as_str() {
             "d" | "diff" => diff(out)?,
             "y" | "yes" => return Ok(true),
+            "" => return Ok(default),
             _ => return Ok(false),
         }
     }

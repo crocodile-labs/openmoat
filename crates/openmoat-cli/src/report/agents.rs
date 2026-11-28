@@ -157,8 +157,19 @@ pub fn hook_only_rows(agents: &[Protection], shimmed: &dyn Fn(&str) -> bool) -> 
                 Row::new(
                     Mark::Attention,
                     agent.name,
-                    "hook only: no OS boundary, so an allowed call runs with your permissions \
-                     and a classifier mistake is a bypass; start it confined",
+                    format!(
+                        "hook only: no OS boundary, so an allowed call runs with your \
+                         permissions and a classifier mistake is a bypass; start it confined \
+                         ({})",
+                        if agent.score.is_some_and(|s| s.confined_run_checked) {
+                            "the real agent passed OpenMoat's weekly run under `openmoat run` \
+                             on this system"
+                        } else {
+                            "not yet checked with the real agent under `openmoat run` on this \
+                             system: a directory it writes that is not named shows up as a \
+                             refused write"
+                        }
+                    ),
                 )
                 .fix(command.clone()),
             ),
