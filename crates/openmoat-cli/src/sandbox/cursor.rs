@@ -23,6 +23,8 @@
 pub mod backend;
 mod settings;
 
+use std::borrow::Cow;
+
 use anyhow::Result;
 use openmoat_core::ir::{Access, Effect, Enforcement};
 use openmoat_core::rule_id::DEFAULT_NET;
@@ -70,7 +72,14 @@ pub fn generate(ir: &Enforcement, homes: &[String], proxy_port: Option<u16>) -> 
     reads.allow_rules(&ir.fs.read, &readable, &mut report);
     for allowance in ir.allowances.iter().filter(|a| a.kind == Kind::FsRead) {
         for root in allowance.patterns.iter().filter(|p| !p.ends_with("/**")) {
-            reads.grant(root, &allowance.rule, &readable, &mut report);
+            match plain_path(root) {
+                Some(root) => reads.grant(root, &allowance.rule, &readable, &mut report),
+                None => report.loss(
+                    Kind::FsRead,
+                    &allowance.rule,
+                    format!("`{root}` cannot be granted as a path, so it stays denied"),
+                ),
+            }
         }
         report.allowances.push(allowance.clone());
     }
@@ -86,6 +95,19 @@ pub fn generate(ir: &Enforcement, homes: &[String], proxy_port: Option<u16>) -> 
     settings.insert("networkPolicy".into(), network(&ir.egress.net, &mut report));
     report_host_gaps(ir, proxy_port, &mut report);
     Ok(Generated { settings, report })
+}
+
+/// `dir` for `dir/**` or `dir`, when it names one path as written.
+/// `additionalReadPaths` takes "paths and globs" and the reference names no
+/// glob syntax or escape, so a home or moved directory whose name holds `*`,
+/// `?`, `[`, `]`, `{`, `}` or `,` (`/h/a[*]b` in the IR) is not granted:
+/// written as itself it could match other directories, and as a class it
+/// could name none. What it names stays denied for sandboxed commands.
+fn plain_path(pattern: &str) -> Option<&str> {
+    match literal_tree(pattern)? {
+        Cow::Borrowed(path) => Some(path),
+        Cow::Owned(_) => None,
+    }
 }
 
 /// The paths granted for one access, and the denied patterns Cursor cannot
@@ -162,13 +184,8 @@ impl Grants {
             for pattern in positive {
                 match spot(pattern) {
                     Spot::Project(_) => {}
-                    Spot::Absolute(path) if literal_tree(path).is_some() => {
-                        self.grant(
-                            literal_tree(path).unwrap_or(path),
-                            &rule.id,
-                            allowed,
-                            report,
-                        );
+                    Spot::Absolute(path) if plain_path(path).is_some() => {
+                        self.grant(plain_path(path).unwrap_or(path), &rule.id, allowed, report);
                     }
                     _ => report.loss(
                         self.kind,

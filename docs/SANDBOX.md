@@ -170,6 +170,28 @@ OpenMoat's read denies hold only through the hook there (ADR-083). `openmoat sta
 `hook only`, and a sandbox that is missing, weakened or out of date the same way, with
 the reason ([USAGE.md](USAGE.md#how-each-agent-is-protected)).
 
+### Directory names with glob characters
+
+A home, project or moved directory whose name holds `*`, `?`, `[`, `]`, `{`, `}` or `,`
+reaches the compiled policy as one-character classes (`/w/a*b` is `/w/a[*]b`, [POLICY.md
+§3.2](POLICY.md#32-path-host-and-name-globs)), and a `\` in it as `/`. `openmoat policy
+compile` shows that text. Each sandbox then gets a rule for exactly that directory, or
+gets less:
+
+| Sandbox | How it reads a path | What such a name gets |
+|---|---|---|
+| Seatbelt (`openmoat run`, macOS) | `literal` and `subpath` compare the string; `regex` filters | the name as written (`(subpath "/w/a*b")`); in a regex each character escaped (`a\*b`) |
+| Landlock and bubblewrap (`openmoat run`, Linux) | open or mount a path; no pattern syntax | the directory's own path |
+| Windows token and agent account (`openmoat run`) | access-list entries on a path | the directory's own path (a Windows name cannot hold `*`, `?` or `\`) |
+| Claude Code (`denyRead`, `allowRead`, `denyWrite`, `allowWrite`, `Read(//…)`, `Edit(//…)`) | its sandbox runtime reads `*`, `?` and `[…]` sets, no escape; `{`, `}`, `,` and a `]` that closes no set are text | `[*]`, `[?]` and `[[]` stay sets; `]`, `{`, `}` and `,` are written as themselves. A grant whose path holds `*`, `?`, `[` or `]` is not made: those paths stay closed to sandboxed commands, reported. On Linux the runtime hides such a read deny only for the files that exist when a command starts (`claude-code.linux-glob-names`) and drops such a write deny (`claude-code.linux-write-globs`); the hook still decides those calls |
+| Codex (`[permissions.moat]`) | a key with `*`, `?`, `[` or `]` is a globset glob, any other a path | a path where the name holds only `{`, `}` or `,`; otherwise a deny glob with the classes, which globset reads as the directory, and no read or write grant: those paths stay closed, reported |
+| Cursor (`sandbox.json`) | "paths and globs", with no documented syntax or escape | no grant for a path in such a directory: it stays closed to sandboxed commands, reported |
+
+`openmoat sandbox show` lists each of these losses and allowances for the agents' own
+sandboxes, and `openmoat run` for its backends; `openmoat policy compile` shows the
+compiled text they start from. A name without these characters gives the same settings
+and profiles as before.
+
 ### What each agent's sandbox needs on Linux
 
 What each agent's documentation says its own Linux sandbox needs. The programs and user

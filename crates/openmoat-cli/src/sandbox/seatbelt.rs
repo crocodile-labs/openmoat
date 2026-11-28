@@ -36,6 +36,12 @@ use openmoat_core::ir::brace_alternatives as alternatives;
 
 mod filter;
 
+/// The regex a glob becomes, compared as written.
+#[cfg(test)]
+pub(super) fn regex_of(glob: &str) -> String {
+    filter::regex(glob, Case::Exact)
+}
+
 /// Paths every process reads: `/` (the dynamic loader), the controlling
 /// terminal (`/dev/tty`) and random devices, and `/private/var/select` (where
 /// `/bin/sh` finds its shell). No other terminal: the session's own come from

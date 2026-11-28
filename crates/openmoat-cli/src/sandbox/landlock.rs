@@ -26,7 +26,9 @@ use openmoat_core::{AtomicAction, Kind};
 use serde::{Deserialize, Serialize};
 
 use super::links;
-use super::patterns::{Spot, literal_tree, push_unique, split, spot};
+use std::borrow::Cow;
+
+use super::patterns::{Spot, escaped, literal_start, literal_tree, push_unique, split, spot};
 use super::{Grants, Report};
 
 /// What every process reads and writes besides the policy's paths: the
@@ -130,7 +132,7 @@ pub fn generate(ir: &Enforcement, grants: &Grants) -> anyhow::Result<Generated> 
     g.allows(&ir.fs.read, read, &checker);
     for allowance in &ir.allowances {
         let roots = allowance.patterns.iter().filter_map(|p| literal_tree(p));
-        for root in roots.map(str::to_owned).collect::<Vec<_>>() {
+        for root in roots.map(Cow::into_owned).collect::<Vec<_>>() {
             g.add(read, &allowance.rule, root, &checker);
         }
         g.report.allowances.push(allowance.clone());
@@ -200,7 +202,7 @@ impl Generated {
         for rule in &access.allow {
             for pattern in split(&rule.patterns).0 {
                 match literal_tree(pattern) {
-                    Some(tree) => self.add(kind, &rule.id, tree.to_owned(), checker),
+                    Some(tree) => self.add(kind, &rule.id, tree.into_owned(), checker),
                     None => self.report.loss(
                         kind,
                         &rule.id,
@@ -227,17 +229,20 @@ impl Generated {
 
     /// Deny rules and `!` exceptions that fall inside a granted tree.
     fn unenforced(&mut self, access: &Access, kind: Kind) {
-        let granted = self.list(kind).clone();
+        // The grants are paths and the patterns IR text, so a grant is
+        // compared as IR text (`/w/a*b` as `/w/a[*]b`).
+        let granted: Vec<String> = self
+            .list(kind)
+            .iter()
+            .map(|g| escaped(g).into_owned())
+            .collect();
         // A pattern is inside a grant when the part before its first glob
         // character is the granted path or below it; `**/x` is anywhere. The
         // grants are resolved, so the pattern is compared where it resolves
         // too (`~/.claude/settings.json` with `~/.claude` a link).
         let inside = |pattern: &str| {
             let within = |pattern: &str| {
-                let base = pattern
-                    .split(['*', '?', '[', '{'])
-                    .next()
-                    .unwrap_or(pattern);
+                let base = literal_start(pattern);
                 granted.iter().any(|g| {
                     base == g || base.starts_with(&format!("{}/", g.trim_end_matches('/')))
                 })

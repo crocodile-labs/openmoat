@@ -532,3 +532,5 @@ allow:
 
 /// The agents' hook settings a project lacks when the session starts.
 mod hook_settings;
+/// A home whose name holds a glob character.
+mod literal_dirs;

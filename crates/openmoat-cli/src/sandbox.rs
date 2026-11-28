@@ -39,6 +39,8 @@ mod links;
 pub mod linux_needs;
 pub mod own_login;
 mod patterns;
+#[cfg(test)]
+mod tests;
 pub(crate) use patterns::RUNS_LATER;
 mod plan;
 pub use plan::Plan;

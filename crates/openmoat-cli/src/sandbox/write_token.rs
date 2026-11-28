@@ -33,7 +33,9 @@ use openmoat_core::ir::{Access, Effect, Enforcement};
 use openmoat_core::{AtomicAction, Kind};
 use sha2::{Digest as _, Sha256};
 
-use super::patterns::{Spot, has_glob, is_below, literal_tree, push_unique, split, spot};
+use super::patterns::{
+    Spot, escaped, has_glob, is_below, literal_start, literal_tree, push_unique, split, spot,
+};
 use super::{Grants, Report};
 use crate::state_acl::RawAce;
 
@@ -249,13 +251,13 @@ fn roots(ir: &Enforcement, grants: &Grants, report: &mut Report) -> anyhow::Resu
                 continue;
             };
             let atom = AtomicAction::FsWrite {
-                path: tree.to_owned(),
+                path: tree.clone().into_owned(),
             };
             if checker.check_os(&atom) == Some(Effect::Deny) {
                 let message = format!("`{tree}` is inside a denied path, so it is not granted");
                 report.loss(Kind::FsWrite, &rule.id, message);
             } else {
-                push_unique(&mut roots, tree.to_owned());
+                push_unique(&mut roots, tree.into_owned());
             }
         }
     }
@@ -313,22 +315,22 @@ fn target(pattern: &str, root: &str) -> Target {
     if let Spot::Anywhere(rest) = spot(pattern) {
         return at_top(rest);
     }
+    // `root` is a path and `pattern` IR text: a name holding `[` or `{`
+    // (`C:/Users/a[b` is `C:/Users/a[[]b` there) is compared as IR text.
+    let text = escaped(root);
     let inside = |p: &str| is_below(p, root);
     if let Some(rest) = pattern
-        .strip_prefix(root)
+        .strip_prefix(text.as_ref())
         .and_then(|r| r.strip_prefix("/**/"))
     {
         return at_top(rest);
     }
     match literal_tree(pattern) {
-        Some(place) if inside(place) => Target::Place(place.to_owned()),
+        Some(place) if inside(&place) => Target::Place(place.into_owned()),
         Some(_) => Target::Outside,
         None => {
-            let base = pattern
-                .split(['*', '?', '[', '{'])
-                .next()
-                .unwrap_or(pattern);
-            if base.starts_with(&format!("{}/", root.trim_end_matches('/'))) && has_glob(pattern) {
+            let base = literal_start(pattern);
+            if base.starts_with(&format!("{}/", text.trim_end_matches('/'))) && has_glob(pattern) {
                 Target::Unplaceable
             } else {
                 Target::Outside

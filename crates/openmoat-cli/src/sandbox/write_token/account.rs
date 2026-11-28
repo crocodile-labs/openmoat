@@ -20,7 +20,9 @@
 use openmoat_core::Kind;
 use openmoat_core::ir::Enforcement;
 
-use super::super::patterns::{has_glob, literal_tree, push_unique, split};
+use std::borrow::Cow;
+
+use super::super::patterns::{literal, literal_start, literal_tree, push_unique, split};
 use super::super::{Grants, Report};
 use super::{Generated, READS, windows_path};
 use crate::agent_account::{AclEntry, READ_DENY_MASK};
@@ -69,23 +71,24 @@ pub fn generate(
     let roots: Vec<String> = plan.roots.into_iter().map(|(root, _)| root).collect();
     report.allowances.retain(|a| a.rule != READS);
     let rules = &ir.fs.read.deny;
-    let exceptions: Vec<&str> = rules
+    // each exception's literal start, as the path it names (`C:/a[[]b/` is `C:/a[b/`)
+    let exceptions: Vec<String> = rules
         .iter()
         .flat_map(|r| split(&r.patterns).1)
-        .map(|p| p.split(['*', '?', '[', '{']).next().unwrap_or(p))
+        .filter_map(|p| literal(literal_start(p)).map(Cow::into_owned))
         .collect();
     let ours =
         |place: &str| at_or_below(place, profile) || roots.iter().any(|r| at_or_below(place, r));
     let mut reads = Vec::new();
     let mut unheld = Vec::new();
     for pattern in rules.iter().flat_map(|r| split(&r.patterns).0) {
-        let place = literal_tree(pattern).filter(|p| windows_path(p) && !has_glob(p));
+        let place = literal_tree(pattern).filter(|p| windows_path(p));
         let held =
             place.filter(|p| ours(p) && exists(p) && !exceptions.iter().any(|e| at_or_below(e, p)));
         match held {
             Some(place) => {
                 let entry = AclEntry {
-                    path: place.to_owned(),
+                    path: place.into_owned(),
                     allows: false,
                     mask: READ_DENY_MASK,
                     inherit: true,
@@ -185,7 +188,10 @@ mod tests {
             .map(|a| a.patterns.clone())
             .unwrap_or_default();
         assert!(unheld.iter().any(|u| u.contains(".aws")), "{unheld:?}");
-        assert!(unheld.iter().any(|u| has_glob(u)), "{unheld:?}");
+        assert!(
+            unheld.iter().any(|u| crate::sandbox::patterns::has_glob(u)),
+            "{unheld:?}"
+        );
         // The token's "reads are not restricted" is not said of this run.
         assert!(
             !p.report
