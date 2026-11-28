@@ -361,6 +361,12 @@ pub fn listen_refused_here(_port: u16) -> Option<String> {
 /// None: the tool-shell wrapper (ADR-075) works here.
 pub const TOOL_SHELL_GAP: Option<&str> = None;
 
+/// None: no name lookup leaves but through the proxy (ADR-135). The seccomp
+/// filter refuses UDP and Unix sockets (no resolver, no `systemd-resolved`
+/// or nscd socket), Landlock lets TCP reach the proxy's port alone, and
+/// `run/bypass` tests a lookup failing.
+pub const LOOKUPS_GAP: Option<&str> = None;
+
 /// `openmoat mcp wrap` starts servers under `openmoat run` by default here.
 pub const MCP_SANDBOX_BY_DEFAULT: bool = true;
 

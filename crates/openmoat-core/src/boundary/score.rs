@@ -34,18 +34,22 @@ pub const WEIGHTS_LINUX: [(Mechanism, u32); 9] = [
 pub const WEIGHTS_MACOS: [(Mechanism, u32); 1] = [(Mechanism::Seatbelt, 100)];
 
 /// The weights on Windows (ADR-115): the write-restricted token holds writes,
-/// the job object the process tree. The network and reads carry weight too.
-/// A run under the token has neither (a write-restricted token does not
-/// restrict reads), so it scores at most 55; a run as the agent account
-/// (ADR-129) holds writes by the account (which stands in for the token, see
-/// [`stand_in`]) and reads by its deny entries, and scores 70 without the
-/// account's network filters and 100 with them, its name lookups named as a
-/// `dns` downgrade beside the number: the number says how much of a full
-/// boundary is missing, not only what is there.
-pub const WEIGHTS_WINDOWS: [(Mechanism, u32); 4] = [
+/// the job object the process tree. The network, its name lookups and reads
+/// carry weight too. A run under the token has none of them (a
+/// write-restricted token does not restrict reads), so it scores at most 55;
+/// a run as the agent account (ADR-129) holds writes by the account (which
+/// stands in for the token, see [`stand_in`]) and reads by its deny entries,
+/// and scores 70 without the account's network filters and 95 with them.
+/// The last 5 are the name lookups (`windows_dns`, ADR-135), the weight
+/// Linux gives the kernel rule against a lookup sent to any resolver
+/// (`landlock_udp`): Windows' DNS Client service sends them under its own
+/// account, which nothing in OpenMoat holds yet, so no Windows run is whole
+/// and `sandbox.strict: true` refuses every one there.
+pub const WEIGHTS_WINDOWS: [(Mechanism, u32); 5] = [
     (Mechanism::RestrictedToken, 45),
     (Mechanism::JobObject, 10),
-    (Mechanism::WfpNetwork, 30),
+    (Mechanism::WfpNetwork, 25),
+    (Mechanism::WindowsDns, 5),
     (Mechanism::WindowsReadDeny, 15),
 ];
 
@@ -167,6 +171,11 @@ fn needs(name: Mechanism) -> &'static str {
              terminal (ADR-129); a write-restricted token does not restrict reads, so without it \
              the hook decides every read"
         }
+        Mechanism::WindowsDns => {
+            "name lookups leave the machine: Windows' DNS Client service sends them under its \
+             own account, which no network filter of the agent account matches, and nothing in \
+             OpenMoat holds them on Windows yet (ADR-135)"
+        }
         Mechanism::VmHypervisor
         | Mechanism::VmProjectOnly
         | Mechanism::VmProxyNetwork
@@ -200,6 +209,8 @@ pub(super) fn of(record: &EffectiveBoundary) -> ProtectionScore {
             let name = found.map_or(weighed, |r| r.name);
             let missing = match found {
                 None => Some("not part of this run's sandbox".to_owned()),
+                // Nothing holds them yet: the reason, not a lack of this system.
+                Some(_) if name == Mechanism::WindowsDns => Some(needs(name).to_owned()),
                 Some(_) if !built(name) => Some(format!("not in OpenMoat yet: {}", needs(name))),
                 // `--no-isolate` gives the tier's namespace and view up on purpose.
                 Some(r) if !r.available && tier_chosen_away && bubblewrap(name) => {

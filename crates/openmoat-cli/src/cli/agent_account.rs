@@ -35,7 +35,9 @@ Then from any terminal, as before:
                                       every connection and listen but its proxy's
   openmoat run --print-boundary -- <agent>
                                       shows `agent_account`, `wfp_network` and
-                                      `windows_read_deny` in force, network `wfp_account`
+                                      `windows_read_deny` in force, network `wfp_account`;
+                                      95/100: name lookups still leave the machine, so
+                                      `sandbox.strict: true` refuses the run (ADR-135)
 Check:  openmoat agent-account status (exit 1 when the system differs from the record)
 Undo:   openmoat agent-account remove (administrator terminal)
 Guide: docs/USAGE.md, \"Run the agent as its own Windows account\"";

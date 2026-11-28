@@ -122,6 +122,12 @@ pub fn listen_refused_here(port: u16) -> Option<String> {
 /// None: the tool-shell wrapper (ADR-075) works here.
 pub const TOOL_SHELL_GAP: Option<&str> = None;
 
+/// None: no name lookup leaves but through the proxy (ADR-135). The Seatbelt
+/// profile allows outbound connections to the proxy's address alone and no
+/// Mach service that resolves names (`mDNSResponder`'s), and `run/bypass`
+/// tests a lookup failing.
+pub const LOOKUPS_GAP: Option<&str> = None;
+
 /// `openmoat mcp wrap` starts servers under `openmoat run` by default here.
 pub const MCP_SANDBOX_BY_DEFAULT: bool = true;
 

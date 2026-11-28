@@ -61,6 +61,9 @@ pub fn listen_refused_here(_port: u16) -> Option<String> {
 /// `moat run` refuses here, so there is no wrapper.
 pub const TOOL_SHELL_GAP: Option<&str> = Some("`openmoat run` has no sandbox on this system");
 
+/// None: `moat run` refuses here before any lookup could matter.
+pub const LOOKUPS_GAP: Option<&str> = None;
+
 /// No sandbox here to start servers in.
 pub const MCP_SANDBOX_BY_DEFAULT: bool = false;
 

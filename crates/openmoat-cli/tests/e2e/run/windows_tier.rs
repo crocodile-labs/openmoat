@@ -200,7 +200,8 @@ fn the_boundary_names_the_windows_tier_and_its_score() {
             "restricted_token",
             "job_object",
             "wfp_network",
-            "windows_read_deny"
+            "windows_read_deny",
+            "windows_dns"
         ]
     );
     assert_eq!(record["score"]["points"], 55, "{record}");

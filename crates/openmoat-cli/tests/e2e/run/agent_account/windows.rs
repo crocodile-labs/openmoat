@@ -16,7 +16,7 @@ use std::process::{Command, Output};
 use serde_json::Value;
 
 use super::super::installed_with_secret;
-use crate::common::{FAILED, OK, Sandbox, output, stderr, stdout, text};
+use crate::common::{FAILED, OK, Sandbox, USAGE, output, stderr, stdout, text};
 
 /// The switch that names the account in a debug build.
 const NAME: &str = "MOAT_TEST_AGENT_ACCOUNT";
@@ -111,15 +111,19 @@ fn setup_then_a_run_as_the_account_then_remove() {
         text(&out)
     );
 
-    // The plan names the account, its filters and the read denies: 100, the
-    // network the filters', its name lookups a `dns` downgrade.
-    let out = output(
-        sb.command()
-            .current_dir(&project)
-            .env(NAME, &account)
-            .args(["run", "--print-boundary", "--format", "json", "--", "cmd"]),
-        None,
-    );
+    // The plan names the account, its filters and the read denies: 95, the
+    // network the filters', its name lookups a `dns` downgrade that costs
+    // `windows_dns`'s 5 points (ADR-135).
+    let print_boundary = || {
+        output(
+            sb.command()
+                .current_dir(&project)
+                .env(NAME, &account)
+                .args(["run", "--print-boundary", "--format", "json", "--", "cmd"]),
+            None,
+        )
+    };
+    let out = print_boundary();
     assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
     let plan: Value = serde_json::from_str(&stdout(&out)).unwrap();
     let names: Vec<&str> = plan["restrictions"]
@@ -134,12 +138,41 @@ fn setup_then_a_run_as_the_account_then_remove() {
             "agent_account",
             "job_object",
             "wfp_network",
-            "windows_read_deny"
+            "windows_read_deny",
+            "windows_dns"
         ]
     );
-    assert_eq!(plan["score"]["points"], 100, "{plan}");
+    assert_eq!(plan["score"]["points"], 95, "{plan}");
     assert_eq!(plan["network"]["mode"], "wfp_account", "{plan}");
     assert_eq!(plan["downgrades"][0]["what"], "dns", "{plan}");
+
+    // `sandbox.strict: true` refuses the run and says why and the way out;
+    // the policy is put back so the rest of the test runs without it.
+    let policy_path = sb.home.join(".moat/policy.yaml");
+    let policy = std::fs::read_to_string(&policy_path).unwrap();
+    let strict = policy.replacen("\nsandbox:\n", "\nsandbox:\n  strict: true\n", 1);
+    assert_ne!(
+        policy, strict,
+        "the default policy has a `sandbox:` section"
+    );
+    std::fs::write(&policy_path, strict).unwrap();
+    let out = person(&sb, &account, &["doctor", "--accept"]);
+    assert!(text(&out).contains("re-pinned"), "{}", text(&out));
+    let out = print_boundary();
+    assert_eq!(out.status.code(), Some(USAGE), "{}", text(&out));
+    for expected in ["sandbox.strict: true", "windows_dns", "DNS Client", "WSL2"] {
+        assert!(
+            stderr(&out).contains(expected),
+            "{expected}: {}",
+            text(&out)
+        );
+    }
+    let out = run_cmd(&sb, &project, &account, "echo started");
+    assert_eq!(out.status.code(), Some(USAGE), "{}", text(&out));
+    assert!(!stdout(&out).contains("started"), "{}", text(&out));
+    std::fs::write(&policy_path, &policy).unwrap();
+    let out = person(&sb, &account, &["doctor", "--accept"]);
+    assert!(text(&out).contains("re-pinned"), "{}", text(&out));
 
     network::the_filters_hold_the_account(&sb, &project, &account);
 

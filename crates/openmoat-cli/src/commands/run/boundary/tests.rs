@@ -1,5 +1,5 @@
 use openmoat_audit::Store;
-use openmoat_core::boundary::{Enforcement, Mechanism, Tier as Applied};
+use openmoat_core::boundary::{Enforcement, Mechanism, Restriction, Tier as Applied};
 use openmoat_core::rule_id::RUN_BOUNDARY;
 
 use super::*;
@@ -240,6 +240,90 @@ fn strict_refuses_an_incomplete_score() {
     }
     record.score = None;
     assert!(refuse_incomplete(true, &record).is_err());
+}
+
+/// The filtered agent account's plan (ADR-129) as a Windows run records it:
+/// the account, the job, the filters and the read denies, and the name
+/// lookups that nothing holds (ADR-135).
+fn filtered_windows_plan() -> EffectiveBoundary {
+    let tier = Tier::Lightweight(Lightweight::Platform);
+    let mut record = plan(Plan {
+        asked: Asked::Default,
+        tier: &tier,
+        port_only: None,
+        kernel: None,
+        token: ToolToken::UnknownAgent,
+        port: Some(47_320),
+        project_top_open: false,
+        agent_account: RunAs::Filtered,
+    });
+    record.os = "windows".to_owned();
+    record.restrictions = [
+        (Mechanism::AgentAccount, true),
+        (Mechanism::JobObject, true),
+        (Mechanism::WfpNetwork, true),
+        (Mechanism::WindowsReadDeny, true),
+        (Mechanism::WindowsDns, false),
+    ]
+    .into_iter()
+    .map(|(name, on)| Restriction::planned(name, on, on))
+    .collect();
+    record.rescore();
+    record
+}
+
+/// A run whose name lookups leave the machine scores 95, so
+/// `sandbox.strict: true` refuses it and says why; without strict mode it
+/// starts (ADR-135).
+#[test]
+fn strict_refuses_a_run_whose_name_lookups_leave() {
+    let record = filtered_windows_plan();
+    let score = record.score.clone().unwrap();
+    assert_eq!(score.points, 95, "{score:?}");
+    refuse_incomplete(false, &record).unwrap();
+    refuse_lookups(None, &record).unwrap();
+    let refused = format!("{:#}", refuse_incomplete(true, &record).unwrap_err());
+    for expected in [
+        "`sandbox.strict: true` in your policy",
+        "95/100; missing: windows_dns (name lookups leave the machine",
+        "nothing starts",
+    ] {
+        assert!(refused.contains(expected), "{expected}: {refused}");
+    }
+    if let Some(gap) = platform::LOOKUPS_GAP {
+        assert!(refused.ends_with(gap), "{refused}");
+        assert!(gap.contains("WSL2"), "{gap}");
+        assert!(gap.contains("without them"), "{gap}");
+    }
+    let shown = render::boundary::lines(&record).join("\n");
+    assert!(
+        shown.contains("protection score: 95/100; missing: windows_dns"),
+        "{shown}"
+    );
+    assert!(shown.contains("windows_dns             no"), "{shown}");
+}
+
+/// `require.run: full-boundary` refuses a run whose name lookups leave the
+/// machine (its `dns` downgrade), naming the policy and why; a run without
+/// the downgrade, and any run without the requirement, passes (ADR-135).
+#[test]
+fn full_boundary_refuses_a_run_whose_name_lookups_leave() {
+    let record = filtered_windows_plan();
+    let refused = format!(
+        "{:#}",
+        refuse_lookups(Some("your policy"), &record).unwrap_err()
+    );
+    for expected in [
+        "your policy requires `openmoat run` to start with its full boundary",
+        "this run's name lookups go through Windows' DNS Client service",
+        "leaves the machine; it does not start",
+    ] {
+        assert!(refused.contains(expected), "{expected}: {refused}");
+    }
+    assert!(!refused.contains("mDNSResponder"), "{refused}");
+    let mut held = record;
+    held.downgrades.clear();
+    refuse_lookups(Some("your policy"), &held).unwrap();
 }
 
 /// Strict after the start: a step the launch could not confirm stops the

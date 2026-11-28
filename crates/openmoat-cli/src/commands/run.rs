@@ -247,6 +247,7 @@ pub fn run(args: &RunArgs) -> Result<Code> {
         project_top_open: agent.project_top_open(),
         agent_account: agent.agent_account(),
     });
+    boundary::refuse_lookups(strict.as_deref(), &record)?;
     boundary::refuse_incomplete(strict_score, &record)?;
     let cwd = ctx.cwd.clone();
     // Outside the sandbox, before the agent starts (ADR-085).
@@ -553,7 +554,8 @@ pub fn withheld_line(names: &[OsString], policy: &Policy, strict: Option<&str>) 
 /// What this system lacks for the run's full boundary (ADR-077): no sandbox at
 /// all, or on Linux the Isolated tier (ADR-080) or a network of the agent's
 /// own, which on Windows the agent account's network filters of the state
-/// directory `state` hold (ADR-129); `None` when it has all of it.
+/// directory `state` hold (ADR-129) but for the name lookups nothing holds
+/// there yet (ADR-135); `None` when it has all of it.
 pub fn full_boundary_gap(state: &Path) -> Option<String> {
     let filtered = platform::agent_account(state) == crate::agent_account::RunAs::Filtered;
     platform::unavailable()
@@ -562,6 +564,7 @@ pub fn full_boundary_gap(state: &Path) -> Option<String> {
             Offered::Not | Offered::Available => None,
         })
         .or_else(|| (!filtered).then(platform::no_network_namespace).flatten())
+        .or_else(|| platform::LOOKUPS_GAP.map(str::to_owned))
 }
 
 /// `openmoat doctor`'s row for the tier a plain `openmoat run` starts here,

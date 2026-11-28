@@ -83,7 +83,8 @@ const ACCOUNT_WARNING: &str = "moat run: Windows preview tier, as the agent acco
 const FILTERED_NOTICE: &str = "moat run: Windows preview tier, as the agent account (ADR-129): \
      writes outside the project, the run's temp directory and --write paths, and the reads the \
      policy denies in your profile, are refused by Windows, and so is every connection and \
-     listen but the proxy's; name lookups still leave through Windows' DNS Client service";
+     listen but the proxy's; name lookups still leave through Windows' DNS Client service \
+     (95/100, ADR-135)";
 
 /// How the agent starts.
 enum Mode {
@@ -336,8 +337,21 @@ pub fn restrictions(
         Restriction::planned(Mechanism::JobObject, true, true),
         Restriction::planned(Mechanism::WfpNetwork, filtered, filtered),
         Restriction::planned(Mechanism::WindowsReadDeny, as_account, as_account),
+        // Nothing holds the name lookups yet (ADR-135): named, never in force.
+        Restriction::planned(Mechanism::WindowsDns, false, false),
     ]
 }
+
+/// What `sandbox.strict: true` and `require.run: full-boundary` say on
+/// Windows, where nothing holds the agent's name lookups (ADR-135): why every
+/// run is refused there, and the ways out.
+pub const LOOKUPS_GAP: Option<&str> = Some(
+    "Windows: name lookups go through Windows' DNS Client service, which sends them under its \
+     own account, so no network filter of the agent account holds them and nothing in OpenMoat \
+     does yet (ADR-135); every Windows run is refused under `sandbox.strict: true` and \
+     `require.run: full-boundary`. Start it without them, or run the agent in WSL2, where \
+     Linux's tier lets no lookup leave but through the proxy",
+);
 
 /// Whom a run with the state directory `state` starts the agent as (the
 /// agent account, ADR-129, with its network filters or without), for

@@ -129,6 +129,8 @@ pub enum Weaker {
     /// Name lookups go through the system's resolver, which resolves under
     /// its own account, so a lookup the agent asks for leaves the machine
     /// (Windows as the agent account with its network filters, ADR-129).
+    /// The score lacks what would hold them, and `sandbox.strict: true` and
+    /// `require.run: full-boundary` refuse the run (ADR-135).
     Dns,
 }
 
@@ -251,6 +253,12 @@ pub enum Mechanism {
     /// entries for the agent account (ADR-129). Only a run as that account
     /// has it; a write-restricted token does not restrict reads.
     WindowsReadDeny,
+    /// Windows: the agent's name lookups held to the proxy. Nothing holds
+    /// them yet (ADR-135): Windows' DNS Client service sends every lookup
+    /// under its own account, which no filter of the agent account matches,
+    /// so a lookup the agent asks for leaves the machine. Never available,
+    /// so a Windows run scores at most 95 and `sandbox.strict: true` refuses it.
+    WindowsDns,
     /// The microVM tier (ADR-128, not built): the agent runs on a kernel of
     /// its own under a VM monitor (KVM, Virtualization.framework).
     VmHypervisor,
@@ -286,6 +294,7 @@ impl Mechanism {
             Self::AgentAccount => "agent_account",
             Self::WfpNetwork => "wfp_network",
             Self::WindowsReadDeny => "windows_read_deny",
+            Self::WindowsDns => "windows_dns",
             Self::VmHypervisor => "vm_hypervisor",
             Self::VmProjectOnly => "vm_project_only",
             Self::VmProxyNetwork => "vm_proxy_network",
@@ -357,8 +366,10 @@ impl Restriction {
             | Mechanism::LandlockResolveUnix
             | Mechanism::LandlockUdp
             | Mechanism::Seatbelt => true,
-            // the microVM tier is not built: nothing reports it (ADR-128)
-            Mechanism::VmHypervisor
+            // the microVM tier is not built: nothing reports it (ADR-128);
+            // nothing holds Windows' name lookups yet (ADR-135)
+            Mechanism::WindowsDns
+            | Mechanism::VmHypervisor
             | Mechanism::VmProjectOnly
             | Mechanism::VmProxyNetwork
             | Mechanism::VmGuardRelay
@@ -529,6 +540,7 @@ impl EffectiveBoundary {
                         .map(|(filters, account)| filters && account),
                 ),
                 Mechanism::Seatbelt
+                | Mechanism::WindowsDns
                 | Mechanism::VmHypervisor
                 | Mechanism::VmProjectOnly
                 | Mechanism::VmProxyNetwork

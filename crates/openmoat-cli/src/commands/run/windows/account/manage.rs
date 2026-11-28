@@ -167,7 +167,8 @@ fn filters_line(wfp: Option<&Wfp>) -> String {
         Some(wfp) => format!(
             "Network: {} Windows Filtering Platform filters refuse every connection and listen \
              of the account but one to its proxy on loopback, ports {}-{}; name lookups still \
-             leave through Windows' DNS Client service (the run's `dns` downgrade)",
+             leave through Windows' DNS Client service (the run's `dns` downgrade: 95/100, \
+             and `sandbox.strict: true` refuses the run, ADR-135)",
             wfp.filters.len(),
             wfp.ports[0],
             wfp.ports[1]

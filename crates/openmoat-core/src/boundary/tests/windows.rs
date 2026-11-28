@@ -1,13 +1,15 @@
 use super::*;
 
-/// A Windows record with `restrictions`, planned, its network held by the
-/// proxy variables (ADR-115).
-fn windows(restrictions: Vec<Restriction>) -> EffectiveBoundary {
+/// A Windows record with `restrictions` and, as every Windows run plans it,
+/// `windows_dns` that nothing holds (ADR-135); planned, its network held by
+/// the proxy variables (ADR-115).
+fn windows(mut restrictions: Vec<Restriction>) -> EffectiveBoundary {
     let mut record = port_only();
     record.os = "windows".to_owned();
     record.landlock = None;
     record.downgrades.clear();
     record.network.mode = NetworkMode::ProxyVariables;
+    restrictions.push(Restriction::planned(Mechanism::WindowsDns, false, false));
     record.restrictions = restrictions;
     record.rescore();
     record
@@ -57,6 +59,10 @@ fn a_confirmed_windows_run_scores_55_and_names_network_and_reads() {
         "{line}"
     );
     assert!(line.contains("openmoat agent-account setup"), "{line}");
+    assert!(
+        line.contains("windows_dns (name lookups leave the machine"),
+        "{line}"
+    );
 
     // A token the agent's own process does not show is missing: the run stops.
     record.launched(LaunchCheck {
@@ -113,12 +119,13 @@ fn a_confirmed_account_run_scores_70_and_counts_reads_only_when_confirmed() {
 }
 
 /// A run as the agent account with its network filters confirmed (ADR-129's
-/// second step) scores 100 and is complete, so `sandbox.strict: true` takes
-/// it; the name lookups that leave through the system's resolver are the
-/// record's named `dns` downgrade, not points. The filters count only once
-/// they were read back and the agent's token shows the account.
+/// second step) scores 95: the name lookups that leave through the system's
+/// resolver are the record's `dns` downgrade and cost `windows_dns`'s 5
+/// points (ADR-135), so the score is not complete and `sandbox.strict: true`
+/// refuses it. The filters count only once they were read back and the
+/// agent's token shows the account.
 #[test]
-fn a_filtered_account_run_scores_100_with_its_dns_downgrade_named() {
+fn a_filtered_account_run_scores_95_its_name_lookups_missing() {
     let mut record = windows(vec![
         Restriction::planned(Mechanism::AgentAccount, true, true),
         Restriction::planned(Mechanism::JobObject, true, true),
@@ -132,16 +139,30 @@ fn a_filtered_account_run_scores_100_with_its_dns_downgrade_named() {
         why: "name lookups go through the DNS Client service".to_owned(),
     });
     record.rescore();
-    assert_eq!(record.score.as_ref().unwrap().points, 100);
+    assert_eq!(record.score.as_ref().unwrap().points, 95);
     let filtered = LaunchCheck {
         wfp_filters: Some(true),
         ..account_confirmed()
     };
     record.launched(filtered.clone());
+    // Nothing the run asked for is missing, so a run without strict mode starts.
     assert!(record.missing().is_empty(), "{:?}", record.missing());
     let score = record.score.clone().unwrap();
-    assert_eq!(score.points, 100, "{score:?}");
-    assert!(score.complete());
+    assert_eq!(score.points, 95, "{score:?}");
+    assert!(!score.complete());
+    assert_eq!(
+        score.missing(),
+        [
+            "windows_dns (name lookups leave the machine: Windows' DNS Client service sends them \
+             under its own account, which no network filter of the agent account matches, and \
+             nothing in OpenMoat holds them on Windows yet (ADR-135))"
+        ]
+    );
+    let wfp = score.items.iter().find(|i| i.name == Mechanism::WfpNetwork);
+    assert!(
+        wfp.is_some_and(|i| i.in_force && i.weight == 25),
+        "{score:?}"
+    );
     assert!(record.downgraded());
     let json = serde_json::to_value(&record).unwrap();
     assert_eq!(json["network"]["mode"], "wfp_account");
@@ -156,7 +177,6 @@ fn a_filtered_account_run_scores_100_with_its_dns_downgrade_named() {
     });
     assert_eq!(record.missing(), ["wfp_network"]);
     assert_eq!(record.score.clone().unwrap().points, 70);
-
     // Filters name the account: a token of another user holds nothing.
     record.launched(LaunchCheck {
         agent_token_account: Some(false),
