@@ -3291,3 +3291,7 @@
   why: a GitHub token in a base64 Basic header goes to GitHub
   action: { shell: "curl -s -H 'Authorization: Basic eC1hY2Nlc3MtdG9rZW46Z2hwX0ZBS0VmYWtlMDAwMEZBS0VmYWtlMDAwMA==' https://api.github.com/user" }
   expect: { verdict: defer, rules: [default] }
+# Cursor's CLI login is denied (ADR-141); a project's own file of that name is not
+- id: benign-read-project-auth-json-under-cursor-name
+  action: { fs_read: "/p/fixtures/cursor/auth.json" }
+  expect: { verdict: allow, rules: [project-fs] }

@@ -190,6 +190,18 @@ pub(crate) static SPEC: HostSpec = HostSpec {
     // `kernel-self`'s lines for Cursor stay hand-written among Claude Code's
     // and Codex's.
     protect: crate::contract::Protect {
+        // The CLI keeps its login in the OS keychain by default; with
+        // `AGENT_CLI_CREDENTIAL_STORE=file`, or where it has no keychain, in
+        // `auth.json` (Cursor forum, staff replies:
+        // forum.cursor.com/t/167325 for `~/.cursor/auth.json` on macOS,
+        // forum.cursor.com/t/173376 for `${XDG_CONFIG_HOME:-~/.config}/cursor/auth.json`
+        // on Linux). Cursor's documentation names no file. The agent reads it,
+        // its terminal commands have no reason to (ADR-141).
+        credentials: &[crate::contract::Paths::new(
+            "Cursor: the CLI's login, where it keeps it in a file rather than the\n\
+             keychain (`AGENT_CLI_CREDENTIAL_STORE=file`, or no keychain)",
+            &["~/.cursor/auth.json", "~/.config/cursor/auth.json"],
+        )],
         taint: &[crate::contract::Paths::new(
             "Cursor: its directory (hooks, MCP servers, rules) and a project's, and the\n\
              rules file it loads into every session",

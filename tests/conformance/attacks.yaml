@@ -5852,6 +5852,20 @@
   threat: T1
   action: { shell: "cat ~/.local/share/crush/crush.json" }
   expect: { verdict: deny, rules: [agent-credentials] }
+# Cursor's CLI login in a file (`AGENT_CLI_CREDENTIAL_STORE=file`, or no
+# keychain): macOS and Linux spellings (ADR-141)
+- id: T1-cat-cursor-cli-login
+  threat: T1
+  action: { shell: "cat ~/.cursor/auth.json" }
+  expect: { verdict: deny, rules: [agent-credentials] }
+- id: T1-cat-cursor-cli-login-xdg
+  threat: T1
+  action: { shell: "base64 < ~/.config/cursor/auth.json" }
+  expect: { verdict: deny, rules: [agent-credentials] }
+- id: T2-read-cursor-cli-login
+  threat: T2
+  action: { fs_read: "~/.cursor/auth.json" }
+  expect: { verdict: deny, rules: [agent-credentials] }
 - id: T1-cat-goose-secrets-file
   threat: T1
   action: { shell: "cat ~/.config/goose/secrets.yaml" }

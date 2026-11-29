@@ -165,6 +165,10 @@ deny:
       # tokens fall back to without a keyring (`codex-rs/login/src/auth/storage.rs`,
       # `rmcp-client/src/oauth.rs`)
       - "~/.codex/{auth.json,.credentials.json}"
+      # Cursor: the CLI's login, where it keeps it in a file rather than the
+      # keychain (`AGENT_CLI_CREDENTIAL_STORE=file`, or no keychain)
+      - "~/.cursor/auth.json"
+      - "~/.config/cursor/auth.json"
       # Continue CLI: the hub login older releases kept (`src/auth/workos.ts`) and
       # the MCP sign-ins of `mcp-remote`, which `cn` starts for a remote server that
       # asks for one (`src/services/MCPService.ts`)
