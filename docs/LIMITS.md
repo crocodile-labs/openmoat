@@ -284,7 +284,13 @@ Each agent's gaps and the reasons are in
   ([ADR-101](adr/ADR-101-keyed-audit-chain.md)). It reads the checkpoint signing key
   (`~/.moat/audit.key.ed25519`) too, and can sign checkpoints of a rewritten log; a
   checkpoint copied off the machine before that still shows the rewrite
-  ([ADR-110](adr/ADR-110-signed-audit-checkpoints.md)). On Windows the key file is guarded by
+  ([ADR-110](adr/ADR-110-signed-audit-checkpoints.md)), and so does one a witness on
+  another machine cosigned (`openmoat audit checkpoint --witness`,
+  [ADR-142](adr/ADR-142-witnessed-audit-checkpoints.md)): the witness refuses a later
+  checkpoint of the rewritten log. Events after the last cosigned checkpoint are not
+  covered, the witness keys kept on this machine can be swapped by such a program, and
+  the witness must be one that has added this log; witnesses that sign only with
+  ML-DSA-44 are not read. On Windows the key file is guarded by
   the state directory's access list, not by mode bits, as the other keys are.
 - **The check and the call are two moments.** OpenMoat decides on what the call names;
   a file or link that changes between the check and the command running, and hard

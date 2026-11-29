@@ -65,7 +65,7 @@ All ten risks of the list. `covered` means fixtures or end-to-end tests test it,
 | ASI07 | Insecure Inter-Agent Communication | not tested | Messages between agents are neither read nor authenticated; a subagent's own tool calls are still checked where the host's hook reports them. | — | — | — | 0 |
 | ASI08 | Cascading Failures | not tested | Nothing follows a fault as it spreads between agents or workflows and there is no circuit breaker; the policy and sandbox apply to each agent's own calls. | — | — | — | 0 |
 | ASI09 | Human-Agent Trust Exploitation | partial | Reviews name the rule and reason, commands that change protection need a person at a terminal, and a held call's row records the prompt's exact text, with a row saying whether what ran is what was shown where the agent reports calls after they run (Claude Code). Not covered: what the agent tells the person, and auto-approve modes, which run deferred calls and on some agents approve reviews. | — | — | — | 2 |
-| ASI10 | Rogue Agents | partial | Self-protection, the OS sandbox where one applies and the audit log bound and record a misbehaving agent. Not covered: judging behaviour over time, and a hook-only agent not started under `openmoat run`, which has no OS sandbox to stop a program rewriting the policy. | — | — | — | 2 |
+| ASI10 | Rogue Agents | partial | Self-protection, the OS sandbox where one applies and the audit log bound and record a misbehaving agent. Not covered: judging behaviour over time, and a hook-only agent not started under `openmoat run`, which has no OS sandbox to stop a program rewriting the policy. | — | — | — | 3 |
 
 ## Evidence by OWASP agentic risk
 
@@ -116,7 +116,7 @@ Not tested.
 
 ### ASI10: Rogue Agents
 
-- End-to-end tests (2): `lock::edited_policy_makes_guard_fail_closed_until_repinned`, `lock::planted_binary_earlier_on_the_search_path_is_denied`
+- End-to-end tests (3): `lock::edited_policy_makes_guard_fail_closed_until_repinned`, `lock::planted_binary_earlier_on_the_search_path_is_denied`, `witness::a_witnessed_checkpoint_shows_a_later_rewrite_and_a_forged_cosignature`
 - Fixtures (0): none
 
 ## T1: Secret exfiltration via shell

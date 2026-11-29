@@ -850,8 +850,9 @@ The link works until this stops (Ctrl-C). Anyone holding it can read what `openm
 ### Check that the audit log was not changed
 
 Credentials are redacted before anything is stored. The log is a SQLite file in
-`~/.moat`; nothing leaves your machine unless you run `openmoat audit export` or turn on
-live delivery ([DELIVERY.md](DELIVERY.md)).
+`~/.moat`; nothing leaves your machine unless you run `openmoat audit export`, turn on
+live delivery ([DELIVERY.md](DELIVERY.md)), or ask a witness to cosign a checkpoint
+(below), which sends the checkpoint only.
 
 Each event carries a MAC made with the audit key, `~/.moat/audit.key`, which OpenMoat
 makes at `openmoat init` and keeps from agents: someone who can change the log but
@@ -893,13 +894,12 @@ openmoat audit verify audit.jsonl --checkpoint ~/.moat/checkpoints/000000001000-
 It fails when an event the checkpoint covers was edited, deleted or rewritten, or the log
 was cut below it; events after the checkpoint are covered by the chain only. The checkpoint
 is in the format transparency logs use (C2SP `tlog-checkpoint` in a `signed-note`), so it
-can be kept where others can see it: give the file and public key to a reviewer, commit
-it with your anchors, or have a [transparency-dev witness](https://github.com/transparency-dev/witness)
-cosign it, which needs a consistency proof from the size it saw last. Nothing is sent
-anywhere by OpenMoat. Like the audit key, the signing key is a file that code running as
-you outside any sandbox can read; a checkpoint already copied elsewhere still shows a
-later rewrite. `openmoat audit checkpoint --new-key` starts a new key and keeps the old
-one: each checkpoint verifies with the public key of the key that signed it.
+can be kept where others can see it: give the file and public key to a reviewer, or
+commit it with your anchors. Like the audit key, the signing key is a file that code
+running as you outside any sandbox can read: such code can rewrite the log and sign a
+new checkpoint of it. A checkpoint already copied elsewhere still shows the rewrite.
+`openmoat audit checkpoint --new-key` starts a new key and keeps the old one: each
+checkpoint verifies with the public key of the key that signed it.
 
 When an agent's call is held for review, its row records the exact text the agent's
 prompt showed you (`shown:` in `openmoat show`). Where the agent reports a call after it
@@ -910,6 +910,46 @@ ran).
 When a reviewer asks how you control what the agent does, `openmoat audit evidence --since 30d`
 lists, per framework control, the rules that fired and sample events from the log. It is
 evidence, not a certification: [COMPLIANCE.md](COMPLIANCE.md).
+
+#### Have a witness cosign a checkpoint
+
+A witness is a service on another machine that keeps the newest checkpoint of your log
+it cosigned, and cosigns a newer one only when a consistency proof shows the log grew
+from it (C2SP [`tlog-witness`](https://c2sp.org/tlog-witness)). Once a witness cosigned
+`n` events, someone with your account and both keys cannot rewrite or delete those
+events without the witness refusing the next checkpoint, and without the cosigned one
+failing `openmoat audit verify`. Events after the last cosigned checkpoint are not
+covered ([ADR-142](adr/ADR-142-witnessed-audit-checkpoints.md)).
+
+Nothing is sent unless you pass `--witness`. What is sent is the checkpoint (the origin,
+the tree size, the root hash and its signature) and a consistency proof, which is a
+list of hashes of hashes: never an event, a command, a path or a reason. The origin is
+`openmoat.dev/audit/<fingerprint>`, named after a random key, not your machine. The
+witness learns that your log exists, how many events it holds, when you asked, and the
+address you asked from.
+
+A witness cosigns only logs its operator added. Run one on a machine of your own, for
+example [`litewitness`](https://pkg.go.dev/filippo.io/torchwood/cmd/litewitness), and add
+your log's public key, which `openmoat doctor` shows, with its `witnessctl add-log` and
+`add-key`: the key's name, before the first `+`, is the log's origin.
+
+**Try it**, in your own terminal (agents are refused):
+
+```bash
+openmoat audit witness add home-server 'witness.example/w1+3c1a…+BB…'  # its key, from its operator
+openmoat audit witness list                                            # compare the fingerprint
+openmoat audit checkpoint --witness https://witness.example/           # signs, asks it to cosign
+openmoat audit verify --checkpoint ~/.moat/checkpoints/<file>.txt --pubkey '<public key>'
+```
+
+`audit verify` prints `✔ cosigned by witness … at …` for each witness you added whose
+cosignature verifies, fails on one that does not, and says when none is there. Run
+`--witness` again now and then: each run covers the events up to then. Only Ed25519
+witnesses (key type `0x04`) are read; one that signs with ML-DSA-44 is refused.
+
+OpenMoat does not send checkpoints to Rekor or another public transparency log: an
+entry there is public and permanent, would show how many calls were checked and when,
+and does not check that one checkpoint extends the last (ADR-142 §6).
 
 ### Deliver the audit log
 
@@ -1841,8 +1881,9 @@ reads `~`. The file must not exist yet, and an agent cannot run it.
 | `openmoat audit verify <file> [--anchor <hash>] [--require-anchor]` | check an export without the database; print its head hash; without `--anchor` the result says "not anchored", and `--require-anchor` fails it; on the machine whose audit key made the lines, also check each line's MAC |
 | `openmoat audit anchor --git <repo>` · `--file <path>` | record the log's head outside it: a commit on `refs/moat/anchors` in that repository, or a line appended to that file; nothing is sent anywhere (terminal only) |
 | `openmoat audit verify --against <repo or file>` | check the log against every anchor recorded there; fails, naming the first anchor whose event is gone or changed |
-| `openmoat audit checkpoint [--new-key] [--format json]` | sign a checkpoint of the log now (C2SP signed note: tree size, Merkle root) with the audit signing key, made when missing; `--new-key` starts a new key and keeps the old one (terminal only) |
-| `openmoat audit verify [<file>] --checkpoint <file> --pubkey <key or file>` | check a signed checkpoint without the audit key: its signature, then that the export (or, with no file, this machine's log) still holds the events it covers, unchanged |
+| `openmoat audit checkpoint [--new-key] [--witness <url>] [--format json]` | sign a checkpoint of the log now (C2SP signed note: tree size, Merkle root) with the audit signing key, made when missing; `--new-key` starts a new key and keeps the old one; `--witness` has that witness cosign it, sending the checkpoint and a consistency proof only (terminal only) |
+| `openmoat audit witness add <name> <key>` · `remove <name>` · `list [--format json]` | the witness keys `audit verify` checks cosignatures with; `add` and `remove` terminal only |
+| `openmoat audit verify [<file>] --checkpoint <file> --pubkey <key or file>` | check a signed checkpoint without the audit key: its signature, then that the export (or, with no file, this machine's log) still holds the events it covers, unchanged, and each cosignature by a witness you added |
 | `openmoat audit report <file>…` | one report over verified exports from several machines |
 | `openmoat audit deliver status` · `test [--sink <id>]` · `flush` (each `[--format json]`) | live delivery to the sinks in `~/.moat/delivery.yaml`: each sink's progress and last failure · one test record to each sink · deliver now, resuming a paused sink; exit 64 when the file is not honoured, a test is not accepted or a flush stopped ([DELIVERY.md](DELIVERY.md)) |
 | `openmoat audit evidence [--since …] [--until …] [--host …] [--samples N] [--format json]` | evidence for a window per control of OWASP Top 10 for LLM Applications 2025, SOC 2 and ISO/IEC 27001:2022 Annex A: rules that fired, decisions by verdict, redacted samples, the chain head, and the policy, lock and protections now; evidence, not a certification ([COMPLIANCE.md](COMPLIANCE.md)) |

@@ -1709,7 +1709,18 @@ something OpenMoat claims to stop.
   the same limits (not the OS keychain, since the guard signs from hooks; ADR-110 §2),
   so code running as the user outside any sandbox can sign checkpoints of a rewritten
   log from then on, and can delete those kept in `~/.moat/checkpoints/`. A copy kept off
-  the machine, or handed to a witness, still shows the rewrite. On Windows the key
+  the machine still shows the rewrite. A witness (ADR-142) makes that record without
+  the person copying anything: `openmoat audit checkpoint --witness <url>`, a person's
+  command and never a default, has a C2SP `tlog-witness` witness on another machine
+  cosign the checkpoint after a consistency proof from the one it cosigned last. Once
+  it cosigned `n` events, a rewrite or cut of them by someone holding both keys gets
+  `422` from the witness, and the cosigned checkpoint fails `openmoat audit verify`,
+  which names the witness. Events after its last cosignature are not covered, and the
+  witness keys in `~/.moat/witnesses.json` are only as safe as that account: someone
+  with it can swap in their own witness key and forge a cosignature the local check
+  accepts, so the key to rely on is the one kept off the machine. Only the checkpoint
+  and the proof's hashes are sent, never an event. No public transparency log is used
+  (ADR-142 §6). On Windows the key
   file is guarded by the state directory's access list, not mode bits. Keeping
   the head hash or count elsewhere on the same machine would need a second write on
   every `guard` call and could be rewritten by the same attacker, so it is not done.
