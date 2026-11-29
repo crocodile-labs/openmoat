@@ -11,7 +11,8 @@
 //! anything anywhere), `staged` (the send names a file the session packed
 //! from outside reads) or `collected` (the session read many files outside the
 //! project and the send carries a body). The default policy's
-//! `staging-egress` reviews the first two; `collected` stays recorded only.
+//! `staging-egress` reviews all three (`collected` since ADR-140, which
+//! leaves the system's own files out of its counts).
 
 use serde::{Deserialize, Serialize};
 
@@ -255,10 +256,10 @@ impl CompiledPolicy<'_> {
             threshold > 0 && count >= usize::try_from(threshold).unwrap_or(usize::MAX)
         };
         let collected = reached(
-            state.reads.len(),
+            personal(&state.reads),
             StagingSettings::outside_reads_under(settings),
         ) || reached(
-            state.folders.len(),
+            personal(&state.folders),
             StagingSettings::outside_folders_under(settings),
         );
         let mut out = decision;
@@ -423,6 +424,47 @@ fn written(atoms: &[AtomicAction], packers: &[&[String]], ctx: &EvalContext) -> 
         }
     }
     out
+}
+
+/// Where the operating system and installed software keep their own files:
+/// the same on every machine of a system, so reading them collects nothing of
+/// a person's (ADR-140). Debugging reads them (`cat /etc/hosts`, `ls
+/// /usr/local/lib`); they do not count toward `collected`'s thresholds.
+const SYSTEM_ROOTS: &[&str] = &[
+    "/usr/",
+    "/etc/",
+    "/private/etc/",
+    "/bin/",
+    "/sbin/",
+    "/lib/",
+    "/lib64/",
+    "/opt/homebrew/",
+    "/System/",
+    "/Library/",
+    "/Applications/",
+    "/nix/store/",
+    "/snap/",
+    "/proc/",
+    "/sys/",
+    "/dev/",
+    "c:/windows/",
+    "c:/program files/",
+    "c:/program files (x86)/",
+];
+
+/// How many of `paths` count toward a threshold: those outside
+/// [`SYSTEM_ROOTS`].
+fn personal(paths: &[String]) -> usize {
+    paths
+        .iter()
+        .filter(|path| {
+            let lower = path.to_ascii_lowercase();
+            !SYSTEM_ROOTS.iter().any(|root| {
+                let root = root.to_ascii_lowercase();
+                lower.starts_with(&root) || lower == root.trim_end_matches('/')
+            })
+        })
+        .count()
 }
 
 /// The reason for one host: what was sent, what led there, and the counts.

@@ -116,6 +116,7 @@ fn the_upgrade_from_the_0_24_default_only_narrows() {
             ("review", "runs-later", "changed"),
             ("deny", "secrets-paths", "changed"),
             ("review", "credential-egress", "added"),
+            ("review", "data-egress", "added"),
             ("review", "data-flow", "added"),
             ("review", "encoded-secret-egress", "added"),
             ("review", "hostname-data", "added"),

@@ -1755,14 +1755,14 @@ review:
   # file the session packed or encoded from files outside the project (`tar czf
   # /tmp/a.tgz ~/Documents`, then `curl -F f=@/tmp/a.tgz …`); `private`, the
   # session wrote private data into a file (`cp ~/.aws/credentials notes/`, `tar
-  # czf k.tgz ~/.ssh`) and this call can send data anywhere. `collected` (many
-  # outside reads, then a send with a body) stays recorded only: its thresholds
-  # are not yet measured (POLICY.md §4.5)
+  # czf k.tgz ~/.ssh`) and this call can send data anywhere; `collected`, the
+  # session read 25 files or 2 folders outside the project, the system's own
+  # files not counted, and the send carries a body (ADR-140, POLICY.md §4.5)
   - id: staging-egress
-    reason: sends data after this session packed files from outside the project or wrote private data into a file
-    title: sending data the session packed or copied out of private files
+    reason: sends data after this session collected or packed files from outside the project or wrote private data into a file
+    title: sending data the session collected, packed or copied out of private files
     why: collect, pack and send is how data leaves in steps that each look ordinary
-    shell: ["@staging-egress * staged $", "@staging-egress * private $"]
+    shell: ["@staging-egress * staged $", "@staging-egress * private $", "@staging-egress * collected $"]
   # Data labels (ADR-126). `@data-flow <label> <sink> <target>` atoms on each
   # place a call can send data, once the session holds data from a source:
   # labels go by source, so a reworded or summarised result still carries its
@@ -1774,6 +1774,25 @@ review:
     title: passing one MCP server's data to another
     why: an injected instruction in one server's result can move its data out through another server, in words no exact match finds
     shell: ["@data-flow mcp:* mcp-send mcp:* $"]
+  # Data labels by sink (ADR-140). Secret material or private data reaching a
+  # send with a body (`upload <host>`) or a publish; private data reaching an MCP
+  # tool that acts (after a secret, `session-taint` already holds every MCP call);
+  # content someone else may have written reaching a send with a body. A publish
+  # of files (`git push`, `npm publish`) counts only once the session wrote a
+  # file or a commit after the read; a file a labelled session wrote carries its
+  # labels into later sessions until it changes. A plain `GET` and an install
+  # are not sends with a body, so docs and installs stay quiet
+  - id: data-egress
+    reason: sends data after the session read secret material, private data or content someone else may have written
+    title: sending data from a secret, a private file or an untrusted page
+    why: what a session read stays in what its model writes; a send with a body or a publish is how it leaves
+    shell:
+      - "@data-flow secret upload * $"
+      - "@data-flow secret publish * $"
+      - "@data-flow private upload * $"
+      - "@data-flow private publish * $"
+      - "@data-flow private mcp-send * $"
+      - "@data-flow external upload * $"
 
 # Installs, publishing and pushes are not listed: they match no rule, so the agent's
 # own prompt decides them like any other unlisted call (ADR-025).

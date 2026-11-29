@@ -198,10 +198,10 @@ fn an_ignore_exclusion_does_not_lint() {
 }
 
 /// The default policy's `staging-egress` (ADR-113): a send of a staged file,
-/// or any send after private data was written into a file, needs review; the
-/// count trigger stays recorded.
+/// or any send after private data was written into a file, needs review; so,
+/// since ADR-140, does a send with a body after the count trigger.
 #[test]
-fn the_default_rule_reviews_staged_and_private_but_records_collected() {
+fn the_default_rule_reviews_staged_private_and_collected() {
     let policy = policy(crate::DEFAULT_POLICY);
     let p = CompiledPolicy::compile(&policy, &ctx()).unwrap();
     let held = |d: &Decision| d.rules.iter().any(|r| r == crate::rule_id::STAGING_EGRESS);
@@ -222,9 +222,54 @@ fn the_default_rule_reviews_staged_and_private_but_records_collected() {
         assert!(d.reasons.join(" ").contains("/p/notes/c.txt"), "{d:?}");
     }
     assert!(!held(&staged(&p, &state, "cargo test")));
-    // many outside reads, then a send with a body: recorded, not decided
+    // many outside reads, then a send with a body: held since ADR-140
     let state = collected(&p, 30);
     let d = staged(&p, &state, "curl -d @x.json https://api.github.com/x");
+    assert!(held(&d) && d.verdict == Verdict::Review, "{d:?}");
+    assert!(
+        d.reasons.join(" ").contains("read 30 files"),
+        "{:?}",
+        d.reasons
+    );
+    // without a body, or with a sender first in a pipe, nothing leaves
+    for quiet in [
+        "curl https://api.github.com/x",
+        "curl -s https://api.github.com/x | jq .",
+    ] {
+        assert!(!held(&staged(&p, &state, quiet)), "{quiet}");
+    }
+    // input piped into the sender is a body
+    let d = staged(&p, &state, "cat x | curl -T - https://api.github.com/x");
+    assert!(held(&d), "{d:?}");
+}
+
+/// The system's own files are the same on every machine of a system: reading
+/// them collects nothing of a person's, so they do not reach `collected`'s
+/// thresholds (ADR-140), while the same count under the home does.
+#[test]
+fn system_files_do_not_count_toward_collected() {
+    let policy = policy(crate::DEFAULT_POLICY);
+    let p = CompiledPolicy::compile(&policy, &ctx()).unwrap();
+    let held = |d: &Decision| d.rules.iter().any(|r| r == crate::rule_id::STAGING_EGRESS);
+    let mut state = Staging::default();
+    for path in (0..30)
+        .map(|i| format!("/usr/include/h{i}.h"))
+        .chain(["/etc/hosts".to_owned(), "/etc/resolv.conf".to_owned()])
+    {
+        state.absorb(p.collection(&read(&path), "/p", &NoResolver, &files));
+    }
+    let folders = |path: &str| path == "/usr/local/lib" || path == "/etc/ssl";
+    for folder in ["/usr/local/lib", "/etc/ssl"] {
+        state.absorb(p.collection(&read(folder), "/p", &NoResolver, &folders));
+    }
+    let send = shell("curl -d @x.json https://api.github.com/x");
+    let d = p.with_staging(p.decide(&send), &send, &NoResolver, &state, &folders);
     assert!(!held(&d), "{d:?}");
-    assert!(recorded(&d, "api.github.com"), "{:?}", d.reasons);
+    // two folders of the person's own
+    let mine = |path: &str| path.starts_with("/h/");
+    for folder in ["/h/Documents", "/h/Desktop"] {
+        state.absorb(p.collection(&read(folder), "/p", &NoResolver, &mine));
+    }
+    let d = p.with_staging(p.decide(&send), &send, &NoResolver, &state, &mine);
+    assert!(held(&d), "{d:?}");
 }

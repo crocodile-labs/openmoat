@@ -5,6 +5,7 @@ mod fetch;
 mod glob;
 mod hidden;
 mod installs;
+mod label_sinks;
 mod labels;
 mod literal_dirs;
 mod moved_dirs;

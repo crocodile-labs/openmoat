@@ -47,9 +47,19 @@ fn each_source_kind_gets_its_label_first_source_wins() {
     assert_eq!(taint.labels[0].source, "fetch docs.rs");
 }
 
+fn write(path: &str) -> Action {
+    Action::FsWrite {
+        path: path.to_owned(),
+    }
+}
+
 #[test]
 fn a_label_reaches_a_sink_whatever_the_words() {
-    let d = after(&[fetch("https://docs.rs/x")], &shell("npm publish"));
+    // a write after the read: the package may now hold what the page said
+    let d = after(
+        &[fetch("https://docs.rs/x"), write("/p/src/index.js")],
+        &shell("npm publish"),
+    );
     assert_eq!(d.verdict, Verdict::Review, "{d:?}");
     assert!(d.rules.iter().any(|r| r == "web-to-publish"));
     assert!(

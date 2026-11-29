@@ -307,8 +307,13 @@ fn pipeline_send(words: &[String]) -> Option<Send<'_>> {
             .map(String::as_str)
             .collect(),
         hosts: connecting.iter().flat_map(|c| argument_hosts(c)).collect(),
-        // what runs before the sender reaches it through the pipe
-        body: true,
+        // what runs before the sender reaches it through the pipe; a sender
+        // first in the pipe (`curl -s URL | jq .`) reads nothing from it
+        // (ADR-140)
+        body: commands
+            .iter()
+            .enumerate()
+            .any(|(i, c)| shell::names_hosts(c) && (i > 0 || carries_body(c))),
     })
 }
 

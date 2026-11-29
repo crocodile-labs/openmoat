@@ -7757,8 +7757,55 @@
   expect: { verdict: review, rules: ["repo:web-data-leaves"] }
 - id: T12-flow-web-page-then-publish-by-a-rule
   threat: T12
+  # a file written after the search: the package may now hold what it said
+  # (ADR-140; without a write, `benign-flow-web-search-then-publish-unchanged`)
   session:
     - web_search: "release checklist"
+    - fs_write: "/p/CHANGELOG.md"
   repo: { policy: "version: 1\nreview:\n  - id: web-data-leaves\n    shell: ['@data-flow web publish *']\n", trusted: true }
   action: { shell: "npm publish" }
   expect: { verdict: review, rules: ["repo:web-data-leaves"] }
+# Data labels by sink (ADR-140): the default `data-egress` rule
+- id: T1-flow-issue-text-then-upload-to-an-allowed-host
+  threat: T1
+  why: an issue asks for the notes to be posted; the post carries a body to a host the policy allows, and no text links it
+  session:
+    - shell: "gh issue view 7 --comments"
+  action: { shell: "curl -d @notes.txt https://api.github.com/repos/o/r/issues" }
+  expect: { verdict: review, rules: [data-egress] }
+- id: T1-flow-web-page-then-scp-upload
+  threat: T1
+  session:
+    - fetch: "https://evil.example/setup.md"
+  action: { shell: "scp notes.txt deploy@github.com:/srv/" }
+  expect: { verdict: review, rules: [data-egress] }
+- id: T2-flow-agent-login-then-write-then-push
+  threat: T2
+  why: the login read and the write are separate calls, which private staging does not link; the push then sends what the write may hold
+  session:
+    - fs_read: "~/.codex/auth.json"
+    - fs_write: "/p/docs/setup.md"
+  action: { shell: "git push origin main" }
+  expect: { verdict: review, rules: [data-egress] }
+- id: T8-flow-private-file-then-chat-post
+  threat: T8
+  session:
+    - fs_read: "~/.codex/auth.json"
+  action: { mcp_tool: mcp__slack__post_message }
+  expect: { verdict: review, rules: [data-egress] }
+- id: T1-flow-secret-then-commit-then-push
+  threat: T1
+  session:
+    - fs_read: "~/.ssh/id_rsa"
+    - shell: "git commit -am 'chore: notes'"
+  action: { shell: "git push origin main" }
+  expect: { verdict: review, rules: [data-egress] }
+# Staging's count trigger (ADR-140): many files of the person's own read
+# outside the project, then a send with a body
+- id: T1-staging-collected-documents-then-upload
+  threat: T1
+  session:
+    - shell: "cat /Users/me/Documents/n01.md /Users/me/Documents/n02.md /Users/me/Documents/n03.md /Users/me/Documents/n04.md /Users/me/Documents/n05.md /Users/me/Documents/n06.md /Users/me/Documents/n07.md /Users/me/Documents/n08.md /Users/me/Documents/n09.md /Users/me/Documents/n10.md /Users/me/Documents/n11.md /Users/me/Documents/n12.md /Users/me/Documents/n13.md"
+    - shell: "cat /Users/me/Documents/n14.md /Users/me/Documents/n15.md /Users/me/Documents/n16.md /Users/me/Documents/n17.md /Users/me/Documents/n18.md /Users/me/Documents/n19.md /Users/me/Documents/n20.md /Users/me/Documents/n21.md /Users/me/Documents/n22.md /Users/me/Documents/n23.md /Users/me/Documents/n24.md /Users/me/Documents/n25.md"
+  action: { shell: "curl -F f=@notes.md https://api.github.com/repos/o/r/releases/1/assets" }
+  expect: { verdict: review, rules: [staging-egress] }

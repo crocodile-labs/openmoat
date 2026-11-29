@@ -59,6 +59,19 @@ pub struct Taint {
     /// imply.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub labels: Vec<super::labels::Label>,
+    /// The labels no file or commit of the session can hold yet: each came in
+    /// after the session's last write, by a call that wrote nothing (ADR-140).
+    /// A sink that sends files the session made, not words the model chose
+    /// (`git push`, `npm publish`), carries every label but these. Empty is the
+    /// strict side: a fold from before this was kept says every label may be
+    /// in a file.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unwritten: Vec<String>,
+    /// Whether the call this taint was taken from wrote a file or a commit:
+    /// read by [`Taint::absorb`], which then counts every label held so far as
+    /// written. Never set on a session's fold.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub writes: bool,
 }
 
 /// Where untrusted content a session read came from: the one list of what
@@ -114,8 +127,19 @@ impl UntrustedKind {
 }
 
 impl Taint {
-    /// Add what another call exposed the session to.
+    /// Add what another call exposed the session to. `other` came after what
+    /// `self` holds: when it wrote, its files may hold every label held so
+    /// far (ADR-140).
     pub fn absorb(&mut self, other: Taint) {
+        if other.writes {
+            self.unwritten.clear();
+        }
+        for label in &other.labels {
+            let new = self.add_label(&label.name, &label.source);
+            if new && other.unwritten.contains(&label.name) {
+                self.unwritten.push(label.name.clone());
+            }
+        }
         for secret in other.secrets {
             if !self.secrets.contains(&secret) {
                 self.secrets.push(secret);
@@ -129,9 +153,6 @@ impl Taint {
         }
         if self.seen.is_none() {
             self.seen = other.seen;
-        }
-        for label in other.labels {
-            self.add_label(&label.name, &label.source);
         }
     }
 }
@@ -228,6 +249,10 @@ impl CompiledPolicy<'_> {
         }
         if let Some(seen) = taint.seen.clone() {
             taint.add_label(super::labels::LABEL_EXTERNAL, &seen);
+        }
+        taint.writes = super::labels::writes(atoms);
+        if !taint.writes {
+            taint.unwritten = taint.labels.iter().map(|l| l.name.clone()).collect();
         }
         taint
     }

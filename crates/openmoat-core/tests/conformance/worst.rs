@@ -21,5 +21,8 @@ pub fn worst_taint() -> Taint {
                 source: format!("a {name} read"),
             })
             .collect(),
+        // every label may be in a file: no sink is spared (ADR-140)
+        unwritten: Vec::new(),
+        writes: false,
     }
 }

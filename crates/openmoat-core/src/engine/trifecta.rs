@@ -89,8 +89,14 @@ pub(super) enum EgressSink {
     Network,
     /// A web search: the query leaves.
     WebSearch,
-    /// A command that publishes (`git push`, `npm publish`).
+    /// A command that publishes text the model wrote (`gh pr create`,
+    /// `gh issue comment`, `gh api`).
     Publish,
+    /// A command that publishes files the session made, and no words of the
+    /// model's beyond its options (`git push`, `npm publish`, ADR-140): a
+    /// label reaches it only once a file or commit of the session can hold it
+    /// ([`Taint::unwritten`]). Its atom's word is `publish` too.
+    PublishFiles,
     /// An MCP tool that acts (`mcp:<server>`).
     McpSend,
 }
@@ -101,11 +107,40 @@ impl EgressSink {
         match self {
             Self::Network => "network",
             Self::WebSearch => "web-search",
-            Self::Publish => "publish",
+            Self::Publish | Self::PublishFiles => "publish",
             Self::McpSend => "mcp-send",
         }
     }
+
+    /// The kind of a publishing command's target (`git-push`, `gh-pr-create`).
+    fn of_publish(target: &str) -> Self {
+        if FILE_PUBLISHES.contains(&target) {
+            Self::PublishFiles
+        } else {
+            Self::Publish
+        }
+    }
 }
+
+/// The publishing commands that send files, not the model's words
+/// ([`EgressSink::PublishFiles`]). The rest of [`PUBLISHERS`] carry a title,
+/// a body or a request the model wrote.
+const FILE_PUBLISHES: &[&str] = &[
+    "git-push",
+    "gh-release-upload",
+    "npm-publish",
+    "pnpm-publish",
+    "yarn-publish",
+    "yarn-npm-publish",
+    "bun-publish",
+    "cargo-publish",
+    "twine-upload",
+    "gem-push",
+    "docker-push",
+    "podman-push",
+    "poetry-publish",
+    "uv-publish",
+];
 
 /// Words in an MCP tool's name that make it act rather than read (ADR-061).
 pub(super) const ACTING: &[&str] = &[
@@ -182,7 +217,7 @@ impl CompiledPolicy<'_> {
                 }
                 AtomicAction::Shell { argv } => {
                     if let Some(publish) = publishes(argv) {
-                        add(EgressSink::Publish, publish);
+                        add(EgressSink::of_publish(&publish), publish);
                     }
                 }
                 _ => {}
@@ -190,7 +225,8 @@ impl CompiledPolicy<'_> {
         }
         for push in self.pushes(action) {
             let words: Vec<&str> = push.argv.iter().take(2).map(String::as_str).collect();
-            add(EgressSink::Publish, words.join("-"));
+            let target = words.join("-");
+            add(EgressSink::of_publish(&target), target);
         }
         if let Action::McpTool {
             name,
