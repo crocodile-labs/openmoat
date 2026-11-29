@@ -142,3 +142,28 @@ fn the_lint_warns_when_the_agent_can_read_the_credential_a_mint_starts_from() {
     .unwrap();
     assert_eq!(exposed_source(&covered, &covered.secrets[0]), None);
 }
+
+/// ADR-141: the proxy hands only minted values to a helper, so the lint
+/// names a `helper:` on any other source; a minted one is not named.
+#[test]
+fn the_lint_warns_about_a_helper_on_a_value_that_is_not_minted() {
+    let messages = |secrets: &str| -> Vec<String> {
+        let policy = parse(secrets).unwrap();
+        crate::lint::warnings(&policy)
+            .into_iter()
+            .map(|w| w.message)
+            .collect()
+    };
+    let env = "  - id: k\n    host: git.example.com\n    header: Authorization\n    \
+               helper: { git: { username: me } }\n    source: { env: K }\n";
+    let warned = messages(env);
+    assert!(
+        warned.iter().any(|m| m.contains("not minted")),
+        "{warned:?}"
+    );
+    let minted = messages(&github(GITHUB_OK));
+    assert!(
+        !minted.iter().any(|m| m.contains("not minted")),
+        "{minted:?}"
+    );
+}

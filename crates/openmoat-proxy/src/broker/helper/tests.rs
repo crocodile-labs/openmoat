@@ -11,12 +11,23 @@ fn minted() -> String {
     format!("ghs{}{}", '_', "0123456789abcdefFAKEFAKE")
 }
 
+/// A GitHub App mint for one repository; the value is given below, as the
+/// proxy's refresher would put it.
+const MINTED: &str = "    source:\n      mint:\n        github-app:\n          app: Iv23liExample\n          \
+                      installation: 42\n          key: ~/.config/moat/app.pem\n          \
+                      repositories: [openmoat]\n          permissions: { contents: read }\n";
+
 fn broker() -> Broker {
-    let policy = Policy::parse(
+    broker_with(MINTED)
+}
+
+/// The broker with `gh-git`'s source as `source`.
+fn broker_with(source: &str) -> Broker {
+    let policy = Policy::parse(&format!(
         "version: 1\nsecrets:\n  - id: gh-git\n    host: github.com\n    header: Authorization\n    \
-         helper: { git: { username: x-access-token } }\n    source: { env: FAKE_A }\n  \
-         - id: plain\n    host: api.example.com\n    header: X-Key\n    source: { env: FAKE_B }\n",
-    )
+         helper: {{ git: {{ username: x-access-token }} }}\n{source}  \
+         - id: plain\n    host: api.example.com\n    header: X-Key\n    source: {{ env: FAKE_B }}\n",
+    ))
     .unwrap();
     let secrets = policy
         .secrets
@@ -66,6 +77,26 @@ fn a_helper_asking_for_another_host_tool_or_secret_gets_nothing() {
         let reason = refused.reasons.join(" ");
         assert!(reason.contains(why), "{tool} {id} {host:?}: {reason}");
         assert!(!reason.contains(&minted()));
+    }
+}
+
+/// The attack (ADR-141): a secret read from a long-lived source (an
+/// environment variable, a file, the keychain, a program) with `helper:`.
+/// Any command of the session can start the helper, so handing it out would
+/// give the agent the person's own token. The proxy refuses, and says why.
+#[test]
+fn a_long_lived_value_is_never_handed_to_a_helper() {
+    for source in [
+        "    source: { env: FAKE_A }\n",
+        "    source: { file: ~/tokens/gh }\n",
+        "    source: { keychain: { service: moat, account: gh } }\n",
+    ] {
+        let b = broker_with(source);
+        let refused = b.hand_out("git", "gh-git", Some("github.com")).unwrap_err();
+        assert_eq!(refused.verdict, Verdict::Deny, "{source}");
+        assert_eq!(refused.rules, [PROXY_HELPER]);
+        assert!(refused.reasons[0].contains("not minted"), "{refused:?}");
+        assert!(!refused.reasons.join(" ").contains(&minted()));
     }
 }
 

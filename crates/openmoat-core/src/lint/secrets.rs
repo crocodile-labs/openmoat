@@ -29,6 +29,16 @@ pub(super) fn warn(policy: &Policy, out: &mut Vec<Warning>) {
         if let Some(message) = exposed_source(policy, secret) {
             warn(message);
         }
+        if let Some(helper) = &secret.helper
+            && !matches!(secret.source, SecretSource::Mint(_))
+        {
+            warn(format!(
+                "`helper: {}` names a value that is not minted; a helper's value reaches every \
+                 command of the session, so the proxy never hands this one out (ADR-141): use \
+                 `source: {{ mint: … }}`, or drop `helper:`",
+                helper.tool()
+            ));
+        }
         if secret.plain_http && secret.is_loopback() {
             warn(format!(
                 "`plain_http: true` names {}, a loopback host; `openmoat proxy` never connects to \

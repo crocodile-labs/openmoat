@@ -5,7 +5,9 @@
 //! `credential_process`) asks its helper instead, and `openmoat credential`
 //! asks the proxy. The proxy hands the value out only for a secret whose
 //! `helper:` names that tool, and for git only when git asks for the
-//! secret's own host: the audience the policy gave it. A value past its
+//! secret's own host: the audience the policy gave it. Only a minted value
+//! is handed out (ADR-141): any command of the session can start the helper,
+//! so a long-lived value there would be the agent's. A value past its
 //! deadline is never handed out. Every answer is recorded by the caller.
 
 use openmoat_core::rule_id::PROXY_HELPER;
@@ -56,6 +58,16 @@ impl Broker {
                 "secret `{id}` has no `helper: {tool}`; the {tool} helper is not given it"
             )));
         };
+        // A helper's value reaches the tool's process, so any command of the
+        // session can ask for it: only a value that ends on its own and is
+        // narrowed (a mint) is handed out, never the long-lived one the person
+        // holds (ADR-141).
+        if !matches!(held.secret.source, openmoat_core::SecretSource::Mint(_)) {
+            return Err(refuse(format!(
+                "secret `{id}` is not minted (`source: {{ mint: … }}`), and a helper hands \
+                 its value to every command of the session, so the {tool} helper is not given it"
+            )));
+        }
         let own = held.secret.host.as_str();
         match (helper, host) {
             (openmoat_core::mint::Helper::Git { .. }, Some(asked)) if asked == own => {}
