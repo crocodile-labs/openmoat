@@ -27,7 +27,7 @@ mod boundary;
 #[cfg(any(windows, test))]
 mod command_line;
 mod env;
-mod helpers;
+pub(crate) mod helpers;
 mod hook_off;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod inherited;

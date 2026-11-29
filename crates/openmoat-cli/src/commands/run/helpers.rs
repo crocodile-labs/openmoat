@@ -29,7 +29,7 @@ use crate::home::write_private;
 use crate::sandbox::git_env::{self, Lookup};
 
 /// The AWS variables that would be used before a profile's `credential_process`.
-const AWS_REMOVED: [&str; 4] = [
+pub(crate) const AWS_REMOVED: [&str; 4] = [
     "AWS_ACCESS_KEY_ID",
     "AWS_SECRET_ACCESS_KEY",
     "AWS_SESSION_TOKEN",
@@ -45,7 +45,7 @@ pub struct Helpers {
 }
 
 /// `text` quoted for a POSIX shell, which runs a git `!` helper.
-fn quoted(text: &str) -> String {
+pub(crate) fn quoted(text: &str) -> String {
     format!("'{}'", text.replace('\'', r"'\''"))
 }
 
@@ -72,7 +72,9 @@ pub fn aws_config(policy: &Policy, moat: &str) -> Option<(String, Option<String>
         .filter(|s| s.helper == Some(Helper::Aws))
         .map(|s| s.id.as_str())
         .collect();
-    let mut text = String::from("# Written by `openmoat run` for this run only (ADR-118).\n");
+    let mut text = String::from(
+        "# Written by OpenMoat for one `openmoat run` or agent session only (ADR-118).\n",
+    );
     for id in &ids {
         // The AWS tools split `credential_process` on spaces, honouring double quotes.
         let _ = write!(

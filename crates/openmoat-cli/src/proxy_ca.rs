@@ -21,7 +21,7 @@ use anyhow::{Context as _, Result, bail};
 use openmoat_core::Policy;
 use openmoat_proxy::{CA_VALID_DAYS, CaFiles, Roots, Tls};
 
-pub use self::trust::Trust;
+pub use self::trust::{Trust, session_folder};
 use crate::home::Home;
 use crate::integrity::Lock;
 

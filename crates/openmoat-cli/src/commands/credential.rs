@@ -1,9 +1,10 @@
 //! `openmoat credential git|aws`: the local helper `openmoat run` sets up for
-//! a secret with `helper:` (ADR-118). git or the AWS tools start it inside the
-//! run's sandbox; it asks the run's proxy for the secret's current minted
-//! value over the proxy's port and prints it the way the tool reads it.
+//! a secret with `helper:` (ADR-118), and the session-start hook for a session
+//! `openmoat proxy` serves (ADR-141). git or the AWS tools start it; it asks
+//! the proxy for the secret's current minted value over the proxy's port and
+//! prints it the way the tool reads it.
 //!
-//! It needs nothing but the proxy variables the run gave the session: the
+//! It needs nothing but the proxy variables the session was given: the
 //! proxy's loopback address and the session credential, which the proxy
 //! checks, so only the session's own processes are answered. It reads no
 //! file, holds no value of its own and keeps nothing after it answers. Every
@@ -113,7 +114,10 @@ impl Proxy {
             .iter()
             .find_map(|name| get(name))
             .map(Zeroizing::new)
-            .context("no HTTPS_PROXY: `openmoat credential` works inside `openmoat run` only")?;
+            .context(
+                "no HTTPS_PROXY: `openmoat credential` works inside `openmoat run`, or in an \
+                 agent session `openmoat proxy` serves",
+            )?;
         let rest = url
             .strip_prefix("http://")
             .context("HTTPS_PROXY is not an http:// proxy URL")?;

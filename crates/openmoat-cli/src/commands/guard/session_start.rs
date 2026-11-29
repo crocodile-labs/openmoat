@@ -12,6 +12,10 @@
 //! The row recorded with the issue names the session's directory, which the
 //! proxy folds the session's taint with (`taint/issued.rs`); the file is
 //! written only after that row is, so a credential always has its row.
+//!
+//! The same lines set up git's and the AWS tools' helpers for the policy's
+//! minted `helper:` secrets (ADR-141, `session_start/helpers.rs`), which ask
+//! the proxy with that credential.
 
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -25,6 +29,8 @@ use zeroize::Zeroizing;
 use crate::home::Home;
 use crate::integrity;
 use crate::proxy_session::{self, Key};
+
+mod helpers;
 
 /// The proxy variables the credential goes in, both cases, as `openmoat run`
 /// sets them (ADR-027).
@@ -127,6 +133,11 @@ pub(super) fn decision(
     if let Some(exports) = &trust {
         lines.push_str(exports);
     }
+    let (helper_lines, helper_notes) =
+        helpers::for_session(&policy, &request.session_id, &helpers::this_binary);
+    if let Some(helper_lines) = &helper_lines {
+        lines.push_str(helper_lines);
+    }
     lines.push_str("# openmoat: this session's openmoat proxy credential (ADR-044)\n");
     for variable in VARIABLES {
         lines.push_str("export ");
@@ -145,6 +156,7 @@ pub(super) fn decision(
         ),
     );
     decision.reasons.extend(trust_note);
+    decision.reasons.extend(helper_notes);
     Ok((decision, Some(Pending { path, lines })))
 }
 

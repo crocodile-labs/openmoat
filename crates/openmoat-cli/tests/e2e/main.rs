@@ -87,6 +87,7 @@ mod provenance;
 mod provenance_notes;
 mod proxy;
 mod proxy_ca;
+mod proxy_helpers;
 mod proxy_session;
 mod push;
 mod qwen_code;
