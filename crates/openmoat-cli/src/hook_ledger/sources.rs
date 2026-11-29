@@ -31,13 +31,26 @@ mod code;
 
 pub(super) use code::CODE_SCOPE;
 
+/// `dir` with its links resolved, so an entry under it has one name: a
+/// person's terminal reports its directory resolved (`/private/var/…` on
+/// macOS), an agent's payload may not (`/var/…`), and an entry accepted under
+/// one spelling must match the guard's look-up under the other. `dir` as given
+/// when it cannot be resolved.
+fn resolved(dir: &Path) -> PathBuf {
+    fs::canonicalize(dir).map_or_else(
+        |_| dir.to_path_buf(),
+        |real| PathBuf::from(crate::context::strip_verbatim(&real.to_string_lossy())),
+    )
+}
+
 /// What `hosts` load for a session in `cwd` (the current directory when
 /// `None`) besides OpenMoat's hook, and the repository's git programs.
 pub(super) fn scan(home: &Home, hosts: &[Host], cwd: Option<&Path>) -> Scan {
     let mut scan = Collect::default();
     let cwd = cwd
         .map(Path::to_path_buf)
-        .or_else(|| std::env::current_dir().ok());
+        .or_else(|| std::env::current_dir().ok())
+        .map(|cwd| resolved(&cwd));
     let user_home = crate::home::user_home().ok();
     for host in hosts {
         let Ok(config) = HostConfig::for_host(home, *host) else {

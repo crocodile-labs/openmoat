@@ -4,7 +4,26 @@ use std::path::Path;
 use openmoat_hosts::{HookFile, Host};
 use serde_json::json;
 
-use super::{Collect, digest_path, inside, plugin_hooks};
+use super::{Collect, digest_path, inside, plugin_hooks, resolved};
+
+/// A directory reached through a link and the same directory by its own
+/// path give one name, so an entry a person accepted from a terminal (which
+/// reports its directory resolved, `/private/var/…` on macOS) matches the
+/// guard's look-up from an agent's payload (`/var/…`); a directory that
+/// cannot be resolved keeps the name it was given.
+#[cfg(unix)]
+#[test]
+fn a_directory_reached_through_a_link_has_one_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let real = dir.path().join("real");
+    fs::create_dir(&real).unwrap();
+    let link = dir.path().join("link");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    assert_eq!(resolved(&link), resolved(&real));
+    assert_eq!(resolved(&real), fs::canonicalize(&real).unwrap());
+    let missing = dir.path().join("missing");
+    assert_eq!(resolved(&missing), missing);
+}
 
 /// The first host whose spec names installed plugins, with its layout.
 fn plugin_host() -> (Host, &'static dyn HookFile) {
