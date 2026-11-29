@@ -21,14 +21,14 @@ use crate::EventId;
 /// First line of [`Frontier::encode`]'s text.
 const TAG: &str = "openmoat-audit-frontier-v1";
 
-fn leaf(data: &[u8; 32]) -> [u8; 32] {
+pub(super) fn leaf(data: &[u8; 32]) -> [u8; 32] {
     let mut h = Sha256::new();
     h.update([0u8]);
     h.update(data);
     h.finalize().into()
 }
 
-fn node(left: &[u8; 32], right: &[u8; 32]) -> [u8; 32] {
+pub(super) fn node(left: &[u8; 32], right: &[u8; 32]) -> [u8; 32] {
     let mut h = Sha256::new();
     h.update([1u8]);
     h.update(left);

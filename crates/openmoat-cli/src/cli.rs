@@ -25,6 +25,7 @@ pub use approvals::{
 pub use audit::{
     AnchorArgs, AuditCommand, CheckpointArgs, DeliverCommand, DeliverFlushArgs, DeliverStatusArgs,
     DeliverTestArgs, EvidenceArgs, ExportArgs, StatsArgs, TeamReportArgs, VerifyArgs,
+    WitnessAddArgs, WitnessCommand, WitnessListArgs, WitnessRemoveArgs,
 };
 pub use credential::CredentialCommand;
 pub use mcp::{

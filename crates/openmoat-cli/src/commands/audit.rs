@@ -17,6 +17,7 @@ mod checkpoint;
 pub mod deliver;
 mod evidence;
 mod stats;
+pub mod witness;
 
 pub use anchor::run as anchor;
 pub use checkpoint::run as checkpoint;
@@ -39,7 +40,8 @@ pub fn export(args: &ExportArgs) -> Result<Code> {
 /// `--require-anchor` also fails a verify without an anchor. With `--against`,
 /// the database is checked against the recorded anchors instead. With
 /// `--checkpoint`, the export (or, without one, the database) must also hold
-/// what the signed checkpoint states (ADR-110).
+/// what the signed checkpoint states (ADR-110), and no cosignature on it by
+/// a witness this machine has may be forged (ADR-142).
 pub fn verify(args: &VerifyArgs) -> Result<Code> {
     let signed = match (&args.checkpoint, &args.pubkey) {
         (Some(file), Some(key)) => Some((file.as_path(), key.as_str())),
@@ -54,7 +56,7 @@ pub fn verify(args: &VerifyArgs) -> Result<Code> {
         }
     };
     // The signature is checked before anything is read of the export.
-    let checkpoint = signed
+    let opened = signed
         .map(|(cp, key)| checkpoint::open(cp, key))
         .transpose()?;
     let text =
@@ -66,18 +68,20 @@ pub fn verify(args: &VerifyArgs) -> Result<Code> {
         .ok()
         .and_then(|home| crate::audit_key::read(&home).ok().flatten());
     let report = openmoat_audit::verify_export_keyed(&text, anchor, key.as_ref());
-    let checked = checkpoint
+    let checked = opened
         .as_ref()
-        .map(|cp| openmoat_audit::check_export(&text, cp));
+        .map(|o| openmoat_audit::check_export(&text, &o.checkpoint));
+    let cosigned = opened.as_ref().map(|o| o.cosigned.as_slice());
     match args.format {
         Format::Json => render::json(&Verified {
             report: &report,
             checkpoint: checked,
+            witnesses: cosigned,
         })?,
         Format::Text => {
             verify_text(&report, args.require_anchor)?;
-            if let Some(check) = checked {
-                checkpoint::line(&mut io::stdout().lock(), check)?;
+            if let (Some(check), Some(opened)) = (checked, &opened) {
+                checkpoint::lines(&mut io::stdout().lock(), opened, check)?;
             }
         }
     }
@@ -86,7 +90,8 @@ pub fn verify(args: &VerifyArgs) -> Result<Code> {
         AnchorCheck::NotAnchored => !args.require_anchor,
         AnchorCheck::Missing => false,
     };
-    let signed_holds = checked.is_none_or(CheckpointCheck::holds);
+    let signed_holds =
+        checked.is_none_or(CheckpointCheck::holds) && cosigned.is_none_or(witness::none_forged);
     Ok(if report.broken.is_none() && anchored && signed_holds {
         Code::Ok
     } else {
@@ -102,6 +107,9 @@ struct Verified<'a> {
     report: &'a ExportReport,
     #[serde(skip_serializing_if = "Option::is_none")]
     checkpoint: Option<CheckpointCheck>,
+    /// The cosignatures by the witnesses this machine has (ADR-142).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    witnesses: Option<&'a [openmoat_audit::Cosignature]>,
 }
 
 fn verify_text(report: &ExportReport, require_anchor: bool) -> Result<()> {

@@ -53,6 +53,26 @@ impl Store {
         Ok(tally.finish())
     }
 
+    /// The leaf data (each chain hash's 32 bytes) of the first `size` chained
+    /// events, oldest first; fewer when the log holds fewer. What a
+    /// consistency proof for a witness is computed from (ADR-142).
+    pub fn leaves(&self, size: u64) -> Result<Vec<[u8; 32]>, StoreError> {
+        let mut leaves = Vec::new();
+        self.each_leaf(0, |id, hash| {
+            if leaves.len() as u64 >= size {
+                return Ok(());
+            }
+            leaves.push(
+                crate::checkpoint::leaf_data(hash).ok_or_else(|| StoreError::Decode {
+                    id,
+                    reason: "no 64-character hex chain hash".to_owned(),
+                })?,
+            );
+            Ok(())
+        })?;
+        Ok(leaves)
+    }
+
     fn each_leaf(
         &self,
         after: i64,

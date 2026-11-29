@@ -124,3 +124,4 @@ mod unattended;
 mod uninstall;
 mod upgrade_path;
 mod windows;
+mod witness;

@@ -163,3 +163,31 @@ fn the_frontier_extends_from_where_it_stopped_and_rebuilds_after_a_rewrite() {
     assert!(store.extend_frontier(&mut stale).unwrap());
     assert_eq!(stale, store.frontier().unwrap());
 }
+
+/// The leaves a witness's consistency proof is made from (ADR-142): the
+/// checkpoint's root over the first `size`, and a proof from an earlier
+/// checkpoint that verifies until an event it covers is rewritten.
+#[test]
+fn the_leaves_give_the_checkpoint_root_and_a_proof_from_an_earlier_one() {
+    let (_dir, path) = log(5);
+    let store = Store::open_existing(&path).unwrap().with_chain_key(key());
+    let before = signed(&store);
+    record_n(&store, 4);
+    let after = signed(&store);
+    assert_eq!(
+        store.leaves(99).unwrap().len(),
+        9,
+        "no more than the log holds"
+    );
+    let leaves = store.leaves(after.size).unwrap();
+    assert_eq!(crate::root_of(&leaves), after.root);
+    assert_eq!(crate::root_of(&store.leaves(5).unwrap()), before.root);
+    let proof = crate::consistency_proof(&leaves, before.size).unwrap();
+    let (old, new) = ((before.size, before.root), (after.size, after.root));
+    assert!(crate::verify_consistency(old, new, &proof).is_ok());
+    testing::rewrite_without_key(&path, 2, "deny").unwrap();
+    let rewritten = store.leaves(after.size).unwrap();
+    let proof = crate::consistency_proof(&rewritten, before.size).unwrap();
+    let new = (after.size, crate::root_of(&rewritten));
+    assert!(crate::verify_consistency(old, new, &proof).is_err());
+}

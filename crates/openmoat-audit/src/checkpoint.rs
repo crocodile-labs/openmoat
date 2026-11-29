@@ -11,8 +11,14 @@
 //! log cut below `size` is short. Events after the newest checkpoint are
 //! covered by the chain and the audit key only, as before.
 //!
+//! A witness on another machine cosigns a checkpoint only after a consistency
+//! proof shows the log grew from the one it cosigned before (`proof.rs`,
+//! `witness.rs`, ADR-142): history it cosigned cannot be rewritten, even by
+//! someone holding the signing key, without the witness refusing.
+//!
 //! This crate encodes, parses, signs and checks; the CLI keeps the key file,
-//! writes the checkpoints and decides when (`audit_signing.rs`).
+//! writes the checkpoints, decides when, and sends to a witness
+//! (`audit_signing.rs`, `audit_witness.rs`).
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -20,11 +26,20 @@ use thiserror::Error;
 mod encoding;
 mod merkle;
 mod note;
+mod proof;
 #[cfg(test)]
 mod tests;
+mod witness;
 
 pub use merkle::Frontier;
 pub use note::{Checkpoint, ORIGIN_PREFIX, SigningKey, VerifierKey};
+pub use proof::{MAX_PROOF, consistency_proof, root_of, verify_consistency};
+pub use witness::{
+    Cosignature, MAX_COSIGNATURES, WitnessKey, add_checkpoint_request, cosignature_lines,
+    cosignatures, with_cosignatures,
+};
+#[cfg(any(test, feature = "test-support"))]
+pub(crate) use {encoding::unbase64, witness::cosignature_line};
 
 use crate::store::{ExportedEvent, GENESIS};
 
@@ -49,6 +64,13 @@ pub enum CheckpointError {
     /// checkpoint was changed after it was signed.
     #[error("the checkpoint's signature does not verify: it was changed after it was signed")]
     BadSignature,
+    /// A witness key does not parse.
+    #[error("not a witness key: {0}")]
+    WitnessKey(String),
+    /// Two trees, or a proof between them, do not show that the log only
+    /// grew.
+    #[error("not consistent: {0}")]
+    Inconsistent(String),
     /// The checkpoint names another log than the key's.
     #[error("the checkpoint is for {found}, not for {expected}")]
     OriginMismatch {
@@ -117,6 +139,11 @@ impl CheckpointCheck {
                 .to_owned(),
         }
     }
+}
+
+/// The 32 bytes of the lowercase hex chain hash `hash`: one leaf's data.
+pub(crate) fn leaf_data(hash: &str) -> Option<[u8; 32]> {
+    encoding::unhex::<32>(hash)
 }
 
 /// Leaves fed one by one, oldest first, and the root at the checkpoint's size.

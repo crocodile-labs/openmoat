@@ -4,7 +4,7 @@ use std::io::Write as _;
 use std::path::Path;
 
 use anyhow::{Context as _, Result, bail};
-use openmoat_audit::{Checkpoint, CheckpointCheck, Store, VerifierKey};
+use openmoat_audit::{Checkpoint, CheckpointCheck, Cosignature, Store, VerifierKey};
 use serde::Serialize;
 
 use crate::audit_signing;
@@ -12,6 +12,8 @@ use crate::cli::{CheckpointArgs, Format};
 use crate::exit::Code;
 use crate::home::Home;
 use crate::render::{self, Deferred};
+
+use super::witness;
 
 #[derive(Serialize)]
 struct Signed<'a> {
@@ -21,6 +23,8 @@ struct Signed<'a> {
     public_key: String,
     fingerprint: String,
     note: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    witness: Option<&'a witness::Sent>,
 }
 
 /// Person-only, as an anchor is: a checkpoint is the person's statement of
@@ -69,7 +73,14 @@ pub fn run(args: &CheckpointArgs) -> Result<Code> {
         }
         key
     };
-    let written = audit_signing::sign_now(&home, &store, &key)?;
+    let mut written = audit_signing::sign_now(&home, &store, &key)?;
+    // Opt-in only (ADR-142): the checkpoint leaves the machine when a person
+    // names a witness, never otherwise.
+    let sent = args
+        .witness
+        .as_deref()
+        .map(|url| witness::send(&home, &store, &key, &mut written, url))
+        .transpose()?;
     let verifier = key.verifier();
     if args.format == Format::Json {
         return render::json(&Signed {
@@ -79,6 +90,7 @@ pub fn run(args: &CheckpointArgs) -> Result<Code> {
             public_key: verifier.to_string(),
             fingerprint: verifier.fingerprint(),
             note: &written.note,
+            witness: sent.as_ref(),
         })
         .map(|()| Code::Ok);
     }
@@ -88,15 +100,20 @@ pub fn run(args: &CheckpointArgs) -> Result<Code> {
         written.checkpoint.size,
         written.path.display()
     )?;
+    if let Some(sent) = &sent {
+        witness::sent_lines(&mut out, sent, written.checkpoint.size)?;
+    }
     write!(out, "\n{}\n", written.note)?;
     writeln!(out, "public key  {verifier}")?;
     writeln!(out, "            {}", verifier.fingerprint())?;
-    writeln!(
-        out,
-        "nothing was sent anywhere: keep a copy of the checkpoint and the public key off this \
-         machine; check an export later with\n  openmoat audit verify <export> --checkpoint <file> \
-         --pubkey <public key>"
-    )?;
+    if sent.is_none() {
+        writeln!(
+            out,
+            "nothing was sent anywhere: keep a copy of the checkpoint and the public key off \
+             this machine, or have a witness cosign it (--witness <url>); check an export later \
+             with\n  openmoat audit verify <export> --checkpoint <file> --pubkey <public key>"
+        )?;
+    }
     out.finish()?;
     Ok(Code::Ok)
 }
@@ -114,9 +131,16 @@ fn refuse_broken(store: &Store, what: &str) -> Result<()> {
     Ok(())
 }
 
+/// A checkpoint whose signature verified, and the cosignatures on it by the
+/// witnesses this machine has (ADR-142).
+pub struct Opened {
+    pub checkpoint: Checkpoint,
+    pub cosigned: Vec<Cosignature>,
+}
+
 /// The checkpoint in `file`, once `pubkey` (a key, or a file holding one) is
-/// shown to have signed it.
-pub fn open(file: &Path, pubkey: &str) -> Result<Checkpoint> {
+/// shown to have signed it, with its witnesses' cosignatures checked.
+pub fn open(file: &Path, pubkey: &str) -> Result<Opened> {
     let key = match VerifierKey::parse(pubkey) {
         Ok(key) => key,
         Err(direct) => {
@@ -126,24 +150,33 @@ pub fn open(file: &Path, pubkey: &str) -> Result<Checkpoint> {
     };
     let note =
         std::fs::read_to_string(file).with_context(|| format!("reading {}", file.display()))?;
-    Checkpoint::open(&note, &key).with_context(|| format!("checking {}", file.display()))
+    let checkpoint =
+        Checkpoint::open(&note, &key).with_context(|| format!("checking {}", file.display()))?;
+    let cosigned = witness::of(&note).with_context(|| format!("checking {}", file.display()))?;
+    Ok(Opened {
+        checkpoint,
+        cosigned,
+    })
 }
 
 #[derive(Serialize)]
-struct Local {
+struct Local<'a> {
     chain_broken: Option<openmoat_audit::ChainBreak>,
     checkpoint: CheckpointCheck,
+    witnesses: &'a [Cosignature],
 }
 
 /// `openmoat audit verify --checkpoint` without an export: this machine's
-/// log, its chain first. Exit 0 when both hold, else 64.
+/// log, its chain first. Exit 0 when both hold and no cosignature is
+/// forged, else 64.
 pub fn verify_local(file: &Path, pubkey: &str, format: Format) -> Result<Code> {
-    let checkpoint = open(file, pubkey)?;
+    let opened = open(file, pubkey)?;
     let home = Home::locate()?;
     let store = home.open_audit()?;
     let chain = store.verify_chain()?;
-    let check = store.check_checkpoint(&checkpoint)?;
-    let code = if chain.broken.is_none() && check.holds() {
+    let check = store.check_checkpoint(&opened.checkpoint)?;
+    let code = if chain.broken.is_none() && check.holds() && witness::none_forged(&opened.cosigned)
+    {
         Code::Ok
     } else {
         Code::Usage
@@ -152,6 +185,7 @@ pub fn verify_local(file: &Path, pubkey: &str, format: Format) -> Result<Code> {
         render::json(&Local {
             chain_broken: chain.broken,
             checkpoint: check,
+            witnesses: &opened.cosigned,
         })?;
         return Ok(code);
     }
@@ -164,18 +198,19 @@ pub fn verify_local(file: &Path, pubkey: &str, format: Format) -> Result<Code> {
             broken.kind.describe()
         )?;
     }
-    line(&mut out, check)?;
+    lines(&mut out, &opened, check)?;
     out.finish()?;
     Ok(code)
 }
 
-/// The line `openmoat audit verify` prints for a checkpoint check.
-pub fn line(out: &mut impl std::io::Write, check: CheckpointCheck) -> Result<()> {
+/// The lines `openmoat audit verify` prints for a checkpoint check and its
+/// cosignatures.
+pub fn lines(out: &mut impl std::io::Write, opened: &Opened, check: CheckpointCheck) -> Result<()> {
     let mark = if check.holds() { "✔" } else { "✗" };
     writeln!(
         out,
         "{mark} checkpoint (signature verified): {}",
         check.describe()
     )?;
-    Ok(())
+    witness::verify_lines(out, &opened.checkpoint, check, &opened.cosigned)
 }

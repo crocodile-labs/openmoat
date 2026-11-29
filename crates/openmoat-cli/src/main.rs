@@ -20,6 +20,7 @@ mod approvals;
 mod arguments;
 mod audit_key;
 mod audit_signing;
+mod audit_witness;
 mod canary;
 mod cli;
 mod commands;

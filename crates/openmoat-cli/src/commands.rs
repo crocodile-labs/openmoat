@@ -45,7 +45,7 @@ use anyhow::Result;
 use crate::cli::{
     AgentAccountCommand, ApprovalsCommand, AuditCommand, CaCommand, Cli, Command, DeliverCommand,
     GateCommand, HooksCommand, McpCommand, PolicyCommand, ProxyCommand, SandboxCommand,
-    SecretCommand, TeamCommand,
+    SecretCommand, TeamCommand, WitnessCommand,
 };
 use crate::exit::Code;
 
@@ -110,6 +110,11 @@ pub fn run(cli: Cli) -> Result<Code> {
             AuditCommand::Stats(args) => audit::stats(&args),
             AuditCommand::Anchor(args) => audit::anchor(&args),
             AuditCommand::Checkpoint(args) => audit::checkpoint(&args),
+            AuditCommand::Witness { command } => match command {
+                WitnessCommand::Add(args) => audit::witness::add(&args),
+                WitnessCommand::Remove(args) => audit::witness::remove(&args),
+                WitnessCommand::List(args) => audit::witness::list(&args),
+            },
             AuditCommand::Deliver { command } => match command {
                 DeliverCommand::Status(args) => audit::deliver::status(&args),
                 DeliverCommand::Test(args) => audit::deliver::test(&args),

@@ -1,3 +1,5 @@
+mod witness;
+
 use super::encoding::{base64, hex, unbase64, unhex};
 use super::merkle::reference_root;
 use super::*;
