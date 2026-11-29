@@ -193,7 +193,8 @@ pub const GROUPS: &[Group] = &[
                a payment card number sent off the machine, a push that publishes a \
                secret, and hold for review what a session that read secret material sends out, \
                a send after it read private data and untrusted content, a send of what it \
-               packed or copied out of private files, one MCP server's data sent through \
+               collected, packed or copied out of private files, an upload or a publish of \
+               data from a secret, a private file or untrusted content, one MCP server's data sent through \
                another server's acting tool, a token hidden by an encoding, and encoded \
                data in the name of a host no rule allows",
         covers: Covers::Rules(&[
@@ -208,6 +209,7 @@ pub const GROUPS: &[Group] = &[
             LETHAL_TRIFECTA,
             STAGING_EGRESS,
             "data-flow",
+            "data-egress",
             PUSH_SECRET,
             PROXY_SECRET,
             PROXY_SECRET_ROUTE,

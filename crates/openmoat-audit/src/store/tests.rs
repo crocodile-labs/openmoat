@@ -1,6 +1,7 @@
 mod chain;
 mod checkpoint;
 mod export;
+mod file_labels;
 mod injected_inputs;
 mod keyed;
 mod keyed_attacks;

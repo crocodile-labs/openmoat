@@ -533,9 +533,12 @@ fn evaluate(
         content: request.content.as_deref(),
         edits: &request.edits,
         untrusted: session.taint.untrusted.as_deref(),
+        taint: &session.taint,
     };
     out.provenance = taint::provenance::observe(&store, &compiled, &seen)?;
-    let tainted = compiled.with_taint(decision.clone(), action, &FsPathResolver, &session.taint);
+    // with the labels of files this call reads or publishes (ADR-140)
+    let labelled = out.provenance.labelled(&session.taint);
+    let tainted = compiled.with_taint(decision.clone(), action, &FsPathResolver, &labelled);
     let call = taint::Call {
         home: &home,
         store: &store,

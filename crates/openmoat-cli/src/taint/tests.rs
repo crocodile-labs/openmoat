@@ -463,6 +463,7 @@ impl Covering {
                 content: None,
                 edits: &edits,
                 untrusted: Some(UNTRUSTED),
+                taint: &Taint::default(),
             },
         )
         .unwrap();

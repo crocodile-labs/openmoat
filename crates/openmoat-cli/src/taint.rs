@@ -27,6 +27,7 @@ use crate::home::Home;
 use crate::integrity::sha256_hex;
 use crate::realpath::FsPathResolver;
 
+pub mod file_labels;
 pub mod injected;
 pub mod issued;
 pub mod provenance;
@@ -202,6 +203,9 @@ fn fold_session(
         out.untrusted_last_ms = out.untrusted_last_ms.max(Some(exposure.last_ts_ms));
         out.untrusted_last_row = out.untrusted_last_row.max(Some(exposure.last_event.0));
     }
+    // Labels files brought in (ADR-140), looked up like file provenance.
+    let labels = file_labels::of_session(store, policy, session, host.id())?;
+    out.taint.add_file_labels(&labels);
     Ok((out, write))
 }
 

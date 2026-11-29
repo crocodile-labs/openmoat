@@ -18,6 +18,7 @@ mod chain;
 mod checkpoint;
 mod export;
 mod export_verify;
+mod file_labels;
 mod injected_inputs;
 mod mcp_flow;
 mod mcp_tickets;
@@ -39,6 +40,7 @@ pub use export::{ExportFilter, ExportFormat, ExportedEvent};
 pub use export_verify::{
     AnchorCheck, ExportBreak, ExportReport, verify_export, verify_export_keyed,
 };
+pub use file_labels::{FileLabelKind, FileLabels, MAX_LABELLED_FILES, NewFileLabels};
 pub use injected_inputs::{MAX_PER_SESSION as MAX_INJECTED_PER_SESSION, NewInjected};
 pub use mcp_flow::{MAX_AGE_MS as MCP_FLOW_MAX_AGE_MS, MAX_SESSION_ROWS as MCP_FLOW_SESSION_ROWS};
 pub use mcp_tickets::{MAX_AGE_MS as MCP_TICKET_MAX_AGE_MS, NewTicket, Ticket};

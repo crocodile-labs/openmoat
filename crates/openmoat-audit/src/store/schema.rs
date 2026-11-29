@@ -5,7 +5,7 @@ use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, 
 use super::StoreError;
 
 /// Schema version this build writes, kept in `PRAGMA user_version`.
-pub(super) const SCHEMA_VERSION: i64 = 13;
+pub(super) const SCHEMA_VERSION: i64 = 14;
 
 /// The first version with the hash chain ([`V2`]).
 pub(super) const CHAIN_VERSION: i64 = 2;
@@ -30,6 +30,8 @@ pub(super) const PACKAGE_EVENTS_VERSION: i64 = 11;
 pub(super) const KEYED_VERSION: i64 = 12;
 /// The first version whose events carry the guard's step times ([`V13`]).
 pub(super) const PHASES_VERSION: i64 = 13;
+/// The first version with the data labels files carry ([`V14`]).
+pub(super) const FILE_LABELS_VERSION: i64 = 14;
 
 /// Version 1: the events table.
 const V1: &str = "
@@ -327,6 +329,28 @@ const V13: &str = "
 ALTER TABLE events ADD COLUMN phases_us TEXT;
 ";
 
+/// Version 14: the data labels a file carries from the session that wrote it,
+/// and those a session took in from files (ADR-140, `file_labels.rs`). A
+/// lookup like [`V5`], bounded when a row is added. `IF NOT EXISTS`, as for
+/// [`V4`].
+const V14: &str = "
+CREATE TABLE IF NOT EXISTS file_labels (
+    id          INTEGER PRIMARY KEY,
+    event_id    INTEGER NOT NULL,
+    ts_ms       INTEGER NOT NULL,
+    host        TEXT    NOT NULL,
+    session_id  TEXT    NOT NULL,
+    kind        TEXT    NOT NULL,
+    path        TEXT    NOT NULL,
+    sha256      TEXT,
+    labels      TEXT    NOT NULL,
+    source      TEXT    NOT NULL
+);
+CREATE INDEX IF NOT EXISTS file_labels_path ON file_labels(path, id);
+CREATE INDEX IF NOT EXISTS file_labels_session ON file_labels(session_id, host, id);
+CREATE INDEX IF NOT EXISTS file_labels_ts ON file_labels(ts_ms);
+";
+
 /// A `CHECK` of one table that a step widens: `from` becomes `to`, which
 /// accepts every value `from` accepts, and more.
 struct Widening {
@@ -497,6 +521,9 @@ fn climb(tx: &Transaction<'_>, found: i64, to: i64) -> Result<bool, StoreError> 
     }
     if step(PHASES_VERSION) && !has_column(tx, "events", "phases_us")? {
         tx.execute_batch(V13)?;
+    }
+    if step(FILE_LABELS_VERSION) {
+        tx.execute_batch(V14)?;
     }
     Ok(added_mac)
 }
