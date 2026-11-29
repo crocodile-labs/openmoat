@@ -33,6 +33,7 @@ mod deadline;
 mod drift;
 mod entry;
 mod loaded;
+mod mcp_flow;
 mod placed;
 mod plugin;
 mod post_tool_use;
@@ -587,16 +588,7 @@ fn evaluate(
     )?;
     // Another MCP server's result carried into a tool that acts; only
     // tightens (ADR-058).
-    let flow = crate::mcp::flow::Sink {
-        home: &home,
-        store: &store,
-        host,
-        session: &request.session_id,
-        action,
-        arguments: request.mcp_arguments.as_deref(),
-        policy: compiled.policy(),
-    };
-    let decision = crate::mcp::flow::checked(&flow, decision)?;
+    let decision = mcp_flow::checked(&home, &store, host, &request, action, &compiled, decision)?;
     // The lockfile or requirements file an install reads (ADR-139); only
     // tightens, after the grant, which approved the command and not the file.
     let installs = crate::lock_install::Installs::of(&compiled, action, &ctx, &snapshot);
