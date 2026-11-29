@@ -78,8 +78,9 @@ fn the_default_policy_is_proven_against_itself() {
 /// server's acting tool is held (ADR-126, `data-flow`), and a deferred call in
 /// a mode that asks no one is held (ADR-134, `unattended: review`), and a hook,
 /// plugin or git program no person accepted holds the agent (ADR-138,
-/// `hooks.foreign: hold`), the two settings that changed. Every change holds
-/// more, nothing else.
+/// `hooks.foreign: hold`), the two settings that changed, and
+/// `agent-credentials` names the Cursor CLI's login file (ADR-141). Every
+/// change holds more, nothing else.
 #[test]
 fn the_upgrade_from_the_0_24_default_only_narrows() {
     let old = Policy::parse(DEFAULT_V0_24_0).unwrap();
@@ -108,6 +109,7 @@ fn the_upgrade_from_the_0_24_default_only_narrows() {
     assert_eq!(
         changed,
         [
+            ("deny", "agent-credentials", "changed"),
             ("deny", "env-dump", "changed"),
             ("deny", "kernel-self", "changed"),
             ("review", "persistence", "changed"),
