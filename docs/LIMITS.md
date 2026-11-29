@@ -189,7 +189,12 @@ Each agent's gaps and the reasons are in
   keeps that agent's own login readable, and code inside an allowed command can read it
   there; other agents' logins stay denied. An API-key login can go through the broker
   instead ([BROKER_LOGINS.md](BROKER_LOGINS.md)); an OAuth login cannot
-  ([ADR-054](adr/ADR-054-agent-credentials-in-sandboxes.md)).
+  ([ADR-054](adr/ADR-054-agent-credentials-in-sandboxes.md)). For agents with no OS
+  sandbox of their own, the hook denies a call that names a login file, but a program an
+  allowed command runs can read it. Cursor's documentation names no login file; the
+  paths denied for it (`~/.cursor/auth.json`, `~/.config/cursor/auth.json`) are those
+  its staff give on its forum, and a moved `XDG_CONFIG_HOME` is not followed
+  ([ADR-141](adr/ADR-141-credentials-for-hook-only-sessions.md)).
 - **On Linux, an agent's own sandbox can fail every command where user namespaces are
   refused.** Claude Code's, Codex's and Cursor's sandboxes need to create user
   namespaces as the user, and Claude Code's needs `bwrap` and `socat` on `PATH`
@@ -305,7 +310,18 @@ Each agent's gaps and the reasons are in
   secret's host, and records every answer (`proxy-helper`); what bounds the value is its
   narrowing (repositories and permissions, a session policy, scopes), its lifetime, and
   the hosts the agent may connect to. Inside a tunnel the proxy does not open, to a host
-  the policy allows, a value sent there is not seen.
+  the policy allows, a value sent there is not seen. The same holds in a Claude Code
+  session `openmoat proxy` serves, whose start hook sets up the helpers too (ADR-141).
+  Only a minted value is handed out: a `helper:` secret from `env`, `file`, `keychain` or
+  `command` is refused to every helper.
+- **HTTPS injection is inside `openmoat run` only** (ADR-043, ADR-141). The standalone
+  `openmoat proxy` relays a `tls: terminate` host's tunnels, so an HTTPS request there
+  keeps the placeholder: under the hook alone, an agent gets an HTTPS token only by
+  holding it, or through a helper for git and the AWS tools. Decrypting there for Claude
+  Code sessions is proposed in ADR-141 and not built: it would make each session's TLS
+  clients trust OpenMoat's CA. Codex's and Cursor's commands carry no session credential,
+  and the other agents' commands do not go through the proxy at all, so neither helpers
+  nor injection reach them outside `openmoat run`.
 - **The agent's own login stays readable to its child commands** (ADR-054, ADR-118).
   `openmoat run` lets the agent read its own credential so that it can start; the
   commands it runs have the same rights, so they can read that login too. Minting narrows

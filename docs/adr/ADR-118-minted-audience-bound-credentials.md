@@ -97,7 +97,9 @@ person's login has. So a GitHub mint starts from a GitHub App only.
   narrowing, its lifetime, and the egress policy: the proxy refuses a placeholder or value
   sent to any other host where it can read the request (plain HTTP, a terminated tunnel),
   but not inside a tunnel it does not open to a host the policy allows. Use `helper:` for
-  minted values only, and keep the hosts the agent may reach few.
+  minted values only, and keep the hosts the agent may reach few. (ADR-141 made the proxy
+  refuse a helper any value that is not minted, and set the helpers up for Claude Code
+  sessions `openmoat proxy` serves.)
 - **The agent's own login stays readable to its child commands.** `openmoat run` lets the
   agent read its own credential so it can start (ADR-054); its commands run with the same
   rights, so they can read that login too. Minting narrows the credentials the agent is

@@ -1796,6 +1796,9 @@ something OpenMoat claims to stop.
   answers only the session's own processes, only for the secret's own host (git), and
   records each answer (`proxy-helper`); a value sent to another host is refused where the
   proxy reads the request, not inside a tunnel it does not open to another allowed host.
+  Only a minted value is ever handed to a helper (ADR-141), so a long-lived token cannot
+  reach the session that way; Claude Code sessions `openmoat proxy` serves get the
+  helpers from their start hook, as `openmoat run` sessions do.
   The agent's own login stays readable to its child commands (ADR-054). GitHub OAuth and
   personal access tokens cannot be narrowed, so they are never minted from.
 

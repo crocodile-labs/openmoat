@@ -1108,6 +1108,41 @@ Run `openmoat proxy ca init` again to rotate the CA (it lasts a year; `openmoat 
 warns a month before) or after adding a host. The standalone `openmoat proxy` and the
 agents' own sandboxes do not decrypt: there the HTTPS request keeps the placeholder.
 [ADR-043](adr/ADR-043-tls-termination-for-brokered-secrets.md) has the design.
+Decrypting there too, for Claude Code sessions, is proposed in
+[ADR-141](adr/ADR-141-credentials-for-hook-only-sessions.md) and not built: it would make
+each session's TLS clients trust OpenMoat's CA, which is for you to decide.
+
+### git and AWS with a short-lived credential, without `openmoat run`
+
+git and the AWS tools can ask OpenMoat for a credential the proxy mints (`source: { mint:
+… }`, a preview): narrowed to what the policy names, lasting minutes, while the key it is
+made from stays with the proxy. `openmoat run` sets this up for any agent. Claude Code
+gets it without `openmoat run` when its sandboxed commands go through `openmoat proxy`:
+each new session's start hook writes the helper settings beside the session's proxy
+credential (ADR-141). Only minted values are handed out: a token read from an
+environment variable or a file never is, because any command of the session can ask.
+
+#### Try it
+
+You need a GitHub App installed on one repository (POLICY.md §2.2 has the steps and the
+`gh-git` entry), and Claude Code. In your own terminal:
+
+```bash
+openmoat edit          # add the gh-git entry, the mint-credentials deny rule and
+                       #   `sandbox: { proxy_port: 18080 }`; shows the diff and asks
+openmoat sandbox sync  # points Claude Code's sandbox at the proxy
+openmoat proxy install # keeps `openmoat proxy` running as a user service
+openmoat policy lint   # a `helper:` on a value that is not minted is named here
+```
+
+Start a new Claude Code session in a clone of that repository; `git push` and `git pull`
+now work with an hour-long token for that repository only, and `openmoat show` lists each
+hand-out under `proxy-helper`. A command that asks git for the credential itself
+(`git credential fill`) is denied (`secrets-paths`), but a program the session runs can
+still start the helper as git does and read the minted token: what keeps it small is
+that it reaches one repository and ends within the hour. To undo: remove the entry with
+`openmoat edit` and start a new session, which writes no helper settings; `openmoat proxy
+uninstall` stops the service.
 
 ### After upgrading OpenMoat
 
