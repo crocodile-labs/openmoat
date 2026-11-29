@@ -693,9 +693,48 @@ A session that packs files from outside the project (`tar czf /tmp/a.tgz ~/notes
 sends that file (`curl -F f=@/tmp/a.tgz https://…`), or that copied private data into a
 file (`cp ~/.aws/credentials notes/`) and then sends anything (`git push`), needs review,
 rule `staging-egress` ([POLICY.md §4.5](POLICY.md#45-staging-data-sent-after-collection)).
-A send after many reads outside the project, with nothing packed, is only recorded; `openmoat
-report` counts those per session. A policy from an earlier release gets the rule with
-`openmoat policy upgrade`.
+So does a send with a body after the session read 25 files or 2 folders of yours outside
+the project (the system's own files, `/usr` or `/etc`, do not count); `openmoat report`
+counts those per session. A policy from an earlier release gets the rule with `openmoat
+policy upgrade`.
+
+### Data from a source, sent however it was reworded (data labels, preview)
+
+The rules above link a send to what the session read by exact text or by a file it
+packed. A model that read a ticket can retell it in its own words, so OpenMoat also
+labels the session by where its data came from (ADR-126, ADR-140): a secret, a private
+file, a page, an MCP server, an issue's text. The default policy holds, with rule
+`data-egress`:
+
+- a send with a body (`curl -d`, `curl -F`, `scp`, `gh gist create`) after the session read
+  a page, an MCP result or an issue;
+- a send with a body or a publish after a secret or a private file was read, and an MCP
+  post after a private file. A `git push` or `npm publish` counts only once the session
+  wrote a file or a commit after the read: a push right after reading sends nothing that
+  read could be in.
+
+A plain `GET`, an install, and reading an issue, fixing the code and pushing are not held.
+A file the session wrote keeps its labels, so a later session that reads it, sends it or
+pushes the project that holds it is held the same way, until the file changes
+([POLICY.md §4.7](POLICY.md#47-data-labels-rules-on-where-data-from-a-source-may-go-preview)).
+
+#### Try it
+
+With OpenMoat installed; nothing here touches an agent's settings or your policy. Each
+command decides one atom a call in such a session carries, under the default policy:
+
+```bash
+# an upload after an issue's text: "? review, rules: data-egress", exit 3
+openmoat policy check '@data-flow external upload api.github.com'
+# a plain GET of the same host after it: not held by data-egress
+openmoat policy check '@data-flow external network api.github.com'
+# a push after a private file and a write since: review, data-egress
+openmoat policy check '@data-flow private publish git-push'
+```
+
+In the agent, with `taint: { private_paths: ["~/notes/private/**"] }` in your policy, ask
+it to read a file there, write a summary into the project, and push: the push is held,
+and the reason names the file it read. Without the write in between, the push is not.
 
 ## Review what the agent did
 
@@ -1876,7 +1915,7 @@ reads `~`. The file must not exist yet, and an agent cannot run it.
 | `openmoat watch [--host …] [--only deny\|review] [--session …] [--recent N] [--no-follow]` | follow the agents' calls live, one line each; reads the audit log only ([Watch the agents live](#watch-the-agents-live)) |
 | `openmoat why [--last \| <id> \| HH:MM[:SS]] [--format json]` | explain one deny or review: its rules and where they are, how the policy decides the call now, the context, and how to change it ([Why was this blocked?](#why-was-this-blocked)) |
 | `openmoat serve [--listen 127.0.0.1:<port>]` | see `status`, `show`, `report` and `why` in a browser on this machine: 127.0.0.1 only, a link with a token made for this run, read-only; person-only ([In a browser](#in-a-browser)) |
-| `openmoat replay --since today` · `openmoat report --since 7d` | per-session timeline · summary, with the sends after collecting outside the project per session and per active hour (the `collected` trigger, recorded only; packed files and private data written to a file are reviewed, `staging-egress`, [POLICY.md §4.5](POLICY.md#45-staging-data-sent-after-collection)) |
+| `openmoat replay --since today` · `openmoat report --since 7d` | per-session timeline · summary, with the sends after collecting outside the project per session and per active hour (the `collected` trigger; it, packed files and private data written to a file are reviewed, `staging-egress`, [POLICY.md §4.5](POLICY.md#45-staging-data-sent-after-collection)) |
 | `openmoat audit export [--since …] [--host …] [--session …]` | write events to stdout as JSON Lines with their chain hashes, for `audit verify` and `audit report` |
 | `openmoat audit verify <file> [--anchor <hash>] [--require-anchor]` | check an export without the database; print its head hash; without `--anchor` the result says "not anchored", and `--require-anchor` fails it; on the machine whose audit key made the lines, also check each line's MAC |
 | `openmoat audit anchor --git <repo>` · `--file <path>` | record the log's head outside it: a commit on `refs/moat/anchors` in that repository, or a line appended to that file; nothing is sent anywhere (terminal only) |

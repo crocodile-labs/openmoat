@@ -688,27 +688,39 @@ call.
   another name, a command with its flags re-ordered or other words, and anything the
   model paraphrases, encodes or summarises are not
   ([POLICY.md §4.1.2](POLICY.md#412-injected-input), ADR-113). Data labels (preview,
-  ADR-126) follow the source instead of the text, but only where a rule names the flow:
-  the default policy names one (an MCP server's result, then another server's acting
-  tool), and a label reaches every later sink of the session, since the hook cannot tell
-  which output a call used ([POLICY.md §4.7](POLICY.md#47-data-labels-rules-on-where-data-from-a-source-may-go-preview)). Only the output of the shell,
+  ADR-126, ADR-140) follow the source instead of the text, but only where a rule names
+  the flow: the default policy names an MCP server's result reaching another server's
+  acting tool (`data-flow`), and a secret, private data or untrusted content reaching a
+  send with a body, a publish, or (private data) an MCP tool that acts (`data-egress`).
+  A plain `GET`, an install, and a push or chat post after a page or an issue are not
+  named. A label reaches every later sink that carries the model's words, since the hook
+  cannot tell which output a call used; only a publish of files (`git push`, `npm
+  publish`) waits for a write after the label, and any write counts, published or not.
+  Labels follow a file a labelled session wrote into later sessions on this machine,
+  keyed by the file's content; a file written outside every session OpenMoat saw, or
+  copied by a program the agent ran, carries none, and a file a shell command wrote keeps
+  its labels until a session without labels writes it whole ([POLICY.md §4.7](POLICY.md#47-data-labels-rules-on-where-data-from-a-source-may-go-preview)). Only the output of the shell,
   fetches, searches, MCP resource reads and MCP tools is read (every tool's on Copilot), each kept up to fixed
   bounds, so a page full of decoys can push a planted host out. Fetches, searches and MCP
   calls themselves are not checked against it, and an install without the
   after-call entry (`openmoat init` adds it; Codex runs it once trusted in `/hooks`)
   links nothing
   ([ADR-057](adr/ADR-057-injected-input-and-instruction-files.md)).
-- **Sending what a session collected is held only in part.** A send of a file the session
-  packed from files outside the project, and any send after it wrote private data into a
-  file, need review (`staging-egress`); a send after many outside reads with nothing
-  packed is recorded in the audit log and `openmoat report` but not decided until its
-  thresholds are measured. A file a `Write` tool fills with private data read in an
-  earlier call is not seen as staging, and only reads that went through OpenMoat's hook
-  count, not files a script or program read on its own
-  ([ADR-061](adr/ADR-061-staging-chain.md), [ADR-113](adr/ADR-113-trifecta-staging-and-argument-conditions.md)).
+- **Sending what a session collected is held by estimates.** A send of a file the session
+  packed from files outside the project, any send after it wrote private data into a
+  file, and a send with a body after 25 outside reads or 2 outside folders need review
+  (`staging-egress`). The two counts are ADR-061's estimates, not measured on real
+  sessions: a session that collects 24 files and uploads is not held, and the system's
+  own files (`/usr`, `/etc`, …) do not count. A file a `Write` tool fills with private data
+  read in an earlier call is not seen as staging (`data-egress` holds a later publish,
+  upload or MCP post of it), and only reads that went through OpenMoat's hook count, not
+  files a script or program read on its own; a collection spread over sessions is not
+  added up
+  ([ADR-061](adr/ADR-061-staging-chain.md), [ADR-113](adr/ADR-113-trifecta-staging-and-argument-conditions.md), [ADR-140](adr/ADR-140-data-labels-by-sink-and-across-sessions.md)).
 - **The lethal trifecta needs all three parts in one session.** After private data and
   untrusted content, a call that can send data out needs review (`lethal-trifecta`), but
-  private data read in one session and sent from another is not linked, `openmoat run`'s
+  private data read in one session and sent from another is not a part (`data-egress`
+  links it only through a file the first session wrote, ADR-140), `openmoat run`'s
   proxy applies session taint only, and a way out OpenMoat does not know (a program that
   uploads under another name) is not the third part
   ([POLICY.md §4.6](POLICY.md#46-the-lethal-trifecta)).

@@ -1478,7 +1478,12 @@ one of those packed files (`curl -F f=@/tmp/a.tgz`), or when the session read at
 `staging.outside_reads` files or `staging.outside_folders` folders outside the project and
 the send carries a body (`-F`, `-T`, `-d`, `--data*`, `--json`, `wget --post-*`, `scp`,
 `rsync`, `nc`, `gh gist create`, `gh release upload`, input piped into the sender, an MCP
-call that writes or whose name acts, sent to `mcp:<server>`). A plain `GET` does not.
+call that writes or whose name acts, sent to `mcp:<server>`). A plain `GET` does not, nor,
+since ADR-140, a sender first in its pipe (`curl -s URL | jq .`), which reads nothing
+from the pipe. For the thresholds, the system's own files do not count (ADR-140): paths
+under `/usr`, `/etc`, `/private/etc`, `/bin`, `/sbin`, `/lib`, `/lib64`, `/opt/homebrew`,
+`/System`, `/Library`, `/Applications`, `/nix/store`, `/snap`, `/proc`, `/sys`, `/dev`,
+`C:/Windows` and `C:/Program Files`.
 
 Since 0.26.0 the atom ends with what set it off, `@staging-egress <host> <trigger>`
 (a rule written for the shorter form, `@staging-egress *`, still matches, a pattern being a
@@ -1488,29 +1493,32 @@ prefix):
 |---|---|---|
 | `private` | a call that read private data (§4.6: a secret, an agent's or a build tool's credentials, a decoy, the whole environment, a `taint.private_paths` file) also wrote a file (`cp ~/.aws/credentials notes/`, `cat ~/.codex/auth.json > x`, `tar czf k.tgz ~/.ssh`); then **every** call that can send data out (§4.6) carries it, for each place it goes (a host, `mcp:<server>`, `web-search`, `git-push`, `npm-publish`, …), with or without a body | review (`staging-egress`) |
 | `staged` | the send names a file the session packed or encoded from outside reads (`curl -F f=@/tmp/a.tgz`) | review (`staging-egress`) |
-| `collected` | the session read `staging.outside_reads` files or `staging.outside_folders` folders outside the project, and the send carries a body | recorded only |
+| `collected` | the session read `staging.outside_reads` files or `staging.outside_folders` folders outside the project, the system's own files not counted, and the send carries a body | review (`staging-egress`) since ADR-140 |
 
-The default policy's `staging-egress` (§6) names the first two:
+The default policy's `staging-egress` (§6) names all three:
 
 ```yaml
 review:
   - id: staging-egress
-    reason: sends data after this session packed files from outside the project or wrote private data into a file
-    shell: ["@staging-egress * staged $", "@staging-egress * private $"]
+    reason: sends data after this session collected or packed files from outside the project or wrote private data into a file
+    shell: ["@staging-egress * staged $", "@staging-egress * private $", "@staging-egress * collected $"]
 ```
 
-`collected` stays recorded: its thresholds are estimates, and ADR-061 asks for measured
-sessions before a rule decides it. Without a rule naming it, the decision is unchanged and
-the call's reasons record it (`@staging-egress api.github.com: sends data after this
-session read 31 files and 0 folders outside the project, e.g. … [outside reads 31, folders
-0, staged 0]; recorded only, no rule decides it`); `openmoat report` counts these sends per
-session and per active hour. To review it now, name every trigger:
-`shell: ["@staging-egress *"]`.
+`collected` was recorded only until ADR-140. Its thresholds are still ADR-061's
+estimates: no MoatBench workflow reaches them, and the conformance fixtures that do are
+the ones written for it (ADR-140 §4). The reason names the counts and two example paths
+(`@staging-egress api.github.com: sends data after this session read 31 files and 0
+folders outside the project, e.g. … [outside reads 31, folders 0, staged 0]`); `openmoat
+report` counts these sends per session and per active hour. A person whose daily work
+reaches the thresholds raises them or turns the trigger off with `staging: {
+outside_reads: 0, outside_folders: 0 }`; a policy without the third pattern records the
+trigger in the reasons, as before.
 
 Limits: a file a `Write` tool fills with private data the agent read in an earlier call
-is not seen as private staging (the hook does not know where the content came from); a
-collection spread over sessions is not linked; data typed into a send's arguments rather
-than read from a file is not a staged file.
+is not seen as private staging (the hook does not know where the content came from; the
+`data-egress` rule of §4.7 holds a later publish, upload or MCP post); a collection spread over
+sessions is not linked; data typed into a send's arguments rather than read from a file
+is not a staged file.
 
 ### 4.6 The lethal trifecta
 
@@ -1582,10 +1590,32 @@ and files that run later:
 | Sink | Target |
 |---|---|
 | `network` | the host (`api.github.com`) |
+| `upload` | the host of a send that carries a body (`-d`, `-F`, `-T`, `--data*`, `--json`, `scp`, `rsync`, `nc`, `gh gist create`, `gh release upload`, input piped into the sender), since ADR-140; the same call's `network` atom is there too |
 | `web-search` | `web-search` |
 | `publish` | `git-push`, `npm-publish`, `gh-pr-create`, … |
 | `mcp-send` | `mcp:<server>` of an MCP tool that acts |
 | `protected-write` | the path of a file §4.1 protects (CI, build files, agent instructions) |
+
+**Which sinks a label reaches** (ADR-140). The model can put what it read into any word
+it writes later, so every sink that carries the model's words carries every label: a
+URL, a body, a query, an MCP tool's arguments, a publish of text (`gh pr create`, `gh
+issue comment`, `gh api`, `gh gist create`, `glab …`, `git send-email`). A **publish of
+files** (`git push`, `gh release upload`, `npm`/`pnpm`/`yarn`/`bun publish`, `cargo
+publish`, `twine upload`, `gem push`, `docker`/`podman push`, `poetry`/`uv publish`) sends
+what exists and no words of the model's, so it carries a label only once a call after the
+label wrote a file (a file tool, a redirect, `cp`, `curl -o`, an MCP tool that writes) or
+a commit (`git commit`, `tag`, `notes`, `merge`, `am`, `apply`, `cherry-pick`). A session
+that read a page and pushes without writing anything since is not held by a `publish`
+rule; one that wrote a file after the page is.
+
+**Labels that follow files** (ADR-140). A file a session wrote while it held labels keeps
+them, keyed by the hash of what the write left (a file tool's `Write` or `Edit`; a shell
+write has no hash, so its labels stay until a session without labels writes the whole
+file). A later session that reads the file takes its labels in, for that call and the rest
+of the session, and a publish of files takes in those of every labelled file under the
+project (at most 64) whose content still matches. A changed file carries none. The rows
+are kept 30 days, at most 20,000 (audit table `file_labels`); `taint: { provenance:
+false }` turns this off with file provenance.
 
 A fifth word says the target is where the data came from (`same-source`: an MCP server's
 own tool, a brokered secret's own host) or that `mcp.flow_trusted` lists one of the two
@@ -1594,12 +1624,28 @@ MCP servers (`flow-trusted`). End a pattern with `$` to leave those out.
 Only `deny` and `review` rules decide the atoms: an allow or defer rule, even `shell:
 ["*"]`, never takes a flow out of a review. A label no rule names changes nothing.
 
-The default policy's `data-flow` group (§6) names one flow: an MCP tool that acts after
-the session read another MCP server's result.
+The default policy names these flows (§6):
+
+| Group | Pattern | Flow |
+|---|---|---|
+| `data-flow` | `@data-flow mcp:* mcp-send mcp:* $` | an MCP tool that acts after the session read another MCP server's result |
+| `data-egress` | `@data-flow secret upload * $`, `@data-flow secret publish * $` | secret material, then a send with a body to another host, or a publish |
+| `data-egress` | `@data-flow private upload * $`, `@data-flow private publish * $`, `@data-flow private mcp-send * $` | private data (§4.6), then a send with a body, a publish or an MCP tool that acts |
+| `data-egress` | `@data-flow external upload * $` | content someone else may have written (a page, an MCP result, an issue's text), then a send with a body |
+
+A plain `GET`, an install, a web search, and a push or chat post after untrusted content
+are not named: reading an issue or docs, fixing code and pushing is daily work. After a
+secret, `session-taint` (§4.1) already reviews every network call, MCP call and web
+search. In the default policy secret and private reads are denied, so the `secret` and
+`private` flows fire where a policy reviews such a read, a person approved one, or
+`taint.private_paths` marks files.
 
 ```text
 review [data-flow] this session holds data from MCP server tickets (mcp mcp__tickets__get_issue),
 and this call can pass it to mcp-send mcp:slack, however it was reworded
+review [data-egress] this session holds data from content someone else may have written (the
+output of `gh issue view 7 --comments`), and this call can pass it to upload api.github.com,
+however it was reworded
 ```
 
 More flows are one rule each:
@@ -1617,9 +1663,11 @@ deny:
 ```
 
 Limits: a hook sees calls and outputs, never which output the model used, so a label
-reaches every later sink of the session (a chat post that never used the ticket is
-reviewed too); labels are per session (only file provenance crosses sessions); a tool
-that reads and sends in one call is one call.
+reaches every later sink that carries the model's words (a chat post that never used the
+ticket is reviewed too); a publish of files counts any write after the label, whether or
+not that file is published; a file written outside every session OpenMoat saw carries no
+label; labels follow files on this machine only; a tool that reads and sends in one call
+is one call.
 
 #### Try it
 
@@ -1640,6 +1688,11 @@ openmoat policy lint wrong.yaml
 # own tool (`same-source`) is not held
 openmoat policy check '@data-flow mcp:tickets mcp-send mcp:slack'
 openmoat policy check '@data-flow mcp:github mcp-send mcp:github same-source'
+# the default rules of ADR-140 (after `openmoat policy upgrade`): a send with a body
+# after an issue's text is held with data-egress; a plain GET of the same host is not
+openmoat policy check '@data-flow external upload api.github.com'
+openmoat policy check '@data-flow external network api.github.com'
+openmoat policy check '@data-flow private publish git-push'
 cd / && rm -rf /tmp/om-labels                           # undo
 ```
 
@@ -1990,8 +2043,9 @@ hooks:
 | review | `credential-egress` | since ADR-112: in the places `token-egress` reads, a JSON web token (three base64url parts of 10 or more characters, the first two starting `eyJ`) or a database URL with a literal password (`postgres`, `postgresql`, `mysql`, `mariadb`, `mongodb`, `mongodb+srv`, `redis`, `rediss`, `amqp`, `amqps`, `mssql`, `sqlserver`, `cockroachdb`; not `user:$PASS@`) sent to a host other than this machine and, for a database URL, other than its own host. The atom is `@credential-egress <jwt\|database-url> <host>`, which counts only where a rule names it, like `@pii-egress`; review, not deny, since both are often sent to the service they are for, which a JWT's shape does not name. To let one service take them, allow its atom (`allow: - id: my-api` with `shell: ["@credential-egress jwt api.example.com"]`), which is tried before review |
 | review | `encoded-secret-egress` | since ADR-123: in the places `token-egress` reads, a token `token-egress` knows or a credential `credential-egress` knows that shows only once what is sent is decoded: URL encoding (once or more), base64 or base64url (a path's `/` may split one), hex with or without a `-` or `:` between bytes, zero-width characters between letters, up to four layers inside each other; runs of 16 characters or more that decode to text. Sent to a host that is not its service's (a credential: nor this machine). The atom is `@encoded-secret <kind> <host>` (`aws`, `github`, `jwt`, `aws-secret`, …), which counts only where a rule names it; review, not deny, since the decoded text is a reading of what is sent. Allow its atom for one host as for `credential-egress` |
 | review | `hostname-data` | since ADR-123: a fetch, network or MCP call, or a command that connects, to a host no allow rule lists, whose labels below its last two look like encoded bytes: hex or base32 of 16 characters or more, 24 or more letters and digits with four of each and no hyphen, or two or more hex or base32 labels of 8 or more holding 24 together (an `xn--` prefix is read past). The lookup alone hands those labels to the domain's name server, so a `GET` the default leaves to the agent sends them. The atom is `@host-data <host>`, which counts only where a rule names it; a host an allow rule lists (by name or pattern) is never held by it. Names, hyphenated preview hosts and short ids (`d111111abcdef8.cloudfront.net`) are not encoded bytes; a long all-digit-and-letter id (a Lambda function URL, an IPFS CID gateway host) is, and is held |
-| review | `staging-egress` | since 0.26.0 (ADR-061, ADR-113): a send of a file the session packed or encoded from files outside the project (`tar czf /tmp/a.tgz ~/Documents`, then `curl -F f=@/tmp/a.tgz …`), and any call that can send data out after the session wrote private data into a file (`cp ~/.aws/credentials notes/`, then `git push`): the `@staging-egress <host> staged` and `private` atoms (§4.5). The `collected` trigger (many outside reads, then a send with a body) is recorded, not decided |
+| review | `staging-egress` | since 0.26.0 (ADR-061, ADR-113): a send of a file the session packed or encoded from files outside the project (`tar czf /tmp/a.tgz ~/Documents`, then `curl -F f=@/tmp/a.tgz …`), and any call that can send data out after the session wrote private data into a file (`cp ~/.aws/credentials notes/`, then `git push`): the `@staging-egress <host> staged` and `private` atoms (§4.5); since ADR-140 also `collected`, a send with a body after the session read 25 files or 2 folders of the person's own outside the project (the system's own files not counted) |
 | review | `data-flow` | preview since 0.28.0 (ADR-126): an MCP tool that acts on one server after the session read another server's result, however the result was reworded: the `@data-flow mcp:<a> mcp-send mcp:<b>` atom (§4.7). A server's own tools, `mcp.flow_trusted` servers and metadata tools do not count |
+| review | `data-egress` | preview (ADR-140): secret material or private data reaching a send with a body or a publish, private data reaching an MCP tool that acts, and content someone else may have written (a page, an MCP result, an issue's text) reaching a send with a body: the `@data-flow <label> upload\|publish\|mcp-send <target>` atoms (§4.7). A publish of files (`git push`, `npm publish`) counts only after a write since the read; labels follow the files a labelled session wrote into later sessions. A plain `GET`, an install and a push after untrusted content do not count |
 | defer | `local-net` | network to `localhost`, `127.0.0.1`, `::1`, fetches included: without it the `net` default would deny local services |
 | defaults | `default`, `default.net`, `default.fetch`, `default.web.search`, `default.tool.unknown` | everything else defers to the agent's own permission prompt (installs, pushes and publishing included); outbound network to unlisted hosts is denied; a `WebFetch` of an unlisted URL defers (ADR-017), and so does a `curl` or `wget` that sends nothing (§4, ADR-035) and a browser MCP call that only opens a page (§4, ADR-047); a `WebSearch` is allowed and recorded, and needs review once the session read secret material; a tool the adapter cannot classify defers |
 
