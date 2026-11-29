@@ -99,7 +99,7 @@ record that drives a model call (its `proves` has `hook-failure`, so its script 
 
 `Weekly::confined_run_checked: ConfinedRunChecked { runners, run }` records, by hand, the
 runners on which the confined step passed and the run that showed it (an `actions/runs/<id>`
-URL of the `latest agents` workflow). `tests/contract.rs` refuses evidence without a run,
+URL of the `latest agents` workflow). `tests/confined_run.rs` refuses evidence without a run,
 evidence for a host with a sandbox of its own, a server or no `openmoat run` facts, and a
 runner on which no record of the host drives a model call. `agents.json` carries it per
 record (`confined_run_checked`), so the job knows where a failed step is a regression, and
