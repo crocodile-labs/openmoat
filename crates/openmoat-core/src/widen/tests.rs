@@ -109,7 +109,7 @@ fn a_removed_exclusion_widens_and_an_added_one_narrows_no_further() {
 }
 
 #[test]
-fn shell_rules_are_checked_over_generated_cases() {
+fn shell_rules_are_checked_over_generated_cases_and_searched() {
     let new = BASE.replace("['git status']", "['git *']");
     let report = compare_yaml(BASE, &new);
     let shell: Vec<_> = report
@@ -119,6 +119,101 @@ fn shell_rules_are_checked_over_generated_cases() {
         .collect();
     assert!(!shell.is_empty(), "{report:#?}");
     assert!(shell.iter().all(|w| w.after_rules == ["dev"]));
+    assert_eq!(outcome(&report, "shell"), Outcome::Widens);
+    assert!(
+        shell
+            .iter()
+            .any(|w| w.source == WideningSource::Proof("shell")),
+        "{report:#?}"
+    );
+}
+
+/// A shell deny rule whose class lost two letters (ADR-143): the search
+/// finds the one option no longer denied, which no generated case reaches.
+#[test]
+fn the_shell_search_finds_what_no_sample_reaches() {
+    let deny = |class: &str| {
+        BASE.replace(
+            "    fs.read: ['~/.ssh/**', '!~/.ssh/known_hosts']\n",
+            &format!(
+                "    fs.read: ['~/.ssh/**', '!~/.ssh/known_hosts']\n    shell: ['wipe -[{class}]*']\n"
+            ),
+        )
+    };
+    let report = compare_yaml(&deny("a-m"), &deny("a-k"));
+    assert_eq!(outcome(&report, "shell"), Outcome::Widens, "{report:#?}");
+    let found: Vec<_> = report
+        .widenings
+        .iter()
+        .filter(|w| w.source == WideningSource::Proof("shell"))
+        .collect();
+    assert_eq!(found.len(), 1, "{report:#?}");
+    assert_eq!(found[0].case, "shell \"wipe -l\"");
+    assert_eq!(
+        (found[0].before, found[0].after),
+        (Verdict::Deny, Verdict::Review)
+    );
+    assert!(
+        report
+            .widenings
+            .iter()
+            .all(|w| matches!(w.source, WideningSource::Proof(_))),
+        "the samples alone miss it: {report:#?}"
+    );
+    // The reverse only denies more.
+    let back = compare_yaml(&deny("a-k"), &deny("a-m"));
+    assert!(!back.widens(), "{back:#?}");
+    assert_eq!(outcome(&back, "shell"), Outcome::Proven);
+}
+
+/// A `$` added to a pipeline deny rule frees the pipelines with more words
+/// after it: found as a whole pipeline, which no default decides.
+#[test]
+fn an_anchored_pipeline_rule_is_found_as_a_whole_pipeline() {
+    let deny = |rule: &str| {
+        BASE.replace(
+            "    fs.read: ['~/.ssh/**', '!~/.ssh/known_hosts']\n",
+            &format!("    fs.read: ['~/.ssh/**', '!~/.ssh/known_hosts']\n    shell: ['{rule}']\n"),
+        )
+    };
+    let report = compare_yaml(&deny("curl * | sh"), &deny("curl * | sh $"));
+    assert_eq!(
+        outcome(&report, "shell (a whole pipeline)"),
+        Outcome::Widens,
+        "{report:#?}"
+    );
+    assert!(
+        report
+            .widenings
+            .iter()
+            .any(|w| w.case.starts_with("pipeline \"curl")
+                && w.case.contains(" | sh ")
+                && w.before == Verdict::Deny),
+        "{report:#?}"
+    );
+}
+
+/// Narrowing a shell allow rule, or adding a deny or review rule, is proven
+/// for commands and pipelines alike.
+#[test]
+fn shell_narrowings_are_proven() {
+    for new in [
+        BASE.replace("['git status']", "['git status --short']"),
+        BASE.replace(
+            "['git status']",
+            "['git status', '!git status --porcelain*']",
+        ),
+        format!("{BASE}review:\n  - id: pushes\n    shell: ['git push*', '* | sh']\n"),
+    ] {
+        let report = compare_yaml(BASE, &new);
+        assert!(!report.widens(), "{new}\n{:#?}", report.widenings);
+        assert_eq!(outcome(&report, "shell"), Outcome::Proven, "{new}");
+        assert_eq!(
+            outcome(&report, "shell (a whole pipeline)"),
+            Outcome::Proven,
+            "{new}"
+        );
+    }
 }
 
 #[test]

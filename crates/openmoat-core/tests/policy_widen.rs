@@ -65,6 +65,158 @@ fn the_default_policy_is_proven_against_itself() {
     for p in &report.proof {
         assert_eq!(p.outcome, Outcome::Proven, "{p:?}");
     }
+    // Shell and request rules are proven too, not sampled (ADR-143).
+    for kind in [
+        "shell",
+        "shell (a whole pipeline)",
+        "requests (hook)",
+        "requests (proxy)",
+    ] {
+        assert!(
+            report
+                .proof
+                .iter()
+                .any(|p| p.kind == kind && p.outcome == Outcome::Proven),
+            "{kind}: {:#?}",
+            report.proof
+        );
+    }
+    assert!(
+        !report.sampled.iter().any(|s| s.starts_with("shell")),
+        "{:?}",
+        report.sampled
+    );
+}
+
+/// How long the check takes on the default policy, against itself and
+/// against the 0.24.0 default, in the CLI's two contexts, without the
+/// corpus (ADR-143 states these numbers). Run with `--ignored --nocapture`.
+#[test]
+#[ignore = "a measurement, not a check"]
+fn proof_timings() {
+    let old = Policy::parse(DEFAULT_V0_24_0).unwrap();
+    for (name, before) in [("itself", default()), ("the 0.24.0 default", old)] {
+        let started = std::time::Instant::now();
+        let report = widen::compare(&before, &default(), &contexts(), &[]).unwrap();
+        eprintln!(
+            "default against {name}: {:?}, {} cases, proof {:?}",
+            started.elapsed(),
+            report.cases,
+            report
+                .proof
+                .iter()
+                .map(|p| (p.kind, p.context, format!("{:?}", p.outcome)))
+                .collect::<Vec<_>>()
+        );
+    }
+}
+
+/// The widenings the search found that no generated or bundled case shows.
+fn only_proven(report: &Report) -> Vec<&widen::Widening> {
+    let sampled: Vec<&str> = report
+        .widenings
+        .iter()
+        .filter(|w| !matches!(w.source, WideningSource::Proof(_)))
+        .map(|w| w.case.as_str())
+        .collect();
+    report
+        .widenings
+        .iter()
+        .filter(|w| {
+            matches!(w.source, WideningSource::Proof(_)) && !sampled.contains(&w.case.as_str())
+        })
+        .collect()
+}
+
+/// A deny rule narrowed (ADR-143): `git push * -[!o-]*f*` loses its last
+/// `*`, so a bundled short option that holds `f` but does not end in it is
+/// no longer denied. The search names such a push, with the rule that held it.
+#[test]
+fn a_narrowed_shell_deny_rule_is_caught_with_a_command() {
+    let mut new = default();
+    let destructive = new.deny.iter_mut().find(|g| g.id == "destructive").unwrap();
+    let rule = destructive
+        .shell
+        .iter_mut()
+        .find(|p| *p == "git push * -[!o-]*f*")
+        .unwrap();
+    *rule = "git push * -[!o-]*f".into();
+    let report = compare_rules(&default(), &new);
+    let shell = report.proof.iter().find(|p| p.kind == "shell").unwrap();
+    assert_eq!(shell.outcome, Outcome::Widens, "{shell:?}");
+    let found = only_proven(&report);
+    assert!(
+        found.iter().any(|w| w.case.starts_with("shell \"git push ")
+            && w.before == Verdict::Deny
+            && w.before_rules.iter().any(|r| r == "destructive")),
+        "{:#?}",
+        report.widenings
+    );
+}
+
+/// An allow rule broadened by a glob (ADR-143): `git status*` becomes
+/// `git st*`, so every `git st…` subcommand the agent's prompt decided now
+/// runs unasked. The search names one the samples do not.
+#[test]
+fn a_broadened_shell_allow_rule_is_caught_with_a_command() {
+    let mut new = default();
+    let dev = new.allow.iter_mut().find(|g| g.id == "dev-shell").unwrap();
+    let rule = dev.shell.iter_mut().find(|p| *p == "git status*").unwrap();
+    *rule = "git st*".into();
+    let report = compare_rules(&default(), &new);
+    let found = only_proven(&report);
+    assert!(
+        found.iter().any(|w| w.case.starts_with("shell \"git st")
+            && w.after == Verdict::Allow
+            && w.after_rules.iter().any(|r| r == "dev-shell")),
+        "{:#?}",
+        report.widenings
+    );
+}
+
+/// The gist rules cut from `**` to `*`, and the entry left to the hook only:
+/// a request each, at the hook and at the proxy.
+#[test]
+fn a_narrowed_request_rule_is_caught_with_a_request() {
+    let mut new = default();
+    let gists = new
+        .requests
+        .iter_mut()
+        .find(|e| e.id == "exfil-gists")
+        .unwrap();
+    for rule in &mut gists.deny {
+        *rule = rule.replace("/**", "/*");
+    }
+    let report = compare_rules(&default(), &new);
+    // the generated cases find `PATCH /gists` too; the search adds the same
+    // request with the method in other letters, which they do not try
+    assert!(
+        report
+            .widenings
+            .iter()
+            .any(|w| w.source == WideningSource::Proof("requests (hook)")
+                && w.case
+                    .to_ascii_uppercase()
+                    .starts_with("PATCH HTTPS://API.GITHUB.COM/GISTS")),
+        "{:#?}",
+        report.widenings
+    );
+    let mut proxy = default();
+    let gists = proxy
+        .requests
+        .iter_mut()
+        .find(|e| e.id == "exfil-gists")
+        .unwrap();
+    gists.hook_only = false;
+    let report = compare_rules(&proxy, &default());
+    assert!(
+        report
+            .widenings
+            .iter()
+            .any(|w| w.source == WideningSource::Proof("requests (proxy)")),
+        "{:#?}",
+        report.widenings
+    );
 }
 
 /// 0.25.0 added `ps` environment dumps to `env-dump` and the decoy-key record

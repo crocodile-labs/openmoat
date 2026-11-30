@@ -1,17 +1,18 @@
-//! The symbolic half of the never-widen check (ADR-111): for each atom kind a
-//! glob decides (file reads and writes, hosts, fetches, environment names,
-//! MCP tools), search every string for one the new policy decides less
-//! strictly than the old one.
+//! The symbolic half of the never-widen check (ADR-111, ADR-143): for each
+//! atom kind a glob decides (file reads and writes, hosts, fetches,
+//! environment names, MCP tools), search every string for one the new policy
+//! decides less strictly than the old one; for shell commands and whole
+//! pipelines, every list of words (`shell.rs`); for request rules, every
+//! method and path of every host they name (`requests.rs`).
 //!
 //! Each pattern of both policies is read as an automaton over bytes
 //! (`nfa.rs`); the search walks their product breadth first, one byte class
 //! at a time, and at every state computes both policies' verdict exactly as
-//! `CompiledPolicy::evaluate_atomic` does (deny, repository review, allow,
-//! review, defer, default; strictest of own and repository review). The walk
-//! is finite: when it ends without such a state, no subject of that kind
-//! widens, for this evaluation context. A state that widens gives the
-//! shortest string reaching it, which the real engine then decides: only a
-//! confirmed string is reported as a widening.
+//! `CompiledPolicy::evaluate_atomic` does (`side.rs`). The walk is finite:
+//! when it ends without such a state, no subject of that kind widens, for
+//! this evaluation context. A state that widens gives the shortest string
+//! reaching it, which the real engine then decides: only a confirmed string
+//! is reported as a widening.
 //!
 //! One part is approximated on the safe side: an allow rule's `host:port`
 //! patterns apply to a host only when it is written with a port. The search
@@ -32,10 +33,15 @@ use crate::kind::Kind;
 use crate::verdict::Verdict;
 use conditional::{Role, Shared};
 use place::{Place, place, unplace};
+use side::{Judge, List, Live};
 
 mod conditional;
 mod differing;
 mod place;
+pub(super) mod requests;
+pub(super) mod shell;
+mod side;
+mod words;
 
 /// Most product states one search visits before it gives up unproven.
 const MAX_STATES: usize = 250_000;
@@ -109,25 +115,6 @@ impl Target {
     }
 }
 
-/// One pattern list of a group for one rule kind: matches when a positive
-/// pattern does and no exclusion does.
-struct List {
-    pos: Vec<usize>,
-    neg: Vec<usize>,
-}
-
-struct Group {
-    id: String,
-    lists: Vec<List>,
-    bare: Option<Vec<List>>,
-}
-
-/// A policy's lists for one target, as matcher indices.
-struct Side {
-    sections: Vec<(Section, Vec<Group>)>,
-    default: Verdict,
-}
-
 /// Every distinct pattern of both policies, as automata.
 #[derive(Default)]
 struct Matchers {
@@ -168,171 +155,40 @@ impl Matchers {
         target: Target,
         role: Role,
         shared: &Shared,
-    ) -> Result<Side, Unsupported> {
-        let kind = target.kind();
-        let mut sections: Vec<(Section, Vec<Group>)> =
-            Section::ALL.iter().map(|s| (*s, Vec::new())).collect();
-        for section in Section::ALL {
-            for g in policy.section(section) {
-                let Some(place) = shared.place(role, section, g) else {
-                    continue;
-                };
-                let lists = kind
-                    .rule_kinds()
-                    .iter()
-                    .map(|k| self.list(g.globs(*k)))
-                    .collect::<Result<_, _>>()?;
-                let bare = match (target.bare(), place) {
-                    (true, Section::Allow) => Some(
-                        kind.rule_kinds()
-                            .iter()
-                            .map(|k| self.list(g.bare_globs(*k).unwrap_or_default()))
-                            .collect::<Result<_, _>>()?,
-                    ),
-                    _ => None,
-                };
-                let group = Group {
-                    id: g.id().to_owned(),
-                    lists,
-                    bare,
-                };
-                if let Some((_, groups)) = sections.iter_mut().find(|(s, _)| *s == place) {
-                    groups.push(group);
-                }
-            }
-        }
+    ) -> Result<side::Side, Unsupported> {
+        let kinds = target.kind().rule_kinds();
         let probe = target.atom("\u{0}".to_owned());
-        Ok(Side {
-            sections,
-            default: policy.policy().defaults.for_atom(&probe).0,
-        })
-    }
-}
-
-/// Where one matcher stands at a product state: it can no longer match,
-/// it may, or it matches whatever follows.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Live {
-    Dead,
-    Alive,
-    Always,
-}
-
-impl Side {
-    fn groups(&self, section: Section) -> impl Iterator<Item = &Group> {
-        self.sections
-            .iter()
-            .filter(move |(s, _)| *s == section)
-            .flat_map(|(_, groups)| groups)
-    }
-
-    /// Whether `g` may still match some continuation.
-    fn alive(g: &Group, live: &dyn Fn(usize) -> Live) -> bool {
-        g.lists
-            .iter()
-            .chain(g.bare.iter().flatten())
-            .any(|l| l.pos.iter().any(|m| live(*m) != Live::Dead))
-    }
-
-    /// Whether `g` matches every continuation (never for a group whose
-    /// `host:port` patterns are approximated).
-    fn always(g: &Group, live: &dyn Fn(usize) -> Live) -> bool {
-        g.bare.is_none()
-            && g.lists.iter().any(|l| {
-                l.pos.iter().any(|m| live(*m) == Live::Always)
-                    && l.neg.iter().all(|m| live(*m) == Live::Dead)
-            })
-    }
-
-    /// The least verdict any continuation can get.
-    fn lowest(&self, live: &dyn Fn(usize) -> Live) -> Verdict {
-        let always = |s| self.groups(s).any(|g| Self::always(g, live));
-        let alive = |s| self.groups(s).any(|g| Self::alive(g, live));
-        if always(Section::Deny) {
-            Verdict::Deny
-        } else if always(Section::RepoReview) || (!alive(Section::Allow) && always(Section::Review))
-        {
-            Verdict::Review
-        } else {
-            Verdict::Allow
-        }
-    }
-
-    /// The greatest verdict any continuation can get.
-    fn highest(&self, live: &dyn Fn(usize) -> Live) -> Verdict {
-        let alive = |s| self.groups(s).any(|g| Self::alive(g, live));
-        if alive(Section::Deny) || alive(Section::RepoReview) {
-            return Verdict::Deny;
-        }
-        if self.groups(Section::Allow).any(|g| Self::always(g, live)) {
-            return Verdict::Allow;
-        }
-        let mut most = self.default;
-        if alive(Section::Review) {
-            most = most.max(Verdict::Review);
-        }
-        if alive(Section::Defer) {
-            most = most.max(Verdict::Defer);
-        }
-        most
-    }
-
-    /// The verdict for a subject the matchers in `accepted` match, and the
-    /// ids of the groups that decided it. `wide` reads an allow rule's
-    /// `host:port` patterns as matching (the new policy), else as not.
-    fn verdict(&self, accepted: &BTreeSet<usize>, wide: bool) -> (Verdict, Vec<String>) {
-        let list = |l: &List| {
-            l.pos.iter().any(|m| accepted.contains(m))
-                && !l.neg.iter().any(|m| accepted.contains(m))
-        };
-        let hits = |section: Section| -> Vec<String> {
-            self.sections
+        let default = policy.policy().defaults.for_atom(&probe).0;
+        side::build(policy, role, shared, default, |g, place| {
+            let lists = kinds
                 .iter()
-                .filter(|(s, _)| *s == section)
-                .flat_map(|(_, groups)| groups)
-                .filter(|g| {
-                    let full = g.lists.iter().any(list);
-                    match &g.bare {
-                        None => full,
-                        Some(bare) if wide => full || bare.iter().any(list),
-                        Some(bare) => full && bare.iter().any(list),
-                    }
-                })
-                .map(|g| g.id.clone())
-                .collect()
-        };
-        let deny = hits(Section::Deny);
-        if !deny.is_empty() {
-            return (Verdict::Deny, deny);
-        }
-        let own = [
-            (Section::Allow, Verdict::Allow),
-            (Section::Review, Verdict::Review),
-            (Section::Defer, Verdict::Defer),
-        ]
-        .into_iter()
-        .map(|(s, v)| (v, hits(s)))
-        .find(|(_, ids)| !ids.is_empty())
-        .unwrap_or((self.default, vec!["default".to_owned()]));
-        let repo = hits(Section::RepoReview);
-        if !repo.is_empty() && own.0 <= Verdict::Review {
-            return (Verdict::Review, repo);
-        }
-        own
+                .map(|k| self.list(g.globs(*k)))
+                .collect::<Result<_, _>>()?;
+            let bare = match (target.bare(), place) {
+                (true, Section::Allow) => Some(
+                    kinds
+                        .iter()
+                        .map(|k| self.list(g.bare_globs(*k).unwrap_or_default()))
+                        .collect::<Result<_, _>>()?,
+                ),
+                _ => None,
+            };
+            Ok((lists, bare))
+        })
     }
 }
 
 /// Each matcher's automaton made deterministic as the search reaches its
 /// states. State 0 is the empty set: the matcher can no longer match.
-struct Local {
+pub(super) struct Local {
     sets: Vec<Vec<usize>>,
     ids: HashMap<Vec<usize>, u32>,
     next: Vec<Vec<u32>>,
-    accept: Vec<bool>,
+    pub(super) accept: Vec<bool>,
 }
 
 impl Local {
-    fn new(nfa: &Nfa, classes: usize) -> Self {
+    pub(super) fn new(nfa: &Nfa, classes: usize) -> Self {
         let mut local = Self {
             sets: Vec::new(),
             ids: HashMap::new(),
@@ -360,7 +216,7 @@ impl Local {
 
     /// Whether `state` and every state after it accepts: the pattern matches
     /// whatever follows. Undecided past [`MAX_UNIVERSAL_STATES`] states: no.
-    fn universal(&mut self, nfa: &Nfa, state: u32, reps: &[u8]) -> bool {
+    pub(super) fn universal(&mut self, nfa: &Nfa, state: u32, reps: &[u8]) -> bool {
         let mut seen = vec![state];
         let mut todo = vec![state];
         while let Some(s) = todo.pop() {
@@ -381,7 +237,7 @@ impl Local {
         true
     }
 
-    fn step(&mut self, nfa: &Nfa, state: u32, class: usize, byte: u8) -> u32 {
+    pub(super) fn step(&mut self, nfa: &Nfa, state: u32, class: usize, byte: u8) -> u32 {
         let at = state as usize;
         let known = self.next[at][class];
         if known != u32::MAX {
@@ -404,9 +260,9 @@ impl Local {
 /// The byte classes no automaton tells apart, by a representative each:
 /// a lowercase letter, digit or other printable ASCII byte where the class
 /// has one, so a witness reads as text.
-fn classes(nfas: &[Nfa]) -> Vec<u8> {
+pub(super) fn classes<'a>(nfas: impl IntoIterator<Item = &'a Nfa>) -> Vec<u8> {
     let sets: std::collections::HashSet<Bytes> = nfas
-        .iter()
+        .into_iter()
         .flat_map(|n| n.edges.iter().flatten())
         .map(|(b, _)| *b)
         .collect();
@@ -446,6 +302,7 @@ pub(super) fn search(
         Ok(sides) => sides,
         Err(Unsupported(why)) => return Outcome::NotProven(format!("a pattern reads as {why}")),
     };
+    let judge = Judge::new(&old_side, &new_side);
     let reps = classes(&matchers.nfas);
     let mut locals: Vec<Local> = matchers
         .nfas
@@ -463,7 +320,6 @@ pub(super) fn search(
     let before = found.len();
     let mut universal: HashMap<Place, bool> = HashMap::new();
     let mut stop_at = MAX_STATES;
-    let differing = old_side.differing(&new_side);
     while let Some((state, at)) = queue.pop_front() {
         let accepted: BTreeSet<usize> = state
             .iter()
@@ -471,11 +327,10 @@ pub(super) fn search(
             .filter(|&(m, l)| locals[m as usize].accept[l as usize])
             .map(|(m, _)| m as usize)
             .collect();
-        let was = old_side.verdict(&accepted, false);
-        let now = new_side.verdict(&accepted, true);
-        if now.0 < was.0 && seen_pairs.insert((was.clone(), now.clone())) {
-            let witness = witness(&parents, at);
-            match confirm(old, new, target, witness) {
+        if let Some(pair) = judge.widens(&accepted)
+            && seen_pairs.insert(pair)
+        {
+            match confirm(old, new, target, witness(&parents, at)) {
                 Ok(widening) => found.push(widening),
                 Err(why) => unconfirmed = unconfirmed.or(Some(why)),
             }
@@ -486,16 +341,7 @@ pub(super) fn search(
                 stop_at = stop_at.min(states.len() + MORE_AFTER_FOUND);
             }
         }
-        // No continuation can be decided less strictly: every changed
-        // pattern that may lower a verdict can no longer match (`differing.rs`).
-        if differing
-            .as_ref()
-            .is_some_and(|d| !state.iter().any(|&p| d.contains(&(unplace(p).0 as usize))))
-        {
-            continue;
-        }
-        // No continuation can widen: the new policy holds at least what the
-        // old one gives any of them at most. A matcher not in the state is dead.
+        // A matcher not in the state is dead.
         let mut liveness = vec![Live::Dead; locals.len()];
         for &p in &state {
             let (m, l) = unplace(p);
@@ -505,7 +351,7 @@ pub(super) fn search(
             liveness[m as usize] = if always { Live::Always } else { Live::Alive };
         }
         let live = |m: usize| liveness.get(m).copied().unwrap_or(Live::Dead);
-        if new_side.lowest(&live) >= old_side.highest(&live) {
+        if judge.settled(state.iter().map(|&p| unplace(p).0 as usize), &live) {
             continue;
         }
         for (class, &byte) in reps.iter().enumerate() {
@@ -532,7 +378,13 @@ pub(super) fn search(
             }
         }
     }
-    match (found.len() > before, unconfirmed) {
+    finish(found.len() > before, unconfirmed)
+}
+
+/// The outcome once a search ended: widens when it found a confirmed
+/// widening, not proven when it found only unconfirmed ones, else proven.
+pub(super) fn finish(found: bool, unconfirmed: Option<String>) -> Outcome {
+    match (found, unconfirmed) {
         (true, _) => Outcome::Widens,
         (false, Some(why)) => Outcome::NotProven(why),
         (false, None) => Outcome::Proven,
@@ -551,6 +403,34 @@ fn witness(parents: &[(usize, u8)], mut at: usize) -> Vec<u8> {
     bytes
 }
 
+/// The engine's verdicts for `atom` under both policies: a widening when
+/// the new one is less strict, else why the search's state is not confirmed.
+pub(super) fn confirm_atom(
+    old: &CompiledPolicy<'_>,
+    new: &CompiledPolicy<'_>,
+    atom: &AtomicAction,
+    source: &'static str,
+) -> Result<Widening, String> {
+    let decide = |p: &CompiledPolicy<'_>| {
+        p.evaluate_atomic(atom)
+            .map_or((Verdict::Allow, Vec::new()), |d| (d.verdict, d.rules))
+    };
+    let (was, now) = (decide(old), decide(new));
+    if now.0 < was.0 {
+        Ok(Widening::new(
+            atom.describe(),
+            WideningSource::Proof(source),
+            was,
+            now,
+        ))
+    } else {
+        Err(format!(
+            "a possible widening the engine does not confirm ({})",
+            atom.describe()
+        ))
+    }
+}
+
 /// The engine's own verdicts for `witness`: a widening when they agree with
 /// the search, else why the kind is not proven.
 fn confirm(
@@ -565,23 +445,5 @@ fn confirm(
             String::from_utf8_lossy(e.as_bytes())
         )
     })?;
-    let atom = target.atom(text.clone());
-    let decide = |p: &CompiledPolicy<'_>| {
-        p.evaluate_atomic(&atom)
-            .map_or((Verdict::Allow, Vec::new()), |d| (d.verdict, d.rules))
-    };
-    let (was, now) = (decide(old), decide(new));
-    if now.0 < was.0 {
-        Ok(Widening::new(
-            atom.describe(),
-            WideningSource::Proof(target.name()),
-            was,
-            now,
-        ))
-    } else {
-        Err(format!(
-            "a possible widening the engine does not confirm ({} {text:?})",
-            target.name()
-        ))
-    }
+    confirm_atom(old, new, &target.atom(text), target.name())
 }

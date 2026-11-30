@@ -14,7 +14,8 @@
 
 use std::collections::BTreeSet;
 
-use super::{Section, Side};
+use super::side::Side;
+use crate::engine::Section;
 use crate::verdict::Verdict;
 
 /// One matcher in its place: section, group id, list, whether it excludes,

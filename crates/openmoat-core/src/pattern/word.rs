@@ -11,6 +11,9 @@ use super::{Built, LazyGlob};
 /// globset's character classes do not match characters outside it.
 const BACKSLASH: &str = "\u{1}";
 
+/// [`BACKSLASH`] as its one byte, for the never-widen proof.
+pub(crate) const BACKSLASH_BYTE: u8 = BACKSLASH.as_bytes()[0];
+
 /// Characters that make a word more than a literal for globset (wildcards,
 /// classes, alternation, escapes), plus `,` and `!`, which are only special
 /// inside those but are cheap to send down the glob path.
@@ -71,6 +74,15 @@ impl WordGlob {
                 LazyGlob::build(&glob, options, defer)
             })
             .map(Self::Glob)
+    }
+
+    /// The word as the never-widen proof reads it: the literal, or the
+    /// regex globset matches with (empty for a glob that did not build).
+    pub(super) fn proof(&self) -> super::ProofToken<'_> {
+        match self {
+            Self::Literal(literal) => super::ProofToken::Literal(literal),
+            Self::Glob(glob) => super::ProofToken::Regex(glob.regex()),
+        }
     }
 
     pub(super) fn is_match(&self, word: &str) -> bool {

@@ -13,6 +13,7 @@ pub(crate) use built::Built;
 pub(crate) use check::Checked;
 pub(crate) use lazy::Unbuilt;
 pub use literal::literal_shell_pattern;
+pub(crate) use word::BACKSLASH_BYTE;
 
 use crate::lexer;
 use crate::policy::PolicyError;
@@ -198,6 +199,19 @@ enum Token {
     End,
 }
 
+/// One token of a shell pattern as the never-widen proof reads it
+/// ([`ShellPattern::proof_tokens`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ProofToken<'a> {
+    /// A bare `*`: any number of words, none a list separator.
+    Any,
+    /// A word compared as a string.
+    Literal(&'a str),
+    /// A word matched by globset's regex, read with each `\` of the
+    /// candidate replaced by `\x01` (`word.rs`).
+    Regex(&'a str),
+}
+
 /// Shell rule: an ordered token sequence matched as a **prefix** of argv.
 ///
 /// Semantics (docs/POLICY.md §3.1):
@@ -286,6 +300,27 @@ impl ShellPattern {
     #[must_use]
     pub fn is_match(&self, argv: &[String]) -> bool {
         matches_from(&self.tokens, argv)
+    }
+
+    /// The pattern as the never-widen proof reads it (ADR-143): its tokens
+    /// without a trailing `$`, and whether it had one.
+    pub(crate) fn proof_tokens(&self) -> (Vec<ProofToken<'_>>, bool) {
+        let anchored = matches!(self.tokens.last(), Some(Token::End));
+        let tokens = self
+            .tokens
+            .iter()
+            .filter_map(|t| match t {
+                Token::Any => Some(ProofToken::Any),
+                Token::One(glob, _) => Some(glob.proof()),
+                Token::End => None,
+            })
+            .collect();
+        (tokens, anchored)
+    }
+
+    /// The pattern as written, `!` included.
+    pub(crate) fn text(&self) -> &str {
+        &self.source
     }
 
     /// True when every command `other` matches is also matched by `self`.

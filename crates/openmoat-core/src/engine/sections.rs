@@ -4,7 +4,7 @@
 
 use super::{CompiledGroup, CompiledPolicy};
 use crate::kind::Kind;
-use crate::pattern::GlobPattern;
+use crate::pattern::{GlobPattern, ShellPattern};
 
 /// One of the lists [`CompiledPolicy::evaluate_atomic`] tries, in its order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,6 +49,11 @@ impl CompiledGroup {
     /// The globs this group matches atoms of `kind` with (empty for `shell`).
     pub(crate) fn globs(&self, kind: Kind) -> &[GlobPattern] {
         &self.globs[kind as usize]
+    }
+
+    /// The shell patterns this group matches commands and pipelines with.
+    pub(crate) fn shell(&self) -> &[ShellPattern] {
+        &self.shell
     }
 
     /// For an allow group, its `net` or `fetch` globs without the

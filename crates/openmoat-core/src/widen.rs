@@ -14,11 +14,13 @@
 //!   are decided too;
 //!
 //! and searches symbolically (`proof.rs`) every subject of the kinds a glob
-//! decides: file reads and writes, hosts, fetches, environment names and MCP
-//! tools. For those kinds a search that ends is a proof, for that context,
-//! that no subject's rule verdict moves toward allow; shell commands, request
-//! rules and whole calls (with their folder, taint and request layers) are
-//! checked over the cases only. [`Report::proof`] says which is which.
+//! decides (file reads and writes, hosts, fetches, environment names and MCP
+//! tools), every word list of a shell command or whole pipeline, and every
+//! request to a host the request rules name (ADR-143). For those a search
+//! that ends is a proof, for that context, that no subject's rule verdict
+//! moves toward allow; whole calls (how a call becomes atoms, and its folder,
+//! taint, staging and request layers) are checked over the cases only.
+//! [`Report::proof`] says which is which.
 //! Settings outside the rules are compared one by one (`settings.rs`).
 
 use std::collections::BTreeSet;
@@ -132,12 +134,13 @@ impl Report {
     }
 }
 
-/// What is checked over the cases only, never proven.
-const SAMPLED: [&str; 3] = [
-    "shell commands",
-    "requests: rules",
-    "whole calls (folders, taint, requests, pins)",
-];
+/// What is checked over the cases only, never proven (ADR-143): how a call
+/// becomes atoms and what it adds beyond their rule verdicts.
+const SAMPLED: [&str; 1] =
+    ["whole calls (folders, taint, staging, requests read from commands, pins)"];
+
+/// How one enforcer holds a policy's `requests:` entries.
+type RuleSet = fn(&[crate::requests::RequestEntry]) -> Result<RequestRules, PolicyError>;
 
 /// Decide `old` and `new` over `corpus`, the generated cases and the
 /// symbolic search, in every context of `contexts`.
@@ -170,6 +173,16 @@ pub fn compare(
                 outcome,
             });
         }
+        // Shell patterns name no path: one search holds in every context.
+        if index == 0 {
+            for (target, outcome) in proof::shell::search(&was, &now, &mut found) {
+                report.proof.push(KindProof {
+                    kind: target.name(),
+                    context: 0,
+                    outcome,
+                });
+            }
+        }
         let relevant = relevant::Relevant::new(old, new, ctx)?;
         // Both policies share most rules: each case is decided once, an atom
         // only where a pattern that differs matches it (`relevant.rs`), and
@@ -201,6 +214,23 @@ pub fn compare(
         }
     }
     report.cases += requests(old, new, &mut found)?;
+    // Request rules do not depend on the context: searched once, as the
+    // hook holds them and as the proxy does (without `hook_only` entries).
+    if !contexts.is_empty() {
+        let rules = [
+            ("requests (hook)", RequestRules::for_hook as RuleSet),
+            ("requests (proxy)", RequestRules::for_proxy),
+        ];
+        for (kind, of) in rules {
+            let outcome =
+                proof::requests::search(&of(&old.requests)?, &of(&new.requests)?, kind, &mut found);
+            report.proof.push(KindProof {
+                kind,
+                context: 0,
+                outcome,
+            });
+        }
+    }
     let mut seen = BTreeSet::new();
     found.retain(|w| seen.insert((w.case.clone(), w.before, w.after)));
     report.widenings = found;

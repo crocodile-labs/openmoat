@@ -86,6 +86,37 @@ impl Nfa {
         Ok(nfa)
     }
 
+    /// An automaton accepting exactly `text`.
+    pub(super) fn literal(text: &[u8]) -> Self {
+        let mut nfa = Self::default();
+        let mut at = nfa.state();
+        for &b in text {
+            let next = nfa.state();
+            nfa.edges[at].push((Bytes::one(b), next));
+            at = next;
+        }
+        nfa.accept = at;
+        nfa
+    }
+
+    /// The same automaton read over a candidate whose every `\` the matcher
+    /// replaces with `stand_in` first (`pattern/word.rs`): an edge takes a
+    /// `\` exactly when it takes `stand_in`.
+    pub(super) fn reading_backslash_as(mut self, stand_in: u8) -> Self {
+        for edges in &mut self.edges {
+            for (bytes, _) in edges.iter_mut() {
+                let mut set = *bytes;
+                if set.contains(stand_in) {
+                    set.insert(b'\\');
+                } else {
+                    set.0[usize::from(b'\\' >> 6)] &= !(1 << (b'\\' & 63));
+                }
+                *bytes = set;
+            }
+        }
+        self
+    }
+
     /// `states` with every state reachable through empty edges, sorted.
     pub(super) fn closure(&self, states: &mut Vec<usize>) {
         let mut stack = states.clone();
