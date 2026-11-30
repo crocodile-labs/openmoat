@@ -161,7 +161,7 @@ Planned for 1.0 or after, not yet scheduled:
   mode refuses every Windows run; ADR-135 §3 names what holding them would take (an RPC
   filter for the account on the DNS Client service, once a Windows test shows it holds).
 - A user service for `openmoat proxy` on Windows (#272).
-- The Isolated tier on macOS: `openmoat run --isolate` in an Apple Virtualization guest (#175, ADR-023).
+- The Isolated tier on macOS: `openmoat run --isolate` in an Apple Virtualization guest (#175, ADR-146, superseding ADR-023's choice): built as a preview; next, a boot observed with a reference image and its build recipe.
 - HTTPS injection of brokered secrets in the standalone `openmoat proxy`, and keep-alive
   inside a terminated tunnel; `openmoat run` has both injection and the method and path
   rules (ADR-043, #247).

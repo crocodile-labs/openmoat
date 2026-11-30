@@ -415,8 +415,9 @@ openmoat run --no-isolate --write ~/.claude --write ~/.claude.json -- claude
 The rows are in the audit log under the run's own session (`openmoat show`, host
 `moat-run`, tool `isolation`). On macOS `--no-isolate` changes nothing and writes nothing.
 
-`--vm` asks for the microVM tier, which is a design and refuses on every system
-([below](#the-microvm-tier-design)).
+On macOS `--isolate` and `--vm` start the same thing, a Linux guest of Apple's
+Virtualization framework (a preview, [below](#the-vm-boundary)); elsewhere `--vm`
+refuses.
 
 ## The run's boundary record
 
@@ -502,9 +503,11 @@ proxy's port alone, and the Seatbelt profile allows the proxy's address and no r
 so a lookup there fails (`run/bypass` tests it). Without the filters (an earlier setup, or
 a terminal that cannot read them back) a run as the account scores 70. A score compares runs on one system,
 not systems. The hook alone scores 0: an allowed call runs with your permissions. The
-microVM tier (design, ADR-128) has a table of its own: `vm_hypervisor` 35,
+VM boundary (ADR-128, ADR-146) has a table of its own: `vm_hypervisor` 35,
 `vm_proxy_network` 25, `vm_project_only` 20, `vm_guard_relay` 10 and `vm_image_pinned`
-10; none is built, so `openmoat run --vm` shows 0/100 with each named.
+10. On macOS a run in the guest scores what its record shows (each digest matched, no
+network device, only the run's folders shared, the guard's port served and the seccomp
+filter on the agent); elsewhere `openmoat run --vm` shows 0/100 with each named.
 
 ```bash
 openmoat doctor                    # on Linux 7.1 with bubblewrap:
@@ -913,31 +916,85 @@ macOS and Linux (reading keys and credentials, writing outside the project, dire
 connections, DNS, symlinks out of the project, editing the policy), as CI asserts it on
 every pull request, with the Linux gaps marked.
 
-## The microVM tier (design)
+## The VM boundary
 
-**Design only: it cannot be used yet.** `openmoat run --vm -- <agent>` refuses on every
-system (exit 64) and starts nothing; it never falls back to another tier. ADR-128 is the
-design: the agent on a kernel of its own in a lightweight VM (Apple
-Virtualization.framework on macOS 12 or later; Firecracker or cloud-hypervisor on KVM on
-Linux; nothing on Windows), seeing the project and `--write` paths but no home
-directory, with no network device (only a vsock port to OpenMoat's proxy), its hook
-reaching `openmoat guard` on the host over vsock, and the guest image pinned by digest
-in your policy (`sandbox.vm`, POLICY.md §9.8). OpenMoat downloads no image.
+The agent on a Linux kernel of its own, in a virtual machine (a VM: a whole computer
+the host's hypervisor emulates). It sees the project and the `--write` paths but no home
+folder and no `~/.moat`; it has no network device, so its one way out is a vsock port
+(a socket between the VM and the host) to OpenMoat's proxy; its hook reaches `openmoat
+guard` on the host over a second vsock port; and the guest image is pinned by digest in
+your policy (`sandbox.vm`, POLICY.md §9.8). OpenMoat downloads no image.
 
-What is built: the flag and its refusal, which names the VM monitor this system would
-use (or why it has none), your `sandbox.vm` image, and the tier's score; the
-`sandbox.vm` section and its checks in `openmoat policy lint`; the score entries. What is
-left: everything that boots (the monitor on each platform, the guest's init and image
-recipe, the shared project, the vsock bridges, the guest side of the hook, the digest
-check), measurements of start-up cost, and tests that need a hypervisor.
+| System | `openmoat run --vm` / `--isolate` |
+|---|---|
+| macOS 12 or later | **preview**: both start the guest with Apple's Virtualization framework (ADR-146); `--isolate` is macOS's Isolated tier, `--vm` the same boundary's name across systems |
+| Linux | `--vm` refuses (exit 64) and names what it would use (Firecracker or cloud-hypervisor on KVM, ADR-128, not built); `--isolate` stays bubblewrap |
+| Windows | both refuse |
+
+Neither starts by default and neither falls back to another tier: where the guest cannot
+start, the run refuses (exit 64) and says why.
+
+### On macOS (preview)
+
+`openmoat run --isolate -- <agent>` (or `--vm`):
+
+1. reads each file `sandbox.vm.image` names and compares its SHA-256 with the pinned one;
+   a missing file or a mismatch refuses, and nothing boots;
+2. builds the kernel's command line: OpenMoat's own part (`console=hvc0 root=/dev/vda
+   rootfstype=ext4 ro init=/usr/lib/openmoat/openmoat`), your `cmdline`, then OpenMoat's
+   init arguments; a `cmdline` that sets `init=`, `rdinit=`, `root=`, `rootfstype=`,
+   `rw` or `--` is refused, by `openmoat policy lint` and again by the run;
+3. starts the guest with `sandbox.vm`'s memory and CPUs, the root image attached
+   read-only, the project, each `--write` path and the folders of the proxy CA's files
+   and the credential helpers shared by virtiofs at the same paths, and no network
+   device;
+4. inside, OpenMoat's Linux build is the first process (`openmoat vm-init`): it reads
+   the run's settings from a read-only share and unmounts it, mounts the shares, hides
+   the paths the policy denies inside them as the Isolated tier on Linux does (a denied
+   file or folder under a blank no one may open, a denied write bound read-only, a
+   placeholder for a denied name that does not exist yet, removed after the run while
+   still as made), serves the proxy's port on the guest's loopback, and starts the
+   agent as your user id with the Linux tier's Landlock rules and seccomp filter;
+5. the agent's hook runs the guest's `openmoat guard`, which sends each call over the
+   guard's vsock port to this run, with the run's token; a guard that cannot reach it
+   denies the call;
+6. the guest's console is your terminal; when the agent exits, the guest reports the
+   exit code and powers off, and `openmoat run` exits with it.
+
+The image is yours to build: a Linux 6.7 or later kernel with virtio block, console,
+entropy, vsock and virtiofs built in, Landlock and seccomp; an ext4 root image with
+OpenMoat's Linux build of the same release at `/usr/lib/openmoat/openmoat`, `/bin/sh`,
+`/run` and `/tmp`, and the agent with what it needs to run (the agent is looked up by
+name on the guest's `PATH`, and OpenMoat should be there as `openmoat` too). In the
+guest `PATH`, `TMPDIR` and `SHELL` are the guest's own; the agent's other variables are
+what any run passes on. Your home folder's path exists in the guest, empty and in
+memory, with only the `--write` paths below it shared (`--write ~/.claude` brings the
+agent's settings and its OpenMoat hook, kept read-only as on Linux); where your hook
+settings name the host's `openmoat` by its path, that path leads to the guest's build.
+The macOS binary must carry the `com.apple.security.virtualization` entitlement. The
+release binaries do not carry it yet, so sign the binary you run yourself:
+`codesign --force --sign - --entitlements
+crates/openmoat-cli/macos/openmoat.entitlements <binary>` (the same step
+`scripts/ci/sign-macos-vm.sh` runs).
+
+Limits of the preview: a resize of your terminal is not passed on; a denied name
+created during the run where no placeholder stood is not hidden (as on Linux); two runs
+in one project at once each make and remove their own placeholders; `--listen` is not
+offered; and no boot has been observed by the maintainers yet, so treat the guest as a
+preview until one is reported (ADR-146 "Evidence").
+
+The boundary record (`openmoat run --verbose`, the audit row) has a `vm` section: the
+monitor, memory, CPUs, each image file with its digest and whether it matched, the
+shared folders, how many denied paths the guest covers, the vsock ports and the time
+from the start to the launch report; the run is scored with the VM table.
 
 ```text
-$ openmoat run --vm -- claude
-openmoat run --vm: the microVM tier is a design (ADR-128) and cannot start an agent yet; nothing was started.
-  this system would use: Apple Virtualization.framework (macOS 15.1)
+$ openmoat run --vm -- claude          # on Linux
+openmoat run --vm: the VM boundary is built on macOS only (ADR-146); on this system it cannot start an agent (ADR-128); nothing was started.
+  this system would use: KVM (`/dev/kvm`), for Firecracker or cloud-hypervisor
   sandbox.vm: not set in your policy (the image to boot)
-  score: 0/100; missing: vm_hypervisor (not built yet (ADR-128): a VM monitor: …); …
-Use `openmoat run -- <agent>` for the OS sandbox (`openmoat doctor` shows its score). Docs: docs/SANDBOX.md "The microVM tier (design)"
+  score: 0/100; missing: vm_hypervisor (not built on this system (ADR-128; macOS has it, ADR-146): a VM monitor: …); …
+Use `openmoat run -- <agent>` for the OS sandbox (`openmoat doctor` shows its score). Docs: docs/SANDBOX.md "The VM boundary"
 ```
 
 ### Try it
@@ -946,13 +1003,14 @@ Nothing here boots or downloads anything; the files are throwaway and are only h
 
 ```bash
 mkdir -p /tmp/om-vm && cd /tmp/om-vm
-openmoat run --vm -- true; echo "exit $?"            # the refusal, exit 64
 printf 'kernel' > vmlinux; printf 'root' > rootfs.ext4
 k=$(shasum -a 256 vmlinux | cut -d' ' -f1); r=$(shasum -a 256 rootfs.ext4 | cut -d' ' -f1)
 printf 'version: 1\nsandbox:\n  vm:\n    image:\n      kernel: { path: /tmp/om-vm/vmlinux, sha256: %s }\n      rootfs: { path: /tmp/om-vm/rootfs.ext4, sha256: %s }\n' "$k" "$r" > vm.yaml
 openmoat policy lint vm.yaml                          # ok
 printf 'version: 1\nsandbox:\n  vm:\n    image:\n      kernel: { path: vmlinux, sha256: %s }\n      rootfs: { path: /tmp/om-vm/rootfs.ext4, sha256: %s }\n' "$k" "$r" > bad.yaml
 openmoat policy lint bad.yaml                         # refused: sandbox.vm.image.kernel.path
+printf 'version: 1\nsandbox:\n  vm:\n    image:\n      kernel: { path: /tmp/om-vm/vmlinux, sha256: %s }\n      rootfs: { path: /tmp/om-vm/rootfs.ext4, sha256: %s }\n      cmdline: "init=/bin/sh"\n' "$k" "$r" > init.yaml
+openmoat policy lint init.yaml                        # refused: sandbox.vm.image.cmdline
 cd / && rm -rf /tmp/om-vm                             # undo
 ```
 
@@ -1094,14 +1152,11 @@ unprivileged user namespaces; on Ubuntu 24.04 AppArmor restricts them unless
 --isolate` refuses (exit 64) and never falls back to the Lightweight tier; a plain
 `openmoat run` says why and starts the Lightweight tier, on record (above).
 
-macOS: tracked in [ADR-023](adr/ADR-023-isolated-tier-macos.md), first stub ships
-here. On macOS `openmoat run --isolate` refuses with exit 64 and names what is missing:
-Apple's `container` CLI if the toolchain is not installed (install hint included),
-or "not yet implemented, see ADR-023" when it is. The ADR picks Apple's
-`containerization` toolchain for the implementation (its note of 2026-10-12 corrects
-what it assumed about that toolchain and lists open questions) and lists the follow-up PRs
-under [#175](https://github.com/crocodile-labs/openmoat/issues/175). Never a silent
-fallback to the Lightweight tier.
+macOS: `openmoat run --isolate` starts the agent in a Linux guest of Apple's
+Virtualization framework, a preview ([The VM boundary](#the-vm-boundary),
+[ADR-146](adr/ADR-146-macos-vm-boundary.md), which supersedes ADR-023's choice of
+Apple's `container` CLI). It needs the image your policy pins in `sandbox.vm` and
+refuses (exit 64) without one. Never a silent fallback to the Lightweight tier.
 
 Limits:
 
@@ -1198,7 +1253,7 @@ processes bind and accept on that one port, on loopback only (ADR-108 §7):
 
 | Where | How the port is held |
 |---|---|
-| macOS | refused: Seatbelt's `localhost:PORT` filter lets a bind to every address (`0.0.0.0`) on the port through too, so the port could be reachable from the network; no other filter form excludes that address, and sockets `openmoat run` could hold on it would end with the run while a process the agent left behind keeps its sandbox ([ADR-122](adr/ADR-122-macos-listen-stays-refused.md)); the way forward is the macOS Isolated tier (ADR-023) |
+| macOS | refused: Seatbelt's `localhost:PORT` filter lets a bind to every address (`0.0.0.0`) on the port through too, so the port could be reachable from the network; no other filter form excludes that address, and sockets `openmoat run` could hold on it would end with the run while a process the agent left behind keeps its sandbox ([ADR-122](adr/ADR-122-macos-listen-stays-refused.md)); the macOS Isolated tier (a guest, ADR-146) does not offer `--listen` yet |
 | Linux, Isolated tier or Lightweight with bubblewrap | Landlock grants a bind to that port alone, inside the agent's own network namespace whose only interface is loopback; `openmoat run` listens on this machine's `127.0.0.1:PORT` and forwards each connection in through a Unix socket only `moat isolated` can use |
 | Linux without a network namespace | refused: Landlock restricts a bind by port only, on every address, so the port would be open to the network |
 | Windows | refused: under the token the tier holds the network by the proxy variables alone, and the agent account's filters refuse every listen |

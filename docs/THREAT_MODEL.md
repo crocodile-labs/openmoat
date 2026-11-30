@@ -555,7 +555,8 @@ something OpenMoat claims to stop.
   `openmoat run` prints each allowance before the agent starts. What it stops in an allowed
   project script, per operating system, and the gaps above, are executed in CI and
   listed in [EVIDENCE.md](EVIDENCE.md).
-- **The Isolated tier (`openmoat run --isolate`) is Linux only so far.** bubblewrap gives
+- **The Isolated tier (`openmoat run --isolate`) is bubblewrap on Linux and a Linux guest
+  on macOS (a preview).** On Linux bubblewrap gives
   the agent a root with only the project, the read roots, the `--write` paths and an
   empty temp directory, and a network namespace whose only exit is OpenMoat's proxy,
   with the Lightweight tier's Landlock rules and seccomp filter inside
@@ -569,8 +570,18 @@ something OpenMoat claims to stop.
   commands; ADR-090 designs a copy workspace for unattended runs that would close it. The agent and its scripts
   still share one sandbox, so everything the agent needs (its state, its API host,
   the credentials in its environment) its scripts get too. It depends on bubblewrap and
-  on the kernel's user namespaces, which have their own CVE history. On macOS it
-  refuses until it has a virtual machine (#175).
+  on the kernel's user namespaces, which have their own CVE history. On macOS
+  (`--isolate` or `--vm`, ADR-146) the agent runs in a guest of Apple's Virtualization
+  framework on a kernel of its own, with the same covers inside the shared project, no
+  network device (vsock to the proxy and the guard relay only) and an image whose
+  digests are checked before the boot. What it relies on and leaves: an escape from the
+  guest through the hypervisor or the framework is Apple's to fix and would also reach
+  every other VM product on macOS; the guest kernel and root image are the person's,
+  and OpenMoat trusts what they pinned; files are read once for the digest and handed
+  to the framework by path, so a change between the two on the person's own disk is
+  not caught; a denied name created during the run where no placeholder stood stays
+  open, as on Linux; side channels between guest and host (caches, timing) remain. No
+  boot has been observed by the maintainers yet (ADR-146 "Evidence").
 - **Project scripts run arbitrary code.** `npm test`, `npm run *`, `cargo test`,
   `cargo run`, `make`, `make test`, `pytest`, `python -m venv` and similar are allowed
   by `dev-shell`. They run whatever the project's scripts, build files and test files

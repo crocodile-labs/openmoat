@@ -48,7 +48,7 @@ sandbox:                            # optional: what the host sandboxes may read
   project_top: protected            # optional, your own policy only: `writable` opens the project's top without bubblewrap on Linux (§9.4)
   project_hook_off: refuse          # optional, your own policy only: `start` lets `openmoat run` start an agent whose project turns its hook off (§9.5)
   strict: false                     # optional, your own policy only: `true` makes `openmoat run` start only with its whole protection score (§9.7)
-  vm: { image: { kernel: { path: …, sha256: … }, rootfs: { path: …, sha256: … } } }  # optional, design: the microVM tier's image (§9.8)
+  vm: { image: { kernel: { path: …, sha256: … }, rootfs: { path: …, sha256: … } } }  # optional: the VM boundary's guest image (macOS, preview; §9.8)
 
 secrets:    [ <secret>, … ]         # values OpenMoat keeps from the agent (§2.1)
 requests:   [ <request rules>, … ]  # method and path rules for allowed hosts (§2.3)
@@ -2972,11 +2972,12 @@ than `require.run: full-boundary` (§9.3), which a repository may set and which 
 any Landlock ABI from 4. Neither accepts a run whose name lookups leave the machine.
 `protection-required` levels (§9.2) ask for a hook and a sandbox, not the score.
 
-### 9.8 The microVM tier's image (`sandbox.vm`, design)
+### 9.8 The VM boundary's image (`sandbox.vm`)
 
-The microVM tier (ADR-128, SANDBOX.md "The microVM tier (design)") does not boot yet:
-`openmoat run --vm` refuses on every system and names what this section says. The
-section is read and checked now, so what you write means the same once the tier boots.
+The guest image of the VM boundary (ADR-128, ADR-146, SANDBOX.md "The VM boundary"). On
+macOS `openmoat run --isolate` (or `--vm`) boots it, a preview: before the boot each
+file's SHA-256 is compared with the one pinned here, and a mismatch refuses the run.
+Elsewhere `openmoat run --vm` refuses and names what this section says.
 
 ```yaml
 sandbox:
@@ -2992,8 +2993,9 @@ sandbox:
 
 `openmoat policy lint` refuses a path that is not absolute or under `~/`, holds a glob
 or `..`; a digest that is not 64 lowercase hexadecimal digits (`shasum -a 256 <file>`);
-memory or CPUs out of range; and a `cmdline` with a control character, `init=` or
-`rdinit=` (OpenMoat's own init must be the guest's first process). OpenMoat downloads no
+memory or CPUs out of range; and a `cmdline` with a control character, `init=`,
+`rdinit=`, `root=`, `rootfstype=`, `rw` or `--` (OpenMoat's own init must be the
+guest's first process, on the pinned root image, read-only). OpenMoat downloads no
 image: you name local files. Only your own policy reads it, as for `strict`.
 
 ## 10. Repository policy

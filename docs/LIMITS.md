@@ -244,6 +244,17 @@ Each agent's gaps and the reasons are in
   the agent gets a network namespace, missing ones by a read-only `{}` placeholder for the
   session; without a namespace those at the top and in the folders holding them cannot be
   created, and one deeper that a command creates is named when the agent exits.
+- **macOS's Isolated tier is a preview that needs your own guest image.** `openmoat run
+  --isolate` (or `--vm`) on macOS starts the agent in a Linux guest (ADR-146), but only
+  with a kernel and root image you build and pin in `sandbox.vm` (OpenMoat downloads none)
+  and a binary you sign with the `com.apple.security.virtualization` entitlement (the release binaries do not carry it yet); the agent
+  must be installed in the image, since the host's macOS program cannot run there. A
+  terminal resize is not passed on, `--listen` is not offered, two runs in one project at
+  once each manage their own placeholders, and a denied name created during the run
+  where no placeholder stood stays open, as on Linux. No boot has been observed by the
+  maintainers yet: GitHub's hosted macOS runners cannot run a nested VM, and the
+  development Mac has no guest image. On Linux `--vm` refuses (ADR-128); Windows has
+  neither ([SANDBOX.md](SANDBOX.md#the-vm-boundary)).
 - **macOS's per-user caches stay readable under `openmoat run`.** Commands read and write
   only the run's own temp directory (`TMPDIR`); `/tmp` and macOS's temp folder
   (`/var/folders/…/T`) are not read roots there, nor the Kerberos ticket caches in them. On

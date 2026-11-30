@@ -21,7 +21,7 @@ use crate::home::Home;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub mod bridge;
 /// The guest kernel's command line.
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(target_os = "macos", all(test, target_os = "linux")))]
 pub mod cmdline;
 /// The guest's init, over its system calls.
 #[cfg(any(target_os = "linux", all(test, unix)))]

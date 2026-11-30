@@ -136,11 +136,14 @@ keep in step, and a person could not tell which to choose.
     when only the folders of step 7 are shared, `vm_guard_relay` when the guard port is
     served and the launch check shows the seccomp filter the relay probe reads. A run
     that did not start scores 0 with each feature named.
-11. **The entitlement.** The release build signs the macOS binaries ad hoc with
+11. **The entitlement.** The macOS binaries are to be signed ad hoc with
     `com.apple.security.virtualization` (`crates/openmoat-cli/macos/openmoat.entitlements`,
     `scripts/ci/sign-macos-vm.sh`, run on the release's macOS runners after `dist
-    build`). A binary without it gets an error from the framework when the
-    configuration is validated, which the run reports and refuses on.
+    build`). The release workflow does not run that step yet: it is added after a
+    release dry run checks the archive layout and the checksums it rewrites. Until
+    then a person signs their own copy with the same `codesign` command. A binary
+    without the entitlement gets an error from the framework when the configuration
+    is validated, which the run reports and refuses on.
 
 ## Evidence
 

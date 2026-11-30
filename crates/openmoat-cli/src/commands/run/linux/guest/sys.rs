@@ -176,9 +176,12 @@ impl GuestSys for Linux {
         )?;
         std::fs::create_dir_all("/run/openmoat")?;
         std::fs::write(BLANK_FILE, b"")?;
-        std::fs::set_permissions(BLANK_FILE, std::os::unix::fs::PermissionsExt::from_mode(0))?;
+        std::fs::set_permissions(
+            BLANK_FILE,
+            std::os::unix::fs::PermissionsExt::from_mode(0o0),
+        )?;
         std::fs::create_dir_all(BLANK_DIR)?;
-        std::fs::set_permissions(BLANK_DIR, std::os::unix::fs::PermissionsExt::from_mode(0))?;
+        std::fs::set_permissions(BLANK_DIR, std::os::unix::fs::PermissionsExt::from_mode(0o0))?;
         loopback_up()
     }
 
