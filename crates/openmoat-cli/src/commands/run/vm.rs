@@ -1,9 +1,13 @@
-//! `openmoat run --vm` (ADR-128): the microVM tier, a design. It refuses on
-//! every system (exit 64), never falling back to another tier: a person who
-//! asked for a VM must not get less without being told. The refusal says
-//! what this system would use (its VM monitor, or why it has none), what the
-//! policy's `sandbox.vm` names, and the tier's score, 0 with every feature
-//! named, so the flag already answers "what would I get here".
+//! `openmoat run --vm` (ADR-128, ADR-146): the VM boundary. On macOS it is
+//! built, as the Isolated tier (`macos/boot.rs`, a preview), and `--vm`
+//! starts it as `--isolate` does. Elsewhere it refuses (exit 64), never
+//! falling back to another tier: a person who asked for a VM must not get
+//! less without being told. The refusal says what this system would use
+//! (its VM monitor, or why it has none), what the policy's `sandbox.vm`
+//! names, and the score, 0 with every feature named.
+//!
+//! The guest's side, OpenMoat's Linux build as the guest's first process,
+//! is `openmoat vm-init` ([`init`]).
 
 use std::fmt::Write as _;
 
@@ -13,10 +17,27 @@ use openmoat_core::vm::VmSettings;
 use crate::exit::Code;
 use crate::home::Home;
 
+/// The vsock bridges and the init's reports (both ends).
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub mod bridge;
+/// The guest kernel's command line.
+#[cfg(any(target_os = "macos", test))]
+pub mod cmdline;
+/// The guest's init, over its system calls.
+#[cfg(any(target_os = "linux", all(test, unix)))]
+pub mod guest;
+/// The image's digests before a boot.
+#[cfg(any(target_os = "macos", test))]
+pub mod image;
+/// What the host tells the guest's init.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub mod spec;
+
 #[cfg(target_os = "linux")]
 mod linux;
+/// macOS: the VM boundary, built (ADR-146).
 #[cfg(target_os = "macos")]
-mod macos;
+pub(crate) mod macos;
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
 mod other;
 
@@ -28,7 +49,26 @@ use macos as host;
 use other as host;
 
 /// Where the tier is explained.
-const DOCS: &str = "docs/SANDBOX.md \"The microVM tier (design)\"";
+const DOCS: &str = "docs/SANDBOX.md \"The VM boundary\"";
+
+/// Whether `openmoat run` starts the VM boundary on this system.
+pub const BUILT_HERE: bool = host::BUILT;
+
+/// What `--print-boundary` shows of a guest the run would start for the
+/// project and `--write` paths `roots` (ADR-146); `None` where the VM
+/// boundary is not built or the policy names no image.
+pub fn planned(
+    policy: &openmoat_core::Policy,
+    ctx: &openmoat_core::EvalContext,
+    roots: &[String],
+) -> Option<openmoat_core::boundary::VmBoundary> {
+    host::planned(policy, ctx, roots)
+}
+
+/// `openmoat vm-init`: the guest's first process (Linux), never a person's.
+pub fn init() -> anyhow::Result<Code> {
+    host::init()
+}
 
 /// Refuse the run, saying why and what this system would use.
 pub fn refuse() -> Code {
@@ -46,8 +86,8 @@ pub fn refuse() -> Code {
 /// none) and a policy whose `sandbox.vm` is `vm`.
 pub(super) fn message(monitor: &Result<String, String>, vm: Option<&VmSettings>) -> String {
     let mut out = String::from(
-        "openmoat run --vm: the microVM tier is a design (ADR-128) and cannot start an agent \
-         yet; nothing was started.\n",
+        "openmoat run --vm: the VM boundary is built on macOS only (ADR-146); on this system \
+         it cannot start an agent (ADR-128); nothing was started.\n",
     );
     let _ = match monitor {
         Ok(name) => writeln!(out, "  this system would use: {name}"),
@@ -97,7 +137,7 @@ mod tests {
     #[test]
     fn the_refusal_names_the_monitor_the_image_and_the_score() {
         let text = message(&Err("no /dev/kvm".to_owned()), None);
-        assert!(text.contains("cannot start an agent yet"), "{text}");
+        assert!(text.contains("cannot start an agent"), "{text}");
         assert!(
             text.contains("has no VM monitor the tier would use: no /dev/kvm"),
             "{text}"

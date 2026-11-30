@@ -23,6 +23,9 @@ use zeroize::Zeroizing;
 
 pub use client::{Endpoint, configured};
 pub use service::Service;
+/// The VM boundary's guard port carries relay requests only (ADR-146).
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub use wire::REQUEST_MAGIC;
 pub use wire::Reply;
 
 /// What a guard does with the relay variables of its environment.

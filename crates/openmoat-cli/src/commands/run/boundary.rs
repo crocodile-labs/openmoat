@@ -7,7 +7,7 @@
 use anyhow::{Result, bail};
 use openmoat_core::boundary::{
     Downgrade, EffectiveBoundary, Landlock, LaunchCheck, Network, NetworkMode, Requested,
-    ToolToken, VERSION, Weaker,
+    ToolToken, VERSION, VmBoundary, Weaker,
 };
 use openmoat_core::rule_id::RUN_BOUNDARY;
 use openmoat_core::{EvalContext, ProjectTop, Verdict};
@@ -48,6 +48,8 @@ pub struct Plan<'a> {
     /// its network filters or without): its caller knows, from the state
     /// directory it holds.
     pub agent_account: RunAs,
+    /// A run in a guest (macOS's Isolated tier, ADR-146): what the VM has.
+    pub vm: Option<VmBoundary>,
 }
 
 /// Why a run as the agent account with its network filters is weaker than
@@ -114,6 +116,8 @@ pub fn plan(plan: Plan<'_>) -> EffectiveBoundary {
             });
             NetworkMode::WfpAccount
         }
+        // No network device in the guest: vsock to the proxy alone.
+        None if plan.vm.is_some() => NetworkMode::VmVsock,
         None => platform::NETWORK,
     };
     if plan.project_top_open {
@@ -156,6 +160,7 @@ pub fn plan(plan: Plan<'_>) -> EffectiveBoundary {
         launch: None,
         environment: None,
         score: None,
+        vm: plan.vm,
     };
     record.rescore();
     record
@@ -210,6 +215,10 @@ pub fn print_plan(
         // Only the Lightweight tier without a namespace reads the setting.
         project_top_open: port_only.is_some() && policy.project_top() == ProjectTop::Writable,
         agent_account,
+        vm: tier
+            .isolated()
+            .then(|| super::vm::planned(&policy, ctx, &roots))
+            .flatten(),
     });
     record.environment = Some(super::planned_environment(
         &policy,
@@ -291,6 +300,11 @@ pub fn launched(
     (record, strict): (&mut EffectiveBoundary, bool),
     check: Option<LaunchCheck>,
 ) -> Result<()> {
+    // A guest's launch report is its start (ADR-146); none means it did not.
+    if let Some(vm) = &mut record.vm {
+        vm.started = Some(check.is_some());
+        vm.start_ms = check.as_ref().and_then(|c| c.vm_start_ms);
+    }
     if let Some(check) = check {
         record.launched(check);
     } else {

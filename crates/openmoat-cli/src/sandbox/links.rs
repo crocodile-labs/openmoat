@@ -57,9 +57,10 @@ pub fn real_spelling(pattern: &str) -> Option<String> {
 
 /// `path`, an absolute path (not a glob: a `*` in it is a character of a
 /// name), as [`real_spelling`] resolves it, or as written when nothing
-/// changes. Only the Linux backends compare paths this way; Seatbelt takes
-/// both spellings.
-#[cfg(any(target_os = "linux", all(test, unix)))]
+/// changes. Only the bubblewrap mount lists compare paths this way (Linux's
+/// backends, and macOS's guest covers, ADR-146); Seatbelt takes both
+/// spellings.
+#[cfg(any(target_os = "linux", target_os = "macos", all(test, unix)))]
 pub fn real_path(path: &str) -> String {
     real_spelling(&patterns::escaped(path))
         .and_then(|real| patterns::literal(&real).map(std::borrow::Cow::into_owned))

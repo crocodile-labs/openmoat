@@ -47,6 +47,7 @@ fn port_only() -> EffectiveBoundary {
         launch: None,
         environment: None,
         score: None,
+        vm: None,
     }
 }
 

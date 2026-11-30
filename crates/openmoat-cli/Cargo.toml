@@ -67,6 +67,15 @@ rustix.workspace = true
 # Already built on every Unix through rustix and getrandom.
 libc.workspace = true
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# The VM boundary's monitor (ADR-146, `commands/run/vm/macos/vz.rs`): the
+# Virtualization framework's boot loader, devices, virtiofs shares and vsock
+# listeners, and the run loop the machine's callbacks arrive on.
+objc2.workspace = true
+block2.workspace = true
+objc2-foundation = { workspace = true, features = ["std", "NSArray", "NSDate", "NSError", "NSFileHandle", "NSObject", "NSRunLoop", "NSString", "NSURL"] }
+objc2-virtualization = { workspace = true, features = ["std", "block2", "VZBootLoader", "VZLinuxBootLoader", "VZDirectorySharingDeviceConfiguration", "VZDirectoryShare", "VZSingleDirectoryShare", "VZSharedDirectory", "VZVirtioFileSystemDeviceConfiguration", "VZStorageDeviceAttachment", "VZDiskImageStorageDeviceAttachment", "VZStorageDeviceConfiguration", "VZVirtioBlockDeviceConfiguration", "VZSocketDeviceConfiguration", "VZVirtioSocketDeviceConfiguration", "VZSocketDevice", "VZVirtioSocketDevice", "VZVirtioSocketListener", "VZVirtioSocketConnection", "VZSerialPortConfiguration", "VZVirtioConsoleDeviceSerialPortConfiguration", "VZSerialPortAttachment", "VZFileHandleSerialPortAttachment", "VZEntropyDeviceConfiguration", "VZVirtioEntropyDeviceConfiguration", "VZNetworkDeviceConfiguration", "VZVirtualMachine", "VZVirtualMachineConfiguration"] }
+
 [target.'cfg(windows)'.dependencies]
 # The state directory's access list through Win32 calls, not `icacls` or
 # PowerShell, whose start-up cost seconds per `init` (ADR-083,

@@ -67,6 +67,9 @@ pub const LOOKUPS_GAP: Option<&str> = None;
 /// No sandbox here to start servers in.
 pub const MCP_SANDBOX_BY_DEFAULT: bool = false;
 
+/// No Isolated tier here.
+pub const ISOLATED_IS_VM: bool = false;
+
 /// None: `moat run` refuses here.
 pub fn restrictions(
     _: bool,
@@ -173,6 +176,10 @@ impl Confined {
     }
 
     pub fn agent_account(&self) -> crate::agent_account::RunAs {
+        match *self {}
+    }
+
+    pub fn vm_boundary(&self) -> Option<openmoat_core::boundary::VmBoundary> {
         match *self {}
     }
 

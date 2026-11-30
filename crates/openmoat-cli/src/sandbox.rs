@@ -19,7 +19,16 @@
 
 pub mod backend;
 // Its tests walk real Unix paths, so they run on macOS too, not on Windows.
-#[cfg(any(target_os = "linux", all(test, unix)))]
+// macOS builds it for the VM boundary's covers inside the shares (ADR-146).
+#[cfg(any(target_os = "linux", target_os = "macos", all(test, unix)))]
+#[cfg_attr(
+    all(target_os = "macos", not(test)),
+    expect(
+        dead_code,
+        reason = "macOS uses the mount list only; the bubblewrap arguments, masks and the \
+                  shared placeholders' lock are Linux's"
+    )
+)]
 pub mod bwrap;
 // The host sandbox backends, one per format a host's spec names: with
 // `backend_of` below, the one place that lists them.
@@ -139,10 +148,11 @@ pub struct Grants {
     pub terminals: Vec<String>,
     /// The directory of the run's CA files (ADR-043), resolved, inside the
     /// temp directory, which commands may read already. Under `--isolate`,
-    /// whose temp directory starts empty, it is bound in read-only.
+    /// whose temp directory starts empty, it is bound in read-only (shared
+    /// read-only into macOS's guest, ADR-146).
     #[cfg_attr(
-        not(target_os = "linux"),
-        expect(dead_code, reason = "only the Linux `--isolate` tier binds it in")
+        not(any(target_os = "linux", target_os = "macos")),
+        expect(dead_code, reason = "only the `--isolate` tiers bind it in")
     )]
     pub trust: Option<String>,
     /// The tool-shell wrapper of this run (ADR-075), read-only for commands.
@@ -150,8 +160,8 @@ pub struct Grants {
     /// The directory of the run's credential helper files (ADR-118),
     /// resolved. Like [`Grants::trust`], bound in read-only under `--isolate`.
     #[cfg_attr(
-        not(target_os = "linux"),
-        expect(dead_code, reason = "only the Linux `--isolate` tier binds it in")
+        not(any(target_os = "linux", target_os = "macos")),
+        expect(dead_code, reason = "only the `--isolate` tiers bind it in")
     )]
     pub helpers: Option<String>,
     /// `moat run --listen`: the one TCP port commands may bind and accept
@@ -264,8 +274,9 @@ pub fn landlock_entries(
 }
 
 /// The bubblewrap mounts and Landlock rules `moat run --isolate` applies on
-/// Linux, for the project's spellings in `ctx` (the resolved one first).
-#[cfg(target_os = "linux")]
+/// Linux, for the project's spellings in `ctx` (the resolved one first); on
+/// macOS the covers the VM guest applies come from the same (ADR-146).
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 pub fn bwrap_mounts(
     policy: &Policy,
     ctx: &EvalContext,
@@ -385,7 +396,7 @@ pub fn kernel_self_in_writes(
 }
 
 /// The project's spellings in `ctx`, the resolved one first.
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 fn project_spellings(ctx: &EvalContext) -> Vec<String> {
     ctx.real_project
         .iter()

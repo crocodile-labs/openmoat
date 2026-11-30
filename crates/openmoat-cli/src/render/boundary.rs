@@ -5,7 +5,7 @@
 use std::io::{self, Write};
 
 use openmoat_core::boundary::{
-    EffectiveBoundary, NetworkMode, Restriction, RunEnvironment, ToolToken, Weaker,
+    EffectiveBoundary, NetworkMode, Restriction, RunEnvironment, ToolToken, VmBoundary, Weaker,
 };
 
 /// The record as lines, each without a newline.
@@ -36,8 +36,14 @@ pub fn lines(record: &EffectiveBoundary) -> Vec<String> {
             "the agent account's Windows Filtering Platform filters: only the proxy's ports on \
              loopback, no listen"
         }
+        NetworkMode::VmVsock => {
+            "a guest with no network device; a vsock port to the proxy is the only way out"
+        }
     };
     lines.push(format!("  network: {network}"));
+    if let Some(vm) = &record.vm {
+        lines.extend(vm_lines(vm));
+    }
     if let Some(landlock) = &record.landlock {
         let abi = landlock
             .abi
@@ -63,6 +69,43 @@ pub fn lines(record: &EffectiveBoundary) -> Vec<String> {
     lines.extend(record.restrictions.iter().map(row));
     if let Some(score) = &record.score {
         lines.push(format!("  protection score: {}", score.line()));
+    }
+    lines
+}
+
+/// The guest of a run in a VM (ADR-146): its monitor, size, image, shares.
+fn vm_lines(vm: &VmBoundary) -> Vec<String> {
+    let mut lines = vec![format!(
+        "  vm: {}, {} MiB, {} CPUs, network device: {}, vsock ports {:?}",
+        vm.monitor,
+        vm.memory_mib,
+        vm.cpus,
+        if vm.network_device { "yes" } else { "none" },
+        vm.vsock_ports
+    )];
+    for file in &vm.image {
+        let state = if file.matched { "matches" } else { "MISMATCH" };
+        let short = file.sha256.get(..12).unwrap_or(&file.sha256);
+        lines.push(format!(
+            "    image {} {} (sha256 {short}…): {state}",
+            file.what,
+            super::clean(&file.path)
+        ));
+    }
+    for share in &vm.shares {
+        let how = if share.read_only {
+            "read-only"
+        } else {
+            "read-write"
+        };
+        lines.push(format!("    shared {how}: {}", super::clean(&share.path)));
+    }
+    lines.push(format!(
+        "    denied paths covered in the guest: {}",
+        vm.covered
+    ));
+    if let Some(ms) = vm.start_ms {
+        lines.push(format!("    monitor start to launch report: {ms} ms"));
     }
     lines
 }
@@ -158,6 +201,7 @@ mod tests {
             launch: None,
             environment: None,
             score: None,
+            vm: None,
         };
         let shown = lines(&record).join("\n");
         for expected in [

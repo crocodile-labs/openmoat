@@ -193,14 +193,15 @@ fn run_isolated(path: &str) -> Output {
     )
 }
 
-/// The Isolated tier needs a virtual machine on macOS (#175): refused, never
-/// the Lightweight tier instead.
+/// The Isolated tier on macOS is a Linux guest (ADR-146) and needs the
+/// image the policy pins: without `sandbox.vm` it is refused, never the
+/// Seatbelt tier instead.
 #[cfg(target_os = "macos")]
 #[test]
-fn isolate_is_refused_on_macos() {
+fn isolate_without_an_image_is_refused_on_macos() {
     let out = run_isolated("/usr/bin:/bin");
     assert_eq!(out.status.code(), Some(USAGE), "{}", text(&out));
-    assert!(stderr(&out).contains("#175"), "{}", text(&out));
+    assert!(stderr(&out).contains("sandbox.vm.image"), "{}", text(&out));
     assert!(!text(&out).contains("ran\n"), "{}", text(&out));
 }
 

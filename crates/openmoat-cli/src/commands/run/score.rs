@@ -71,6 +71,8 @@ pub fn tiers() -> Vec<TierScore> {
                 project_top_open: false,
                 // What any run here gets: the account is a person's own setup.
                 agent_account: crate::agent_account::RunAs::Person,
+                // A guest needs an image: `doctor` scores the host's tiers.
+                vm: None,
             })
             .score
         };

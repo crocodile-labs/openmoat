@@ -74,6 +74,14 @@ similar = { version = "3", default-features = false, features = ["text"] }
 # account, a folder's owner and DACL, a new DACL. Already in the lock on
 # Windows through rustix, tempfile and errno; the same version.
 windows-sys = { version = "0.61.2", default-features = false }
+# macOS's VM boundary of `openmoat run` (ADR-146): Apple's Virtualization
+# framework through its Objective-C classes. std has no Objective-C bridge;
+# these are the bindings ADR-023 option (a) names, generated from Apple's
+# headers, under MIT, Apache-2.0 or Zlib.
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false }
+objc2-virtualization = { version = "0.3", default-features = false }
+block2 = "0.6"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

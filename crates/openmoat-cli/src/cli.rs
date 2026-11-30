@@ -166,6 +166,10 @@ start on this machine is named with why. Guide: docs/USAGE.md, \"How each agent 
     /// What `openmoat run` starts inside bubblewrap on Linux (not for people).
     #[command(hide = true)]
     Isolated(IsolatedArgs),
+    /// The first process of the guest `openmoat run --isolate` starts on macOS
+    /// (ADR-146), in OpenMoat's Linux build (not for people).
+    #[command(hide = true, name = "vm-init")]
+    VmInit,
     /// The local credential helper `openmoat run` sets up for git and the AWS tools
     /// (ADR-118): asks the run's proxy for a minted secret (not for people).
     #[command(hide = true)]
@@ -710,11 +714,12 @@ pub struct RunEnvArgs {
 /// Which tier `openmoat run` starts, when the person names one.
 #[derive(Debug, Args)]
 pub struct TierArgs {
-    /// The Isolated tier (Linux, bubblewrap), or nothing: the agent sees only the project
-    /// without its denied paths, the policy's read roots and `--write` paths, and reaches
-    /// only OpenMoat's proxy. Refused where bubblewrap cannot run. Without this flag or
-    /// `--no-isolate`, Linux starts this tier where bubblewrap works and otherwise says
-    /// why and starts the Lightweight tier.
+    /// The Isolated tier, or nothing: the agent sees only the project without its denied
+    /// paths, the `--write` paths (and on Linux the policy's read roots), and reaches only
+    /// OpenMoat's proxy. Linux: bubblewrap; refused where it cannot run. Without this flag
+    /// or `--no-isolate`, Linux starts this tier where bubblewrap works and otherwise says
+    /// why and starts the Lightweight tier. macOS (preview): a Linux guest of the
+    /// Virtualization framework booted from the image `sandbox.vm` pins (ADR-146).
     #[arg(long)]
     pub isolate: bool,
 
@@ -722,14 +727,14 @@ pub struct TierArgs {
     /// the rest of the machine the policy's read roots allow, and inside the project
     /// `openmoat run` says on start what stays open (ADR-090). Recorded in the
     /// audit log; refused when a policy has `require.run: full-boundary`. Changes
-    /// nothing on macOS, which has no Isolated tier yet.
+    /// nothing on macOS, whose Isolated tier never starts by default.
     #[arg(long, conflicts_with = "isolate")]
     pub no_isolate: bool,
 
-    /// The microVM tier (design, ADR-128): the agent on a kernel of its own in a
-    /// lightweight VM, seeing only the project, with network only through OpenMoat's
-    /// proxy. Not built yet: refused on every system with what this one would use, for
-    /// example `openmoat run --vm -- claude`. Docs: docs/SANDBOX.md "The microVM tier".
+    /// The VM boundary (ADR-128, ADR-146): the agent on a kernel of its own in a VM,
+    /// seeing only the project, with network only through OpenMoat's proxy. On macOS the
+    /// same as `--isolate` (preview); elsewhere refused with what this system would use,
+    /// for example `openmoat run --vm -- claude`. Docs: docs/SANDBOX.md "The VM boundary".
     #[arg(long, conflicts_with_all = ["isolate", "no_isolate", "listen"])]
     pub vm: bool,
 }

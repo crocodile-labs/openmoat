@@ -314,6 +314,9 @@ pub const TOOL_SHELL_GAP: Option<&str> =
 /// and the tier holds writes only. `--sandbox` still asks for it.
 pub const MCP_SANDBOX_BY_DEFAULT: bool = false;
 
+/// No Isolated tier here, so no VM either (ADR-146 is macOS's).
+pub const ISOLATED_IS_VM: bool = false;
+
 /// The restrictions a Windows run plans: as the agent account (ADR-129), the
 /// account, the job and the read denies, each confirmed on the agent's
 /// process before it runs, and its network filters where they were read
@@ -477,6 +480,15 @@ impl Confined {
     )]
     pub fn project_top_open(&self) -> bool {
         false
+    }
+
+    /// None: no guest here (ADR-146 is macOS's).
+    #[expect(
+        clippy::unused_self,
+        reason = "the method every platform's `Confined` has; macOS's reads itself"
+    )]
+    pub fn vm_boundary(&self) -> Option<openmoat_core::boundary::VmBoundary> {
+        None
     }
 
     /// Whom the agent starts as (ADR-129).

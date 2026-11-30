@@ -249,7 +249,7 @@
           "type": "boolean"
         },
         "vm": {
-          "description": "The guest image and size of `openmoat run --vm`'s microVM tier (§9.8, ADR-128; a design: the tier does not boot yet). Your own policy only.",
+          "description": "The guest image and size of the VM boundary of `openmoat run` (§9.8, ADR-128, ADR-146): on macOS `--isolate` or `--vm` boots it, a preview; elsewhere `--vm` refuses. Your own policy only.",
           "type": "object",
           "additionalProperties": false,
           "required": ["image"],
@@ -263,7 +263,7 @@
                 "rootfs": { "$ref": "#/$defs/vm_file" },
                 "initrd": { "$ref": "#/$defs/vm_file" },
                 "cmdline": {
-                  "description": "Kernel parameters appended to OpenMoat's own; never `init=` or `rdinit=`.",
+                  "description": "Kernel parameters appended to OpenMoat's own; never `init=`, `rdinit=`, `root=`, `rootfstype=`, `rw` or `--`.",
                   "type": "string"
                 }
               }
@@ -275,7 +275,7 @@
       }
     },
     "vm_file": {
-      "description": "One file of the microVM image: an absolute or `~/` path and its SHA-256.",
+      "description": "One file of the VM guest image: an absolute or `~/` path and its SHA-256.",
       "type": "object",
       "additionalProperties": false,
       "required": ["path", "sha256"],

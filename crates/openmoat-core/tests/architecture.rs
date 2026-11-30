@@ -183,6 +183,8 @@ fn modules_use_one_file_style() {
 const UNSAFE_ALLOWED: &[&str] = &[
     "openmoat-wasm/src/lib.rs",
     "openmoat-cli/src/commands/run/inherited.rs",
+    "openmoat-cli/src/commands/run/linux/guest/sys.rs",
+    "openmoat-cli/src/commands/run/vm/macos/vz.rs",
     "openmoat-cli/src/commands/run/windows/win32.rs",
     "openmoat-cli/src/commands/run/windows/acl.rs",
     "openmoat-cli/src/commands/run/windows/account/filters.rs",

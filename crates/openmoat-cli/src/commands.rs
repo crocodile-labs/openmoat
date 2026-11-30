@@ -121,12 +121,14 @@ pub fn run(cli: Cli) -> Result<Code> {
                 DeliverCommand::Flush(args) => audit::deliver::flush(&args),
             },
         },
-        // The microVM tier (ADR-128) is a design: refused before anything starts.
-        Command::Run(args) if args.tier.vm => Ok(run::vm::refuse()),
+        // The VM boundary is built on macOS only (ADR-146): elsewhere `--vm`
+        // is refused before anything starts (ADR-128).
+        Command::Run(args) if args.tier.vm && !run::vm::BUILT_HERE => Ok(run::vm::refuse()),
         Command::Run(args) => run::run(&args),
         Command::Snapshot(args) => snapshot::run(&args),
         Command::Restore(args) => restore::run(&args),
         Command::Isolated(args) => run::inside(&args),
+        Command::VmInit => run::vm::init(),
         Command::Credential { command } => credential::run(&command),
         Command::Policy { command } => match command {
             PolicyCommand::Lint(args) => policy::lint(&args),

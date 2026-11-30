@@ -112,8 +112,15 @@ pub fn run(args: &RunArgs) -> Result<Code> {
         );
     }
     let (name, rest) = args.command.split_first().context("no agent to run")?;
+    // In a guest (macOS's Isolated tier, ADR-146) the agent is the guest's
+    // own Linux program, found by name there.
+    let in_guest = platform::ISOLATED_IS_VM && Asked::of(args) == Asked::Isolate;
     // The sandbox checks the file it starts, not a link to it.
-    let program = resolve(name)?;
+    let program = if in_guest {
+        PathBuf::from(name)
+    } else {
+        resolve(name)?
+    };
     let owner = Owner::of(&name.to_string_lossy(), &path_string(&program));
     // Before anything starts: the level the policy requires of this program.
     let strict = required::check(&home, &ctx, owner, &name.to_string_lossy())?;
@@ -169,7 +176,12 @@ pub fn run(args: &RunArgs) -> Result<Code> {
         .chain(run_temp.as_ref().map(RunTemp::path))
         .chain(args.writes.iter().map(|w| resolved(w)))
         .collect();
-    let tool_shell = tool_shell::prepare(agent_host, &write_roots)?;
+    // The wrapper is a link to this macOS binary, which a guest cannot run.
+    let tool_shell = if in_guest {
+        None
+    } else {
+        tool_shell::prepare(agent_host, &write_roots)?
+    };
     if let Some(notice) = tool_shell::off_notice(agent_host, tool_shell.as_ref()) {
         eprintln!("{notice}");
     }
@@ -246,6 +258,7 @@ pub fn run(args: &RunArgs) -> Result<Code> {
         port: Some(port),
         project_top_open: agent.project_top_open(),
         agent_account: agent.agent_account(),
+        vm: agent.vm_boundary(),
     });
     boundary::refuse_lookups(strict.as_deref(), &record)?;
     boundary::refuse_incomplete(strict_score, &record)?;
@@ -338,6 +351,12 @@ pub fn run(args: &RunArgs) -> Result<Code> {
 /// the Landlock rules and seccomp filter, and start the agent.
 pub fn inside(args: &IsolatedArgs) -> Result<Code> {
     platform::inside(args)
+}
+
+/// `openmoat vm-init` in a Linux guest of macOS's Isolated tier (ADR-146).
+#[cfg(target_os = "linux")]
+pub fn guest_init() -> Result<Code> {
+    linux::guest::init()
 }
 
 /// When this process was started as a run's tool-shell wrapper (ADR-075), the

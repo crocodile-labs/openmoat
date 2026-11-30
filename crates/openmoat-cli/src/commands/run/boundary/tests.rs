@@ -15,6 +15,7 @@ fn planned(asked: Asked, tier: &Tier, port_only: Option<&str>) -> EffectiveBound
         port: Some(41_000),
         project_top_open: false,
         agent_account: RunAs::Person,
+        vm: None,
     })
 }
 
@@ -57,6 +58,7 @@ fn the_filtered_account_holds_the_network_and_names_dns() {
         port: Some(47_320),
         project_top_open: false,
         agent_account: RunAs::Filtered,
+        vm: None,
     });
     assert_eq!(record.network.mode, NetworkMode::WfpAccount);
     assert_eq!(record.downgrades.len(), 1, "{:?}", record.downgrades);
@@ -80,6 +82,7 @@ fn the_filtered_account_holds_the_network_and_names_dns() {
         port: None,
         project_top_open: false,
         agent_account: RunAs::Account,
+        vm: None,
     });
     assert_eq!(record.network.mode, platform::NETWORK);
     assert!(!record.downgraded());
@@ -123,6 +126,7 @@ fn an_open_project_top_is_a_chosen_downgrade() {
         port: None,
         project_top_open: true,
         agent_account: RunAs::Person,
+        vm: None,
     });
     assert_eq!(record.downgrades.len(), 3, "{:?}", record.downgrades);
     let top = &record.downgrades[2];
@@ -256,6 +260,7 @@ fn filtered_windows_plan() -> EffectiveBoundary {
         port: Some(47_320),
         project_top_open: false,
         agent_account: RunAs::Filtered,
+        vm: None,
     });
     record.os = "windows".to_owned();
     record.restrictions = [

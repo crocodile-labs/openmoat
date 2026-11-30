@@ -397,8 +397,8 @@ pub struct SandboxSettings {
     /// alone: a repository policy or a pack has no `sandbox:`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub strict: bool,
-    /// The guest image and size of `openmoat run --vm`'s microVM tier
-    /// (ADR-128, a design: the tier does not boot yet). Read from the
+    /// The guest image and size of `openmoat run`'s VM boundary (ADR-128,
+    /// ADR-146; on macOS a preview, elsewhere not built). Read from the
     /// person's own policy alone.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vm: Option<crate::vm::VmSettings>,

@@ -1,11 +1,9 @@
-//! The policy's `sandbox.vm:` section (ADR-128): the guest image the
-//! microVM tier of `openmoat run` would boot, and its size. The tier is a
-//! design: `openmoat run --vm` refuses on every system. The section is read
-//! and checked now, so a definition written today means the same once the
-//! tier boots.
+//! The policy's `sandbox.vm:` section (ADR-128, ADR-146): the guest image
+//! the VM boundary of `openmoat run` boots, and its size. On macOS
+//! `--isolate` (or `--vm`) boots it, a preview; elsewhere `--vm` refuses.
 //!
 //! OpenMoat downloads no image. The person names local files with their
-//! SHA-256 digests; the run would check each digest before the boot.
+//! SHA-256 digests; the run checks each digest before the boot.
 
 use serde::{Deserialize, Serialize};
 
@@ -22,8 +20,23 @@ pub const DEFAULT_CPUS: u8 = 2;
 
 /// Kernel parameters a `cmdline` may not set: OpenMoat's own init must be the
 /// guest's first process, since it mounts the project and serves the proxy
-/// and guard ports.
-const RESERVED_PARAMETERS: &[&str] = &["init=", "rdinit="];
+/// and guard ports, and the root must be the pinned image, read-only
+/// (ADR-146 §5).
+const RESERVED_PARAMETERS: &[&str] = &["init=", "rdinit=", "root=", "rootfstype="];
+
+/// Whole words a `cmdline` may not hold: `rw` makes the root writable, and
+/// `--` ends the kernel's parameters, so what follows (OpenMoat's own
+/// arguments to its init) would be the policy's.
+const RESERVED_WORDS: &[&str] = &["rw", "--"];
+
+/// The first word of `cmdline` that sets a reserved parameter or is a
+/// reserved word, if any; the run checks again before the boot.
+#[must_use]
+pub fn reserved_word(cmdline: &str) -> Option<&str> {
+    cmdline.split_whitespace().find(|word| {
+        RESERVED_WORDS.contains(word) || RESERVED_PARAMETERS.iter().any(|p| word.starts_with(p))
+    })
+}
 
 /// `sandbox.vm`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -147,13 +160,13 @@ pub(crate) fn check(settings: Option<&VmSettings>) -> Result<(), PolicyError> {
         if cmdline.chars().any(char::is_control) {
             return Err(bad("image.cmdline", "holds a control character".to_owned()));
         }
-        let reserved = cmdline
-            .split_whitespace()
-            .find(|word| RESERVED_PARAMETERS.iter().any(|p| word.starts_with(p)));
-        if let Some(word) = reserved {
+        if let Some(word) = reserved_word(cmdline) {
             return Err(bad(
                 "image.cmdline",
-                format!("`{word}`: OpenMoat's own init must be the guest's first process"),
+                format!(
+                    "`{word}`: OpenMoat's own init must be the guest's first process, on the \
+                     pinned root image, read-only"
+                ),
             ));
         }
     }
@@ -229,6 +242,13 @@ mod tests {
             rule_of(with("      cmdline: 'rdinit=/x'\n", "")),
             "sandbox.vm.image.cmdline"
         );
-        assert!(with("      cmdline: 'quiet loglevel=3'\n", "").is_ok());
+        for reserved in ["root=/dev/vdb", "rootfstype=xfs", "rw", "quiet -- sh"] {
+            assert_eq!(
+                rule_of(with(&format!("      cmdline: '{reserved}'\n"), "")),
+                "sandbox.vm.image.cmdline",
+                "{reserved}"
+            );
+        }
+        assert!(with("      cmdline: 'quiet loglevel=3 rwx=1'\n", "").is_ok());
     }
 }

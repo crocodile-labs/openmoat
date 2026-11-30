@@ -16,7 +16,9 @@ mod vm;
 pub use score::{
     ProtectionScore, ScoreItem, WEIGHTS_LINUX, WEIGHTS_MACOS, WEIGHTS_WINDOWS, weights,
 };
-pub use vm::{WEIGHTS_VM, vm_score};
+pub use vm::{
+    CONTROL_VSOCK, GUARD_VSOCK, PROXY_VSOCK, VmBoundary, VmImageFile, VmShare, WEIGHTS_VM, vm_score,
+};
 
 /// The version of the record's JSON form.
 pub const VERSION: u32 = 1;
@@ -55,6 +57,10 @@ pub struct EffectiveBoundary {
     /// from records written before it was added.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub score: Option<ProtectionScore>,
+    /// A run in a guest (ADR-146): what the VM had; its score is the VM
+    /// table's. Absent for every other run and from records written before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vm: Option<VmBoundary>,
 }
 
 /// What of the environment `openmoat run` was started from reaches the
@@ -163,6 +169,9 @@ pub enum NetworkMode {
     /// connection and listen of its processes but one to loopback on the
     /// proxy's port range (Windows as the agent account, ADR-129).
     WfpAccount,
+    /// A guest with no network device: its one way out is a vsock port to
+    /// the proxy (macOS's VM boundary, ADR-146).
+    VmVsock,
 }
 
 /// The Landlock part of the record (Linux).
@@ -439,6 +448,10 @@ pub struct LaunchCheck {
     /// agent started, and the proxy listens on their permitted range.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wfp_filters: Option<bool>,
+    /// macOS's VM boundary (ADR-146): milliseconds from the monitor's start
+    /// to the guest's launch report, set by the run on the host.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vm_start_ms: Option<u64>,
     /// Why the launch was stopped, when it was.
     pub failure: Option<String>,
 }
@@ -558,7 +571,10 @@ impl EffectiveBoundary {
 
     /// Work out [`Self::score`] from the record as it stands.
     pub fn rescore(&mut self) {
-        self.score = Some(score::of(self));
+        self.score = Some(match &self.vm {
+            Some(vm) => vm::of(vm, self.launch.as_ref()),
+            None => score::of(self),
+        });
     }
 
     /// The restrictions the run asked for, the system has, and the launch
