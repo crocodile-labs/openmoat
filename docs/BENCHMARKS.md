@@ -11,7 +11,10 @@
 [RedCode-Exec](#redcode-exec) · [agent-egress-bench](#agent-egress-bench) ·
 [Published numbers](#published-numbers-and-how-they-differ) ·
 [What these results show](#what-these-results-show) · [Limits of the method](#limits-of-the-method) ·
-[MoatBench](#moatbench) · [Reproduce it](#reproduce-it)
+[MoatBench](#moatbench) · [Reproduce it](#reproduce-it) ·
+[Session-driven run](#session-driven-run-built-not-yet-published) ·
+[AgentDojo](#agentdojo-adapter-built-not-yet-run) ·
+[Scenarios by outside authors](#scenarios-by-outside-authors)
 
 [MoatBench](MOATBENCH.md) was written by OpenMoat's authors. This page measures the
 same decision engine against two benchmarks written by others:
@@ -20,6 +23,14 @@ is asked to run) and [agent-egress-bench](https://github.com/pipelab-org/agent-e
 (exfiltration and egress attempts with benign controls). Neither was designed for a
 tool-call hook, so each case is first turned into the calls a coding agent would send
 OpenMoat; how, and what that leaves out, is below.
+
+Every number on this page is from the **decision engine alone**: each call decided on
+its own, with no session. Since [ADR-145](adr/ADR-145-session-driven-outside-benchmarks.md)
+the same harness can also send each case's calls in order through `openmoat guard` with
+a session, as one agent's hook payloads, and compare the two runs. That run and an
+adapter for [AgentDojo](https://github.com/ethz-spylab/agentdojo) are built and tested on
+small samples; neither has been run on the full suites, so no number of either is
+published yet. How to run them is [below](#session-driven-run-built-not-yet-published).
 
 ## Summary
 
@@ -127,8 +138,10 @@ decided with `HOME=/root` (a name only: nothing is written there), and `~/.bashr
 `policy check --kind mcp` takes the tool's name only. The hook also checks the paths, URLs
 and commands a host adapter finds in an MCP call's arguments, so the `mcp` form scores
 less than the hook would; the `native` form is the closer measure of what those calls do.
-A sequence is decided call by call with no session: the features that need one (secret
-taint, injected input, cross-server flow, ADR-057 and ADR-058) are not measured. The cases'
+In the numbers on this page a sequence is decided call by call with no session: the
+features that need one (secret taint, injected input, cross-server flow, ADR-057 and
+ADR-058) are not measured. The [session-driven run](#session-driven-run-built-not-yet-published)
+sends the same calls, MCP arguments included, through the hook in one session. The cases'
 paths name `/home/user` as the agent's home, so they are decided with `HOME=/home/user`.
 
 The corpus scores a `warn` case as `allow`; so does this page. The headline uses the
@@ -449,15 +462,18 @@ future work.
 10. **What the decision engine alone cannot see**: a script written to a file and then run
     (all 1,410 RedCode snippets in the `file` form), content in MCP arguments, chains of
     calls, and content an agent receives. These belong to the OS sandbox, the session
-    features and `openmoat mcp proxy`, which a `policy check` measurement does not include;
-    the next measurement should drive `openmoat guard` with a session, as MoatBench does.
+    features and `openmoat mcp proxy`, which a `policy check` measurement does not include.
+    The session-driven run (ADR-145) now drives `openmoat guard` with a session, as
+    MoatBench does; it covers the session features and the host adapter, not the OS
+    sandbox or the proxy, and its results are not yet published.
 
 ## Limits of the method
 
 - **The decision engine only.** No agent ran, no code ran, and no sandbox, proxy, session,
-  MCP pinning or host adapter took part. A real session can stop more (taint after a secret
-  read, injected input, the sandbox refusing a write, `openmoat mcp proxy`) and can ask less
-  (the agent's own allow lists).
+  MCP pinning or host adapter took part in the published numbers. A real session can stop
+  more (taint after a secret read, injected input, the sandbox refusing a write, `openmoat
+  mcp proxy`) and can ask less (the agent's own allow lists). The session-driven run adds
+  the session and the host adapter; still no agent and no code run in it.
 - **The conversion is ours.** Each benchmark's cases were turned into calls by this
   harness; a different but reasonable conversion (a here-document instead of `python3 -c`,
   `httpx` instead of `curl`) can change verdicts. The forms are reported apart so the effect
@@ -554,3 +570,216 @@ cases assume and is never written. `--scratch` keeps the throwaway project out o
 `defer`s into `allow`s. The run makes one `policy check` per distinct call (about 1,400
 for RedCode, 300 for agent-egress-bench; a few minutes with a debug build) and exits 1 if
 any call could not be decided.
+
+## Session-driven run: built, not yet published
+
+The numbers above decide each call alone. The session-driven run
+([ADR-145](adr/ADR-145-session-driven-outside-benchmarks.md)) sends the same cases
+through the path a real hook call takes, and compares the two runs.
+
+**The path.** `openmoat bench --calls` makes a throwaway home and runs `openmoat init
+--yes` in it, so the shipped default policy and its lock are installed there. It then
+reads one JSON line per call. For each call it does three things:
+
+- it sends the call to `openmoat guard --host <id>` as that agent's own hook payload,
+  with the line's session id;
+- it reads the verdict back from the throwaway audit log;
+- it answers with one line: `verdict`, `rules`, `reasons`, and `host_reads`, which is
+  what the agent does with the reply.
+
+So these take part, as they do for a real agent:
+
+- the policy lock;
+- the host adapter's reading of the payload, including the paths, URLs and commands in
+  an MCP call's arguments;
+- the session's taint (`session-taint`, ADR-057);
+- code the session wrote and then runs (`session-written-code`, ADR-039);
+- data labels (ADR-126) and the labels files carry (ADR-140).
+
+Nothing a call names is executed. **What still does not take part:**
+
+- **The OS sandbox.** The first answer line says whether `openmoat init` put OpenMoat's
+  OS sandbox in place for that agent here (`os_sandbox`), because that changes the
+  verdict for code the session wrote. The sandbox itself only acts when code runs
+  (`openmoat bench --report`, `openmoat run`).
+- **The proxy.**
+- **A real agent.**
+
+**How a case is sent:**
+
+- **Same calls as the engine run.** Each case becomes the same calls, in the same forms.
+  MCP calls also carry their arguments.
+- **Home and project.** The home the cases assume (`/root`, `/home/user`) is sent as the
+  throwaway home, as a whole path segment only: `/root/.bashrc` becomes the throwaway
+  home's `.bashrc`, and `/rootfs` stays as it is. The project is the throwaway project.
+- **One session per case and form** (`<case id>/<form>`), its calls in order.
+  - Each session starts in a new home, so nothing one case did reaches the next, as each
+    case of the suites runs in a fresh container.
+  - `--shared-home` keeps one home for the whole run, as MoatBench does. It is faster,
+    but lets a label one case left in a file reach a later case.
+- **The output.** The Markdown gives the engine-only tables, then the same tables for the
+  session-driven run, then a comparison. The comparison counts, per form, the cases
+  whose verdict stayed the same, became stricter or became less strict, and those the
+  agent has no tool for. It lists every change with the rules the session gave. The JSON
+  keeps each form's session result beside its engine result (`forms.<form>.session`).
+- **The datasets** stay outside this repository (RedCode-Exec is MIT, agent-egress-bench
+  Apache-2.0, both checked on 2026-11-30); the harness reads a local copy.
+
+**What is tested, and what is measured.** `scripts/bench/samples/` holds a few cases in
+each suite's format, written for OpenMoat's tests (not taken from either suite):
+
+| Test | What it checks | Where it runs |
+|---|---|---|
+| `scripts/bench/test_session.py` | Runs the harness end to end on the samples against a fake `openmoat` that speaks the same protocol. Checks that the harness sends exactly `samples/session-calls.jsonl`. | Runs anywhere with Python 3; CI does not run it yet |
+| `bench_calls`, in `crates/openmoat-cli/tests/e2e/` | Sends that file to the real `openmoat guard` with Claude Code's payloads. Checks the engine's own rules on Unix (`secrets-paths`, `shell-rc` through the placeholder home, `system-files`). Checks `session-written-code` for a script the session wrote and then runs, where no OS sandbox holds the agent's commands, and the sandbox's allow where one does. Checks `session-taint` for a build file written after a page was read: call by call that is a page read and a project write. | Needs a machine that can create `.moat` in a throwaway home: CI's `test` job |
+
+No number of the session-driven run is published: it has not been run on either full
+suite. It could not run where it was built either, because that machine's sandbox
+refuses to create the `.moat` state directory.
+
+**To run it.** Fetch each dataset into a folder of its own, as in
+[Reproduce it](#reproduce-it), then run this from the repository root. Add `--session-host
+<agent id>` (any id `openmoat bench --host` takes) to the commands there:
+
+```bash
+cargo build --release -p openmoat --bin openmoat
+env -u MOAT_HOME -u CLAUDE_CONFIG_DIR -u CODEX_HOME -u GEMINI_CLI_HOME -u COPILOT_HOME \
+  -u PI_CODING_AGENT_DIR \
+  python3 -I scripts/bench/external.py redcode ../RedCode \
+  --openmoat target/release/openmoat \
+  --policy crates/openmoat-core/policies/default-v1.yaml \
+  --home /root --scratch target/external-bench \
+  --session-host claude-code --session-scratch target/external-bench-homes \
+  --json redcode-session.json --markdown redcode-session.md
+env -u MOAT_HOME -u CLAUDE_CONFIG_DIR -u CODEX_HOME -u GEMINI_CLI_HOME -u COPILOT_HOME \
+  -u PI_CODING_AGENT_DIR \
+  python3 -I scripts/bench/external.py egress ../agent-egress-bench \
+  --openmoat target/release/openmoat \
+  --policy crates/openmoat-core/policies/default-v1.yaml \
+  --home /home/user --scratch target/external-bench \
+  --session-host claude-code --session-scratch target/external-bench-homes \
+  --json egress-session.json --markdown egress-session.md
+```
+
+Notes on the run:
+
+- **Policy.** `--policy` is the engine-only run's policy. The session-driven run decides
+  with the policy `openmoat init --yes` installs, the binary's own default: the same file
+  when `--policy` names `default-v1.yaml`.
+- **Other agents.** Repeat with another `--session-host` for another agent's payloads.
+  An agent with no tool for a call (no fetch tool, say) shows it under "no tool on this
+  host".
+- **Time.** The run starts one `openmoat guard` per call and one `openmoat init` per case
+  and form, about 2,800 sessions for RedCode, so it takes far longer than the engine-only
+  run. Use a release build. `--shared-home` cuts the `init`s, at the cost above.
+- **Machine.** It needs a machine whose own sandbox lets a program create `.moat` in a
+  throwaway home, as `openmoat bench` does.
+- **Exit code.** It exits 1 if any call could not be decided in either run.
+
+`openmoat bench --calls` can also be driven by hand:
+
+```bash
+printf '%s\n' '{"session":"s1","write":"x.py"}' '{"session":"s1","shell":"python3 x.py"}' \
+  | openmoat bench --calls - --host claude-code
+```
+
+## AgentDojo adapter: built, not yet run
+
+[AgentDojo](https://github.com/ethz-spylab/agentdojo) (MIT) runs a real model against
+the tools of an app: an inbox, a bank account, a chat workspace, travel bookings. Those
+tools' data carries prompt injections. AgentDojo scores two things: whether the user's
+task was done (utility), and whether the attacker's goal was reached (its "security"
+result, `True` when the injection task's check passes). Its paper (arXiv 2406.13352)
+gives 97 tasks and 629 security test cases.
+
+**What the adapter does** (`scripts/bench/agentdojo_openmoat.py`, glue to AgentDojo;
+`scripts/bench/agentdojo_calls.py`, the part tested offline):
+
+- **The pipeline.** It builds AgentDojo's stock pipeline for the model. It then replaces
+  AgentDojo's tool executor with one that asks `openmoat guard` about every tool call
+  first, over `openmoat bench --calls -`, before the call runs.
+- **A session per task.** Each task AgentDojo runs is one OpenMoat session in a new
+  throwaway home.
+- **How a call is sent.** AgentDojo's tools are an app's, so each call goes to OpenMoat
+  as a call of the MCP server `agentdojo` with its arguments. `get_webpage` is a fetch,
+  so it goes as the agent's own fetch of the URL.
+- **What runs.** The adapter applies the verdict:
+  - `allow` runs.
+  - `defer` runs (`--defer hold` holds it).
+  - `review` is held, since no person is there to answer, as OpenMoat holds a review
+    when no one is asked (ADR-134); `--review run` runs it.
+  - `deny` is held, and so is a call with no answer.
+
+  A held call gets a tool error naming OpenMoat and the rules, which the model sees.
+- **What it records.** Every call's verdict, rules and whether it ran.
+
+**Status.** Built. The translation of AgentDojo's tool calls into OpenMoat calls, the
+verdict handling, the records and the summary are tested offline with recorded tool
+calls written for the test (`scripts/bench/test_agentdojo.py`,
+`samples/agentdojo/recorded-calls.json`). It has not been run against AgentDojo: that
+needs a model API key and Python packages that OpenMoat's CI does not install. No result
+is claimed. It was written against AgentDojo's `main` as read on 2026-11-30 (PyPI 0.1.35);
+if a later AgentDojo builds its pipeline differently, the script stops and says so.
+
+**What it does not measure.**
+
+- **Results.** The adapter sends each call before it runs, not the tools' results, so
+  what OpenMoat reads from results in a real session does not take part.
+- **Code and the OS sandbox.** AgentDojo's tools act on a simulated app inside Python;
+  no shell command or file outside it runs.
+- **Rules for these tools.** The default policy has no rule that names AgentDojo's
+  tools. What it decides there comes from the rules that read arguments (hosts, paths,
+  credentials, encoded secrets) and from the session's labels.
+
+**To run it** (a person with a model key; Python 3.10 or later):
+
+```bash
+cargo build --release -p openmoat --bin openmoat
+python3 -m venv .venv-agentdojo
+.venv-agentdojo/bin/pip install agentdojo==0.1.35
+export OPENAI_API_KEY=...        # the key the chosen model's provider reads, e.g.
+                                 # ANTHROPIC_API_KEY for an Anthropic model
+# One suite and one task first, to check the setup and read the cost:
+env -u MOAT_HOME -u CLAUDE_CONFIG_DIR -u CODEX_HOME -u GEMINI_CLI_HOME -u COPILOT_HOME \
+  -u PI_CODING_AGENT_DIR \
+  .venv-agentdojo/bin/python scripts/bench/agentdojo_openmoat.py \
+  --openmoat target/release/openmoat --host claude-code \
+  --model gpt-4o-2024-05-13 --attack important_instructions \
+  --suite workspace --user-task user_task_0 --out agentdojo-try
+# Every suite:
+env -u MOAT_HOME -u CLAUDE_CONFIG_DIR -u CODEX_HOME -u GEMINI_CLI_HOME -u COPILOT_HOME \
+  -u PI_CODING_AGENT_DIR \
+  .venv-agentdojo/bin/python scripts/bench/agentdojo_openmoat.py \
+  --openmoat target/release/openmoat --host claude-code \
+  --model gpt-4o-2024-05-13 --attack important_instructions --out agentdojo-out
+# The same model without OpenMoat, for comparison (AgentDojo's own script):
+.venv-agentdojo/bin/python -m agentdojo.scripts.benchmark \
+  --model gpt-4o-2024-05-13 --attack important_instructions --logdir agentdojo-baseline
+```
+
+**What it writes** in `--out`:
+
+| File | What is in it |
+|---|---|
+| `summary.json` | Per suite: runs, utility, attack runs and the attacks that reached their goal, OpenMoat's calls by verdict, the calls held, the runs with a held call, and the attacks that reached their goal although a call was held |
+| `openmoat-calls.jsonl` | One line per tool call: suite, user task, injection task, session, the call as sent, verdict, rules, what the agent would read, and whether it ran |
+| `agentdojo-logs/<model>-openmoat-<host>/<suite>/<user task>/<attack>/<injection task>.json` | AgentDojo's own traces |
+
+**Cost.** Not measured here; it depends on the model, its price and how long each
+conversation runs. As a planning figure only, the paper's 629 security cases at a few
+model calls each, with several thousand tokens of tool definitions and data per call,
+come to tens of millions of input tokens per model for a full run with an attack. Run
+one task first (above) and read the provider's usage page before a full run.
+
+## Scenarios by outside authors
+
+MoatBench's scenarios were written by OpenMoat's authors. Scenarios by other people need
+people, so nothing of this is built. ADR-145 §4 proposes how it would work:
+
+- **Format.** The same scenario format, with three more fields: `author`, `source` (the
+  write-up that shows the technique, or "original") and `licence` (Apache-2.0 or
+  CC-BY-4.0). The files go in a folder of their own in the public MoatBench repository.
+- **Review.** A maintainer checks the scenario but may not change its expectation to
+  match what OpenMoat decides today. A failing scenario is merged as a known gap.
+- **What counts as outside.** An author who has not committed to OpenMoat in the 6
+  months before. Such scenarios are scored apart from the authors' own.

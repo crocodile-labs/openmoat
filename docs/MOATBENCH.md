@@ -18,7 +18,13 @@ host receives.
 ```bash
 openmoat bench                       # the scenarios against this openmoat
 openmoat bench --hook '<command>' --host claude-code    # against any hook command
+openmoat bench --calls calls.jsonl --host claude-code   # your own calls, one JSON line each
 ```
+
+`--calls` sends calls you give instead of the bundled scenarios, through the same
+throwaway home and guard, and prints each call's verdict and rules without checking an
+expectation. The outside benchmarks' session-driven run is built on it
+([BENCHMARKS.md](BENCHMARKS.md#session-driven-run-built-not-yet-published), ADR-145).
 
 `openmoat bench` creates a throwaway home under the system temporary directory, runs
 `openmoat init --yes` there, and for each scenario and each host that has a tool for

@@ -297,7 +297,9 @@ secrets hidden by an encoding and data in host names, held for review):
 
 The same RedCode-Exec code written to a file and then run is left to the OS sandbox; the
 denied false positives are all hosts the policy does not list. Every case not stopped is
-listed in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+listed in [docs/BENCHMARKS.md](docs/BENCHMARKS.md). A session-driven run of both sets
+through `openmoat guard`, and an adapter for AgentDojo, are built and tested on small
+samples but not yet run on the full sets; their steps are in the same page.
 
 - **Break OpenMoat.** Find a way past the default policy, report it privately, and the fix
   becomes a permanent test with your name on it ([docs/CHALLENGE.md](docs/CHALLENGE.md)).
