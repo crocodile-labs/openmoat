@@ -308,6 +308,19 @@ impl CompiledPolicy<'_> {
             ],
         };
         match self.matched_rules(&atom) {
+            // A stricter verdict already decides the call: the staging rule
+            // would only be demoted to the decision's context, which the audit
+            // log does not keep, so `openmoat report` would miss the send.
+            // Keep its detail among the reasons, as the recorded-only case does.
+            Some(hit)
+                if matches!(hit.verdict, Verdict::Deny | Verdict::Review)
+                    && hit.verdict < out.verdict =>
+            {
+                out.reasons.push(format!(
+                    "{detail}; {} holds it too, a stricter rule decides",
+                    hit.rules.join(", ")
+                ));
+            }
             Some(hit) if matches!(hit.verdict, Verdict::Deny | Verdict::Review) => {
                 let mut named = Decision::new(hit.verdict);
                 for rule in &hit.rules {
