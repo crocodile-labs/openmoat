@@ -1,7 +1,9 @@
 # ADR-128: A microVM tier for `openmoat run`
 
-Status: proposed (design; only the flag, the image definition and the score entries are
-built) · Date: 2026-11-24 · Builds on ADR-018 (tiers), ADR-020 (the proxy), ADR-075 (the
+Status: proposed for Linux (design; the flag's refusal, the image definition and the score
+entries are built); for macOS amended and built as a preview by
+[ADR-146](ADR-146-macos-vm-boundary.md), where `--vm` and `--isolate` start the same
+guest · Date: 2026-11-24 · Builds on ADR-018 (tiers), ADR-020 (the proxy), ADR-075 (the
 guard relay), ADR-077 (full boundary), ADR-089 (the run's boundary record), ADR-108 (the
 protection score) and ADR-115 (a tier's score that names what is missing)
 
