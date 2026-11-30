@@ -1095,8 +1095,8 @@ openmoat policy diff old.yaml new.yaml --widen --format json   # for a script
 ```
 
 It lists each call that moves toward allow (deny > review > defer > allow) with the rules
-before and after, and says which kinds of call it proved over every path, host and name
-and which it checked over cases only. It exits 0 when nothing widens, 2 when something
+before and after, and says which kinds of call it proved over every path, host, name,
+command and request and which it checked over cases only (whole calls). It exits 0 when nothing widens, 2 when something
 does and 3 when only a setting changed whose direction it does not rank.
 
 A `deny` or `review` rule can also look at what a call's arguments hold, with `when:`
@@ -1247,8 +1247,8 @@ openmoat policy upgrade --accept-widening   # apply an upgrade that moves calls 
 ```
 
 Under the summary, the upgrade says whether it moves any call toward allow, checked over the
-bundled calls, cases from both policies' rules and a search over every path, host and name
-(docs/POLICY.md §8.3). An upgrade that widens is listed case by case and applied only with
+bundled calls, cases from both policies' rules and a search over every path, host, name,
+command and request (docs/POLICY.md §8.3). An upgrade that widens is listed case by case and applied only with
 `--accept-widening`; without it nothing changes and the command exits 3. What else
 0.30.0 changes for you (directory names matched literally, faster decisions):
 [INSTALL.md](INSTALL.md#from-0290-to-0300).

@@ -1692,9 +1692,9 @@ something OpenMoat claims to stop.
 - **A policy change is checked for widening, not reviewed for intent** (ADR-111).
   `openmoat policy upgrade`, `openmoat trust`, `openmoat policy install` and the merge
   check (`diff-widens`) list every call a change moves toward allow, proven over every
-  subject for path, host, fetch, environment and MCP rules where the search finishes,
-  checked over generated and bundled cases only for shell commands, request rules and
-  whole calls. A person who accepts a widening (`--accept-widening`, a yes to `trust`)
+  subject for path, host, fetch, environment, MCP, shell and request rules where the
+  search finishes (ADR-143), checked over generated and bundled cases only for whole
+  calls (how a call becomes atoms, and its folder, taint, staging and pin layers). A person who accepts a widening (`--accept-widening`, a yes to `trust`)
   still accepts it; and a change of the classifier (how a command becomes atoms) is
   not a policy change, so the conformance suite remains its check.
 - **The binary is pinned by path, not digest** (ADR-006, ADR-016). Whoever can replace

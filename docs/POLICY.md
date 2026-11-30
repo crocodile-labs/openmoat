@@ -2523,7 +2523,7 @@ $ openmoat policy diff old.yaml new.yaml --widen
     read /Users/me/.ssh/config: deny (secrets-paths) → defer (default.fs.read)
     shell "git push --force": review (force-push) → allow (dev-shell)
   rule secrets-paths (deny): changed
-Checked over 9312 cases from fixtures and both policies' rules; proven over every subject for: fs.write, net, …; checked over cases only: shell commands, requests: rules, whole calls (folders, taint, requests, pins).
+Checked over 9312 cases from fixtures and both policies' rules; proven over every subject for: fs.write, net, …, shell, shell (a whole pipeline), requests (hook), requests (proxy); checked over cases only: whole calls (folders, taint, staging, requests read from commands, pins).
 ```
 
 It exits 0 when nothing widens, 2 when something does, 3 when only a setting changed whose
@@ -2548,9 +2548,21 @@ project `/p`; and home `/home/dev`, file names compared without case):
   the engine before it is listed. A group with `when` conditions (§2.4) counts in the
   old policy as if its conditions held and not at all in the new one, unless both have
   it alike, so a proven kind holds whatever arguments a call passes; a condition changed
-  or removed can leave its kind checked over cases only. Shell commands, request rules and whole calls (with
-  their folder, taint and request layers) are **checked over cases only**; the last line
-  says which is which.
+  or removed can leave its kind checked over cases only;
+- for shell rules, a search of every list of words (ADR-143), as one command (`shell`,
+  which `defaults` decide when no rule matches) and as a whole pipeline (no default):
+  each pattern is read as an automaton over words, each word token as the automaton
+  of its literal or glob, and at each step the words are taken in the classes the
+  patterns still alive tell apart, with the shortest word of each. A widening comes with
+  the command that shows it (`shell "wipe -l": deny (keys) → review (default)`);
+- for request rules, a search of every method and path of every host the old policy's
+  `requests:` entries name, as the hook holds them and as the proxy does (without
+  `hook_only` entries): a host the new policy no longer names widens; for the others the
+  methods and segments fall into finitely many classes (a rule's own, the same in other
+  letters, the empty last segment, any other) and the product of every rule is walked.
+
+Whole calls (how a call becomes atoms, and its folder, taint, staging, request and pin
+layers) are **checked over cases only**; the last line says which is which.
 
 Settings are compared one by one: a new `sandbox.read_roots` entry, a removed or wider
 `executables` pin, `require_signed_repo_policy` turned off, `unattended: defer`,

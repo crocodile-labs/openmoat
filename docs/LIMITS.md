@@ -626,14 +626,21 @@ call.
 
 ## Limits of single checks
 
-- **The never-widen check proves some kinds of call, and samples the rest.** `openmoat
+- **The never-widen check proves the rules, and samples whole calls.** `openmoat
   policy diff --widen`, `policy upgrade`, `trust`, `policy install` and the merge check's
-  `diff-widens` prove for file, host, fetch, environment and MCP rules that no subject
-  widens, when their search finishes. Shell commands, request rules and whole calls (their
-  folder, taint and request layers) are checked over the bundled calls, cases made from
-  both policies' rules and `--fixtures` files only: a widening for a command none of them
-  spells is not found. The output says which kind got which check
-  ([POLICY.md §8.3](POLICY.md#83-does-a-change-widen-openmoat-policy-diff---widen-adr-111), ADR-111).
+  `diff-widens` prove, when their search finishes, that no subject widens for file, host,
+  fetch, environment and MCP rules, that no list of words widens for shell rules (as one
+  command and as a whole pipeline), and that no request to a host the old policy's
+  `requests:` entries name widens, as the hook and as the proxy hold them (ADR-111,
+  ADR-143). Whole calls are checked over the bundled calls, cases made from both
+  policies' rules and `--fixtures` files only: how a command line becomes atoms, and what
+  a call adds beyond its atoms' rule verdicts (protected folders, session taint and
+  labels, staging, requests read from a command known only in part, `executables` pins),
+  which depend on the session or the machine when the call is made. A widening there
+  that no sample spells is not found. A search that cannot finish (a widening that only a
+  `when` condition opens, a pattern of more than 127 words, more than 250 000 states)
+  leaves its kind "not proven", with the reason. The output says which kind got which
+  check ([POLICY.md §8.3](POLICY.md#83-does-a-change-widen-openmoat-policy-diff---widen-adr-111)).
 - **A decoy key's value is caught as written or as the shell joins it.** The `canary`
   check finds a decoy's value in a call or a proxied request in any letter case, also
   split by quotes, backslashes or PowerShell's backticks (`"Open"'Moat…'`), joined from
