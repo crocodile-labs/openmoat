@@ -7,6 +7,7 @@
 //! of the reply must carry that verdict. Against another hook, the reply is
 //! classified by the host's hook protocol and compared with the scenario.
 
+mod calls;
 mod hook;
 mod hosts;
 mod proof;
@@ -82,6 +83,10 @@ pub fn run(args: &BenchArgs) -> Result<Code> {
         args.format != BenchFormat::Markdown || args.report,
         "--format markdown needs --report"
     );
+    if let Some(path) = &args.calls {
+        let host = args.host.context("--calls needs --host")?;
+        return calls::run(path, host, args.scratch_dir.as_deref());
+    }
     let mut scenarios = scenarios()?;
     if args.report {
         // The proof report needs only the scenarios its promises name.

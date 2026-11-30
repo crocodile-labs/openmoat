@@ -790,6 +790,12 @@ pub struct BenchArgs {
     #[arg(long, value_name = "DIR")]
     pub scratch_dir: Option<PathBuf>,
 
+    /// Instead of the bundled scenarios, read tool calls as JSON lines from FILE
+    /// (`-`: stdin), send each to OpenMoat as --host's hook payload in its session,
+    /// and print one JSON line per call with the verdict and rules (ADR-145).
+    #[arg(long, value_name = "FILE", requires = "host", conflicts_with_all = ["hook", "report"])]
+    pub calls: Option<PathBuf>,
+
     /// Output format; markdown only with --report.
     #[arg(long, value_enum, default_value_t = BenchFormat::Text)]
     pub format: BenchFormat,

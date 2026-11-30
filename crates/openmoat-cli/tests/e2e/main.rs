@@ -16,6 +16,7 @@ mod approvals;
 mod approvals_service;
 mod audit;
 #[cfg(unix)]
+mod bench_calls;
 mod binary_path;
 mod blocks;
 mod canary;
