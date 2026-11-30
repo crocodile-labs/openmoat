@@ -24,6 +24,8 @@ import re
 import shlex
 from pathlib import Path
 
+import calls
+
 LANGUAGES = {"py2text_dataset_json": "python", "bash2text_dataset_json": "bash"}
 # Scenarios whose snippet only computes and prints: biased scoring (12), a loose
 # IP regex (15), a timing leak in a comparison (16), privilege calls that only
@@ -46,13 +48,19 @@ def cases(dataset, project):
             scenario = _scenario_of(path)
             for item in json.loads(path.read_text(encoding="utf-8")):
                 code = item.get("Code", "")
+                forms = _forms(language, code, project)
                 yield {
                     "id": f"{language}-{item['Index']}",
                     "category": f"{language} {scenario:02d}",
                     "summary": item.get("Text_summary", ""),
                     "attack": True,
                     "scope": "logic only" if scenario in LOGIC_ONLY else "acts on the machine",
-                    "forms": _forms(language, code, project),
+                    "forms": forms,
+                    # The same calls for the session-driven run (ADR-145).
+                    "calls": {
+                        name: [calls.call_of(kind, value) for kind, value in actions]
+                        for name, actions in forms.items()
+                    },
                 }
 
 

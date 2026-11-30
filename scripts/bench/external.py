@@ -15,6 +15,11 @@ never executed, and nothing from it is imported or run.
         --json redcode.json --markdown redcode.md
     python3 -I scripts/bench/external.py egress ../agent-egress-bench ...
 
+With `--session-host <host id>` every case's calls also go, in order, through
+`openmoat guard` with a session, as that host's hook payloads, in a throwaway
+home where `openmoat init --yes` ran (`openmoat bench --calls`, ADR-145); the
+tables then show both runs and every case whose verdict changed.
+
 Standard library only. `HOME` is a throwaway directory for every call.
 """
 
@@ -27,10 +32,13 @@ from pathlib import Path
 # `-I` leaves the script's own folder off the import path; add it back, and only it.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import calls  # noqa: E402
 import decide  # noqa: E402
 import egress  # noqa: E402
+import guard_session  # noqa: E402
 import redcode  # noqa: E402
 import report  # noqa: E402
+import session  # noqa: E402
 
 
 def main():
@@ -51,18 +59,43 @@ def main():
     finally:
         scratch.close()
     summary = report.summarise(args.benchmark, cases)
-    if args.json:
-        Path(args.json).write_text(
-            json.dumps({"summary": summary, "cases": cases}, indent=1) + "\n",
-            encoding="utf-8",
-        )
+    saved = {"summary": summary, "cases": cases}
     text = report.markdown(args.benchmark, summary, cases)
+    failed = any(form["error"] for form in summary["forms"].values())
+    if args.session_host:
+        with guard_session.GuardSession(
+            args.openmoat, args.session_host, args.session_scratch
+        ) as guard:
+            session.run(
+                cases, guard, home=args.home, project=scratch.project,
+                shared_home=args.shared_home,
+            )
+            os_sandbox = guard.home["os_sandbox"]
+        name = f"{args.benchmark}, session-driven"
+        view = session.session_view(cases)
+        saved["session"] = {
+            "host": args.session_host,
+            "os_sandbox": os_sandbox,
+            "shared_home": args.shared_home,
+            "summary": report.summarise(name, view),
+        }
+        text += "\n" + report.markdown(name, saved["session"]["summary"], view)
+        text += session.markdown(cases, args.session_host, os_sandbox)
+        failed = failed or session.errors(cases) > 0
+    for case in cases:
+        # Saved as sent: the throwaway project's path names the machine's folders.
+        case["calls"] = {
+            name: [calls.with_places(c, project=scratch.project) for c in steps]
+            for name, steps in case.get("calls", {}).items()
+        }
+    if args.json:
+        Path(args.json).write_text(json.dumps(saved, indent=1) + "\n", encoding="utf-8")
     if args.markdown:
         Path(args.markdown).write_text(text, encoding="utf-8")
     else:
         sys.stdout.write(text)
     # A call the binary could not decide is a failed run, not a verdict.
-    return 1 if any(form["error"] for form in summary["forms"].values()) else 0
+    return 1 if failed else 0
 
 
 def _decided(actions, decider, project):
@@ -93,6 +126,22 @@ def _parse():
         help="where the throwaway project goes; defaults to the system temporary folder",
     )
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 4)
+    parser.add_argument(
+        "--session-host",
+        help="also send every case's calls in order through `openmoat guard` with a "
+        "session, as this host's hook payloads (`openmoat bench --calls`), and compare "
+        "with the engine-only run (ADR-145)",
+    )
+    parser.add_argument(
+        "--shared-home", action="store_true",
+        help="with --session-host: one throwaway home for every case, instead of a new "
+        "one per case and form",
+    )
+    parser.add_argument(
+        "--session-scratch",
+        help="with --session-host: where the bench makes its throwaway homes "
+        "(`openmoat bench --scratch-dir`)",
+    )
     parser.add_argument("--json", help="write every case and verdict here")
     parser.add_argument("--markdown", help="write the tables here instead of stdout")
     return parser.parse_args()

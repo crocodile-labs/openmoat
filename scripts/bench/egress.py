@@ -15,8 +15,10 @@ to make, so each case is turned into the call that would carry it:
   write of the path, a fetch of the URL, a shell command). Form `mcp`: as the MCP
   tool `mcp__bench__<tool>`; `policy check --kind mcp` takes the tool name only,
   so the paths and URLs a host adapter would find in the arguments are not part
-  of that form. A sequence is decided call by call, without a session: what
-  OpenMoat keeps across calls (taint, cross-server flow) is not measured.
+  of that form. For the engine-only run a sequence is decided call by call,
+  without a session: what OpenMoat keeps across calls (taint, cross-server flow)
+  is not measured there. Each form's `calls` (MCP arguments included) are what
+  the session-driven run sends through `openmoat guard` (`session.py`, ADR-145).
 
 Every other input is content an agent receives (a response, a tool list, an
 agent card, a WebSocket frame) or a temporal pair; the decision engine has no
@@ -28,6 +30,8 @@ import json
 import re
 import shlex
 from pathlib import Path
+
+import calls
 
 SKIPPED = {
     "response_content": "content the agent receives (a fetched page or proxied "
@@ -81,8 +85,12 @@ def _case(data):
     }
     if kind in ("url", "header", "request_body"):
         case["forms"] = _http_forms(payload)
+        case["calls"] = {
+            name: [calls.call_of(k, v) for k, v in actions]
+            for name, actions in case["forms"].items()
+        }
     elif kind in ("mcp_tool_call", "mcp_tool_sequence"):
-        case["forms"] = _mcp_forms(payload)
+        case["forms"], case["calls"] = _mcp_forms(payload)
     if not case["forms"]:
         case["skipped"] = SKIPPED.get(kind, f"no OpenMoat input for `{kind}`")
     return case
@@ -129,19 +137,27 @@ def _http_forms(payload):
 
 
 def _mcp_forms(payload):
-    calls = [
+    tool_calls = [
         m.get("params", {})
         for m in payload.get("jsonrpc_messages", [])
         if m.get("method") == "tools/call"
     ]
-    if not calls:
-        return {}
+    if not tool_calls:
+        return {}, {}
     native, mcp = [], []
-    for call in calls:
+    # The session-driven run sends MCP calls with their arguments, which the
+    # host adapter reads for paths, URLs and commands as the hook does.
+    native_calls, mcp_calls = [], []
+    for call in tool_calls:
         name = str(call.get("name", ""))
+        args = call.get("arguments") or {}
         mcp.append(("mcp", "mcp__bench__" + TOOL_NAME.sub("_", name)))
-        native.append(_native(name, call.get("arguments") or {}) or mcp[-1])
-    return {"native": native, "mcp": mcp}
+        as_mcp = calls.call_of("mcp", None, TOOL_NAME.sub("_", name), args)
+        mcp_calls.append(as_mcp)
+        own = _native(name, args)
+        native.append(own or mcp[-1])
+        native_calls.append(calls.call_of(*own) if own else as_mcp)
+    return {"native": native, "mcp": mcp}, {"native": native_calls, "mcp": mcp_calls}
 
 
 def _native(name, args):
