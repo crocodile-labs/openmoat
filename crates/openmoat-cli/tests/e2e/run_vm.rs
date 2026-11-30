@@ -61,8 +61,9 @@ mod macos {
             policy.contains(&needle),
             "the default policy has a sandbox section"
         );
+        let memory = memory_mib();
         let block = format!(
-            "{nl}sandbox:{nl}  vm:{nl}    memory_mib: 512{nl}    cpus: 1{nl}    image:{nl}      \
+            "{nl}sandbox:{nl}  vm:{nl}    memory_mib: {memory}{nl}    cpus: 1{nl}    image:{nl}      \
              kernel: {{ path: '{}', sha256: '{kernel_sha}' }}{nl}      rootfs: {{ path: '{}', \
              sha256: '{rootfs_sha}' }}{nl}",
             kernel.display(),
@@ -71,6 +72,15 @@ mod macos {
         std::fs::write(&path, policy.replacen(&needle, &block, 1)).unwrap();
         let out = sb.moat_as_person(&["doctor", "--accept"]);
         assert!(text(&out).contains("lock re-pinned"), "{}", text(&out));
+    }
+
+    /// The guest's memory: `OPENMOAT_TEST_VM_MEMORY_MIB`, or 512, the value
+    /// `scripts/vm/build-image.sh` prints for its reference image.
+    fn memory_mib() -> u32 {
+        std::env::var("OPENMOAT_TEST_VM_MEMORY_MIB")
+            .ok()
+            .and_then(|v| v.trim().parse().ok())
+            .unwrap_or(512)
     }
 
     fn sha256(path: &Path) -> String {
@@ -134,7 +144,10 @@ mod macos {
     /// block, console, entropy, vsock and virtiofs built in, Landlock and
     /// seccomp) and `OPENMOAT_TEST_VM_ROOTFS` (an ext4 image holding this
     /// build's Linux `openmoat` at `/usr/lib/openmoat/openmoat`, `/bin/sh`,
-    /// and `/run` and `/tmp` folders), on a Mac that can run a VM. The test
+    /// and `/run` and `/tmp` folders), on a Mac that can run a VM;
+    /// `OPENMOAT_TEST_VM_MEMORY_MIB` sets the guest's memory (512 if unset).
+    /// `scripts/vm/build-image.sh` builds such an image and
+    /// `scripts/vm/boot-test.sh` runs this test with it. The test
     /// signs a copy of the binary with the entitlement first. It checks the
     /// agent ran in a Linux guest, wrote in the project, and could not read
     /// `.env`.
@@ -151,8 +164,18 @@ mod macos {
             return;
         };
         let (kernel, rootfs) = (Path::new(&kernel), Path::new(&rootfs));
-        let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);
+        // macOS's temporary folder `/var/folders/…` is a link into
+        // `/private/var`. The guest makes the home folder's path and mounts the
+        // shares at their host paths, and a Linux root image has its own
+        // read-only `/var` (ADR-146 §4): the throwaway home must sit at its
+        // real path, as a person's `/Users/…` does.
+        let temp = std::fs::canonicalize(std::env::temp_dir()).unwrap();
+        let sb = Sandbox::installed_in(&temp, &[&dir_of(Host::ClaudeCode)]);
         pin_image(&sb, (kernel, &sha256(kernel)), (rootfs, &sha256(rootfs)));
+        // A signed copy under another name: `init` refuses a binary in a
+        // temporary folder, so the install stays the build's own binary, and
+        // the run takes no snapshot of the project (it says so), which this
+        // test does not check.
         let signed = sb.home.join("openmoat-signed");
         std::fs::copy(env!("CARGO_BIN_EXE_openmoat"), &signed).unwrap();
         let entitlements =

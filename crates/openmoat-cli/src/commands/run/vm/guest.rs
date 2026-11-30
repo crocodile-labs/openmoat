@@ -123,7 +123,8 @@ pub fn link_binaries(spec: &RunSpec) -> Result<()> {
             continue;
         }
         if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
+            std::fs::create_dir_all(parent)
+                .with_context(|| format!("making the folder {}", parent.display()))?;
         }
         std::os::unix::fs::symlink(GUEST_OPENMOAT, path)
             .with_context(|| format!("linking {binary} to the guest's OpenMoat"))?;

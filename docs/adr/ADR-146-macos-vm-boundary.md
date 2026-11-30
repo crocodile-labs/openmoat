@@ -1,7 +1,7 @@
 # ADR-146: On macOS the Isolated tier is a Virtualization.framework guest, and `--vm` names it
 
-Status: accepted (built as a preview on macOS; no boot has been observed yet, see
-"Evidence") · Date: 2026-11-30 · Supersedes ADR-023's choice of option (c) · Amends
+Status: accepted (a preview on macOS; a first boot was observed on an Intel Mac on
+2026-11-30, see "Evidence") · Date: 2026-11-30 · Supersedes ADR-023's choice of option (c) · Amends
 ADR-128 §1, §5, §6 and §7 for macOS · Builds on ADR-018 (tiers), ADR-028 and ADR-075
 (the guard relay), ADR-077 (full boundary), ADR-080 (the Isolated tier's view),
 ADR-089 (the boundary record), ADR-108 (the score)
@@ -37,7 +37,7 @@ keep in step, and a person could not tell which to choose.
    record says `tier: isolated`, with a `vm` section), and `--vm` is the name ADR-128
    gives it across systems. Neither starts by default: a plain `openmoat run` on macOS
    stays the Seatbelt tier, because the guest needs an image the person supplies.
-   It is a **preview** in user-facing text until a boot is observed (see "Evidence").
+   It is a **preview** in user-facing text (see "Evidence" for what has been observed).
 2. **Option (a), not (c).** ADR-023's choice of Apple's `container` is superseded. The
    monitor is Virtualization.framework, called from the `openmoat` binary through the
    `objc2` bindings (`objc2-virtualization`), as ADR-023 option (a) and ADR-128 §2
@@ -57,7 +57,7 @@ keep in step, and a person could not tell which to choose.
    between the check and the boot is the person's own machine changing under them;
    the record keeps the digests that were checked. The root image is attached
    read-only. The image must hold:
-   - a kernel with virtio block, console, entropy, vsock and virtiofs built in, and
+   - a kernel with virtio block, console, vsock and virtiofs built in, and
      Landlock (ABI 4, Linux 6.7 or later) and seccomp, which the guest applies as the
      Linux tier does (step 6);
    - an ext4 root image with OpenMoat's Linux build at `/usr/lib/openmoat/openmoat`
@@ -65,7 +65,8 @@ keep in step, and a person could not tell which to choose.
      agent with its runtime. A share may not sit below a top folder the image has
      (other than `/tmp` and `/run`), since the image stays read-only; macOS's
      `/Users`, `/Volumes` and `/private` are not in a Linux image.
-   OpenMoat downloads no image and ships no recipe yet.
+   OpenMoat downloads no image. A reference recipe for Intel Macs is in the repository
+   (note of 2026-11-30 below).
 5. **The kernel command line.** OpenMoat's own part is fixed:
    `console=hvc0 root=/dev/vda rootfstype=ext4 ro init=/usr/lib/openmoat/openmoat`,
    then the policy's `cmdline`, then `-- vm-init`, which the kernel hands to the init
@@ -170,8 +171,8 @@ What the tests prove, and what they do not:
   and refuses with the framework's words. No Linux kernel or image was supplied (none
   is downloaded). The boot test (`OPENMOAT_TEST_VM_KERNEL`, `OPENMOAT_TEST_VM_ROOTFS`)
   runs only when a person names an image, and says it skipped otherwise.
-- The guest code (`openmoat vm-init`) is built and checked by CI's Linux job; it has not
-  run as PID 1 of a guest.
+- The guest code (`openmoat vm-init`) is built and checked by CI's Linux job; it had not
+  run as PID 1 of a guest before the boot in the note below.
 - GitHub's hosted arm64 macOS runners do not offer nested virtualization, so CI cannot
   boot the guest either. GitHub's runner reference
   (<https://docs.github.com/en/actions/reference/runners/github-hosted-runners>,
@@ -179,8 +180,63 @@ What the tests prove, and what they do not:
   not supported due to the limitation of Apple's Virtualization Framework." The page
   says nothing either way for the Intel macOS runners; CI does not try them.
 
-Until a person reports a boot with a named image, user-facing text calls the macOS VM
-boundary a preview.
+User-facing text calls the macOS VM boundary a preview. The first boot, below, was on
+one Intel Mac with a test command; a real agent in the guest, Apple silicon and signed
+release binaries are still to come.
+
+### Note of 2026-11-30: the reference image
+
+`scripts/vm/build-image.sh <folder>` builds an image for Intel Macs, and
+`scripts/vm/boot-test.sh <folder>` runs the boot test above with it (with
+`OPENMOAT_TEST_VM_MEMORY_MIB`, default 512). They booted a guest the same day (the
+next note). The recipe pins, each by SHA-256 at the top of the script:
+
+- the kernel: Kata Containers 4.4.0's `kata-static-substrate-4.4.0-amd64.tar.zst`, which
+  holds Kata's standard guest kernel, Linux 6.18.62, as a bzImage, with its build
+  configuration (digest: GitHub's for the release asset). Apple documents no kernel
+  format for `VZLinuxBootLoader`; its "Running Linux in a Virtual Machine" sample boots
+  Fedora's x86_64 `vmlinuz`, a bzImage, on Intel Macs, so the recipe uses Kata's bzImage.
+  Kata's configuration fragments set the options step 4 asks for
+  (`tools/packaging/kernel/configs/fragments/common/`: `virtio.conf`, `virtio-extras.conf`,
+  `network.conf`, `fs.conf`, `landlock.conf`, `seccomp.conf`), and Linux 6.18's default
+  `CONFIG_LSM` starts with `landlock`, so no `lsm=` is needed. The script still reads the
+  kernel's own configuration and refuses to build if any option is missing;
+- the root folder: Alpine Linux 3.24.4's x86_64 minirootfs (digest: Alpine's
+  `latest-releases.yaml`);
+- for the person to fetch, not downloaded by the script: zig 0.13.0 for x86_64 macOS
+  (digest: ziglang.org's `index.json`), the last release that runs on macOS 12; it is the
+  C compiler and linker `cargo-zigbuild` uses to build OpenMoat's static Linux binary
+  (`x86_64-unknown-linux-musl`), which includes the C code of SQLite and ring.
+
+The root image is made without root: `mke2fs -d` copies the folder, `debugfs` sets every
+file's owner to root and adds `/dev/console`, and `e2fsck` must find it clean. The boot
+test's throwaway home now sits at its real path (macOS's `/var/folders` is a link into
+`/private/var`, and the guest image has a read-only `/var` of its own).
+
+### Note of 2026-11-30: the first boot
+
+On an Intel Mac (a two-core Core i5, 8 GB, macOS 12.7.6, `kern.hv_support` 1), run in
+the person's own terminal, `scripts/vm/build-image.sh` built the reference image and
+`scripts/vm/boot-test.sh` passed: `a_named_image_boots_and_the_agent_runs_in_the_guest`
+booted Linux 6.18.62 with 512 MiB and one CPU, `openmoat vm-init` ran as PID 1, and
+`openmoat run --vm -- sh -c …` printed `Linux` from `uname -s`, wrote a file in the
+project that the host then read, and could not read the project's `.env`. The run's
+exit code came back over the control port. Two faults in the recipe came out on the
+way, both fixed before the pass:
+
+- Kata's kernel has no `CONFIG_HW_RANDOM_VIRTIO`. The init never reads `/dev/hwrng`,
+  and Linux 6.x seeds its random generator at boot from RDRAND and its jitter source,
+  so the driver was taken off the required list (step 4 no longer names entropy).
+- `debugfs`'s `mknod /dev/console` linked an entry named `/dev/console`, slashes and
+  all, into the image's top folder, and Linux refuses to list a folder holding such a
+  name (`EIO`, `verify_dirent_name` in `fs/readdir.c`): the init stopped at its first
+  step, listing `/`. The script now makes the node from `/dev` by its own name, and
+  every step of the init now names what it was doing when it fails.
+
+The test's binary is a signed copy under another name in its temporary home, so the
+run took no snapshot of the project (it said so); the test does not check one. Not
+observed yet: a real agent in the guest, an Apple silicon Mac (it needs an arm64
+kernel), and the release workflow's signing step.
 
 ## Alternatives considered
 

@@ -580,8 +580,9 @@ something OpenMoat claims to stop.
   and OpenMoat trusts what they pinned; files are read once for the digest and handed
   to the framework by path, so a change between the two on the person's own disk is
   not caught; a denied name created during the run where no placeholder stood stays
-  open, as on Linux; side channels between guest and host (caches, timing) remain. No
-  boot has been observed by the maintainers yet (ADR-146 "Evidence").
+  open, as on Linux; side channels between guest and host (caches, timing) remain. One
+  boot has been observed, on an Intel Mac with the reference image and a test command;
+  a real agent in the guest has not been tried (ADR-146 "Evidence").
 - **Project scripts run arbitrary code.** `npm test`, `npm run *`, `cargo test`,
   `cargo run`, `make`, `make test`, `pytest`, `python -m venv` and similar are allowed
   by `dev-shell`. They run whatever the project's scripts, build files and test files

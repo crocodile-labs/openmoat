@@ -256,9 +256,10 @@ Each agent's gaps and the reasons are in
   must be installed in the image, since the host's macOS program cannot run there. A
   terminal resize is not passed on, `--listen` is not offered, two runs in one project at
   once each manage their own placeholders, and a denied name created during the run
-  where no placeholder stood stays open, as on Linux. No boot has been observed by the
-  maintainers yet: GitHub's hosted macOS runners cannot run a nested VM, and the
-  development Mac has no guest image. On Linux `--vm` refuses (ADR-128); Windows has
+  where no placeholder stood stays open, as on Linux. One boot has been observed, on an
+  Intel Mac with the reference image and a test command (ADR-146 "Evidence"); a real
+  agent in the guest and Apple silicon Macs have not been tried, and CI cannot boot it:
+  GitHub's hosted macOS runners cannot run a nested VM. On Linux `--vm` refuses (ADR-128); Windows has
   neither ([SANDBOX.md](SANDBOX.md#the-vm-boundary)).
 - **Under `openmoat run`, a few directories outside the policy's read roots are
   readable (ADR-147).** On macOS the active developer directory (`DEVELOPER_DIR`, else

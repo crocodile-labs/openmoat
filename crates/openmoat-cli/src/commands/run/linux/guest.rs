@@ -59,7 +59,9 @@ fn run() -> Result<()> {
     let agent = restricted(&rules(&spec), Report::default(), command(&spec)?)?;
     let status = agent.status(|check| {
         let check = check.unwrap_or_default();
-        Control::Launch(Box::new(check)).write_to(&mut control)
+        Control::Launch(Box::new(check))
+            .write_to(&mut control)
+            .context("reporting the launch on the control port")
     });
     plan::remove_placeholders(&made);
     let code = match status {
@@ -69,7 +71,9 @@ fn run() -> Result<()> {
             1
         }
     };
-    Control::Exit(code).write_to(&mut control)
+    Control::Exit(code)
+        .write_to(&mut control)
+        .context("reporting the agent's exit on the control port")
 }
 
 /// Serve the proxy's port on the guest's loopback: each connection goes to
@@ -114,7 +118,13 @@ fn rules(spec: &RunSpec) -> Rules {
 /// with exactly the spec's environment, on the guest's console.
 fn command(spec: &RunSpec) -> Result<Command> {
     let (program, args) = spec.argv.split_first().context("no agent in the spec")?;
-    let console = || OpenOptions::new().read(true).write(true).open("/dev/hvc0");
+    let console = || {
+        OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open("/dev/hvc0")
+            .context("opening the guest's console /dev/hvc0 for the agent")
+    };
     let mut command = Command::new(program);
     command
         .args(args)

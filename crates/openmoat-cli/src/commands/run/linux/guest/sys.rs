@@ -65,6 +65,11 @@ fn mount(
     check(rc, "mounting", target)
 }
 
+/// `create_dir_all`, naming the folder when it fails.
+fn make_dirs(path: &Path) -> Result<()> {
+    std::fs::create_dir_all(path).with_context(|| format!("making the folder {}", path.display()))
+}
+
 /// Bind `from` over `to`, then make the bind read-only.
 fn bind_read_only(from: &Path, to: &Path, recursive: bool) -> Result<()> {
     let rec = if recursive { libc::MS_REC } else { 0 };
@@ -99,34 +104,41 @@ impl Linux {
 impl GuestSys for Linux {
     fn new_root(&mut self) -> Result<(Vec<String>, PathBuf)> {
         mount("tmpfs", Path::new("/run"), "tmpfs", 0, "mode=0755")?;
-        std::fs::create_dir_all(NEW_ROOT)?;
+        make_dirs(Path::new(NEW_ROOT))?;
         mount("tmpfs", Path::new(NEW_ROOT), "tmpfs", 0, "mode=0755")?;
         let mut tops = Vec::new();
         for entry in std::fs::read_dir("/").context("reading the root image")? {
-            let entry = entry?;
+            let entry = entry.context("reading the root image")?;
             let name = entry.file_name().to_string_lossy().into_owned();
             tops.push(name.clone());
             if OWN.contains(&name.as_str()) {
                 continue;
             }
             let (from, to) = (entry.path(), Path::new(NEW_ROOT).join(&name));
-            let kind = entry.file_type()?;
+            let kind = entry
+                .file_type()
+                .with_context(|| format!("reading the type of {}", from.display()))?;
             if kind.is_symlink() {
-                std::os::unix::fs::symlink(std::fs::read_link(&from)?, &to)?;
+                let target = std::fs::read_link(&from)
+                    .with_context(|| format!("reading the link {}", from.display()))?;
+                std::os::unix::fs::symlink(target, &to)
+                    .with_context(|| format!("making the link {}", to.display()))?;
             } else if kind.is_dir() {
-                std::fs::create_dir(&to)?;
+                std::fs::create_dir(&to)
+                    .with_context(|| format!("making the folder {}", to.display()))?;
                 bind_read_only(&from, &to, true)?;
             } else {
-                std::fs::File::create(&to)?;
+                std::fs::File::create(&to)
+                    .with_context(|| format!("making the file {}", to.display()))?;
                 bind_read_only(&from, &to, false)?;
             }
         }
         for own in ["proc", "sys", "dev", "tmp", "run"] {
-            std::fs::create_dir_all(Path::new(NEW_ROOT).join(own))?;
+            make_dirs(&Path::new(NEW_ROOT).join(own))?;
         }
         mount("tmpfs", &self.at("/tmp"), "tmpfs", 0, "mode=1777")?;
         mount("tmpfs", &self.at("/run"), "tmpfs", 0, "mode=0755")?;
-        std::fs::create_dir_all(SPEC_DIR)?;
+        make_dirs(Path::new(SPEC_DIR))?;
         mount(
             SPEC_TAG,
             Path::new(SPEC_DIR),
@@ -146,13 +158,13 @@ impl GuestSys for Linux {
 
     fn mount_share(&mut self, share: &Share) -> Result<()> {
         let target = self.at(&share.path);
-        std::fs::create_dir_all(&target)?;
+        make_dirs(&target)?;
         let flags = if share.read_only { libc::MS_RDONLY } else { 0 };
         mount(&share.tag, &target, "virtiofs", flags, "")
     }
 
     fn enter_root(&mut self) -> Result<()> {
-        std::env::set_current_dir(NEW_ROOT)?;
+        std::env::set_current_dir(NEW_ROOT).with_context(|| format!("moving into {NEW_ROOT}"))?;
         mount(".", Path::new("/"), "", libc::MS_MOVE, "")?;
         let dot = c(Path::new("."))?;
         // SAFETY: a NUL-terminated path that outlives the call.
@@ -161,12 +173,12 @@ impl GuestSys for Linux {
             "entering",
             Path::new(NEW_ROOT),
         )?;
-        std::env::set_current_dir("/")?;
+        std::env::set_current_dir("/").context("moving into the new root")?;
         self.entered = true;
         mount("proc", Path::new("/proc"), "proc", 0, "")?;
         mount("sysfs", Path::new("/sys"), "sysfs", libc::MS_RDONLY, "")?;
         mount("devtmpfs", Path::new("/dev"), "devtmpfs", 0, "")?;
-        std::fs::create_dir_all("/dev/pts")?;
+        make_dirs(Path::new("/dev/pts"))?;
         mount(
             "devpts",
             Path::new("/dev/pts"),
@@ -174,14 +186,16 @@ impl GuestSys for Linux {
             0,
             "newinstance,ptmxmode=0666",
         )?;
-        std::fs::create_dir_all("/run/openmoat")?;
-        std::fs::write(BLANK_FILE, b"")?;
+        make_dirs(Path::new("/run/openmoat"))?;
+        std::fs::write(BLANK_FILE, b"").with_context(|| format!("making {BLANK_FILE}"))?;
         std::fs::set_permissions(
             BLANK_FILE,
             std::os::unix::fs::PermissionsExt::from_mode(0o0),
-        )?;
-        std::fs::create_dir_all(BLANK_DIR)?;
-        std::fs::set_permissions(BLANK_DIR, std::os::unix::fs::PermissionsExt::from_mode(0o0))?;
+        )
+        .with_context(|| format!("closing {BLANK_FILE}"))?;
+        make_dirs(Path::new(BLANK_DIR))?;
+        std::fs::set_permissions(BLANK_DIR, std::os::unix::fs::PermissionsExt::from_mode(0o0))
+            .with_context(|| format!("closing {BLANK_DIR}"))?;
         loopback_up()
     }
 

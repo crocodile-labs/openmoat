@@ -962,7 +962,7 @@ start, the run refuses (exit 64) and says why.
    exit code and powers off, and `openmoat run` exits with it.
 
 The image is yours to build: a Linux 6.7 or later kernel with virtio block, console,
-entropy, vsock and virtiofs built in, Landlock and seccomp; an ext4 root image with
+vsock and virtiofs built in, Landlock and seccomp; an ext4 root image with
 OpenMoat's Linux build of the same release at `/usr/lib/openmoat/openmoat`, `/bin/sh`,
 `/run` and `/tmp`, and the agent with what it needs to run (the agent is looked up by
 name on the guest's `PATH`, and OpenMoat should be there as `openmoat` too). In the
@@ -980,13 +980,75 @@ crates/openmoat-cli/macos/openmoat.entitlements <binary>` (the same step
 Limits of the preview: a resize of your terminal is not passed on; a denied name
 created during the run where no placeholder stood is not hidden (as on Linux); two runs
 in one project at once each make and remove their own placeholders; `--listen` is not
-offered; and no boot has been observed by the maintainers yet, so treat the guest as a
-preview until one is reported (ADR-146 "Evidence").
+offered. The guest has booted with the reference image below on an Intel Mac, running a
+test command; a real agent in it and Apple silicon Macs have not been tried yet (ADR-146
+"Evidence").
 
 The boundary record (`openmoat run --verbose`, the audit row) has a `vm` section: the
 monitor, memory, CPUs, each image file with its digest and whether it matched, the
 shared folders, how many denied paths the guest covers, the vsock ports and the time
 from the start to the launch report; the run is scored with the VM table.
+
+### Build a reference image (preview)
+
+The repository has a recipe for an image that meets the list above, for Intel Macs
+(`x86_64`). Like the boundary itself it is a preview; it booted on an Intel Mac on
+2026-11-30 (ADR-146 "Evidence"). Two
+commands, run in your own terminal from the repository (not inside a command sandbox:
+the guest needs the Mac's hypervisor, the part of macOS that runs virtual machines):
+
+```bash
+scripts/vm/build-image.sh ~/openmoat-vm      # add --check to only check the tools
+scripts/vm/boot-test.sh ~/openmoat-vm
+```
+
+`build-image.sh` does, in order:
+
+1. **Checks the tools** and prints the command for each one missing; it installs nothing
+   itself. It needs `zstd` and `e2fsprogs` from Homebrew (`e2fsprogs` makes an ext4
+   image, the Linux file system the guest's root uses, from a folder, without root);
+   `zig`, a C compiler and linker that can build for Linux from a Mac (OpenMoat includes
+   two C libraries, SQLite and ring); `cargo-zigbuild`, which has Rust's build tool use
+   zig; and Rust's `x86_64-unknown-linux-musl` target (musl is a C library that can be
+   linked into the program, so it runs with nothing else installed). Homebrew has no
+   Intel build of `zig` and the newer releases need macOS 13, so the script prints the
+   commands to fetch zig 0.13.0 from ziglang.org and check its digest. `--check` stops
+   after this step and downloads nothing.
+2. **Downloads two files from pinned addresses** and compares each one's SHA-256 (a
+   digest: any changed byte gives another value) with the value written at the top of
+   the script; a mismatch stops it. The kernel comes from Kata Containers' 4.4.0 release
+   (Linux 6.18.62; Kata is a project that runs containers in small VMs, and Apple's own
+   `container` tool uses its kernel). The root folder is Alpine Linux 3.24.4's
+   "minirootfs", a minimal Linux system of about 3.7 MB with `/bin/sh`.
+3. **Checks the kernel's build settings** (`kernel.config` in the output folder): each
+   device and feature of the list above must be built into the kernel, not a loadable
+   module, since the image holds no modules and the init loads none; Landlock must be in
+   the kernel's list of active security modules (`CONFIG_LSM`), so no `lsm=` is needed
+   on the command line; and the kernel must be Linux 6.7 or later. If any is missing it
+   names it and stops: OpenMoat does not boot a guest without Landlock or seccomp.
+4. **Builds OpenMoat for Linux** from the same checkout, so the guest's build and your
+   Mac's are the same release, as one program with no outside libraries.
+5. **Assembles the root folder:** Alpine's files, OpenMoat at
+   `/usr/lib/openmoat/openmoat` (the guest's first process), links to it as `openmoat`
+   and `moat` on the guest's `PATH`, and empty `/run`, `/tmp`, `/proc`, `/sys` and `/dev`
+   folders for the init to mount over.
+6. **Makes `rootfs.ext4`** from that folder, sized to its contents and 64 MiB more, then
+   sets every file's owner to root inside the image (it was made by your user, not root)
+   and adds `/dev/console`, so the kernel's first messages reach the init. `e2fsck`, the
+   ext4 checker, must find it clean.
+7. **Prints the `sandbox.vm` block** for your policy, with the absolute paths and digests
+   of `vmlinuz` and `rootfs.ext4`, 512 MiB of memory and one CPU, and saves it as
+   `sandbox-vm.yaml` in the output folder.
+
+`boot-test.sh` builds OpenMoat for your Mac, signs a copy (`bin/openmoat` in the image
+folder) with the Virtualization entitlement as above, and runs OpenMoat's own boot test
+(`a_named_image_boots_and_the_agent_runs_in_the_guest`) with the image. The test installs
+OpenMoat in a throwaway home, pins the image there, and runs `openmoat run --vm -- sh -c
+…`; it passes when the command ran on Linux, wrote a file in the project, and could not
+read the project's `.env`. The script prints PASS or FAIL and the log's path
+(`boot-test.log` in the image folder); `OPENMOAT_TEST_VM_MEMORY_MIB` changes the guest's
+memory. On a two-core Intel Mac the first build of each takes tens of minutes; the output
+folder needs about 200 MB, and the builds' `target` folders a few GB.
 
 ```text
 $ openmoat run --vm -- claude          # on Linux

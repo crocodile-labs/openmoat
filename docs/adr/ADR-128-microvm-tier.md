@@ -85,7 +85,8 @@ the agent can write.
    control character: OpenMoat's own init (which mounts the project and serves the
    proxy and guard ports) must be the guest's first process. OpenMoat downloads no image:
    the person builds or fetches one and names it; a reference image's build recipe is
-   future work. The policy lock pins the definition like the rest of the policy.
+   future work (since built for Intel Macs: `scripts/vm/build-image.sh`, ADR-146's note
+   of 2026-11-30). The policy lock pins the definition like the rest of the policy.
 
 7. **The score.** The VM tier has its own table, since its boundary is of another kind
    (a score compares runs on one platform and tier, ADR-108):
