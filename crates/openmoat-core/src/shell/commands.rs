@@ -440,11 +440,11 @@ fn classify_as_written(
         && substitution.is_none()
         && let Some(payload) = flag_payload(&argv, flags)
     {
-        payload::scan_payload(payload, program, ctx, sink)?;
+        payload::scan_payload(payload, program, ctx, sink, depth)?;
     }
     if inline.is_some() {
         for text in cmd.stdin_texts() {
-            payload::scan_payload(text, program, ctx, sink)?;
+            payload::scan_payload(text, program, ctx, sink, depth)?;
         }
     }
     options::classify(&argv, &substituted, program, ctx, sink, depth)
@@ -503,6 +503,7 @@ fn classify_arguments(
         HOST_PROGRAMS.contains(&program) || (program == "git" && git::names_hosts(argv));
     // a curl or wget request that sends nothing is a fetch (ADR-035)
     let fetch_only = fetch::sends_nothing(argv, program, words, sink);
+    super::lookups::push(program, argv, words, sink)?;
 
     for (i, (tok, word)) in argv.iter().zip(words).enumerate() {
         // `[ -n "$X" ]` tells whether `X` has a value and shows nothing of it

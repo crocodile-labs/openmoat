@@ -40,7 +40,16 @@ enum Quote {
 
 pub(super) fn score(line: &str, out: &mut Assessment) {
     let scan = scan(line);
-    out.add("ansi-escapes", escapes(line));
+    let escaped = escapes(line);
+    out.add("ansi-escapes", if escaped >= MANY_ESCAPES { 3 } else { 0 });
+    // decoded or escaped text that then runs as a command: `x=$(… | base64 -d);
+    // $x`, `sh -c "$(printf '\162\155 …')"` (ADR-144). Each signal alone stays
+    // under the threshold; together they are how a blocked command is rebuilt
+    let runs_built = scan.computed_programs > 0 || scan.evals > 0 || runs_substitution(line);
+    out.add(
+        "decoded-command",
+        3 * u32::from(runs_built && (decodes(line) || escaped > 0)),
+    );
     out.add(
         "quote-splitting",
         match scan.splits {
@@ -200,7 +209,7 @@ fn first_word(chars: &[char], at: usize, s: &mut Scan, command_start: &mut bool)
 }
 
 /// `\x63`, `\143`, `\u0063` escapes, not counting colour escapes.
-fn escapes(line: &str) -> u32 {
+fn escapes(line: &str) -> usize {
     let bytes = line.as_bytes();
     let mut n = 0usize;
     let mut i = 0usize;
@@ -231,7 +240,7 @@ fn escapes(line: &str) -> u32 {
         }
         i += 1 + skip + digits.len().max(1 - skip);
     }
-    if n >= MANY_ESCAPES { 3 } else { 0 }
+    n
 }
 
 /// The hexadecimal digits at the start of `bytes`, at most `max`.
@@ -321,6 +330,14 @@ fn concatenation(line: &str) -> u32 {
                 })
         });
     2 * u32::from(short_assignments >= 3 || joined)
+}
+
+/// A shell's `-c` handed a command's output (`sh -c "$(…)"`, `bash -c` and a
+/// backtick substitution).
+fn runs_substitution(line: &str) -> bool {
+    ["-c \"$(", "-c $(", "-c \"`", "-c `"]
+        .iter()
+        .any(|p| line.contains(p))
 }
 
 /// A decoder whose output is the next command's input or a substitution.

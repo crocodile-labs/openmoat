@@ -69,6 +69,7 @@ mod in_place;
 pub(crate) mod installs;
 mod invocation;
 mod kills;
+mod lookups;
 pub(crate) mod mailbox;
 mod make;
 mod operands;

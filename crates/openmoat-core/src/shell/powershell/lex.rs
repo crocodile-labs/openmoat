@@ -5,9 +5,13 @@
 //! character. Outside quotes `` ` `` escapes the next character too, and at
 //! the end of a line continues it. `#` starts a comment where a word may
 //! start, `<# … #>` is a block comment. Statements end at `;`, a line break,
-//! `&&` and `||`; `|` joins a pipeline. `( ) { } [ ] @( @{ ,` and an `=`
-//! between words make the statement one the reader does not read
-//! ([`Tok::Complex`]), except `$name = …` and `$env:NAME = …` at its start.
+//! `&&` and `||`; `|` joins a pipeline. A here-string (`@'` or `@"` at the
+//! end of a line, up to the line that starts with `'@` or `"@`) is one quoted
+//! word, literal or expanding as its quote says (ADR-144). `( ) { } [ ] @( @{
+//! ,`, splatting (`@args`), a member or an index of a variable outside quotes
+//! (`$x.Name`, `$x[0]`) and an `=` between words make the statement one the
+//! reader does not read ([`Tok::Complex`]), except `$name = …` and
+//! `$env:NAME = …` at its start.
 
 /// One part of a word.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -175,6 +179,17 @@ impl Lexer {
                 '@' if !self.in_word && matches!(self.peek(0), Some('(' | '{')) => {
                     self.push(Tok::Complex(c));
                 }
+                '@' if !self.in_word && matches!(self.peek(0), Some('\'' | '"')) => {
+                    self.here_string()?;
+                }
+                // `@args`, `@params`: splatting hands a variable's values as arguments
+                '@' if !self.in_word
+                    && self
+                        .peek(0)
+                        .is_some_and(|n| n.is_ascii_alphanumeric() || n == '_') =>
+                {
+                    self.push(Tok::Complex(c));
+                }
                 c if c.is_whitespace() => self.flush(),
                 c => {
                     if !self.in_word && c == '~' {
@@ -284,6 +299,9 @@ impl Lexer {
                 let name: String = self.chars[start..start + len].iter().collect();
                 self.at = start + len + 1;
                 self.variable(&name);
+                if !quoted {
+                    self.member();
+                }
             }
             Some(c) if c.is_ascii_alphanumeric() || c == '_' || c == '?' => {
                 let start = self.at;
@@ -296,6 +314,9 @@ impl Lexer {
                 let name: String = self.chars[start..start + len].iter().collect();
                 self.at = start + len;
                 self.variable(name.trim_end_matches(':'));
+                if !quoted {
+                    self.member();
+                }
             }
             _ => self.lit('$'),
         }
@@ -309,6 +330,76 @@ impl Lexer {
             None => Part::Var(lower),
         };
         self.word.parts.push(part);
+    }
+
+    /// After a variable outside quotes: `$x.Name` and `$x[0]` are a member
+    /// and an index of its value, which the reader does not follow.
+    fn member(&mut self) {
+        let member = match (self.peek(0), self.peek(1)) {
+            (Some('.'), Some(n)) => n.is_ascii_alphabetic() || n == '_',
+            (Some('['), _) => true,
+            _ => false,
+        };
+        if member {
+            self.push(Tok::Complex('.'));
+        }
+    }
+
+    /// `@'…'@` (literal) and `@"…"@` (expanding): the text between the line
+    /// after the opening and the line that starts with the closing.
+    fn here_string(&mut self) -> Result<(), LexError> {
+        let Some(quote) = self.peek(0) else {
+            return Ok(());
+        };
+        let mut at = self.at + 1;
+        while self.chars.get(at).is_some_and(|c| *c == ' ' || *c == '\t') {
+            at += 1;
+        }
+        match self.chars.get(at) {
+            Some('\n') => at += 1,
+            Some('\r') if self.chars.get(at + 1) == Some(&'\n') => at += 2,
+            // `@'x'@` on one line is no here-string: PowerShell refuses it
+            _ => {
+                self.push(Tok::Complex('@'));
+                return Ok(());
+            }
+        }
+        self.at = at;
+        self.in_word = true;
+        self.word.quoted = true;
+        self.word.parts.push(Part::Lit(String::new()));
+        let unterminated = if quote == '\'' {
+            LexError::Single
+        } else {
+            LexError::Double
+        };
+        loop {
+            let line_start = self.at == at || self.chars.get(self.at - 1) == Some(&'\n');
+            if line_start && self.peek(0) == Some(quote) && self.peek(1) == Some('@') {
+                self.at += 2;
+                // the line break before the closing is not part of the text
+                if let Some(Part::Lit(s)) = self.word.parts.last_mut() {
+                    let body = s.strip_suffix('\n').unwrap_or(s);
+                    let trimmed = body.strip_suffix('\r').unwrap_or(body).len();
+                    s.truncate(trimmed);
+                }
+                return Ok(());
+            }
+            let Some(c) = self.peek(0) else {
+                return Err(unterminated);
+            };
+            self.at += 1;
+            match c {
+                '`' if quote == '"' => {
+                    if let Some(next) = self.peek(0) {
+                        self.at += 1;
+                        self.lit(escaped(next));
+                    }
+                }
+                '$' if quote == '"' => self.dollar(true),
+                c => self.lit(c),
+            }
+        }
     }
 
     fn redirect(&mut self, first: char) {

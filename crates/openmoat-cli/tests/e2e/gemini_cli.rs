@@ -74,8 +74,9 @@ fn init_adds_one_named_before_tool_entry() {
 
 #[test]
 fn a_secret_upload_is_denied() {
-    // On Windows Gemini CLI runs commands in PowerShell, which OpenMoat leaves
-    // unparsed (`unparseable`, a defer), as for Claude Code's PowerShell tool.
+    // On Windows Gemini CLI runs commands in PowerShell, which OpenMoat reads
+    // with its PowerShell reader (ADR-144); this fixture's POSIX line is checked
+    // on the other systems.
     if cfg!(windows) {
         return;
     }
@@ -136,7 +137,7 @@ fn allow_review_and_no_decision_reach_gemini_as_its_own_shapes() {
     );
     let (code, reply) = guard(&sb, &review);
     assert_eq!(code, Some(OK), "{reply}");
-    // PowerShell on Windows: left to Gemini CLI unparsed, as above
+    // PowerShell on Windows: read by the PowerShell reader, as above
     if !cfg!(windows) {
         assert_eq!(reply["decision"], "ask");
         assert!(reply["systemMessage"].to_string().contains("git-internals"));

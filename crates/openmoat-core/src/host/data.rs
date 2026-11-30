@@ -18,7 +18,9 @@
 //!
 //! Or the host has two or more labels of [`SHORT`] characters or more that are
 //! hex or base32 with a digit, [`SPLIT`] characters together: data cut into
-//! labels (`a1b2c3d4.e5f6a7b8.…`). Words, hyphenated names, a short id
+//! labels (`a1b2c3d4.e5f6a7b8.…`), or [`MANY`] labels or more below its last
+//! two, data cut small (ADR-144; not a reverse lookup's `….in-addr.arpa` or
+//! `….ip6.arpa`). Words, hyphenated names, a short id
 //! (`d111111abcdef8.cloudfront.net`) and lowercase-letter ids
 //! (`abcdefghijklmnopqrst.supabase.co`) are none of these.
 
@@ -35,6 +37,8 @@ const MIXED: usize = 4;
 const SHORT: usize = 8;
 /// Characters the labels of data cut into labels hold together.
 const SPLIT: usize = 24;
+/// Labels below the last two that carry data by their number alone.
+const MANY: usize = 8;
 
 /// Whether `host`'s labels below its last two carry encoded data.
 pub(crate) fn carries_data(host: &str) -> bool {
@@ -46,6 +50,9 @@ pub(crate) fn carries_data(host: &str) -> bool {
     let Some(below) = labels.len().checked_sub(2).map(|n| &labels[..n]) else {
         return false;
     };
+    if below.len() >= MANY && labels.last() != Some(&"arpa") {
+        return true;
+    }
     let bodies = below.iter().map(|l| l.strip_prefix("xn--").unwrap_or(l));
     if bodies.clone().any(alone) {
         return true;
@@ -95,6 +102,7 @@ mod tests {
             "98374650192837465019283746501928374650.exfil.evil.com",
             "xn--7365637265746461746131323334353637383930616263646566.exfil.evil.com",
             "4a6f686e446f65.53656372657431.exfil.evil.example.com",
+            "s.e.c.r.e.t.k.e.y.evil.com",
         ] {
             assert!(carries_data(host), "{host}");
         }
@@ -121,6 +129,10 @@ mod tests {
             "10.0.0.1",
             "[::1]",
             "localhost",
+            "1.0.0.127.in-addr.arpa",
+            "b.a.9.8.7.6.5.0.4.0.0.0.3.0.0.0.2.0.0.0.1.0.0.0.0.0.0.0.1.2.3.4.ip6.arpa",
+            "my-svc.my-namespace.svc.cluster.local",
+            "bucket.s3.dualstack.us-east-1.amazonaws.com",
         ] {
             assert!(!carries_data(host), "{host}");
         }

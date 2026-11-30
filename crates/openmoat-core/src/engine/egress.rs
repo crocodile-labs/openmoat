@@ -26,12 +26,12 @@
 //! review). Loopback hosts are left out of both.
 
 use crate::action::{Action, AtomicAction};
+use crate::host::data as hostname;
 use crate::host::web;
 use crate::secret::Secret;
 use crate::{host, personal, shell, token};
 
 mod encoded;
-mod hostname;
 
 pub(super) use encoded::atoms as encoded_atoms;
 pub(super) use hostname::HOST_DATA_ATOM;

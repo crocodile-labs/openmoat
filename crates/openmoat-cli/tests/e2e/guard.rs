@@ -243,12 +243,18 @@ fn claude_code_command_tools_are_hooked_and_governed() {
         assert!(reason.contains("secrets-paths"), "{name}: {reason}");
     }
 
+    // `Get-ChildItem` is read in full as `ls` (ADR-144), allowed as `ls` is
     let ps = sb.guard_fixture(Host::ClaudeCode, "powershell.json");
     assert_eq!(ps.status.code(), Some(0));
     let d = decision(&ps);
-    assert_eq!(d["permissionDecision"], "defer");
+    assert_eq!(d["permissionDecision"], "allow", "{d}");
+    assert!(
+        d["permissionDecisionReason"]
+            .to_string()
+            .contains("dev-shell"),
+        "{d}"
+    );
     let shown = stdout(&sb.moat(&["show", "--recent", "1"]));
-    assert!(shown.contains("unparseable"), "{shown}");
     assert!(shown.contains("PowerShell"), "{shown}");
 }
 

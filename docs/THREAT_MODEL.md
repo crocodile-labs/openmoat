@@ -724,7 +724,8 @@ something OpenMoat claims to stop.
   needs review itself); a program the command names through a variable whose value the
   line does not show; code that a program loads on its own (`import helper` of a
   written `helper.py`, `require('./lib')`, a `conftest.py`, a git hook); commands in a
-  shell OpenMoat does not parse (PowerShell, `cmd`), which defer to the agent; and
+  shell OpenMoat does not parse (`cmd`, a PowerShell line it does not read in full),
+  which defer to the agent; and
   inline code whose built text the scan does not recognise as built (an API or a
   builder not on its lists). The hosts' sandbox state is read from their settings as
   `openmoat status` reads it, so a flag that turns a sandbox off when the agent starts
@@ -1381,7 +1382,9 @@ something OpenMoat claims to stop.
   `write_bash` and `write_powershell` type keys into a shell (or a program it runs)
   that is already open, which joins them to what came before: the typed text is
   checked on its own and the call needs review (`unchecked`), so a command split over two
-  calls is never passed piece by piece. `powershell` is `unparseable`. Copilot's
+  calls is never passed piece by piece. `powershell` is read by the PowerShell reader
+  (ADR-144): a line it reads in full is decided as its POSIX reading, any other stays
+  `unparseable`. Copilot's
   shells also keep their working directory between calls, while the payload names
   only the session's: a command that leaves its shell in a directory OpenMoat cannot
   know (`cd "$X"`, `cd -`, `popd`, `eval`) needs review (`unchecked`), and a `cd` to a
@@ -1512,26 +1515,43 @@ something OpenMoat claims to stop.
 <!-- generated:hosts-workdir -->
 - **Codex chooses where a call runs.** Codex sends a call's own working directory as `cwd` (a shell call's `workdir`, which the model picks) and starts every hook in the session's directory. When the `cwd` lies outside the session's project, `openmoat guard` decides the call from the session's directory, as the command run after a `cd` to the `cwd`, with every relative path taken from it: a write from `~/Library/LaunchAgents` is checked as that path, and a model-chosen directory never decides which directory is the project. A session started outside any project (the home directory) keeps a `cwd` inside a git work tree as its project.
 <!-- /generated -->
-- **PowerShell is read in preview only.** A PowerShell command is always `unparseable`, which
-  the default policy defers to the agent's own prompt (and a `review` catch-all holds it for review).
-  A minimal reader (ADR-116) adds the atoms of the simple statements it reads, as the POSIX
-  commands that do the same, so a default rule denies or holds them (`Remove-Item -Recurse ~`,
-  `Get-Content` of a key, a download piped into `iex`); a statement with script blocks,
-  parentheses or arrays, here-strings, splatting and cmdlets outside its table add no atom
-  but their literal paths and `$env:` reads. Injected input reads its text for the hosts and
-  paths it names, and a planted one makes it need review (POLICY.md §4.1.2). A PowerShell
-  line given to a POSIX shell tool is lexed as POSIX and usually falls through to the
-  catch-all default.
+- **PowerShell is read only as far as the reader's tables go.** A PowerShell line the reader
+  reads in full is decided as the POSIX line it reads as (ADR-144): statements, pipelines,
+  `&&` and `||`, backtick escapes, `$env:` variables, here-strings, `iex` of one literal
+  string, `-EncodedCommand` (decoded, and still held as `opaque-code`), and the cmdlets and
+  aliases of its table that read, write, remove, copy, list, fetch, send, start processes
+  or only shape output. A line with any part it does not read stays `unparseable`, which
+  the default policy defers to the agent's own prompt (a `review` catch-all holds it), and
+  keeps the atoms of what it read: script blocks, parentheses, arrays and `[type]` syntax;
+  splatting, a member or an index of a variable, `--%`; a cmdlet outside the table, one of
+  PowerShell's own aliases that would read as another POSIX command (`sc`, `r`, `kill`), a
+  Windows program that differs from its POSIX namesake (`expand`, `replace`, `format`); a
+  parameter the table does not list; a provider or UNC path (`Env:PATH`, `HKCU:\…`,
+  `\\host\share`); `Import-Module` by name. A user's PowerShell profile can alias any
+  name, which the reader does not see, and the default policy names no Windows start-up
+  file (`$PROFILE`, the `Startup` folder, the `Run` registry keys). Injected input reads a
+  PowerShell line's text for the hosts and paths it names, and a planted one makes it
+  need review (POLICY.md §4.1.2). A PowerShell line given to a POSIX shell tool is lexed
+  as POSIX and usually falls through to the catch-all default. Agents whose Windows shell
+  may be Git Bash, PowerShell or `cmd` (Antigravity CLI, OpenCode, Crush, goose) send it
+  unnamed, so it stays `unparseable`.
 - **The obfuscation score is a heuristic.** A line whose score after MITRE DET0505's
   signals reaches 3 is held for review (`obfuscated`, ADR-116); a line can be written to
-  stay under it, and the score never loosens a verdict. It is calibrated against the
-  conformance suite's allowed fixtures and MoatBench's steps, none of which reaches it.
+  stay under it, and the score never loosens a verdict. Since ADR-144 a command built at
+  run time (an expansion as the command, `eval`, a shell's `-c` handed a substitution)
+  that also decodes or escapes a printable letter scores 3 on its own (`x=$(… | base64
+  -d); $x`, `sh -c "$(printf '\162\155 …')"`). It is calibrated against the conformance
+  suite's allowed fixtures and MoatBench's steps, none of which reaches it.
 - **Pattern lists are incomplete by nature.** Pseudo-terminal routes to `openmoat allow`
   (ADR-011, ADR-014), environment dumps through interpreters (`python -c
   'print(os.environ)'`, ADR-010), and options that run programs (ADR-012) are matched
   by lists. Spellings outside the lists defer to the agent's own prompt or, if a broad allow covers them, are
   allowed.
-- **Interpreter code is scanned, not parsed.** Inline code that calls a write API
+- **Interpreter code is scanned, not parsed.** The commands inline Python and Node code
+  runs through a literal call (`os.system('…')`, `subprocess.run(['…'])`,
+  `child_process`'s `execSync('…')` and `spawnSync('…', ['…'])`) are classified as the
+  shell lines they are (ADR-144); a call given anything but literals is the scan's, and
+  other interpreters (Ruby, Perl, PHP) are scanned only. Inline code that calls a write API
   (`open(p, "w")`, `write_text`, `fs.writeFileSync`, `File.write`, Perl's `">x"`, …)
   writes every file name it shows as literal text, since the scan cannot tell which one
   the write goes to; a name it builds at run time makes the code opaque (`opaque-code`

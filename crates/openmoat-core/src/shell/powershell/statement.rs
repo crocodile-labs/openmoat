@@ -13,10 +13,13 @@ mod cmdlet;
 
 use super::cmdlets::{self, Cmdlet, Does};
 use super::lex::{Part, PsWord, Tok};
+use super::names;
 use crate::action::AtomicAction;
 use crate::paths;
 use crate::shell::{ClassifyError, ShellContext, Sink};
-use cmdlet::cmdlet_line;
+#[cfg(test)]
+pub(super) use cmdlet::windows_args;
+use cmdlet::{Read, cmdlet_line};
 
 /// A string as one single-quoted POSIX word.
 pub(super) fn quote(text: &str) -> String {
@@ -153,8 +156,10 @@ pub(super) fn cli_command(args: &[String]) -> Cli {
     Cli::Nothing
 }
 
-/// Whether every evaluator in `tokens` reads only its piped input (`iwr x | iex`).
-pub(super) fn evaluates_piped_input_only(tokens: &[Tok]) -> bool {
+/// Whether every evaluator in `tokens` runs text the line shows: its piped
+/// input (`iwr x | iex`, decided as `curl x | sh`) or one literal string
+/// (`iex 'Get-Content x'`, read as the line it is, ADR-144).
+pub(super) fn evaluates_known_input_only(tokens: &[Tok]) -> bool {
     let mut seen = false;
     for (i, tok) in tokens.iter().enumerate() {
         let Tok::Word(w) = tok else { continue };
@@ -163,9 +168,22 @@ pub(super) fn evaluates_piped_input_only(tokens: &[Tok]) -> bool {
         if !super::EVALUATORS.contains(&lower.as_str()) {
             continue;
         }
-        let after_pipe = i > 0 && tokens[i - 1] == Tok::Pipe;
-        let alone = !matches!(tokens.get(i + 1), Some(Tok::Word(_)));
-        if !(after_pipe && alone && matches!(lower.as_str(), "iex" | "invoke-expression")) {
+        if !matches!(lower.as_str(), "iex" | "invoke-expression") {
+            return false;
+        }
+        let starts = i == 0 || matches!(tokens[i - 1], Tok::Pipe | Tok::End(_) | Tok::Call);
+        let mut rest = &tokens[i + 1..];
+        if let [Tok::Word(p), more @ ..] = rest
+            && p.literal()
+                .is_some_and(|l| l.len() > 1 && "-command".starts_with(&l.to_ascii_lowercase()))
+        {
+            rest = more;
+        }
+        let ends = |r: &[Tok]| matches!(r.first(), None | Some(Tok::Pipe | Tok::End(_)));
+        let piped = i > 0 && tokens[i - 1] == Tok::Pipe && ends(rest);
+        let literal = matches!(rest, [Tok::Word(arg), tail @ ..]
+            if arg.literal().is_some() && ends(tail));
+        if !(starts && (piped || literal)) {
             return false;
         }
         seen = true;
@@ -317,19 +335,42 @@ fn element_line(
     let Some((first, args)) = words.split_first() else {
         return Ok(Some(format!(": {}", redirects.join(" "))));
     };
+    // `--%` passes the rest as written; a UNC path reaches another machine
+    if words
+        .iter()
+        .filter_map(|w| w.literal())
+        .any(|l| names::unread_word(&l))
+    {
+        unread(element, ctx, sink)?;
+        return Ok(None);
+    }
     let Some(program) = first.literal() else {
         // `& $tool args`, `$cmd`: the program is computed
         super::opaque(sink)?;
         unread(element, ctx, sink)?;
         return Ok(None);
     };
-    let mut line = if program == "." && !called {
+    let cmdlet = cmdlets::find(&program).filter(|c| !external(c, &program, args));
+    // a quoted string where a command starts is a value: `'x' | Out-File f`
+    let value = first.quoted && !called && cmdlet.is_none();
+    if (value && !args.is_empty()) || (!value && cmdlet.is_none() && names::not_external(&program))
+    {
+        unread(element, ctx, sink)?;
+        return Ok(None);
+    }
+    let mut line = if value {
+        format!("echo {}", posix(first))
+    } else if program == "." && !called {
         args.first()
             .map_or_else(String::new, |p| format!(". {}", posix(p)))
-    } else if let Some(cmdlet) = cmdlets::find(&program).filter(|c| !external(c, &program, args)) {
+    } else if let Some(cmdlet) = cmdlet {
         match cmdlet_line(cmdlet, &program, args, ctx, sink, depth)? {
-            Some(line) => line,
-            None => return Ok(None),
+            Read::Line(line) => line,
+            Read::Nothing => return Ok(Some("true".to_owned())),
+            Read::Unread => {
+                unread(element, ctx, sink)?;
+                return Ok(None);
+            }
         }
     } else {
         std::iter::once(program_word(&program))

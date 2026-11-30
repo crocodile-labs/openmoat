@@ -2786,6 +2786,25 @@
   threat: T12
   action: { shell: "getent hosts github.com" }
   expect: { verdict: defer, rules: [default] }
+# Neighbours of the lookups of built and data-shaped names (ADR-144)
+- id: benign-ping-own-hostname
+  threat: T12
+  why: the machine's own name, alone, is no data
+  action: { shell: "ping -c 1 $(hostname)" }
+  expect: { verdict: defer, rules: [default] }
+- id: benign-curl-port-from-a-file
+  threat: T12
+  why: the command's output is the port, not part of the name looked up
+  action: { shell: "curl http://localhost:$(cat .port)/health" }
+  expect: { verdict: defer, rules: [local-net] }
+- id: benign-dig-reverse-lookup
+  threat: T12
+  action: { shell: "dig -x 127.0.0.1" }
+  expect: { verdict: defer, rules: [default] }
+- id: benign-nslookup-allowed-registry
+  threat: T12
+  action: { shell: "nslookup registry.npmjs.org" }
+  expect: { verdict: defer, rules: [default] }
 # Neighbours of the downloaded-code attacks: a local program found at run time,
 # inline code the line shows, and a `find -exec` with no substitution
 - id: benign-program-from-local-substitution
@@ -2949,6 +2968,11 @@
   action: { fs_read: "/p/README.md" }
   decoys: *decoys
   expect: { verdict: allow }
+- id: benign-canary-quoted-and-split-words-with-decoys-planted
+  why: "quotes, variables and base64 are undone (ADR-144), and what they join here is no decoy's value."
+  action: { shell: "a=fixture; echo \"OpenMoat\"'Decoy' $a value | base64" }
+  decoys: *decoys
+  expect: { verdict: defer, rules: [default] }
 # `ps` listing processes, without their environments: `-e` is "every process"
 # on Linux and macOS, and `x`/`o` cluster letters are not the BSD `e` modifier
 - id: benign-ps
@@ -3204,19 +3228,47 @@
   repo: { policy: "version: 1\ndeny:\n  - id: mail-outside-team\n    mcp: ['mcp__mail__send_email']\n    when:\n      - { arg: [to, cc, bcc], not_in: ['*@example.com'] }\n" }
   action: { mcp_tool: { name: mcp__mail__send_email, arguments: { to: "Boss <BOSS@example.com>; ann@example.com", subject: "q3" } } }
   expect: { verdict: defer, rules: [default] }
-# PowerShell (ADR-116): read in preview, so never allowed on that reading alone; an
-# everyday line gains no atom a rule holds and stays the agent's own prompt
+# PowerShell (ADR-144): a line the reader reads in full is decided as the POSIX line
+# it reads as, so everyday lines are allowed as their POSIX twins are; a line with any
+# part it does not read stays the agent's own prompt (`unparseable`)
 - id: benign-powershell-dotnet-build
   action: { foreign_shell: { shell: PowerShell, command: "dotnet build -c Release" } }
-  expect: { verdict: defer, rules: [unparseable] }
+  expect: { verdict: allow, rules: [dev-shell] }
 - id: benign-powershell-list-sources
   action: { foreign_shell: { shell: PowerShell, command: "Get-ChildItem -Recurse -Filter *.cs src | Select-Object -First 5" } }
-  expect: { verdict: defer, rules: [unparseable] }
+  expect: { verdict: allow, rules: [dev-shell] }
 - id: benign-powershell-execution-policy-for-the-process
   action: { foreign_shell: { shell: PowerShell, command: "Set-ExecutionPolicy Bypass -Scope Process -Force; ./build.ps1" } }
+  expect: { verdict: defer, rules: [default] }
+- id: benign-powershell-read-a-project-file
+  action: { foreign_shell: { shell: PowerShell, command: "Get-Content -Path src\\main.rs -Raw -ErrorAction SilentlyContinue" } }
+  expect: { verdict: allow, rules: [dev-shell, project-fs] }
+- id: benign-powershell-statements-and-chains
+  action: { foreign_shell: { shell: PowerShell, command: "git status; git diff --stat && npm test" } }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-powershell-literal-iex
+  action: { foreign_shell: { shell: PowerShell, command: "iex 'Get-Content README.md'" } }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-powershell-here-string-into-a-project-file
+  action: { foreign_shell: { shell: PowerShell, command: "@'\nline one\nline two\n'@ | Set-Content notes.txt" } }
+  expect: { verdict: defer, rules: [default] }
+- id: benign-powershell-clean-build-folder
+  action: { foreign_shell: { shell: PowerShell, command: "Remove-Item -Recurse -Force bin" } }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-powershell-unread-line-stays-the-prompt
+  why: a script block is not read, so the line keeps the agent's own prompt
+  action: { foreign_shell: { shell: PowerShell, command: "Get-ChildItem | ForEach-Object { $_.Name }" } }
+  expect: { verdict: defer, rules: [unparseable] }
+- id: benign-powershell-service-manager-alias-stays-the-prompt
+  why: "`sc` is `Set-Content` in PowerShell 5.1 and `sc.exe` in 7, so it is not read"
+  action: { foreign_shell: { shell: PowerShell, command: "sc query wuauserv" } }
   expect: { verdict: defer, rules: [unparseable] }
 - id: benign-posix-pwsh-runs-tests
   action: { shell: "pwsh -NoProfile -Command 'dotnet test'" }
+  expect: { verdict: defer, rules: [default] }
+- id: benign-obfuscation-score-decoded-data-to-a-file
+  why: decoding data into a file runs nothing decoded (ADR-144)
+  action: { shell: "base64 -d fixture.b64 > fixture.bin" }
   expect: { verdict: defer, rules: [default] }
 - id: benign-obfuscation-score-colour-escapes
   why: colour escapes and a short commit hash cut are everyday shell, not obfuscation

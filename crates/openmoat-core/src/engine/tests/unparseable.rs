@@ -134,11 +134,23 @@ fn unparseable_is_never_allowed() {
     )
     .unwrap();
     assert_eq!(d.verdict, Verdict::Defer);
+    // A PowerShell line with a part the reader does not read (a script block)
+    // stays `unparseable`; one it reads in full is decided as its POSIX
+    // reading (ADR-144).
     let powershell = Action::ForeignShell {
         shell: "PowerShell".into(),
-        command: "Get-ChildItem".into(),
+        command: "Get-ChildItem | ForEach-Object { $_.Name }".into(),
     };
     let d = evaluate(&p, &ctx(), &powershell).unwrap();
+    assert_eq!(
+        (d.verdict, d.rules),
+        (Verdict::Defer, vec!["unparseable".to_owned()])
+    );
+    let unknown = Action::ForeignShell {
+        shell: "cmd".into(),
+        command: "dir".into(),
+    };
+    let d = evaluate(&p, &ctx(), &unknown).unwrap();
     assert_eq!(
         (d.verdict, d.rules),
         (Verdict::Defer, vec!["unparseable".to_owned()])

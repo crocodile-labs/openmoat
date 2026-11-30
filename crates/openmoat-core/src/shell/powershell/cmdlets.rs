@@ -62,6 +62,10 @@ pub(super) enum Does {
     ExecutionPolicy,
     /// `source PATH`: `. .\x.ps1` and `Import-Module .\x.psm1`.
     Source,
+    /// Shapes, sorts, formats or prints what it is given and opens nothing:
+    /// `echo` of its words, so a variable it shows is still read. Any
+    /// parameter is taken.
+    Filter,
 }
 
 /// One cmdlet: its names (the canonical one first, lowercase), what it does,
@@ -87,6 +91,21 @@ const COMMON: &[(&str, Arg)] = &[
     ("debug", Switch),
     ("whatif", Switch),
     ("confirm", Switch),
+    ("outbuffer", Value),
+    ("pipelinevariable", Value),
+    ("progressaction", Value),
+    // the common parameters' own aliases
+    ("ea", Value),
+    ("wa", Value),
+    ("infa", Value),
+    ("ev", Value),
+    ("ov", Value),
+    ("ob", Value),
+    ("pv", Value),
+    ("vb", Switch),
+    ("db", Switch),
+    ("wi", Switch),
+    ("cf", Switch),
 ];
 
 const PATHS: &[(&str, Arg)] = &[
@@ -122,7 +141,8 @@ pub(super) const CMDLETS: &[Cmdlet] = &[
         positional: &["path"],
     },
     Cmdlet {
-        names: &["set-content", "sc"],
+        // not `sc`: PowerShell 7 runs the service manager `sc.exe` by that name
+        names: &["set-content"],
         does: Does::Write { append: false },
         params: &[
             ("path", Value),
@@ -431,6 +451,52 @@ pub(super) const CMDLETS: &[Cmdlet] = &[
             ("force", Switch),
         ],
         positional: &["executionpolicy", "scope"],
+    },
+    Cmdlet {
+        names: &[
+            "select-object",
+            "select",
+            "sort-object",
+            "sort",
+            "measure-object",
+            "measure",
+            "group-object",
+            "group",
+            "format-table",
+            "ft",
+            "format-list",
+            "fl",
+            "format-wide",
+            "fw",
+            "compare-object",
+            "compare",
+            "diff",
+            "convertfrom-json",
+            "convertto-json",
+            "convertfrom-csv",
+            "convertto-csv",
+            "out-string",
+            "out-null",
+            "out-host",
+            "get-location",
+            "gl",
+            "get-date",
+            "start-sleep",
+            "sleep",
+            "get-command",
+            "gcm",
+            "clear-host",
+            "clear",
+            "cls",
+            "write-error",
+            "write-warning",
+            "write-verbose",
+            "write-debug",
+            "write-information",
+        ],
+        does: Does::Filter,
+        params: &[],
+        positional: &[],
     },
     Cmdlet {
         names: &["import-module", "ipmo"],

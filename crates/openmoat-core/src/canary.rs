@@ -69,15 +69,18 @@ impl Decoys {
         }
     }
 
-    /// Whether `text` holds one of the decoy values, in any letter case.
+    /// Whether `text` holds one of the decoy values, in any letter case, as
+    /// written or through what the classifier undoes (`views`, ADR-144).
     #[must_use]
     pub fn carried(&self, text: &str) -> bool {
         let values: Vec<String> = self.looked_for().map(str::to_ascii_lowercase).collect();
         if values.is_empty() {
             return false;
         }
-        let text = text.to_ascii_lowercase();
-        values.iter().any(|v| text.contains(v.as_str()))
+        views::of(text).iter().any(|view| {
+            let view = view.to_ascii_lowercase();
+            values.iter().any(|v| view.contains(v.as_str()))
+        })
     }
 
     /// `decision`, or a deny with rule [`CANARY`] when `action` carries a
@@ -160,3 +163,4 @@ fn texts(action: &Action) -> Vec<&str> {
 
 #[cfg(test)]
 mod tests;
+mod views;
