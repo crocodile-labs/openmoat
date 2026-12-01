@@ -496,6 +496,7 @@ impl Exit {
             recorder: &self.recorder,
             limits: &limits,
             loopback_ok: &fake_model,
+            plain_tunnel_ok: &fake_model,
             broker: &self.broker,
             allow_ech: self
                 .policy

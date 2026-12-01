@@ -1316,11 +1316,16 @@ spec records (`weekly.confined_run_checked`, with the run). One line before each
 says which default applies and why:
 
 ```text
-                   default no: the real Gemini CLI has not yet passed OpenMoat's weekly run under `openmoat run` on Linux
-  Gemini CLI       hook only 0/100 → openmoat run 100/100: typing `gemini` starts it confined?  [y/N/d]
+                   default no: the real pi has not yet passed OpenMoat's weekly run under `openmoat run` on Linux
+  pi               hook only 0/100 → openmoat run 100/100: typing `pi` starts it confined?  [y/N/d]
 ```
 
-No agent has that evidence yet, so today every default is no. With a default of yes the
+goose and GitHub Copilot CLI have that evidence on Linux and macOS, and Gemini CLI on
+Linux, where the weekly job runs it
+([run 46683097482](https://github.com/crocodile-labs/openmoat/actions/runs/46683097482));
+every other agent's default is no. The default is yes only where the score is also 100:
+on GitHub's Ubuntu runner the score was 85, because that kernel lacks the newest Landlock
+features, so there the default stays no. With a default of yes the
 question reads `[Y/n/d]` and Enter is a yes; `--yes`, `--hooks-only`, `--format json`, a dry
 run and a run with no person at a terminal still ask nothing and write no shim. `openmoat
 confine` prints the same evidence on each agent's line, and `openmoat status` in its `hook

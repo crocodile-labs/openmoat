@@ -66,6 +66,11 @@ pub struct Proxy<'a> {
     /// Loopback addresses the proxy may connect to despite the loopback ban.
     /// Empty in `moat proxy`; integration tests list their local server.
     pub loopback_ok: &'a [SocketAddr],
+    /// Addresses a `CONNECT` tunnel may reach without TLS in it: the weekly
+    /// job's fake model API (`confined-fake-model` builds, ADR-136), which
+    /// serves plain HTTP to agents whose client tunnels every request. Empty
+    /// everywhere else, so every other tunnel must open with a `ClientHello`.
+    pub plain_tunnel_ok: &'a [SocketAddr],
     /// Forward a `ClientHello` that carries an encrypted server name (ECH,
     /// ESNI); refused when false (`sandbox.proxy_allow_ech`).
     pub allow_ech: bool,
@@ -96,6 +101,7 @@ impl std::fmt::Debug for Proxy<'_> {
             .field("broker", &self.broker)
             .field("requests", &self.requests)
             .field("loopback_ok", &self.loopback_ok)
+            .field("plain_tunnel_ok", &self.plain_tunnel_ok)
             .field("allow_ech", &self.allow_ech)
             .field("sessions", &self.sessions)
             .field("local", &self.local.is_some())
@@ -476,6 +482,21 @@ impl Proxy<'_> {
         turn: Turn<'_>,
     ) -> Option<Vec<u8>> {
         let answered = (&*client).write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n");
+        // The weekly job's fake model API alone takes a tunnel without TLS:
+        // its CONNECT names it by address and port, never by name.
+        let plain = host.parse::<std::net::IpAddr>().is_ok_and(|ip| {
+            self.plain_tunnel_ok
+                .contains(&SocketAddr::new(ip, request.port()))
+        });
+        if plain {
+            if let Err(e) = answered {
+                let why = format!("answering the CONNECT: {e}");
+                let decision = Decision::single(Verdict::Deny, PROXY_SNI, why);
+                self.record(turn, Some(request), &decision);
+                return None;
+            }
+            return self.record(turn, Some(request), allowed).then_some(hello);
+        }
         let deadline = Instant::now() + self.limits.handshake_timeout;
         let read = answered
             .map_err(|e| format!("answering the CONNECT: {e}"))

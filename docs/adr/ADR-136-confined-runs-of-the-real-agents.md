@@ -88,7 +88,11 @@ record that drives a model call (its `proves` has `hook-failure`, so its script 
   every rule of the policy, and lets the proxy connect to that one loopback address. Only a
   loopback IPv4 address with a port is read; a plain `openmoat proxy` never reads it; deny
   rules still come first. The wrapper sets the variable from the fake API's port. A release
-  build ignores the variable, so an agent or a project that sets it opens nothing.
+  build ignores the variable, so an agent or a project that sets it opens nothing. The same
+  address and port, named as an address in a `CONNECT`, may also carry plain HTTP in the
+  tunnel (`plain_tunnel_ok`). Every other tunnel must open with a TLS `ClientHello` that
+  names its host. Some agents' HTTP clients tunnel every request, even to an `http://` URL:
+  pi's did in run 46683097482, and its requests were refused with `proxy-sni` (note below).
 - **Nothing else.** The agent's other variables, the proxy's credential, the scrubbed or
   inherited environment, the Landlock, seccomp and Seatbelt rules are what a person's run
   gets. An agent whose HTTP client ignores `HTTP_PROXY` and `HTTPS_PROXY`, or bypasses them
@@ -166,5 +170,29 @@ suite checks with stand-ins; or another kernel, macOS release or Node.js version
 - The policy the weekly job runs under has more read roots than the default, and its run
   proxy reaches one loopback address in its own build; both are the job's, never a
   release's.
-- Until a run passes and a person records it, init's default is no for every agent, as
-  before this change.
+- Until a run passes and a person records it, init's default is no for an agent, as before
+  this change (the first records: the note of 2026-12-01).
+
+### Note of 2026-12-01: the first passes, and pi's tunnel
+
+`latest agents` run
+[46683097482](https://github.com/crocodile-labs/openmoat/actions/runs/46683097482), on
+`main` after ADR-147, passed the confined step for goose and GitHub Copilot CLI on Linux
+(score 85) and macOS (score 100), and for Gemini CLI on Linux (score 85). Their specs record
+the run. `init`'s default turns to yes for them only where `openmoat run` scores 100. On
+GitHub's Ubuntu runner it scored 85, because that kernel lacks the newest Landlock features.
+
+pi failed there. Its tool call reached the hook. Each of its model requests was a
+`CONNECT 127.0.0.1:<port>` followed by plain HTTP, which the run's proxy refused with
+`proxy-sni` because no TLS `ClientHello` came. pi's HTTP client honours the proxy setting
+but tunnels every request. The `confined-fake-model` build now also lists the fake API's
+address as one a tunnel may reach without TLS (`plain_tunnel_ok`). That list is empty in
+every other build, so a person's run is unchanged: a person's pi reaches its real model
+over TLS. The proxy's tests check:
+
+- a plain tunnel to the listed address and port is relayed;
+- a plain tunnel to the same server named by a host name that resolves to it is still
+  refused;
+- a tunnel to another port on that address is still refused.
+
+pi is recorded only after a run passes.

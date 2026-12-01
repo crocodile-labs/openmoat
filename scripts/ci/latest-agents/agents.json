@@ -90,7 +90,7 @@
     "payload": {"command":"/toolArgs/command","fixture":"copilot_cli/fixtures/bash.json","verdict":"/permissionDecision"},
     "proves": ["hook","hook-failure"],
     "runners": ["ubuntu-latest","macos-15"],
-    "confined_run_checked": []
+    "confined_run_checked": ["ubuntu-latest","macos-15"]
   },
   "pi": {
     "host": "pi",
@@ -121,7 +121,7 @@
     "payload": {"command":"/tool_input/command","fixture":"gemini_cli/fixtures/run_shell_command.json","verdict":"/decision"},
     "proves": ["hook","hook-failure"],
     "runners": ["ubuntu-latest"],
-    "confined_run_checked": []
+    "confined_run_checked": ["ubuntu-latest"]
   },
   "opencode-1": {
     "host": "opencode",
@@ -198,7 +198,7 @@
     "payload": {"allow_is_silent":true,"command":"/tool_input/command","fixture":"goose/fixtures/shell.json","verdict":"goose"},
     "proves": ["hook","hook-failure"],
     "runners": ["ubuntu-latest","macos-15"],
-    "confined_run_checked": []
+    "confined_run_checked": ["ubuntu-latest","macos-15"]
   },
   "antigravity-cli": {
     "host": "antigravity-cli",

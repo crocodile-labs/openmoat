@@ -222,14 +222,14 @@ with the score it has and would have here, after one line saying what Enter answ
 why:
 
 ```text
-                   default no: the real Gemini CLI has not yet passed OpenMoat's weekly run under `openmoat run` on Linux
-  Gemini CLI       hook only 0/100 → openmoat run 100/100: typing `gemini` starts it confined?  [y/N/d]
+                   default no: the real pi has not yet passed OpenMoat's weekly run under `openmoat run` on Linux
+  pi               hook only 0/100 → openmoat run 100/100: typing `pi` starts it confined?  [y/N/d]
 ```
 
 Enter answers yes (`[Y/n/d]`) only when `openmoat run` scores 100/100 here and the real
 agent passed OpenMoat's weekly run under `openmoat run` on this system, which its host
-spec records with the run (ADR-136); no agent has that yet, so today Enter is no for
-every agent. `y` is always a yes, and any other answer a no.
+spec records with the run (ADR-136). goose and GitHub Copilot CLI have passed on Linux
+and macOS, and Gemini CLI on Linux; for every other agent Enter is no. `y` is always a yes, and any other answer a no.
 
 No question appears when `openmoat run` cannot start the agent on this machine: macOS
 before 13 (`openmoat status` says so in one line), or an agent that serves a port where
