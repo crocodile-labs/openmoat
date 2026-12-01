@@ -79,7 +79,7 @@ agent it finds and asks `Protect? [Y/n/d]` (`d` shows the full diff). Every file
 backed up before it changes, and an agent already set up is not asked again:
 
 ```
-OpenMoat 0.30.0 · protecting the agents on this machine
+OpenMoat 0.31.0 · protecting the agents on this machine
 
   Each file is backed up first · d shows the full diff · openmoat uninstall undoes it
 
@@ -132,8 +132,7 @@ Real verdicts of the default policy; a test checks every row on each change. Mor
 ## Features
 
 Each line: what it does, the command to try, and its guide. **Preview** marks a feature
-that works but may still change. **Next release** marks what is on `main` and not yet in
-0.30.0.
+that works but may still change.
 
 **Set up and check**
 - Set up, undo, check health: `openmoat init` · `openmoat uninstall` · `openmoat status` · `openmoat doctor` ([INSTALL](docs/INSTALL.md))
@@ -147,14 +146,14 @@ that works but may still change. **Next release** marks what is on `main` and no
 - Approve a held call from your phone over Telegram: `openmoat approvals connect telegram` ([APPROVALS](docs/APPROVALS.md))
 - Ask for an authenticator code before anything is loosened: `openmoat gate setup` ([USAGE](docs/USAGE.md#ask-for-a-code-before-anything-is-loosened))
 - Session rules: after a session read a secret, untrusted content or private data, risky follow-up calls need review (session taint, injected input, lethal trifecta, staging; data labels, preview): `openmoat policy check '@data-flow mcp:tickets mcp-send mcp:slack'` ([POLICY §4](docs/POLICY.md#4-how-a-decision-is-made))
-- With no one to ask (auto-approve modes), a call left to the agent is held: `unattended: review`, the default in the next release ([POLICY §5.4](docs/POLICY.md#54-when-no-one-is-asked-unattended))
-- Lockfiles checked before an install reads them (look-alike names, install scripts, changed hashes), next release ([POLICY §4.2.1](docs/POLICY.md#421-the-lockfile-check-at-install))
+- With no one to ask (auto-approve modes), a call left to the agent is held: `unattended: review`, the default since 0.31.0 ([POLICY §5.4](docs/POLICY.md#54-when-no-one-is-asked-unattended))
+- Lockfiles checked before an install reads them: look-alike names, install scripts, changed hashes ([POLICY §4.2.1](docs/POLICY.md#421-the-lockfile-check-at-install))
 
 **Change and share the policy**
 - Edit, lint, compare, upgrade: `openmoat edit` · `openmoat policy lint` · `openmoat policy diff OLD NEW --widen` · `openmoat policy upgrade --dry-run` ([POLICY](docs/POLICY.md))
 - Repository rules for everyone who clones: commit `.moat/policy.yaml`; `openmoat trust` lets it allow too ([POLICY §10](docs/POLICY.md#10-repository-policy))
 - Signed policy packs and team bundles that can only narrow: `openmoat policy install` · `openmoat team join <bundle> --signer "<key>"` · `openmoat inventory` ([TEAM](docs/TEAM.md))
-- Other hooks and git programs the agents load, listed and accepted (from the next release a new one holds the agent's calls until you accept it): `openmoat hooks list` · `openmoat hooks accept` ([USAGE](docs/USAGE.md#other-hooks-the-agents-run))
+- Other hooks and git programs the agents load, listed and accepted (a new one holds the agent's calls until you accept it): `openmoat hooks list` · `openmoat hooks accept` ([USAGE](docs/USAGE.md#other-hooks-the-agents-run))
 
 **Confine with the OS**
 - Run any agent in one sandbox made from the policy, network only through OpenMoat's proxy: `openmoat run -- <agent>` (macOS 13+, Linux; Windows preview) ([SANDBOX](docs/SANDBOX.md))
@@ -162,7 +161,7 @@ that works but may still change. **Next release** marks what is on `main` and no
 - Score the boundary out of 100, pass only an allowlist of your environment: `openmoat run --print-boundary -- <agent>` · `openmoat run --scrub-env -- <agent>` ([SANDBOX](docs/SANDBOX.md#the-protection-score-and-strict-mode))
 - Put the project's files back from a snapshot (`openmoat run` takes one before and after): `openmoat restore` ([USAGE](docs/USAGE.md#put-the-projects-files-back))
 - Windows: the agent as its own account, preview: `openmoat agent-account setup` ([USAGE](docs/USAGE.md#run-the-agent-as-its-own-windows-account))
-- macOS: the agent in a Linux virtual machine, preview, next release: `openmoat run --vm -- <agent>` ([SANDBOX](docs/SANDBOX.md#the-vm-boundary))
+- macOS: the agent in a Linux virtual machine, preview: `openmoat run --vm -- <agent>` ([SANDBOX](docs/SANDBOX.md#the-vm-boundary))
 
 **Network, tokens and MCP servers**
 - A default-deny egress proxy, also as a user service on macOS and Linux: `openmoat proxy install` ([POLICY §5.2](docs/POLICY.md#52-openmoat-proxy))
@@ -173,12 +172,12 @@ that works but may still change. **Next release** marks what is on `main` and no
 **Audit and evidence**
 - Timelines and summaries, also in a browser: `openmoat replay --since today` · `openmoat report --since 7d` · `openmoat serve` ([USAGE](docs/USAGE.md#review-what-the-agent-did))
 - Which commit lines agent sessions wrote: `openmoat provenance --range HEAD~5..HEAD` ([PROVENANCE](docs/PROVENANCE.md))
-- Export, verify and sign the hash-chained log: `openmoat audit export` · `openmoat audit checkpoint`; a witness cosigns, next release: `--witness <url>` ([USAGE](docs/USAGE.md#check-that-the-audit-log-was-not-changed))
+- Export, verify and sign the hash-chained log: `openmoat audit export` · `openmoat audit checkpoint`; a witness cosigns: `--witness <url>` ([USAGE](docs/USAGE.md#check-that-the-audit-log-was-not-changed))
 - Live delivery to a SIEM, control evidence, time cost: `openmoat audit deliver test` · `openmoat audit evidence --since 30d` · `openmoat audit stats` ([DELIVERY](docs/DELIVERY.md) · [COMPLIANCE](docs/COMPLIANCE.md) · [DISTURBANCE](docs/DISTURBANCE.md))
 
 **CI, tests and your own product**
 - Check a pull request, locally or as a GitHub Action: `openmoat policy check-diff --base origin/main` ([MERGE_CHECK](docs/MERGE_CHECK.md))
-- The bundled scenarios as every agent's hook payloads: `openmoat bench`; your own calls, next release: `openmoat bench --calls <file> --host <agent>` ([MOATBENCH](docs/MOATBENCH.md))
+- The bundled scenarios as every agent's hook payloads: `openmoat bench`; your own calls: `openmoat bench --calls <file> --host <agent>` ([MOATBENCH](docs/MOATBENCH.md))
 - The same decisions inside your own agent: `npm install @openmoat/sdk` · `cargo add openmoat-sdk` ([SDK](docs/SDK.md))
 
 Every feature by agent and OS: [docs/FEATURES.md](docs/FEATURES.md). Every command:
@@ -245,10 +244,10 @@ that OpenMoat is complete ([docs/MOATBENCH.md](docs/MOATBENCH.md)). Results on a
 
 ## Status
 
-**Usable daily.** The latest release is `0.30.0`. The policy format and the commands can
+**Usable daily.** The latest release is `0.31.0`. The policy format and the commands can
 still change before 1.0; every such change has a CHANGELOG line. To upgrade, update the
 binary the way you installed it, then run `openmoat doctor` and `openmoat policy upgrade`
-in your own terminal ([what 0.30.0 changes](docs/INSTALL.md#from-0290-to-0300)). What
+in your own terminal ([what 0.31.0 changes](docs/INSTALL.md#from-0300-to-0310)). What
 comes next: [docs/ROADMAP.md](docs/ROADMAP.md). Releases up to 0.7.0 called the command
 `moat`; that name still runs `openmoat` for a few releases.
 

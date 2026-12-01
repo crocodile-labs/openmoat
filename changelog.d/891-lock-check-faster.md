@@ -1,2 +1,0 @@
-### Changed
-- The lock check `openmoat guard` runs before every decision does each piece of its work once: it resolves each pinned file's path once instead of three times, asks for its metadata once, and stops hashing a file once a digest matches its pin (Claude Code's `settings.json` was hashed in its canonical form and whole). Every pinned file is still read and checked on every call; no decision or drift report changes ([#891](https://github.com/crocodile-labs/openmoat/pull/891)).

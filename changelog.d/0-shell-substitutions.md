@@ -1,3 +1,0 @@
-### Security
-- The shell lexer finds the end of a `$( … )` command substitution with the same rules as the rest of the line, so a `)` inside a comment, a here-document body, a quoted string or a `case` pattern no longer ends it early. Before, such a line could hide the command after that `)` from the policy, and a denied command could be allowed. Substitutions nested more than 64 deep are refused (review) ([#0](https://github.com/crocodile-labs/openmoat/pull/0)).
-- Inside backticks, the lexer now removes a backslash before `` ` ``, `\` and `$` before it reads the inner command, as the shell does, so a nested `` \`…\` `` substitution is checked. Before, its command was hidden from the policy ([#0](https://github.com/crocodile-labs/openmoat/pull/0)).

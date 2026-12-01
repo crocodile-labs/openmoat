@@ -152,7 +152,7 @@ agent's protection, the steps left to you (only the ones this run needs) and how
 undo:
 
 ```
-OpenMoat 0.30.0 · protecting the agents on this machine
+OpenMoat 0.31.0 · protecting the agents on this machine
 
   Each file is backed up first · d shows the full diff · openmoat uninstall undoes it
 
@@ -552,6 +552,73 @@ Then, in a terminal of your own:
    accept` once after the upgrade: it records what OpenMoat now also reads (your own git
    configuration, the agents' plugin folders), so nothing you already had is held
    ([POLICY.md §5.5](POLICY.md#55-other-hooks-the-agents-run-hooksforeign), ADR-138).
+
+### From 0.30.0 to 0.31.0
+
+What you will see, and what to run:
+
+- **Update promptly: a shell lexing fix** closes a way to hide a command from the policy
+  (#915). Nothing to run beyond the upgrade itself.
+- **The audit log moves to schema version 14** (ADR-140): a `file_labels` table, which
+  holds the data labels a file carries from the session that wrote it. The new
+  `openmoat` adds it the first time it opens the log; nothing to run. An older
+  `openmoat` then refuses to open the log, and its hook denies every call. So update
+  every `openmoat` on the machine together ([Upgrading](#upgrading)), and restart a
+  running `openmoat proxy`, `openmoat approvals listen` and any agent with a wrapped MCP
+  server, so that no process of the older build is left. `openmoat doctor` names a hook
+  that still runs another binary.
+- **`openmoat policy upgrade` offers the new defaults**, under "New protections", with
+  no `--accept-widening`:
+  - `unattended: review` (ADR-134): in a mode in which the agent asks no one, a call
+    OpenMoat would leave to the agent is held, and where no prompt reaches you it is a
+    deny that says how to approve it (`openmoat allow --last`). OpenMoat now also reads
+    Codex's approval policy `never`, Qwen Code's `yolo`, `auto` and `auto_edit`, GitHub
+    Copilot CLI's `COPILOT_ALLOW_ALL` and goose's `GOOSE_MODE=auto`. `unattended:
+    defer` keeps the earlier behaviour, and `openmoat doctor` warns while it is set.
+  - `hooks.foreign: hold` (ADR-138): a hook, plugin, extension or git program an agent
+    loads that no person accepted holds that agent's calls (a git program: its commands)
+    until you run `openmoat hooks accept`. Run `openmoat hooks accept` once after the
+    upgrade: OpenMoat now also reads your own and the system's git configuration and the
+    agents' plugin and extension folders, and until that is recorded, `openmoat status`
+    says so. `hooks.foreign: warn` keeps the earlier behaviour.
+  - `data-egress` (preview, ADR-140): a send with a body or a publish after the session
+    read a secret, a private file or content someone else may have written needs review,
+    and `staging-egress` also holds a send with a body after the session read 25 files
+    or 2 folders outside the project.
+  - `agent-credentials` names Cursor's CLI login (`~/.cursor/auth.json`,
+    `~/.config/cursor/auth.json`), and `runs-later` names OpenClaw's npm and git plugin
+    folders.
+- **Remote MCP servers go behind OpenMoat's gateway** (preview, ADR-137): `openmoat init`
+  and `openmoat mcp wrap` now offer to put `openmoat mcp remote` in place of the remote
+  servers in the agents' files, with the same question, diff and backup as for local
+  servers; `openmoat mcp unwrap` puts an entry back. After wrapping, sign in with
+  `openmoat mcp login <server> --url <url>`, which now uses the server's OAuth sign-in in
+  your browser ([USAGE.md](USAGE.md#remote-mcp-servers)). A wrapped server whose URL
+  changes is held until you run `openmoat mcp accept`.
+- **A credential helper is handed only a minted value** (ADR-141): a `helper:` secret
+  read from an environment variable, a file, the keychain or a program still loads, but
+  `openmoat policy lint` warns about it and every helper that asks for it is refused
+  (`proxy-helper`). Give it `source: { mint: … }` instead.
+- **Lockfiles are checked before an install reads them** (`lockfile-install`, ADR-139):
+  `npm ci`, `pip install -r`, `cargo build` and their kind can now need review for a
+  look-alike name, or for an install script or an off-registry source added since the
+  last commit, and are denied for a hash changed since then; `check_diff.levels` sets each level.
+- **On Windows, `openmoat run` scores 95/100 at most** (ADR-135): name lookups still
+  leave the machine through Windows' DNS Client service. `sandbox.strict: true` and
+  `require.run: full-boundary` now refuse every Windows run; run without them, or run
+  the agent in WSL2 under Linux's tier.
+- **Some calls are decided differently** (ADR-144): a PowerShell line OpenMoat reads in
+  full is decided as its POSIX twin, so fewer of them ask you; inline Python and Node
+  code that runs a command through a literal call has that command decided; a command
+  built from decoded or escaped text, and a lookup of a name built from a command's
+  output, need review.
+- **New, all optional**: one-line installers, `scripts/install.sh` and
+  `scripts/install.ps1`, which check the release archive's SHA-256 ([Install](#install));
+  `sandbox.proxy_tls_sessions: true` (off unless set), with which the standalone
+  `openmoat proxy` puts a `tls: terminate` secret into HTTPS for Claude Code sessions
+  (ADR-141 §4); witnessed audit checkpoints, `openmoat audit checkpoint --witness <url>`
+  (ADR-142); `openmoat bench --calls` (ADR-145); and, on macOS, `openmoat run --vm` in a
+  Linux guest (preview, ADR-146, [SANDBOX.md](SANDBOX.md#the-vm-boundary)).
 
 ### From 0.29.0 to 0.30.0
 

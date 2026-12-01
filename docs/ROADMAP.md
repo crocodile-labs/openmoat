@@ -15,7 +15,7 @@ marks a feature that works but may still change.
 
 ## Where it is today
 
-The latest release is `0.30.0`, from GitHub Releases, the Homebrew tap and crates.io
+The latest release is `0.31.0`, from GitHub Releases, the Homebrew tap and crates.io
 ([INSTALL.md](INSTALL.md)).
 
 **Release stage:** 0.x, usable daily, before 1.0. ADR-013's first two stages are
@@ -29,7 +29,7 @@ policy migrate` (ADR-103) and `openmoat serve` (ADR-066) are built; MoatBench me
 bundled scenario decided as expected, with no false positive, on every platform), and
 the threshold 1.0 asks beyond that is not yet set.
 
-What 0.30.0 has, by group:
+What 0.31.0 has, by group:
 
 **Agents and setup**
 - **Fourteen agents, one policy,** each through its own hooks: Claude Code, Codex,
@@ -40,7 +40,12 @@ What 0.30.0 has, by group:
   Continue CLI adapter waits for a `cn` release that runs hooks.
 - **`openmoat init`** asks per agent and backs up every file; `openmoat uninstall` undoes
   it; `--managed` writes the hook where an administrator's hooks live (ADR-098). Two
-  opt-in questions: decoy keys (rule `canary`) and sandboxed start (ADR-106).
+  opt-in questions: decoy keys (rule `canary`) and sandboxed start (ADR-106). The
+  sandboxed-start question defaults to yes for goose and GitHub Copilot CLI on Linux and
+  macOS, and for Gemini CLI on Linux, where the real agents passed OpenMoat's weekly run
+  under `openmoat run` (ADR-136, ADR-147).
+- **One-line installers,** `scripts/install.sh` (macOS, Linux) and `scripts/install.ps1`
+  (Windows): they check the release archive's SHA-256 and install nothing on a mismatch.
 - **Health:** the home screen (`openmoat`), `openmoat status` with a protection level and
   score per agent, `openmoat doctor` (`--accept`, `--bundle`), hook liveness for the
   agents whose session files are known (ADR-104).
@@ -54,7 +59,9 @@ What 0.30.0 has, by group:
   argument conditions (`when:`, ADR-113).
 - **Shell parsing:** OpenMoat's own POSIX lexer and classifier, executable pins (ADR-008),
   symlink resolution (ADR-009), the `obfuscated` rule for lines built to hide what they
-  run, and a PowerShell reader (preview, ADR-116).
+  run, and a PowerShell reader (preview, ADR-116); a PowerShell line it reads in full is
+  decided as its POSIX twin, and inline Python and Node code that runs a command through
+  a literal call has that command decided (ADR-144).
 - **Block messages** that say what was stopped, why and the next step (ADR-059);
   `openmoat why` and `openmoat watch`.
 - **Approvals:** `openmoat allow` for a command, a site or a directory, for a time with
@@ -64,22 +71,26 @@ What 0.30.0 has, by group:
 - **Session rules:** session taint (ADR-020, ADR-029), `encoded-egress` (ADR-047),
   `card-egress` (ADR-052), injected input (ADR-057), staging (ADR-061, ADR-113), the
   lethal trifecta (ADR-113), secrets hidden by an encoding and data in host names
-  (ADR-123), data labels by source (preview, ADR-126), and `unattended:` for modes in
-  which no one is asked (ADR-102).
-- **Packages:** look-alike names need review (ADR-030); `openmoat run` keeps npm and uv
-  off versions published in the last 7 days.
+  (ADR-123), data labels by source with default rules by sink (`data-egress`, preview,
+  ADR-126, ADR-140), and `unattended:` for modes in which no one is asked (ADR-102),
+  with `unattended: review` the default (ADR-134).
+- **Packages:** look-alike names need review (ADR-030); a lockfile or requirements file
+  is checked before an install reads it (`lockfile-install`, ADR-139); `openmoat run`
+  keeps npm and uv off versions published in the last 7 days.
 
 **Self-protection**
 - **The policy lock** checked on every call (ADR-006), `kernel-self` rules, Claude Code's
   `ConfigChange` veto, stable hook binary paths (ADR-016), person-only commands, and a
   keyed audit chain (ADR-101).
 - **Other hooks the agents run:** `openmoat hooks list` and `hooks accept`, with
-  `hooks.foreign: warn` the default in 0.30.0 (ADR-109).
+  `hooks.foreign: hold` the default: a hook, plugin or git program no person accepted
+  holds the agent's calls until `openmoat hooks accept` (ADR-109, ADR-138).
 
 **Policy files and teams**
 - `openmoat edit`, `policy lint`, `policy compile`, `policy upgrade` (with `--undo`),
   `policy migrate`, and `policy diff --widen`, which lists every call a change decides
-  less strictly (ADR-111).
+  less strictly (ADR-111) and proves shell and request rules over every command and
+  request rather than sampling them (ADR-143).
 - **Repository policy** that only tightens until `openmoat trust` (ADR-022); **signed
   policy packs** (`policy trust-key`, `install`, `remove`, ADR-031); **team mode**
   (`openmoat team join`, `update`, `leave`) and **`openmoat inventory`** with `--check`
@@ -95,8 +106,13 @@ What 0.30.0 has, by group:
   for one loopback port on Linux. On Windows a preview: a write-restricted token in a job
   object (ADR-115) and, after `openmoat agent-account setup`, the agent's own account,
   whose denied reads in your profile and whose network but name lookups Windows refuses
-  (ADR-129).
+  (ADR-129). Because those name lookups still leave the machine, a Windows run scores at
+  most 95/100 and strict mode refuses it (ADR-135).
 - **Isolated tier on Linux:** `openmoat run --isolate` under bubblewrap, rootless.
+- **The VM boundary on macOS** (preview): `openmoat run --isolate` (or `--vm`) in a Linux
+  guest of Apple's Virtualization framework, from a kernel and root image your policy
+  pins, with a recipe for a reference image on Intel Macs (ADR-146; what is left is in
+  [In progress](#in-progress)).
 - **`openmoat confine`:** typing a hook-only agent's name starts it under `openmoat run`
   (ADR-108).
 - **Snapshots:** `openmoat run` snapshots the project before and after; `openmoat
@@ -110,21 +126,27 @@ What 0.30.0 has, by group:
   `SessionStart` hook issues, so each request carries its session's taint and share of
   the connections (#558, ADR-044). Inside `openmoat run`, a brokered secret with
   `tls: terminate` is injected into HTTPS requests, and only into the requests its
-  `allow` rules name (ADR-043).
+  `allow` rules name (ADR-043); with `sandbox.proxy_tls_sessions: true` (off unless
+  set) the standalone proxy does the same for Claude Code sessions (ADR-141 §4).
 - **Brokered secrets** (`openmoat secret add`), request rules for allowed hosts
   (`requests:`), and minted short-lived GitHub App, AWS and Google Cloud
-  credentials under `openmoat run` (preview, ADR-118).
+  credentials under `openmoat run` (preview, ADR-118); git's and the AWS tools'
+  credential helpers are handed only minted values, under `openmoat run` and in Claude
+  Code sessions the standalone proxy serves (ADR-141).
 - **MCP:** server definitions pinned in the lock (ADR-026); the gateway (`openmoat mcp
   wrap`, `init --mcp-proxy`) pins each tool's description and package release, holds a
   new server's tools until `openmoat mcp accept`, and holds one server's data sent into
   another's acting tool (ADR-032, ADR-045, ADR-058, ADR-069); MCP 2026-07-28, sampling and
   sign-in link checks (ADR-114); remote (HTTP) servers through `openmoat mcp wrap` and
-  `openmoat mcp login` (preview, ADR-127).
+  `openmoat mcp login` (preview, ADR-127), which `openmoat init` and `mcp wrap` now put
+  behind the gateway by default, as they do local servers (ADR-137).
 
 **Audit and evidence**
 - **A local, redacted, hash-chained log** with `show`, `replay`, `report`, `openmoat
   serve` in a browser (ADR-066), `audit export`, `verify` and `report`, anchors
-  (`audit anchor`, ADR-031) and signed checkpoints (`audit checkpoint`, ADR-110).
+  (`audit anchor`, ADR-031) and signed checkpoints (`audit checkpoint`, ADR-110), which a
+  witness on another machine can cosign (`audit checkpoint --witness <url>`, `audit
+  witness add`, `remove`, `list`, ADR-142).
 - **Live delivery** to OTLP/HTTP or a signed webhook (`audit deliver`, ADR-081,
   [DELIVERY.md](DELIVERY.md)); **compliance evidence** (`audit evidence`, ADR-051,
   [COMPLIANCE.md](COMPLIANCE.md)); **time cost** per guard phase (`audit stats`,
@@ -139,7 +161,8 @@ What 0.30.0 has, by group:
 - **Evidence:** a conformance suite tagged by threat ([COVERAGE.md](COVERAGE.md)), a
   differential suite across the hook and the host sandboxes ([EVIDENCE.md](EVIDENCE.md)),
   MoatBench with a proof report per layer (`openmoat bench --report`, ADR-065,
-  [MOATBENCH.md](MOATBENCH.md)), outside benchmarks ([BENCHMARKS.md](BENCHMARKS.md)) and
+  [MOATBENCH.md](MOATBENCH.md)), your own tool calls through `openmoat guard` in a session
+  (`openmoat bench --calls`, ADR-145), outside benchmarks ([BENCHMARKS.md](BENCHMARKS.md)) and
   fuzz targets.
 - **SDK:** `openmoat-sdk` for Rust and `@openmoat/sdk` for JavaScript, the same decisions
   inside your own agent product, which enforces them (ADR-046, [SDK.md](SDK.md)).
@@ -151,33 +174,8 @@ your permissions and the hook's decision is the only check
 
 ## On main, in the next release
 
-Merged after 0.30.0; [`changelog.d/`](../changelog.d/) holds each entry until the
-release folds them into the CHANGELOG.
-
-- **Held by default:** `unattended: review` (#894, ADR-134) and `hooks.foreign: hold`
-  (#898, ADR-138). `openmoat policy upgrade` offers both to an existing policy.
-- **Lockfiles checked before an install reads them** (`lockfile-install`, #899,
-  ADR-139).
-- **Credential helpers hand out only minted values** (#900).
-- **Witnessed checkpoints:** `openmoat audit checkpoint --witness <url>` and `openmoat
-  audit witness add`, `remove`, `list` (#901, ADR-142).
-- **Default rules for data labels** (`data-egress`, preview, #902, ADR-140).
-- **PowerShell lines read in full** are decided as their POSIX twin; here-strings, an
-  `iex` of a literal string and `Start-Process` are read; inline Python and Node code
-  that runs a command through a literal call is read too (#904, ADR-144).
-- **Remote MCP servers wrapped by default** by `openmoat init` and `mcp wrap` (preview,
-  #897, ADR-137).
-- **`openmoat bench --calls`** sends your own tool calls through `openmoat guard` in a
-  session (#905, ADR-145).
-- **Shell and request rules proven, not sampled,** in the never-widen check (#908,
-  ADR-143).
-- **Windows name lookups in the score:** a Windows run scores at most 95/100, and strict
-  mode refuses it (#895, ADR-135).
-- **Confined runs of the real agents:** goose and GitHub Copilot CLI passed the weekly
-  run under `openmoat run` on Linux and macOS, and Gemini CLI on Linux, so `init`'s
-  sandboxed-start question defaults to yes for them there (#896, #909, #911, ADR-136,
-  ADR-147).
-- **The macOS VM boundary** (preview; see [In progress](#in-progress)).
+Nothing has been merged after 0.31.0 yet; [`changelog.d/`](../changelog.d/) holds each
+entry until the release folds them into the CHANGELOG.
 
 ## In progress
 

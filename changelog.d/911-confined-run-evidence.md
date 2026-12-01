@@ -1,2 +1,0 @@
-### Changed
-- `openmoat init`'s question whether typing an agent's name should start it under `openmoat run` now defaults to yes for goose and GitHub Copilot CLI on Linux and macOS, and for Gemini CLI on Linux, where `openmoat run` scores 100/100: the real agents passed OpenMoat's weekly run under `openmoat run` there ([run 46683097482](https://github.com/crocodile-labs/openmoat/actions/runs/46683097482)). Every other agent's default stays no (ADR-136) ([#911](https://github.com/crocodile-labs/openmoat/pull/911)).
