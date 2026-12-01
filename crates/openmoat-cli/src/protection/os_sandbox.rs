@@ -150,7 +150,8 @@ pub(crate) fn command(
     let user = crate::home::user_home()?;
     let mut paths = Vec::with_capacity(writes.len());
     for write in writes {
-        paths.push(path_of(home, host, *write, &user)?);
+        let var = |name: &str| std::env::var(name).ok();
+        paths.push(path_of(home, host, *write, &user, &var)?);
     }
     Ok(Ok(RunCommand {
         start: here.start,
@@ -161,8 +162,14 @@ pub(crate) fn command(
     }))
 }
 
-/// Where `write` is for `host` here.
-fn path_of(home: &Home, host: Host, write: RunWrite, user: &Path) -> Result<PathBuf> {
+/// Where `write` is for `host` here, the variables read by `var`.
+pub(crate) fn path_of(
+    home: &Home,
+    host: Host,
+    write: RunWrite,
+    user: &Path,
+    var: &dyn Fn(&str) -> Option<String>,
+) -> Result<PathBuf> {
     Ok(match write {
         RunWrite::ConfigDir => HostConfig::for_host(home, host)?.dir().to_path_buf(),
         RunWrite::Home(path) => user.join(path),
@@ -170,7 +177,24 @@ fn path_of(home: &Home, host: Host, write: RunWrite, user: &Path) -> Result<Path
             user.join("Library/Caches").join(name)
         }
         RunWrite::Cache(name) => user.join(".cache").join(name),
+        RunWrite::Variable {
+            variable,
+            otherwise,
+        } => match moved_to(var(variable), user) {
+            Some(path) => path,
+            None => path_of(home, host, *otherwise, user, var)?,
+        },
     })
+}
+
+/// The directory a host's variable names, when it may be granted: an
+/// absolute path that is neither the root, the home `user` nor a folder
+/// that holds it. Anything else is ignored, so a variable can never make a
+/// grant of the whole home (ADR-147).
+fn moved_to(value: Option<String>, user: &Path) -> Option<PathBuf> {
+    let path = PathBuf::from(value?.trim());
+    let holds_home = user.starts_with(&path);
+    (path.is_absolute() && path.parent().is_some() && !holds_home).then_some(path)
 }
 
 /// How many of `host`'s user-level servers run through `moat mcp proxy`, which
@@ -245,6 +269,40 @@ mod tests {
             line(&run, user),
             "openmoat run --listen 18789 --write ~/.gemini --write /x/.y -- gemini --flag"
         );
+    }
+
+    /// A host's variable moves a write path only to a directory that does not
+    /// hold the home: a value of `/`, the home itself or a folder above it, or
+    /// a relative path, falls back to the default, so no variable makes a
+    /// `--write` of the whole home (ADR-147).
+    #[cfg(unix)]
+    #[test]
+    fn a_variable_moves_a_write_path_only_below_or_beside_the_home() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = Home::at(dir.path().join("state"));
+        let user = Path::new("/Users/me");
+        let write = RunWrite::Variable {
+            variable: "MADE_UP_CACHE_HOME",
+            otherwise: &RunWrite::Home(".made-up-cache"),
+        };
+        let at = |value: Option<&str>| {
+            let var = |name: &str| {
+                value
+                    .filter(|_| name == "MADE_UP_CACHE_HOME")
+                    .map(str::to_owned)
+            };
+            path_of(&home, Host::EVERY[0], write, user, &var).unwrap()
+        };
+        let fallback = PathBuf::from("/Users/me/.made-up-cache");
+        assert_eq!(at(None), fallback);
+        assert_eq!(
+            at(Some("/runner/tmp/cache")),
+            PathBuf::from("/runner/tmp/cache")
+        );
+        assert_eq!(at(Some("/Users/me/x")), PathBuf::from("/Users/me/x"));
+        for wide in ["/", "/Users", "/Users/me", "/Users/me/", "relative/dir", ""] {
+            assert_eq!(at(Some(wide)), fallback, "{wide}");
+        }
     }
 
     #[test]

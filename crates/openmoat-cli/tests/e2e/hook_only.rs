@@ -117,6 +117,8 @@ mod launch {
                 Path::new("Library/Caches").join(name)
             }
             RunWrite::Cache(name) => Path::new(".cache").join(name),
+            // The sandbox's environment sets none of the hosts' variables.
+            RunWrite::Variable { otherwise, .. } => below_home(host, *otherwise),
         }
     }
 

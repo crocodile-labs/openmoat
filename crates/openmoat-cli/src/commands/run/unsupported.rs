@@ -91,6 +91,12 @@ pub fn proxy_ports(_state: &Path) -> Option<[u16; 2]> {
     None
 }
 
+/// None: the developer tools' shims that load the active developer
+/// directory are macOS's (ADR-147).
+pub fn developer_dir() -> Option<std::path::PathBuf> {
+    None
+}
+
 /// None: Landlock is Linux's (ADR-082).
 pub fn landlock() -> Option<crate::sandbox::landlock::abi::Kernel> {
     None

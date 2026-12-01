@@ -214,11 +214,13 @@ pub(crate) static SPEC: HostSpec = HostSpec {
     tool_token: crate::ToolToken::NotWithheld {
         why: "Cline starts tool commands with `/bin/bash` and the CLI has no setting for it",
     },
-    // `~/.cline` holds all its state, its configuration page says (ADR-076).
-    run: crate::RunFacts::Known {
-        program: "cline",
-        args: &[],
-        writes: &[crate::RunWrite::ConfigDir],
+    // `~/.cline` holds all its state, its configuration page says (ADR-076),
+    // and `openmoat run --write ~/.cline -- cline` was the command offered.
+    // The real CLI, a Bun single-file executable, stopped before any output
+    // under it on Linux and macOS in the weekly job; until the cause is
+    // proven and fixed no command is offered (ADR-147).
+    run: crate::RunFacts::Unknown {
+        why: "its Bun single-file build stops at start under `openmoat run` (ADR-147)",
     },
     run_env: &["CLINE_DATA_DIR"],
     weekly: weekly::WEEKLY,

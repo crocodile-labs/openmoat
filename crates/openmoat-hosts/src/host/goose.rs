@@ -208,6 +208,16 @@ pub(crate) static SPEC: HostSpec = HostSpec {
             crate::RunWrite::Home(".local/state/goose"),
         ],
     },
+    // Read, never written (ADR-147): its configuration directory, which
+    // `PermissionManager::new` (`config/permission.rs`) creates at start when
+    // `permission.yaml` is missing and panics when it cannot, and which the
+    // Isolated tier's mounts otherwise hide; and the plugins directory that
+    // holds OpenMoat's hook. Writing `config.yaml` or a plugin would turn the
+    // hook off, so neither is a `--write`.
+    run_reads: &[
+        crate::RunWrite::ConfigDir,
+        crate::RunWrite::Home(".agents/plugins"),
+    ],
     run_env: &["GOOSE_PROVIDER", "GOOSE_MODEL", "GOOSE_PROVIDER__API_KEY"],
     weekly: weekly::WEEKLY,
     hook_off: hook_off::HOOK_OFF,

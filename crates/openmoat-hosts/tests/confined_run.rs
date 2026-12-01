@@ -1,7 +1,8 @@
 //! The evidence a host spec records for a confined run of the real agent
-//! (ADR-136), checked against the spec's other facts.
+//! (ADR-136), checked against the spec's other facts, and the facts that
+//! run's findings added (ADR-147).
 
-use openmoat_hosts::{Host, RunFacts, WeeklyRuns};
+use openmoat_hosts::{Host, RunFacts, RunWrite, WeeklyRuns};
 
 /// Every host, the installable ones and those that run another's hook.
 const HOSTS: [Host; Host::EVERY.len()] = Host::EVERY;
@@ -37,5 +38,54 @@ fn confined_run_evidence_names_a_run_on_the_hosts_own_runners() {
                 "{host:?}: no record that drives a model call runs on {runner:?}"
             );
         }
+    }
+}
+
+/// What the first weekly run of the real agents under `openmoat run` found
+/// (ADR-147): read-only directories only for a host with a command, below the
+/// home and never also a `--write`; a relay prefix only for a host with a hook,
+/// in the form of a variable name's start; and no command for the agents that
+/// cannot start under the run.
+#[test]
+fn run_reads_and_relay_prefixes_are_narrow() {
+    for host in HOSTS {
+        let spec = host.spec();
+        let writes = match spec.run {
+            RunFacts::Known { writes, .. } => writes,
+            RunFacts::Unknown { .. } => &[],
+        };
+        for read in spec.run_reads {
+            assert!(matches!(spec.run, RunFacts::Known { .. }), "{host:?}");
+            assert!(!writes.contains(read), "{host:?}: {read:?} is a write too");
+            if let RunWrite::Home(path) = read {
+                let narrow = !path.is_empty() && !path.starts_with('/') && !path.contains("..");
+                assert!(narrow, "{host:?}: {path}");
+            }
+        }
+        if let Some(prefix) = spec.relay_env_prefix {
+            assert!(spec.install.is_some(), "{host:?}: no hook to read it");
+            let name = prefix.chars().all(|c| c.is_ascii_uppercase() || c == '_');
+            assert!(name && prefix.ends_with('_'), "{host:?}: {prefix}");
+        }
+    }
+    assert_eq!(Host::GeminiCli.spec().relay_env_prefix, Some("GEMINI_CLI_"));
+    assert!(Host::Goose.spec().run_reads.contains(&RunWrite::ConfigDir));
+    let copilot = Host::CopilotCli.spec().run;
+    let RunFacts::Known { writes, .. } = copilot else {
+        panic!("{copilot:?}");
+    };
+    assert!(writes.iter().any(|w| matches!(
+        w,
+        RunWrite::Variable {
+            variable: "COPILOT_CACHE_HOME",
+            ..
+        }
+    )));
+    for host in [Host::Cline, Host::OpenCode, Host::AntigravityCli] {
+        let run = host.spec().run;
+        assert!(
+            matches!(run, RunFacts::Unknown { why } if why.contains("ADR-147")),
+            "{host:?}"
+        );
     }
 }

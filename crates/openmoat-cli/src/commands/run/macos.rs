@@ -163,6 +163,32 @@ pub fn proxy_ports(_state: &Path) -> Option<[u16; 2]> {
     None
 }
 
+/// Where `xcode-select` keeps the active developer directory: a link to it.
+const XCODE_SELECT_LINK: &str = "/var/db/xcode_select_link";
+
+/// The active developer directory, as `xcrun` finds it, for the session's
+/// read roots (ADR-147): `/usr/bin/make`, `git`, `clang` and the other tools
+/// in `/usr/bin` are shims that load `libxcrun.dylib` from it, and fail when
+/// it cannot be read. `DEVELOPER_DIR` when set, else the link `xcode-select
+/// -s` writes, resolved; an Xcode bundle (`/Applications/Xcode_16.4.app/
+/// Contents/Developer`) is given whole, as the default policy gives
+/// `/Applications/Xcode.app`, since its toolchains and SDKs are inside it.
+/// The Command Line Tools in `/Library/Developer` are a read root already.
+pub fn developer_dir() -> Option<std::path::PathBuf> {
+    let named = std::env::var_os("DEVELOPER_DIR")
+        .map(std::path::PathBuf::from)
+        .or_else(|| std::fs::read_link(XCODE_SELECT_LINK).ok())?;
+    let dir = std::fs::canonicalize(named).ok()?;
+    Some(bundle_of(&dir).unwrap_or(dir))
+}
+
+/// The `.app` bundle `dir` is in, if any.
+fn bundle_of(dir: &Path) -> Option<std::path::PathBuf> {
+    dir.ancestors()
+        .find(|a| a.extension().is_some_and(|e| e == "app"))
+        .map(Path::to_path_buf)
+}
+
 /// None: Landlock is Linux's (ADR-082).
 pub fn landlock() -> Option<crate::sandbox::landlock::abi::Kernel> {
     None
@@ -369,6 +395,20 @@ mod tests {
             "{message}"
         );
         assert!(!message.contains("unbound variable"), "{message}");
+    }
+
+    /// An Xcode bundle is given whole; a directory outside one as it is.
+    #[test]
+    fn the_developer_directory_is_its_bundle() {
+        let xcode = Path::new("/Applications/Xcode_16.4.app/Contents/Developer");
+        assert_eq!(
+            bundle_of(xcode),
+            Some(std::path::PathBuf::from("/Applications/Xcode_16.4.app"))
+        );
+        assert_eq!(
+            bundle_of(Path::new("/Library/Developer/CommandLineTools")),
+            None
+        );
     }
 
     /// Only terminal devices, never `/dev/tty` or another device; under

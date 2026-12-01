@@ -158,10 +158,10 @@ fn uninstall_removes_each_shim_as_written_and_the_line_with_the_last() {
     let (dir, home, user) = dirs();
     let bin = dir.path().join("bin");
     program(&bin, "gemini");
-    program(&bin, "opencode");
+    program(&bin, "pi");
     let path = vec![bin];
     let here = RunHere::for_test();
-    let hosts = [Host::GeminiCli, Host::OpenCode];
+    let hosts = [Host::GeminiCli, Host::Pi];
     let shims = offers(&home, Path::new("/opt/openmoat"), &hosts, &path, &here).unwrap();
     assert_eq!(shims.len(), 2);
     write(&home, &shims).unwrap();
@@ -188,7 +188,7 @@ fn uninstall_removes_each_shim_as_written_and_the_line_with_the_last() {
     let (removed, rc) = remove(&home, &[Host::GeminiCli]).unwrap();
     assert_eq!(removed, [Removed::Deleted(shim_dir(&home).join("gemini"))]);
     assert_eq!(rc, None, "a shim is left, so the line stays");
-    let (removed, rc) = remove(&home, &[Host::OpenCode]).unwrap();
+    let (removed, rc) = remove(&home, &[Host::Pi]).unwrap();
     assert_eq!(removed.len(), 1);
     let backup = crate::install::backup_path(&zshrc, crate::install::HOOK_BACKUP);
     assert_eq!(

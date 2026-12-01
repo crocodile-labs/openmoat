@@ -249,11 +249,12 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         on_path: false,
     },
     // Its log and database directory, the only writable one its
-    // troubleshooting page names (ADR-076).
-    run: crate::RunFacts::Known {
-        program: "opencode",
-        args: &[],
-        writes: &[crate::RunWrite::Home(".local/share/opencode")],
+    // troubleshooting page names (ADR-076), was the one `--write` offered.
+    // The real OpenCode 1, a Bun single-file executable, stopped before any
+    // output under that command on Linux and macOS in the weekly job; until
+    // the cause is proven and fixed no command is offered (ADR-147).
+    run: crate::RunFacts::Unknown {
+        why: "its Bun single-file build stops at start under `openmoat run` (ADR-147)",
     },
     run_env: &["OPENROUTER_API_KEY", "OPENCODE_CONFIG_DIR"],
     weekly: weekly::WEEKLY,

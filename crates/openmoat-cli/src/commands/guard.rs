@@ -248,7 +248,7 @@ fn decide_and_respond(installed_for: Host, by_run: bool, event: &mut HookEvent) 
     // Inside `moat run` the sandbox holds no OpenMoat home: the run decides
     // (ADR-028). Only there: a guard that can open its lock, or that no sandbox
     // of `openmoat run` holds, decides itself whatever its environment says.
-    let env = |var: &str| std::env::var(var).ok();
+    let env = guard_relay::lookup(installed_for);
     let stray_relay = match guard_relay::relay(&env, Home::locate().ok().as_ref()) {
         guard_relay::Relay::Inside(endpoint) => return relayed(installed_for, endpoint, started),
         guard_relay::Relay::Outside => true,

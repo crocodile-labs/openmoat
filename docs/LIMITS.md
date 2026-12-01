@@ -94,7 +94,12 @@ Each agent's gaps and the reasons are in
   (macOS before 13, Linux without bubblewrap; on Windows the command starts a preview tier
   that holds writes, and after `openmoat agent-account setup` denied reads in your
   profile and the network but name lookups too, below; the Continue CLI has no command, nor has OpenClaw on
-  Windows, [SANDBOX.md](SANDBOX.md#agents-openmoat-writes-no-sandbox-for)).
+  Windows, [SANDBOX.md](SANDBOX.md#agents-openmoat-writes-no-sandbox-for)). The
+  Antigravity CLI, the Cline CLI and OpenCode have no command anywhere (ADR-147): `agy`
+  listens on a port of its own choosing, which the run refuses, and the Bun builds of
+  Cline and OpenCode stopped at start under it in the weekly job; on Linux the likely
+  cause is their read of `/proc/self/maps`, which the run keeps closed, and on macOS the
+  cause is not known.
   The end-to-end tests prove the command with a stand-in program; the weekly job starts
   the real agents with it (ADR-136), and no agent has a passing run recorded yet.
   Confining stays your choice: `openmoat init` asks per agent and `openmoat confine` turns
@@ -255,6 +260,12 @@ Each agent's gaps and the reasons are in
   maintainers yet: GitHub's hosted macOS runners cannot run a nested VM, and the
   development Mac has no guest image. On Linux `--vm` refuses (ADR-128); Windows has
   neither ([SANDBOX.md](SANDBOX.md#the-vm-boundary)).
+- **Under `openmoat run`, a few directories outside the policy's read roots are
+  readable (ADR-147).** On macOS the active developer directory (`DEVELOPER_DIR`, else
+  `xcode-select`'s choice; a whole Xcode `.app`), which `make`, `git` and `clang` load
+  from. For goose, its configuration directory and `~/.agents/plugins`, read-only, so
+  goose cannot save a permission granted during the session. None of them can be `/`,
+  hold your home or the state directory; deny rules still win over them.
 - **macOS's per-user caches stay readable under `openmoat run`.** Commands read and write
   only the run's own temp directory (`TMPDIR`); `/tmp` and macOS's temp folder
   (`/var/folders/…/T`) are not read roots there, nor the Kerberos ticket caches in them. On

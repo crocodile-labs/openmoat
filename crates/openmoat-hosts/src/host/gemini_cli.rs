@@ -270,6 +270,13 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         args: &[],
         writes: &[crate::RunWrite::ConfigDir],
     },
+    // `sanitizeEnvironment` (`packages/core/src/services/environmentSanitization.ts`),
+    // which builds every hook's environment (`hooks/hookRunner.ts`), keeps a
+    // name that starts `GEMINI_CLI_` before any other check, and removes every
+    // name outside a short list when `GITHUB_SHA` is set, or a name holding
+    // `TOKEN` when redaction is on: the relay's plain names do not reach the
+    // hook there (ADR-147).
+    relay_env_prefix: Some("GEMINI_CLI_"),
     run_env: &[
         "GEMINI_API_KEY",
         "GOOGLE_API_KEY",

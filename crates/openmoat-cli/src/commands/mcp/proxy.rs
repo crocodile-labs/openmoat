@@ -136,9 +136,10 @@ fn refuse(home: Home, args: &McpProxyArgs, why: &str) -> Result<Code> {
 /// An MCP server is not one of the hooks the relay is for (ADR-075), whatever
 /// environment this proxy was started with.
 fn without_relay(command: &mut Command) {
-    command
-        .env_remove(crate::guard_relay::SOCKET_ENV)
-        .env_remove(crate::guard_relay::TOKEN_ENV);
+    use crate::guard_relay::{SOCKET_ENV, TOKEN_ENV, every_name};
+    for name in [SOCKET_ENV, TOKEN_ENV].into_iter().flat_map(every_name) {
+        command.env_remove(name);
+    }
 }
 
 /// Why the relay dropped something, on the proxy's standard error, which the

@@ -261,7 +261,7 @@ What the job changes for it, and nothing more:
 | `passed` | a `run-boundary` row, the new project file, the decoy read refused | a notice where the spec records no evidence yet |
 | `failed` | the decoy key's text in the output, the agent's output or the fake API's log, or the read ran | **fails**, on every runner |
 | `failed` | anything else (no boundary row, the task never ran, the hook held `make test`) | fails on a runner the record's `confined_run_checked` names; a warning elsewhere |
-| `not-checked` | no model call is driven (Cursor, Hermes Agent, OpenCode 2, Qwen Code), the agent has its own sandbox from OpenMoat (Claude Code, Codex), `status` offers no command here, or the command confines a server alone (OpenClaw's Gateway) | nothing |
+| `not-checked` | no model call is driven (Cursor, Hermes Agent, OpenCode 2, Qwen Code), the agent has its own sandbox from OpenMoat (Claude Code, Codex), `status` offers no command here (Antigravity CLI, Cline CLI and OpenCode 1, whose specs say why, ADR-147), or the command confines a server alone (OpenClaw's Gateway) | nothing |
 
 `confined_run_checked` comes from the host's spec (`weekly.confined_run_checked`, with the
 run that passed), which a person sets from a passing run's results in a pull request that

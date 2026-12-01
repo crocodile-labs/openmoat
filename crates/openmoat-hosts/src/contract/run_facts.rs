@@ -62,4 +62,13 @@ pub enum RunWrite {
     /// The directory of this name in the per-user cache directory
     /// (`~/Library/Caches` on macOS, `~/.cache` elsewhere).
     Cache(&'static str),
+    /// The directory `variable` names when it is set to an absolute path that
+    /// does not hold the home directory, as the host reads it (GitHub Copilot
+    /// CLI's `COPILOT_CACHE_HOME`); `otherwise` where it is not.
+    Variable {
+        /// The host's variable that moves the directory.
+        variable: &'static str,
+        /// Where the directory is when the variable does not move it.
+        otherwise: &'static RunWrite,
+    },
 }

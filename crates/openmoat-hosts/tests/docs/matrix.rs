@@ -196,19 +196,24 @@ fn command(spec: &HostSpec, os: Os) -> Option<String> {
         let _ = write!(line, " --listen {}", listen.default_port);
     }
     for write in writes {
-        let path = match write {
-            RunWrite::ConfigDir => format!("~/{}", spec.install.as_ref()?.dir_name),
-            RunWrite::Home(path) => format!("~/{path}"),
-            RunWrite::Cache(name) if os == Os::Mac => format!("~/Library/Caches/{name}"),
-            RunWrite::Cache(name) => format!("~/.cache/{name}"),
-        };
-        let _ = write!(line, " --write {path}");
+        let _ = write!(line, " --write {}", write_path(spec, *write, os)?);
     }
     let _ = write!(line, " -- {program}");
     for arg in args {
         let _ = write!(line, " {arg}");
     }
     Some(line)
+}
+
+/// `write` as the docs show it on `os`: where it is when no variable moves it.
+fn write_path(spec: &HostSpec, write: RunWrite, os: Os) -> Option<String> {
+    Some(match write {
+        RunWrite::ConfigDir => format!("~/{}", spec.install.as_ref()?.dir_name),
+        RunWrite::Home(path) => format!("~/{path}"),
+        RunWrite::Cache(name) if os == Os::Mac => format!("~/Library/Caches/{name}"),
+        RunWrite::Cache(name) => format!("~/.cache/{name}"),
+        RunWrite::Variable { otherwise, .. } => write_path(spec, *otherwise, os)?,
+    })
 }
 
 /// The tier `openmoat run` starts the agent in on `os`.

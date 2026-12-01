@@ -86,6 +86,7 @@ use crate::sandbox::git_env;
 use crate::sandbox::kerberos;
 use crate::sandbox::landlock::abi::Kernel;
 use crate::sandbox::own_login::{self, Owner};
+use crate::sandbox::run_reads;
 use crate::sandbox::shared_temp;
 use crate::snapshot::RunSnapshots;
 use crate::taint::run::RUN_SESSION_ENV;
@@ -205,6 +206,11 @@ pub fn run(args: &RunArgs) -> Result<Code> {
     if run_temp.is_some() {
         shared_temp::for_run(&mut sandboxed, cfg!(target_os = "macos"));
     }
+    // What the agent reads to start, and the developer tools' own directory
+    // (ADR-147); a guest has its own tools.
+    let tools = platform::developer_dir().filter(|_| !in_guest);
+    let user = crate::home::user_home()?;
+    run_reads::for_run(&mut sandboxed, &home, (agent_host, tools), &user)?;
     let mut agent = if tier.isolated() {
         platform::isolate(&sandboxed, &ctx, grants, &program, state).map_err(|error| {
             match isolation::failed_default(&tier, strict.is_some()) {
@@ -299,10 +305,8 @@ pub fn run(args: &RunArgs) -> Result<Code> {
         agent.command().env(var, url.as_str());
     }
     agent.command().env(RUN_SESSION_ENV, &run_session);
-    agent
-        .command()
-        .env(guard_relay::SOCKET_ENV, listener_addr.to_string())
-        .env(guard_relay::TOKEN_ENV, guard_token.as_str());
+    let socket = listener_addr.to_string();
+    guard_relay::give(agent.command(), agent_host, (&socket, &guard_token));
     if let Some(wrapper) = &tool_shell {
         wrapper.apply(agent.command());
     }
@@ -435,15 +439,10 @@ fn planned_environment(
     let git = git_env::add(&|var| std::env::var(var).ok())?;
     let own: Vec<String> = PROXY_VARS
         .iter()
-        .chain(&[
-            "NO_PROXY",
-            "no_proxy",
-            temp::TMPDIR,
-            RUN_SESSION_ENV,
-            guard_relay::SOCKET_ENV,
-            guard_relay::TOKEN_ENV,
-        ])
+        .chain(&["NO_PROXY", "no_proxy", temp::TMPDIR, RUN_SESSION_ENV])
         .map(|name| (*name).to_owned())
+        .chain(guard_relay::names_for(host, guard_relay::SOCKET_ENV))
+        .chain(guard_relay::names_for(host, guard_relay::TOKEN_ENV))
         .chain(git.into_iter().map(|(name, _)| name))
         .chain(
             package_release_age(policy, project)

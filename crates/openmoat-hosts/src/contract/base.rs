@@ -41,6 +41,8 @@ impl HostSpec {
         hook_off: super::HookOff::BASE,
         tool_token: super::ToolToken::BASE,
         run: super::RunFacts::BASE,
+        run_reads: &[],
+        relay_env_prefix: None,
         run_listen: None,
         run_env: &[],
         weekly: super::Weekly::BASE,

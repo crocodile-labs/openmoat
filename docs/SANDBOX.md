@@ -1186,14 +1186,11 @@ OS sandbox: openmoat run --write ~/.gemini -- gemini (docs/SANDBOX.md)
 
 | Agent | Command (macOS 13 or later; Linux adds `--isolate`) |
 |---|---|
-| GitHub Copilot CLI | `openmoat run --write ~/.copilot --write ~/Library/Caches/copilot -- copilot` (`~/.cache/copilot` on Linux) |
+| GitHub Copilot CLI | `openmoat run --write ~/.copilot --write ~/Library/Caches/copilot -- copilot` (`~/.cache/copilot` on Linux; the directory `COPILOT_CACHE_HOME` names where it is set) |
 | Gemini CLI | `openmoat run --write ~/.gemini -- gemini` |
 | pi | `openmoat run --write ~/.pi/agent -- pi` |
-| OpenCode | `openmoat run --write ~/.local/share/opencode -- opencode` |
 | Hermes Agent | `openmoat run --write ~/.hermes -- hermes` |
-| Cline CLI | `openmoat run --write ~/.cline -- cline` |
-| goose | `openmoat run --write ~/.local/share/goose --write ~/.local/state/goose -- goose` |
-| Antigravity CLI | `openmoat run --write ~/.gemini/antigravity-cli -- agy` |
+| goose | `openmoat run --write ~/.local/share/goose --write ~/.local/state/goose -- goose` (the run also lets it read its configuration directory and `~/.agents/plugins`, [below](#what-the-run-adds-for-the-agent)) |
 | Qwen Code | `openmoat run --write ~/.qwen -- qwen` |
 | Crush | `openmoat run --write ~/.local/share/crush --write ~/.cache/crush -- crush` |
 | OpenClaw | `openmoat run --listen 18789 --write ~/.openclaw -- openclaw gateway` ([below](#openclaw-under-openmoat-run)) |
@@ -1206,6 +1203,43 @@ agent-account setup` also denied reads in your profile and the network but name 
 not an npm `.cmd` shim. OpenClaw gets no command on Windows, whose tier cannot hold a
 listening port to loopback. The Continue CLI gets none: which directories `cn` writes was
 not checked.
+
+Three agents get no command, and `openmoat status` says why (ADR-147):
+
+- **Antigravity CLI** listens on a loopback port the kernel picks (`127.0.0.1:0`) for
+  itself and stops when that is refused. `openmoat run` refuses every listen but
+  `--listen`'s one fixed port: on macOS no Seatbelt filter keeps such a port to loopback
+  ([ADR-122](adr/ADR-122-macos-listen-stays-refused.md)), and on Linux the agent would also
+  need to connect to any port, which leaves the network namespace as the run's only
+  network rule.
+- **Cline CLI** and **OpenCode** are Bun single-file executables, which stopped at start
+  under `openmoat run` on Linux and macOS in the weekly job. On Linux the likely cause is
+  the read of `/proc/self/maps` that those Bun releases (1.4.2 and 1.4.4) make at start,
+  through glibc, to find the main thread's stack, which the run refuses; granting `/proc` would show the agent's environment and other
+  processes' command lines, so it is not done. The macOS cause is not known.
+
+You can still type a command for them yourself; the hook applies to every call either way.
+
+#### What the run adds for the agent
+
+When it starts an agent OpenMoat knows, `openmoat run` adds to the sandbox's read roots,
+never to what may be written:
+
+- the directories the agent's spec says it reads to start (`run_reads`): goose's
+  configuration directory, which it checks at start, and `~/.agents/plugins`, where
+  OpenMoat's goose hook is. Neither is writable: a command that rewrote them could turn the
+  hook off. goose cannot save a permission you grant it during a confined session;
+- on macOS, the active developer directory (`DEVELOPER_DIR`, else what `xcode-select -s`
+  chose), the whole `.app` for an Xcode: `make`, `git`, `clang` and the other tools in
+  `/usr/bin` load `libxcrun.dylib` from it and fail without it.
+
+A directory that is `/`, holds your home or OpenMoat's state directory, or lies inside the
+state directory is never added; deny rules still win over the added roots.
+
+For a host that strips its hooks' environment (Gemini CLI in a CI job, or with its
+variable redaction on), the run also sets the hook relay's variables under the prefix that
+host always keeps (`GEMINI_CLI_MOAT_GUARD_SOCKET`, `GEMINI_CLI_MOAT_GUARD_TOKEN`), and the
+guard reads them there. The tool-shell wrapper and MCP servers lose those names too.
 
 `openmoat status` lists each agent with a command and no sandboxed-start shim under
 `Needs your attention` (ADR-108): `hook only: no OS boundary`, with that one command as
@@ -1283,8 +1317,10 @@ What the command does not do for you:
   shows up as a refused write when the agent runs; add it with another `--write`.
 - CI's end-to-end tests start a stand-in named as each agent with exactly this command. The
   weekly job's confined step (above) starts the real agents with it; no run of that step
-  has passed yet, so no agent's spec records one. The Antigravity CLI has not been run
-  under `openmoat run` at all.
+  has passed yet, so no agent's spec records one. Its first run found what ADR-147
+  records: a cache directory moved by a variable, directories an agent only reads, the
+  developer directory on macOS, the relay's variables for a host that strips them, and
+  three agents that cannot start under the run.
 - A wrapped MCP server does not start inside `openmoat run` (ADR-049); its calls could not
   be checked there. `openmoat status` says so when the agent has one. An unwrapped server
   runs inside the agent's own sandbox.

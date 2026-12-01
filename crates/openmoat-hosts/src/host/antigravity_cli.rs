@@ -208,11 +208,14 @@ pub(crate) static SPEC: HostSpec = HostSpec {
     tool_token: crate::ToolToken::NotWithheld {
         why: "its documentation does not say how tool commands and hooks start",
     },
-    // What its MCP page says the CLI writes; `agy` itself was not run (ADR-076).
-    run: crate::RunFacts::Known {
-        program: "agy",
-        args: &[],
-        writes: &[crate::RunWrite::Home(".gemini/antigravity-cli")],
+    // The real `agy` listens on a loopback port the kernel picks
+    // (`listen tcp 127.0.0.1:0`) for itself before it starts, and stops when
+    // that is refused. `openmoat run` lets no bind through but `--listen`'s one
+    // fixed port, and neither sandbox can hold a bind to port 0 to loopback
+    // alone, so no command is offered (ADR-147).
+    run: crate::RunFacts::Unknown {
+        why: "it listens on a loopback port of its own choosing, which `openmoat run` refuses \
+              (ADR-147)",
     },
     weekly: weekly::WEEKLY,
     hook_off: hook_off::HOOK_OFF,

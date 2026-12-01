@@ -235,6 +235,19 @@ pub struct HostSpec {
     /// What `openmoat run` needs to start the host, for a host with no OS
     /// sandbox of its own (ADR-076).
     pub run: RunFacts,
+    /// Directories outside the project the host must read, never write, to
+    /// start under `openmoat run`: its configuration and the plugins that
+    /// hold OpenMoat's hook, which the Isolated tier's mounts otherwise hide
+    /// (ADR-147). `openmoat run` adds them to the session's read roots when
+    /// it starts this host; deny rules still win over them.
+    pub run_reads: &'static [RunWrite],
+    /// A prefix of variable names the host always keeps in its hooks'
+    /// environment, whatever its own redaction of that environment removes
+    /// (Gemini CLI keeps `GEMINI_CLI_…`). `openmoat run` then gives the hook
+    /// relay's variables under it too, and the guard reads them there when
+    /// the plain names are gone (ADR-147). `None` for a host that passes its
+    /// environment on.
+    pub relay_env_prefix: Option<&'static str>,
     /// The one loopback port the host serves under `openmoat run`, for a host
     /// that listens (OpenClaw's Gateway); `None` for every host that only
     /// connects out (ADR-108 §7).

@@ -53,6 +53,7 @@ mod tests;
 pub(crate) use patterns::RUNS_LATER;
 mod plan;
 pub use plan::Plan;
+pub mod run_reads;
 pub mod seatbelt;
 #[cfg(any(target_os = "linux", test))]
 pub mod seccomp;

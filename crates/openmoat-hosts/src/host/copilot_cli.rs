@@ -200,11 +200,20 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         why: "whether `--secret-env-vars` also takes the token from hooks is not documented",
     },
     // The configuration directory and the cache directory of the CLI's
-    // configuration directory reference (ADR-076).
+    // configuration directory reference (ADR-076), which `COPILOT_CACHE_HOME`
+    // moves ("To override the cache directory separately, set
+    // `COPILOT_CACHE_HOME`", <https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference>);
+    // the CLI extracts its bundled package there on every start (ADR-147).
     run: crate::RunFacts::Known {
         program: "copilot",
         args: &[],
-        writes: &[crate::RunWrite::ConfigDir, crate::RunWrite::Cache("copilot")],
+        writes: &[
+            crate::RunWrite::ConfigDir,
+            crate::RunWrite::Variable {
+                variable: "COPILOT_CACHE_HOME",
+                otherwise: &crate::RunWrite::Cache("copilot"),
+            },
+        ],
     },
     run_env: &["COPILOT_GITHUB_TOKEN"],
     weekly: weekly::WEEKLY,

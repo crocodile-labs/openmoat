@@ -249,7 +249,8 @@ pub fn entry() -> Option<Code> {
 fn start(name: &str, dir: &Path) -> Code {
     // Only a process that held the token needs the extra sandbox layer, so
     // nested shells do not use up Landlock's sixteen.
-    let held = std::env::var_os(guard_relay::TOKEN_ENV).is_some();
+    let tokens = guard_relay::every_name(guard_relay::TOKEN_ENV);
+    let held = tokens.iter().any(|name| std::env::var_os(name).is_some());
     if held && let Err(error) = platform::seal_tool_shell() {
         eprintln!("openmoat: refusing to start the tool command: {error:#}");
         return Code::Failed;
@@ -259,10 +260,14 @@ fn start(name: &str, dir: &Path) -> Code {
         return Code::Failed;
     };
     let mut command = Command::new(&shell);
+    for name in tokens
+        .into_iter()
+        .chain(guard_relay::every_name(guard_relay::SOCKET_ENV))
+    {
+        command.env_remove(name);
+    }
     command
         .args(std::env::args_os().skip(1))
-        .env_remove(guard_relay::TOKEN_ENV)
-        .env_remove(guard_relay::SOCKET_ENV)
         .env_remove(DIR_ENV)
         .env_remove(SHELL_ENV);
     match std::env::var_os(SHELL_ENV) {
