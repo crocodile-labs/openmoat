@@ -126,7 +126,12 @@ case "${SHELL##*/}" in
     bash) if [ "$os" = Darwin ]; then rc="$HOME/.bash_profile"; else rc="$HOME/.bashrc"; fi ;;
     *) rc="$HOME/.profile" ;;
 esac
-path_line="export PATH=\"$dir:\$PATH\""
+# Written as $HOME/… when the folder is in the home, so the line stays right.
+case "$dir" in
+    "$HOME"/*) path_dir="\$HOME/${dir#"$HOME"/}" ;;
+    *) path_dir=$dir ;;
+esac
+path_line="export PATH=\"$path_dir:\$PATH\""
 
 # Only a person's yes changes a startup file.
 modify_path=0
