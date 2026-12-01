@@ -224,6 +224,10 @@
           "description": "Let `openmoat proxy` serve requests with no session credential (ADR-044). Default false.",
           "type": "boolean"
         },
+        "proxy_tls_sessions": {
+          "description": "Let `openmoat proxy` decrypt HTTPS to the hosts of `tls: terminate` secrets for Claude Code sessions it gave the proxy CA (ADR-141). Your own policy only. Default false.",
+          "type": "boolean"
+        },
         "package_min_release_age_days": {
           "description": "`openmoat run` keeps npm and uv off versions newer than this many days (§9.1); 0 is off. Default 7.",
           "$ref": "#/$defs/u16"

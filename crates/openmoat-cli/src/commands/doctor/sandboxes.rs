@@ -116,6 +116,7 @@ pub(super) fn sandboxes(
                 .chain(
                     crate::proxy_ca::status_lines(home, policy)
                         .into_iter()
+                        .chain(crate::proxy_ca::tls_session_lines(home, policy))
                         .map(|(ok, text)| (ok, "openmoat proxy", text)),
                 );
         for (ok, label, text) in lines {

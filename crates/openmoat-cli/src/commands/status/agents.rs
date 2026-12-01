@@ -179,6 +179,11 @@ pub(super) fn sandboxes(shown: &mut Shown, home: &Home, plan: &Plan, binary: &Pa
                 let text = text.strip_prefix("request rules: ").unwrap_or(&text);
                 proxy_row(shown, ok, "Request rules", text.to_owned());
             }
+            // HTTPS the proxy reads for Claude Code sessions (ADR-141 §4).
+            for (ok, text) in crate::proxy_ca::tls_session_lines(home, &policy) {
+                let text = text.strip_prefix("TLS sessions: ").unwrap_or(&text);
+                proxy_row(shown, ok, "TLS sessions", text.to_owned());
+            }
         }
     }
     for (ok, text) in crate::commands::proxy::service_lines(home) {

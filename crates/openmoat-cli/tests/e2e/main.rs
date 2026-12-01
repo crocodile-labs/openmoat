@@ -90,6 +90,7 @@ mod proxy;
 mod proxy_ca;
 mod proxy_helpers;
 mod proxy_session;
+mod proxy_tls_sessions;
 mod push;
 mod qwen_code;
 #[cfg(any(target_os = "macos", target_os = "linux"))]

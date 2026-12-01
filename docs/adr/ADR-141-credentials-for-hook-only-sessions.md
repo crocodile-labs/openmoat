@@ -1,6 +1,6 @@
 # ADR-141: Credentials for agent sessions outside `openmoat run`
 
-Status: decisions 1 to 3 accepted and built; decision 4 proposed, for the person to decide
+Status: accepted; decisions 1 to 4 built (decision 4 opt-in, `sandbox.proxy_tls_sessions`)
 · Date: 2026-11-29 · Builds on ADR-043 (TLS termination), ADR-044 (standalone proxy
 sessions), ADR-054 (agent logins in the sandboxes), ADR-062 (session trust files) and
 ADR-118 (minted credentials, preview) · Follows up #247
@@ -144,27 +144,33 @@ that loaded before still loads: the secret is simply never handed to a helper.
 
 See "The agent's own login" below.
 
-### 4. Proposed, not built: TLS termination for `tls: terminate` secrets in the standalone proxy (option a)
+### 4. Built: TLS termination for `tls: terminate` secrets in the standalone proxy (option a)
 
-For the person to decide, because it makes the session's TLS clients trust OpenMoat's
-CA. The exact design:
+Accepted as proposed, opt-in, because it makes the session's TLS clients trust
+OpenMoat's CA. The design, as built:
 
 1. **Opt-in, per policy:** `sandbox.proxy_tls_sessions: true` (default `false`), the
    person's own policy only (a repository policy or pack cannot set it), pinned like the
-   rest of the policy. Without it nothing changes.
+   rest of the policy. Without it nothing changes. A repository policy or pack that sets
+   it does not load, with a reason that names the setting (`RepoPolicy::parse`).
 2. **Delivery:** `session_trust` (`commands/guard/session_start.rs`) writes the trust
    lines when the policy has proxy-held `requests:` hosts (as now) **or**, with the
    setting, a `tls: terminate` secret, and `crate::proxy_ca::pinned_cert` finds a pinned
    CA. The CA's name constraints already cover the secrets' hosts (ADR-043), so no new
-   host is trusted beyond what `openmoat proxy ca init` showed the person.
+   host is trusted beyond what `openmoat proxy ca init` showed the person
+   (`proxy_ca::session_hosts`).
 3. **The credential says so:** the session gets the `v2 … .t` credential of ADR-062.
 4. **The proxy:** `openmoat proxy` terminates a CONNECT to a `tls: terminate` host for a
    trusted session only, through ADR-043's request loop (one request per tunnel, the
    leak check, the secret's `allow` rules, taint), and relays it for an untrusted one as
    now. Its start-up note changes from "only `openmoat run` decrypts HTTPS" to the
-   hosts it terminates for trusted sessions.
+   hosts it terminates for trusted sessions. In the proxy crate a trusted issued
+   credential gets `Trust::All` instead of `Trust::Requests` when the CLI builds the
+   sessions with `Sessions::terminating_secrets`; an untrusted one stays `Trust::None`.
 5. **Status:** `openmoat status` and `doctor` list the hosts whose HTTPS the proxy reads
-   for Claude Code sessions, and the setting.
+   for Claude Code sessions, and the setting (`proxy_ca::tls_session_lines`). `openmoat
+   policy lint` warns when the setting is on (naming the hosts, or that there are none),
+   and when there is no pinned CA.
 6. **Undo:** set it back to `false` (or remove the secret, or the CA); sessions started
    after that get no trust lines and an untrusted credential.
 
@@ -244,8 +250,10 @@ which `hook_only: true` on `agent-credentials` allows at the person's choice.
   hosts the session may reach.
 - Cursor's `auth.json`, where it exists, is denied to every agent's commands; a command
   that must read it stops working until `hook_only: true` is set on the group.
-- Decision 4 waits for the person's choice; until then HTTPS injection for a
-  `tls: terminate` secret stays inside `openmoat run`.
+- With `sandbox.proxy_tls_sessions: true`, a Claude Code session under `openmoat proxy`
+  gets a `tls: terminate` secret into HTTPS, and its TLS clients trust OpenMoat's CA for
+  the CA's hosts. Without it, HTTPS injection for such a secret stays inside `openmoat
+  run`.
 
 ## Tests
 
@@ -259,3 +267,18 @@ which `hook_only: true` on `agent-credentials` allows at the person's choice.
   `sh`, `bash` and `zsh`, the git lines append after the command's own entries, keep
   them, and leave a count git would refuse alone.
 - `openmoat-hosts` generated policy: Cursor's paths in `agent-credentials`.
+- Decision 4. `openmoat-proxy` `tests/proxy/tls_sessions.rs`: a trusted issued session
+  with the setting gets its tunnel to a `tls: terminate` host terminated and the value put
+  in; an untrusted one, and a trusted one without the setting, are relayed with the
+  placeholder; a request the `allow` rules do not name is refused before any upstream
+  connection (`proxy-secret-route`); inside the terminated tunnel, the placeholder with
+  another host named (`proxy-request`) and another secret's placeholder or value
+  (`proxy-secret`) never go upstream. `src/session/tests.rs`: only a trusted issued
+  credential gets `Trust::All`, and only with `Sessions::terminating_secrets`.
+  `openmoat-core` `lint.rs` and `repo.rs`: the setting is reported with its hosts, and a
+  repository policy that sets it does not load, naming it. `openmoat-cli` e2e
+  `proxy_tls_sessions` (one module for the plan's `proxy_session` and `proxy_ca` items):
+  `SessionStart` writes the trust lines and a `.t` credential only with the setting and a
+  CA, never the key, and `.n` again after the setting is turned off; `policy lint` warns
+  without a CA; a repository policy that sets it denies every call in its project;
+  `openmoat proxy`, `doctor` and `status` name the hosts it decrypts for, and the setting.

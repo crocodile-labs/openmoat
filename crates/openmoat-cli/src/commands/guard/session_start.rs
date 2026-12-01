@@ -161,23 +161,25 @@ pub(super) fn decision(
 }
 
 /// The session's trust files (ADR-062 §2), when the policy has `requests:`
-/// hosts the proxy holds and a pinned CA exists: the `export` lines that
-/// point the session's TLS clients at them, and what the row says. Only the
-/// certificate is written, never the key. `None` lines leave the session
-/// untrusted, so the proxy never terminates its tunnels.
+/// hosts the proxy holds, or `tls: terminate` secrets and
+/// `sandbox.proxy_tls_sessions` (ADR-141 §4), and a pinned CA exists: the
+/// `export` lines that point the session's TLS clients at them, and what the
+/// row says. Only the certificate is written, never the key. `None` lines
+/// leave the session untrusted, so the proxy never terminates its tunnels.
 fn session_trust(
     home: &Home,
     policy: &openmoat_core::Policy,
     session: &str,
 ) -> (Option<String>, Option<String>) {
-    let hosts = crate::proxy_ca::request_hosts(policy);
+    let hosts = crate::proxy_ca::session_hosts(policy);
     if hosts.is_empty() {
         return (None, None);
     }
     let Some(cert) = crate::proxy_ca::pinned_cert(home) else {
         let why = format!(
-            "{} have request rules, but there is no pinned proxy CA, so the session gets no \
-             trust files and `openmoat proxy` cannot read its HTTPS there",
+            "`openmoat proxy` would read HTTPS to {} (request rules, or `tls: terminate` with \
+             `sandbox.proxy_tls_sessions`), but there is no pinned proxy CA, so the session gets \
+             no trust files and its HTTPS there is not read",
             hosts.join(", ")
         );
         return (None, Some(why));

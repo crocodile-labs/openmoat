@@ -349,14 +349,17 @@ Each agent's gaps and the reasons are in
   session `openmoat proxy` serves, whose start hook sets up the helpers too (ADR-141).
   Only a minted value is handed out: a `helper:` secret from `env`, `file`, `keychain` or
   `command` is refused to every helper.
-- **HTTPS injection is inside `openmoat run` only** (ADR-043, ADR-141). The standalone
-  `openmoat proxy` relays a `tls: terminate` host's tunnels, so an HTTPS request there
-  keeps the placeholder: under the hook alone, an agent gets an HTTPS token only by
-  holding it, or through a helper for git and the AWS tools. Decrypting there for Claude
-  Code sessions is proposed in ADR-141 and not built: it would make each session's TLS
-  clients trust OpenMoat's CA. Codex's and Cursor's commands carry no session credential,
-  and the other agents' commands do not go through the proxy at all, so neither helpers
-  nor injection reach them outside `openmoat run`.
+- **HTTPS injection outside `openmoat run` is for Claude Code sessions, by choice**
+  (ADR-043, ADR-141). By default the standalone `openmoat proxy` relays a `tls:
+  terminate` host's tunnels, so an HTTPS request there keeps the placeholder: under the
+  hook alone, an agent gets an HTTPS token only by holding it, or through a helper for
+  git and the AWS tools. With `sandbox.proxy_tls_sessions: true` in your own policy and a
+  pinned proxy CA, it decrypts and injects for the Claude Code sessions whose start hook
+  gave their TLS clients that CA; those clients then trust it for the secrets' hosts.
+  Clients that bring their own roots, and Go programs on macOS (`gh`), fail closed there.
+  Codex's and Cursor's commands carry no session credential, and the other agents'
+  commands do not go through the proxy at all, so neither helpers nor injection reach
+  them outside `openmoat run`.
 - **The agent's own login stays readable to its child commands** (ADR-054, ADR-118).
   `openmoat run` lets the agent read its own credential so that it can start; the
   commands it runs have the same rights, so they can read that login too. Minting narrows

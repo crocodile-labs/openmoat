@@ -1354,7 +1354,7 @@ What each module holds. The rules for each path are in `AGENTS.md` §2.
 | `tests/conformance/{attacks,benign,review}.yaml` | executable security claims |
 | `crates/openmoat-hosts/src/host/<module>/fixtures/*.json` | real host payloads |
 | `tests/fixtures/sandbox/` | generated host sandbox settings and Seatbelt profile for the default policy |
-| `crates/*/tests/` | end-to-end tests of the binary in one target, `crates/openmoat-cli/tests/e2e/` (one module per area: `cli`, `alias`, `guard`, `cursor`, `cursor_sandbox`, `deliver`, `copilot_cli`, `openclaw`, `pi`, `gemini_cli`, `opencode`, `hermes`, `cline`, `config_change`, `lock`, `lock_settings`, `install_path`, `binary_path`, `approvals`, `allow`, `allow_expiry`, `allow_files`, `anchor`, `edit`, `escapes`, `heartbeat`, `home_screen`, `hosts`, `human_only`, `listings`, `mcp`, `mcp_gateway`, `packs`, `permission_mode`, `protection`, `provenance`, `audit`, `export`, `team`, `paths`, `policy_upgrade`, `policy_migrate`, `upgrade_path`, `push`, `replay_report`, `moatbench`, `sandbox`, `sandbox_sync`, `sandbox_exec`, `run`, `run_guard`, `uninstall`, `canary`, `check_diff`, `closed_pipe`, `codex`, `continue_cli`, `host_failures`, `proxy`, `proxy_ca`, `proxy_session`, `remote_approvals`, `repo_policy`, `secret`, `session_code`, `taint`, `taint_answered`, `trust`, and `differential/` for the same scenarios against every enforcement layer, with `differential/agents` running the pinned real Claude Code against a scripted fake API; `common` is the shared helper module), conformance runner, the README and USAGE verdict tables checked against the default policy (`openmoat-core/tests/doc_tables.rs`), architecture invariants (`openmoat-core`, `openmoat-hosts`, and `openmoat-cli/tests/architecture.rs` for the approval channels) |
+| `crates/*/tests/` | end-to-end tests of the binary in one target, `crates/openmoat-cli/tests/e2e/` (one module per area: `cli`, `alias`, `guard`, `cursor`, `cursor_sandbox`, `deliver`, `copilot_cli`, `openclaw`, `pi`, `gemini_cli`, `opencode`, `hermes`, `cline`, `config_change`, `lock`, `lock_settings`, `install_path`, `binary_path`, `approvals`, `allow`, `allow_expiry`, `allow_files`, `anchor`, `edit`, `escapes`, `heartbeat`, `home_screen`, `hosts`, `human_only`, `listings`, `mcp`, `mcp_gateway`, `packs`, `permission_mode`, `protection`, `provenance`, `audit`, `export`, `team`, `paths`, `policy_upgrade`, `policy_migrate`, `upgrade_path`, `push`, `replay_report`, `moatbench`, `sandbox`, `sandbox_sync`, `sandbox_exec`, `run`, `run_guard`, `uninstall`, `canary`, `check_diff`, `closed_pipe`, `codex`, `continue_cli`, `host_failures`, `proxy`, `proxy_ca`, `proxy_session`, `proxy_tls_sessions`, `remote_approvals`, `repo_policy`, `secret`, `session_code`, `taint`, `taint_answered`, `trust`, and `differential/` for the same scenarios against every enforcement layer, with `differential/agents` running the pinned real Claude Code against a scripted fake API; `common` is the shared helper module), conformance runner, the README and USAGE verdict tables checked against the default policy (`openmoat-core/tests/doc_tables.rs`), architecture invariants (`openmoat-core`, `openmoat-hosts`, and `openmoat-cli/tests/architecture.rs` for the approval channels) |
 | `docs/` | INSTALL, USAGE, DEMO, SANDBOX, POLICY, SDK, ARCHITECTURE, THREAT_MODEL, ROADMAP, CHALLENGE, ADDING_AN_AGENT, MOATBENCH, BENCHMARKS, COVERAGE and EVIDENCE (generated), `adr/` |
 | `scripts/ci/quality-gate.sh` | the local gate: fmt, clippy and tests, as CI runs them |
 | `scripts/bench/` | `external.py`: outside benchmark datasets (RedCode-Exec, agent-egress-bench) turned into tool calls and decided by `openmoat policy check`; `redcode.py` and `egress.py` convert each dataset, `decide.py` runs the binary in a throwaway home, `report.py` scores and writes the tables (`docs/BENCHMARKS.md`); `calls.py` the same calls as `openmoat bench --calls` lines, `guard_session.py` drives `openmoat bench --calls -`, `session.py` the session-driven run and its comparison with the engine-only one (ADR-145); `agentdojo_calls.py` AgentDojo's tool calls as OpenMoat calls and what runs, `agentdojo_openmoat.py` the AgentDojo runner (needs AgentDojo, a preview); `test_*.py` and `samples/` (cases in the suites' formats written for the tests) test them offline; standard library only outside the AgentDojo runner, the datasets are passed in and never run |
@@ -1489,9 +1489,11 @@ same the hook reads commands with (`requests/{command,hook}.rs`).
      - its SNI must equal the CONNECT host. For an IP-literal host there must be no SNI.
      - Anything else, including non-TLS bytes, closes the tunnel before one byte is
        forwarded.
-     - In `openmoat run`, when a secret of the host says `tls: terminate` and the
-       request is an authenticated session's (a request served without a credential
-       never is, ADR-044), the proxy does not connect yet: it records the CONNECT and terminates the tunnel
+     - In `openmoat run`, or in the standalone `openmoat proxy` with
+       `sandbox.proxy_tls_sessions` for a session whose credential carries the trust
+       mark (`Trust::All`, ADR-141 §4), when a secret of the host says `tls: terminate`
+       and the request is an authenticated session's (a request served without a
+       credential never is, ADR-044), the proxy does not connect yet: it records the CONNECT and terminates the tunnel
        (`server/terminate.rs`, `exchange.rs`, ADR-043). It finishes the handshake with a
        leaf its CA signs for the host (ALPN `http/1.1` only), reads one origin-form
        request (`request/origin.rs`: `Host` must name the tunnel's host and port,
@@ -1569,9 +1571,10 @@ same the hook reads commands with (`requests/{command,hook}.rs`).
   - 10 s to connect upstream.
   - One thread per direction of each connection.
 - **Not yet:** TLS termination in the standalone `openmoat proxy` for brokered secrets
-  (`tls: terminate`, ADR-043: its clients cannot be given the CA alone; it terminates
-  only `requests:` hosts, for sessions that received the CA's trust files, ADR-062,
-  `server/terminate.rs`), keep-alive inside a terminated tunnel, a session credential for Codex's traffic through
+  by default (`tls: terminate`; it terminates `requests:` hosts for sessions that
+  received the CA's trust files, ADR-062, and the secrets' hosts too only with
+  `sandbox.proxy_tls_sessions`, ADR-141 §4, `server/terminate.rs`,
+  `proxy_ca/sessions.rs`), keep-alive inside a terminated tunnel, a session credential for Codex's traffic through
   the standalone `openmoat proxy` (Codex's upstream cannot carry one, ADR-044), and a
   policy reload without restart.
 

@@ -84,8 +84,9 @@ pub struct Proxy<'a> {
     pub local: Option<&'a dyn LocalService>,
     /// TLS termination (ADR-043): a CONNECT to the host of a secret that says
     /// `tls: terminate` is decrypted, and each request in it checked, given
-    /// the value and recorded. `None`: every tunnel is relayed as it is, as
-    /// in `moat proxy`, whose clients cannot be made to trust the CA.
+    /// the value and recorded, for a session whose [`Trust`] lets it be
+    /// (`server/terminate.rs`). `None`: every tunnel is relayed as it is, as
+    /// in a `moat proxy` without a CA.
     pub tls: Option<&'a Tls>,
     /// Method and path rules of hosts with no secret (ADR-062 step 0):
     /// with [`Proxy::tls`] set, a CONNECT to one of their hosts is terminated

@@ -141,6 +141,11 @@ pub fn add(args: &SecretAddArgs) -> Result<Code> {
              certificate authority (`openmoat proxy ca init`).",
             secret.host
         )?;
+        writeln!(
+            out,
+            "`openmoat proxy` does it for the agent sessions it gives that certificate \
+             authority only with `sandbox.proxy_tls_sessions: true` in your policy."
+        )?;
     }
     if !secret.allow.is_empty() {
         writeln!(

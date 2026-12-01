@@ -68,9 +68,11 @@ pub fn run(args: &ProxyArgs) -> Result<Code> {
     let listen = args.listen.unwrap_or_else(|| {
         SocketAddr::from((Ipv4Addr::LOCALHOST, hosts_port.unwrap_or(DEFAULT_PORT)))
     });
-    // `requests:` hosts are terminated for the sessions that received the
-    // CA's trust files (ADR-062); the CA and its pins are checked here.
-    let (tls, requests_note) = crate::proxy_ca::load_for_requests(&home, &policy);
+    // `requests:` hosts, and with `sandbox.proxy_tls_sessions` the hosts of
+    // `tls: terminate` secrets, are terminated for the sessions that received
+    // the CA's trust files (ADR-062, ADR-141 §4); the CA and its pins are
+    // checked here.
+    let (tls, tls_notes) = crate::proxy_ca::load_for_sessions(&home, &policy);
     let exit = Exit::open(
         &home,
         policy,
@@ -100,28 +102,13 @@ pub fn run(args: &ProxyArgs) -> Result<Code> {
          their session-start hook); requests without one get 407"
     };
     writeln!(std::io::stderr(), "moat proxy: note: {note}")?;
-    if let Some(line) = requests_note {
+    for line in tls_notes {
         writeln!(std::io::stderr(), "{line}")?;
     }
     if let Some(port) = hosts_port.filter(|p| *p != addr.port()) {
         writeln!(
             std::io::stderr(),
             "moat proxy: note: the host sandboxes send traffic to port {port} (`sandbox.proxy_port`), not here"
-        )?;
-    }
-    // Only `moat run` can make its clients trust the CA (ADR-043).
-    let terminated: Vec<&str> = exit
-        .secrets()
-        .iter()
-        .filter(|s| s.terminates())
-        .map(|s| s.host.as_str())
-        .collect();
-    if !terminated.is_empty() {
-        writeln!(
-            std::io::stderr(),
-            "moat proxy: note: {} `tls: terminate`; only `openmoat run` decrypts HTTPS, so here \
-             HTTPS requests there keep the placeholder",
-            terminated.join(", ")
         )?;
     }
     // Only what the agent may know: the id, host, header and placeholder.
@@ -357,7 +344,9 @@ pub(super) struct Exit {
     issued: Option<(Verifier, Home)>,
     /// `moat run`'s decisions for its sandboxed hooks, on the same port (ADR-028).
     local: Option<crate::guard_relay::Service>,
-    /// `moat run`'s TLS termination for secrets that say `tls: terminate` (ADR-043).
+    /// TLS termination for secrets that say `tls: terminate` and `requests:`
+    /// hosts: `moat run`'s (ADR-043), and the standalone proxy's for the
+    /// sessions given the CA (ADR-062, ADR-141 §4).
     tls: Option<openmoat_proxy::Tls>,
     /// The policy's request rules (`requests:`, ADR-062).
     requests: openmoat_proxy::Requests,
@@ -520,6 +509,10 @@ impl Exit {
             let mut sessions = Sessions::issued(verifier, &lookup);
             if serve_without {
                 sessions = sessions.serving_without_credential();
+            }
+            // The person's own policy alone: a repository's has no `sandbox:`.
+            if self.policy.proxy_tls_sessions() {
+                sessions = sessions.terminating_secrets();
             }
             return proxy(Some(&sessions))
                 .serve(listener)

@@ -1193,12 +1193,38 @@ agent read, and only the commands `openmoat run` starts trust it. Then, in the r
   is refused, recorded under `proxy-tls`, and the token is never sent.
 
 Run `openmoat proxy ca init` again to rotate the CA (it lasts a year; `openmoat run`
-warns a month before) or after adding a host. The standalone `openmoat proxy` and the
-agents' own sandboxes do not decrypt: there the HTTPS request keeps the placeholder.
+warns a month before) or after adding a host. The agents' own sandboxes do not decrypt,
+and nor does the standalone `openmoat proxy` unless you turn it on (next section): there
+the HTTPS request keeps the placeholder.
 [ADR-043](adr/ADR-043-tls-termination-for-brokered-secrets.md) has the design.
-Decrypting there too, for Claude Code sessions, is proposed in
-[ADR-141](adr/ADR-141-credentials-for-hook-only-sessions.md) and not built: it would make
-each session's TLS clients trust OpenMoat's CA, which is for you to decide.
+
+### Use a token over HTTPS in Claude Code without `openmoat run`
+
+When Claude Code runs under the hook alone, with its sandbox sending traffic to
+`openmoat proxy` (`sandbox.proxy_port`), the proxy can put a `tls: terminate` secret into
+HTTPS too. It needs your choice, because it makes each Claude Code session's TLS clients
+trust the proxy's certificate authority (CA) for the secrets' hosts: set
+`sandbox.proxy_tls_sessions: true` in your own policy.
+
+```bash
+openmoat secret add gh --tls-terminate --allow 'GET /repos/**'   # offers to make the CA
+openmoat edit                 # under sandbox: add  proxy_tls_sessions: true
+openmoat policy lint          # warns that the proxy decrypts HTTPS to api.github.com
+openmoat proxy                # restart it: "HTTPS to api.github.com is decrypted …"
+openmoat status               # "TLS sessions  on … decrypts HTTPS to api.github.com"
+```
+
+Then start a new Claude Code session. Its `SessionStart` hook writes the CA's certificate
+(never its key) to `$TMPDIR/moat-session-<id>-ca/` and points `SSL_CERT_FILE`,
+`NODE_EXTRA_CA_CERTS` and the other trust variables at it in the session's environment.
+From its Bash tool, `curl https://api.github.com/repos/o/r -H 'Authorization: Bearer
+moat-secret:gh:placeholder'` reaches GitHub with the real token, checked against the
+`--allow` rules, as inside `openmoat run`. Sessions that did not get the files (no CA,
+Codex, Cursor, a request without the session's credential) keep the placeholder. A
+repository policy cannot turn this on: one that tries does not load. To undo, set it
+back to `false` with `openmoat edit` and restart `openmoat proxy`: sessions started after
+that get no trust files. [ADR-141](adr/ADR-141-credentials-for-hook-only-sessions.md)
+§4 has the design; [POLICY.md](POLICY.md) §9 the details.
 
 ### git and AWS with a short-lived credential, without `openmoat run`
 
@@ -1935,7 +1961,7 @@ reads `~`. The file must not exist yet, and an agent cannot run it.
 | `openmoat approvals connect <channel>` · `allow <channel>:<user-id>` · `listen` · `install` · `uninstall` · `wait <seconds>` · `status` · `test` · `remove <channel>:<user-id>` · `disconnect` | answer reviews from another device: a review is sent to the approvers you allow, and an approval runs that exact call once ([APPROVALS.md](APPROVALS.md)) |
 | `openmoat edit` | edit the policy in your editor; it is checked and the diff shown before anything changes |
 | `openmoat secret add gh` · `openmoat secret add <id> --host <host> --env <NAME>` | keep a token from the agent: it holds a placeholder, and OpenMoat sends the value to that host only (`--file <path>` reads it from a file, `--header <name>` names the request header) |
-| `openmoat secret add <id> … --tls-terminate [--allow 'METHOD /path']…` | also put the value into HTTPS to the host inside `openmoat run`, which decrypts it with its own CA, and only into the requests the rules name; any other request to the host is refused ([ADR-043](adr/ADR-043-tls-termination-for-brokered-secrets.md)) |
+| `openmoat secret add <id> … --tls-terminate [--allow 'METHOD /path']…` | also put the value into HTTPS to the host inside `openmoat run`, which decrypts it with its own CA, and only into the requests the rules name; any other request to the host is refused ([ADR-043](adr/ADR-043-tls-termination-for-brokered-secrets.md)); the standalone `openmoat proxy` does it for Claude Code sessions with `sandbox.proxy_tls_sessions: true` ([Use a token over HTTPS in Claude Code without `openmoat run`](#use-a-token-over-https-in-claude-code-without-openmoat-run)) |
 | `openmoat proxy ca init` | make the CA the proxy decrypts HTTPS with, for the hosts of `tls: terminate` secrets and of `requests:` entries without `hook_only` only (`openmoat run`'s proxy, and the standalone one for Claude Code sessions it gives the CA, [POLICY.md](POLICY.md) §2.3); shows what it covers and asks, then pins it. Again to rotate it or cover a new host. Person-only |
 | `openmoat secret list [--format json]` | each brokered secret's host, header and where its value is read from (never the value), and whether a deny rule keeps the agent from reading it there |
 | `openmoat trust [<repo>] [--revoke]` | let a repository's `.moat/policy.yaml` allow, until the file changes; it shows the file, its digest and every rule it adds, and asks `Trust this file? [y/N]` first |
@@ -1966,7 +1992,7 @@ reads `~`. The file must not exist yet, and an agent cannot run it.
 | `openmoat run … --print-boundary [--format json] -- <agent>` | print the sandbox boundary this run would start with and start nothing: the tier asked for and the one that starts, each downgrade with why, the network mode, the Landlock ABI, whether tool commands get the relay token, which inherited variables pass and which are withheld (names only, ADR-105), and each restriction's available / configured / applied / tested, and the protection score (`score`: the kernel features in force, weighted to 100, each missing one named, ADR-108); with `sandbox.strict: true` it prints the plan and then refuses, exit 64, when the score is not whole; every run writes the same record, completed by the check after the agent started, to the audit log (`run-boundary`), and on Linux stops an agent whose `/proc` status lacks `NoNewPrivs: 1` or `Seccomp: 2` ([SANDBOX.md](SANDBOX.md#the-runs-boundary-record), [ADR-089](adr/ADR-089-run-boundary-record.md)) |
 | `openmoat snapshot` · `--list [--format json]` · `--prune` | take a snapshot of the project's files · list them with what each left out · remove those past the retention (50 per project, 14 days); refused when an agent started it ([Put the project's files back](#put-the-projects-files-back)) |
 | `openmoat restore [<id>] [--patch] [-- <path>…]` | put the project's files back as a snapshot holds them, by default the newest one `openmoat run` took before its agent started: takes an undo snapshot, shows each change and asks first; person-only ([ADR-085](adr/ADR-085-workspace-snapshot-and-restore.md)) |
-| `openmoat proxy [--listen 127.0.0.1:<port>]` | run the egress proxy on its own; it serves only requests with a session credential (Claude Code's sessions get one from their `SessionStart` hook) unless `sandbox.proxy_serve_without_credential` is set; an allowed host is reached on ports 443 and 80 unless a `net` or `fetch` rule names `host:port`, and a plain-HTTP secret goes to port 80 unless it sets `port` ([POLICY.md](POLICY.md#52-openmoat-proxy)) |
+| `openmoat proxy [--listen 127.0.0.1:<port>]` | run the egress proxy on its own; it serves only requests with a session credential (Claude Code's sessions get one from their `SessionStart` hook) unless `sandbox.proxy_serve_without_credential` is set; with `sandbox.proxy_tls_sessions: true` it puts `tls: terminate` secrets into the HTTPS of Claude Code sessions given its CA, and says which hosts at start-up; an allowed host is reached on ports 443 and 80 unless a `net` or `fetch` rule names `host:port`, and a plain-HTTP secret goes to port 80 unless it sets `port` ([POLICY.md](POLICY.md#52-openmoat-proxy)) |
 | `openmoat proxy install` · `uninstall` · `status [--format json]` | run `openmoat proxy` as a user service (macOS launchd user agent, Linux systemd user unit) so it stays up; `status` reports not installed / stopped / running / drift-blocked / crashlooping. `install` and `uninstall` are person-only: run them in a terminal of your own. Not supported on Windows yet (#272) |
 | `openmoat guard --host <id> --home <dir>` | the hook entry point; agents call it, you do not. `--home` is the state directory `openmoat init` wrote into the hook; a `MOAT_HOME` that names another one makes it deny. OpenMoat's plugins also run it with `--heartbeat` as they load ([above](#did-the-agent-load-openmoats-plugin)) |
 

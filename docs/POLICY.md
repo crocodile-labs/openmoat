@@ -42,6 +42,7 @@ sandbox:                            # optional: what the host sandboxes may read
   proxy_port: 18080                 # optional, opt-in: send host sandbox traffic through `openmoat proxy` (§9)
   proxy_allow_ech: false            # optional: let `openmoat proxy` forward encrypted server names (ECH) (§9)
   proxy_serve_without_credential: false  # optional: let `openmoat proxy` serve requests with no session credential (§9)
+  proxy_tls_sessions: false         # optional, your own policy only: let `openmoat proxy` put `tls: terminate` secrets into HTTPS for Claude Code sessions (§9)
   env: inherited                    # optional, your own policy only: `scrubbed` passes `openmoat run` only an allowlist of your environment (§9.6)
   env_allow: []                     # optional, your own policy only: variables `openmoat run` passes on when it scrubs the environment (§9.3, §9.6)
   package_min_release_age_days: 7   # optional: `openmoat run` keeps npm and uv off versions newer than this; 0 is off (§9.1)
@@ -275,7 +276,7 @@ secrets:
     source: { env: GITHUB_TOKEN }   # or { file: ~/.config/moat/gh } or { keychain: { service: moat, account: gh } }
     plain_http: false               # optional; true also injects into plain-HTTP (clear-text) requests
     port: 8080                      # optional, with plain_http only: the port those requests go to (default 80)
-    tls: terminate                  # optional; inside `openmoat run`, decrypt HTTPS to the host and inject there
+    tls: terminate                  # optional; inside `openmoat run` (and `openmoat proxy` with `sandbox.proxy_tls_sessions`), decrypt HTTPS to the host and inject there
     allow:                          # optional, with tls or plain_http: the only requests that get the value
       - GET /repos/**
       - POST /repos/*/*/issues
@@ -325,8 +326,11 @@ sandbox can broker it too, below).
   every terminated host today, and gives the agent's clients the CA through
   `NODE_EXTRA_CA_CERTS` and a bundle with the system's roots in `SSL_CERT_FILE`,
   `REQUESTS_CA_BUNDLE`, `PIP_CERT`, `CURL_CA_BUNDLE`, `GIT_SSL_CAINFO` and
-  `CARGO_HTTP_CAINFO`, files in the run's temp directory. Nothing outside the run trusts
-  it. The standalone `openmoat proxy` and the host sandboxes do not decrypt.
+  `CARGO_HTTP_CAINFO`, files in the run's temp directory. The standalone `openmoat
+  proxy` decrypts only with `sandbox.proxy_tls_sessions: true` in your own policy, and
+  only for the Claude Code sessions its `SessionStart` hook gave the same trust files
+  (§9, "HTTPS for `tls: terminate` secrets outside `openmoat run`"). Without that
+  setting, it and the host sandboxes do not decrypt.
 - **`allow`** lists the only requests that may receive the value, `METHOD /path` each:
   - the method in capitals, compared exactly (`GET` does not cover `HEAD`); `TRACE`,
     `TRACK` and `CONNECT` cannot be named;
@@ -372,7 +376,8 @@ What the proxy does with them:
   placeholder, and the server rejects it. The audit row says
   ``secret `<id>` not injected``.
 - **HTTPS (CONNECT)** to a host whose secret says `tls: terminate`, inside `openmoat
-  run`: one request per tunnel, read in the clear (origin form; `Host` must name the
+  run`, or through `openmoat proxy` for a Claude Code session given the proxy CA under
+  `sandbox.proxy_tls_sessions: true` (§9): one request per tunnel, read in the clear (origin form; `Host` must name the
   tunnel's host and port; HTTP/1.1 only, ALPN `http/1.1`), checked by the leak check
   and the `allow` rules, given the value in its header as above, and forwarded over the
   proxy's own TLS to the host (`proxy-tls` when its certificate does not verify).
@@ -2645,6 +2650,56 @@ without an ECH key ("GREASE"), so a browser driven through the proxy is refused 
 match the CONNECT host), and `openmoat policy lint` warns about it. Without ECH an allowed
 host can still front for another site through the HTTP `Host` header inside the
 tunnel, which the proxy does not see.
+
+**HTTPS for `tls: terminate` secrets outside `openmoat run`**
+([ADR-141](adr/ADR-141-credentials-for-hook-only-sessions.md) §4). A brokered secret
+(§2.1) keeps its value from the agent: the agent sends a placeholder and the proxy puts
+the value in. In HTTPS the proxy can do that only by decrypting the connection ("TLS
+termination") with a certificate from OpenMoat's own certificate authority (the proxy
+CA, which `openmoat proxy ca init` makes and which may sign only for the hosts your
+policy lists). The client must trust that CA. `openmoat run` sets that up for the
+programs it starts; under the hook alone, `sandbox.proxy_tls_sessions: true` sets it up
+for Claude Code sessions:
+
+- **What changes.** At each session start, resume, `/clear` and compaction, Claude
+  Code's `SessionStart` hook writes the CA's certificate (never its key) to
+  `$TMPDIR/moat-session-<id>-ca/` and exports the trust variables listed above in the
+  session's environment file, and the session's credential carries the trust mark.
+  `openmoat proxy` then decrypts that session's HTTPS to the host of each `tls:
+  terminate` secret, checks each request (one per tunnel, the leak check, the secret's
+  `allow` rules, the session's taint), puts the value in and records it, as `openmoat
+  run` does.
+- **What does not.** A session without the trust files (no CA, another agent, a request
+  without a credential) is relayed unread and keeps the placeholder. Codex and Cursor
+  sessions get no trust files: their commands' traffic carries no session credential.
+  Clients that bring their own root certificates, and Go programs on macOS such as
+  `gh`, which read the system keychain, do not trust the CA and fail closed against the
+  host.
+- **Your own policy only.** A repository policy or a pack that sets it does not load
+  (every call in that project is denied, `invalid repository policy`). `openmoat policy
+  lint` warns when it is on, names the hosts, and says when there is no pinned CA.
+  `openmoat doctor` and `openmoat status` say whether it is on and which hosts the proxy
+  decrypts. The proxy reads the policy at start-up: restart it after a change.
+- **Undo.** Set it back to `false` (with `openmoat edit`), remove the secret, or delete
+  `~/.moat/proxy-ca/`, then restart `openmoat proxy`. Sessions started after that get no
+  trust lines and an untrusted credential; one already open keeps its lines until
+  `/clear` or a new session.
+
+Try it, with a secret for GitHub's API, a `net` allow rule for `api.github.com` (§2.1),
+and Claude Code's sandbox sending traffic to `openmoat proxy` (`sandbox.proxy_port`):
+
+```bash
+openmoat secret add gh --tls-terminate --allow 'GET /repos/**'
+openmoat proxy ca init                    # makes the CA for api.github.com (skip it if secret add made one), asks first
+openmoat edit                             # under sandbox: add  proxy_tls_sessions: true
+openmoat policy lint                      # names api.github.com
+openmoat proxy                            # "HTTPS to api.github.com is decrypted …"
+```
+
+Start a new Claude Code session; `curl -H 'Authorization: Bearer
+moat-secret:gh:placeholder' https://api.github.com/repos/<owner>/<repo>` from its Bash
+tool gets the value put in, and `openmoat show --recent 5` shows the
+`https://api.github.com:443` row.
 
 | | What you gain | What it costs |
 |---|---|---|

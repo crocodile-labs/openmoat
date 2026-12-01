@@ -133,7 +133,10 @@ pub enum Trust {
     /// session received the trust files ([`Verify::trusted`]).
     Requests,
     /// Every one the proxy terminates: a credential the proxy holds, whose
-    /// commands `openmoat run` gives the trust files (ADR-043).
+    /// commands `openmoat run` gives the trust files (ADR-043); or an issued
+    /// credential whose session received the trust files, where the
+    /// standalone proxy terminates `tls: terminate` secrets for its sessions
+    /// too ([`Sessions::terminating_secrets`], ADR-141 §4).
     All,
 }
 
@@ -187,6 +190,10 @@ pub struct Sessions<'a> {
     /// (`sandbox.proxy_serve_without_credential`, ADR-044). A wrong or
     /// malformed credential is refused either way.
     without_credential: bool,
+    /// What an issued credential whose session received the trust files is
+    /// trusted for: [`Trust::Requests`], or [`Trust::All`] with
+    /// `sandbox.proxy_tls_sessions` (ADR-141 §4).
+    issued_trust: Trust,
     taint: &'a dyn TaintLookup,
     /// The last taint looked up per session, when, and at which
     /// [`TaintLookup::version`]: what the open connections are checked against
@@ -200,6 +207,7 @@ impl fmt::Debug for Sessions<'_> {
             .field("credentials", &self.credentials)
             .field("issued", &self.issued.is_some())
             .field("without_credential", &self.without_credential)
+            .field("issued_trust", &self.issued_trust)
             .finish_non_exhaustive()
     }
 }
@@ -212,6 +220,7 @@ impl<'a> Sessions<'a> {
             credentials,
             issued: None,
             without_credential: false,
+            issued_trust: Trust::Requests,
             taint,
             recent: Mutex::new(HashMap::new()),
         }
@@ -233,6 +242,16 @@ impl<'a> Sessions<'a> {
     #[must_use]
     pub fn serving_without_credential(mut self) -> Self {
         self.without_credential = true;
+        self
+    }
+
+    /// Also terminate the tunnels of an issued session that received the
+    /// trust files to the hosts of `tls: terminate` secrets, and put the
+    /// value in there (`sandbox.proxy_tls_sessions`, ADR-141 §4). An issued
+    /// session without the trust files is still never terminated.
+    #[must_use]
+    pub fn terminating_secrets(mut self) -> Self {
+        self.issued_trust = Trust::All;
         self
     }
 
@@ -279,7 +298,7 @@ impl<'a> Sessions<'a> {
             found = issued.verify(session, token).map(|id| Admitted {
                 session: id,
                 trust: if issued.trusted(session) {
-                    Trust::Requests
+                    self.issued_trust
                 } else {
                     Trust::None
                 },

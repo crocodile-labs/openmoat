@@ -334,4 +334,5 @@ mod private;
 mod requests;
 mod sessions;
 mod terminate;
+mod tls_sessions;
 mod tunnel;

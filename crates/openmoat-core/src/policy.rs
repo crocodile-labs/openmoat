@@ -331,6 +331,10 @@ pub struct Policy {
 }
 
 /// The `sandbox:` section (ADR-018, ADR-019).
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is an independent `true`/`false` key of the policy file the person writes"
+)]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SandboxSettings {
@@ -355,6 +359,13 @@ pub struct SandboxSettings {
     /// and other local processes cannot use the proxy. `moat run` ignores it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub proxy_serve_without_credential: bool,
+    /// Let `moat proxy` decrypt HTTPS to the hosts of `tls: terminate`
+    /// secrets for Claude Code sessions it gave the proxy CA, and put the
+    /// value in there (ADR-141 §4). Off, only `moat run` does. Read from the
+    /// person's own policy alone: a repository policy or a pack has no
+    /// `sandbox:`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub proxy_tls_sessions: bool,
     /// Days a package version must have been published before the package
     /// managers `moat run` starts install it (ADR-030); `0` turns this off,
     /// absent is 7 days ([`Policy::package_min_release_age_days`]).
@@ -546,6 +557,15 @@ impl Policy {
     #[must_use]
     pub fn run_env(&self) -> Option<RunEnv> {
         self.sandbox.as_ref().and_then(|s| s.env)
+    }
+
+    /// Whether `openmoat proxy` terminates TLS for `tls: terminate` secrets
+    /// for the Claude Code sessions it gave the proxy CA
+    /// (`sandbox.proxy_tls_sessions`, ADR-141 §4); off unless the person's
+    /// own policy says so.
+    #[must_use]
+    pub fn proxy_tls_sessions(&self) -> bool {
+        self.sandbox.as_ref().is_some_and(|s| s.proxy_tls_sessions)
     }
 
     /// What `openmoat run` without a network namespace grants at the project's

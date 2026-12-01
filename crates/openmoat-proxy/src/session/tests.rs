@@ -399,3 +399,44 @@ fn without_a_version_a_recent_taint_is_looked_up_again() {
     *lookup.0.lock().unwrap() = Err("audit log unreadable".to_owned());
     assert!(sessions.taint_within("run-a", long).is_err());
 }
+
+/// An issued credential that says whether its session received the trust
+/// files: `<session>.t` did, anything else did not.
+struct Marked(String);
+
+impl Verify for Marked {
+    fn verify(&self, user: &[u8], password: &[u8]) -> Option<String> {
+        let user = std::str::from_utf8(user).ok()?;
+        constant_time_eq(password, self.0.as_bytes())
+            .then(|| user.trim_end_matches(".t").to_owned())
+    }
+
+    fn trusted(&self, user: &[u8]) -> bool {
+        user.ends_with(b".t")
+    }
+}
+
+/// `sandbox.proxy_tls_sessions` (ADR-141 §4) widens what a session that
+/// received the trust files may have terminated, and nothing else: a session
+/// without them is never terminated, with or without the setting.
+#[test]
+fn only_a_trusted_issued_session_is_terminated_for_secrets_and_only_with_the_setting() {
+    let lookup = Fixed(HashMap::new());
+    let password = fresh_token();
+    let issued = Marked(password.clone());
+    let trust = |sessions: &Sessions<'_>, user: &str| {
+        sessions
+            .admit(&[header(user, &password)])
+            .map(|admitted| admitted.trust)
+    };
+    let without = Sessions::issued(&issued, &lookup);
+    assert_eq!(trust(&without, "claude-a.t"), Ok(Trust::Requests));
+    assert_eq!(trust(&without, "claude-a.n"), Ok(Trust::None));
+    let with = Sessions::issued(&issued, &lookup).terminating_secrets();
+    assert_eq!(trust(&with, "claude-a.t"), Ok(Trust::All));
+    assert_eq!(trust(&with, "claude-a.n"), Ok(Trust::None));
+    assert_eq!(
+        with.admit(&[header("claude-a.t", &fresh_token())]),
+        Err(AuthError::Invalid)
+    );
+}

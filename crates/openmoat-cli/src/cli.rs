@@ -493,7 +493,9 @@ pub struct SecretAddArgs {
     #[arg(long, value_name = "PATH")]
     pub file: Option<String>,
     /// Inside `openmoat run`, decrypt HTTPS to the host to put the value in
-    /// (`tls: terminate`, ADR-043). Needs the proxy CA, which this offers to make.
+    /// (`tls: terminate`, ADR-043); `openmoat proxy` too, for Claude Code
+    /// sessions, with `sandbox.proxy_tls_sessions: true`. Needs the proxy CA,
+    /// which this offers to make.
     #[arg(long)]
     pub tls_terminate: bool,
     /// Only the requests this rule names get the value: `METHOD /path`, where `*` is one

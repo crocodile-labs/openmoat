@@ -442,6 +442,8 @@ fn sandbox(old: &Policy, new: &Policy, push: &mut impl FnMut(&str, String, Effec
         b.proxy_serve_without_credential,
     );
     switch("sandbox.proxy_serve_without_credential", x, y, y, push);
+    let (x, y) = (a.proxy_tls_sessions, b.proxy_tls_sessions);
+    switch("sandbox.proxy_tls_sessions", x, y, y, push);
     let (x, y) = (
         old.package_min_release_age_days(),
         new.package_min_release_age_days(),

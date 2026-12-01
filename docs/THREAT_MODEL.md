@@ -875,10 +875,18 @@ something OpenMoat claims to stop.
     in-process tools; every host sandbox command unless the policy sets
     `sandbox.proxy_port`; and even then, under Codex, every command whose Codex was
     started without `HTTP(S)_PROXY` naming it (ARCHITECTURE.md §13).
-- **TLS termination (ADR-043) puts the value into HTTPS, inside `openmoat run` only.**
+- **TLS termination (ADR-043) puts the value into HTTPS, inside `openmoat run`, and
+  for Claude Code sessions under `sandbox.proxy_tls_sessions` (ADR-141 §4).**
   For a secret that says `tls: terminate`, the run's proxy decrypts the agent's tunnel to
   the host with a leaf its own CA signs, checks each request and adds the value outside
-  the sandbox. What it defends against:
+  the sandbox. With `sandbox.proxy_tls_sessions: true` in the person's own policy, the
+  standalone `openmoat proxy` does the same for a Claude Code session whose
+  `SessionStart` hook gave it the CA's certificate (a credential with the trust mark,
+  signed, so a session cannot add it); every other session's tunnel is relayed with the
+  placeholder. A repository policy or pack that sets it does not load. What it widens: the
+  session's TLS clients trust OpenMoat's CA for the hosts its name constraints permit;
+  the key stays in `~/.moat/proxy-ca/`, which `kernel-self` denies. What it defends
+  against:
   - *The agent reading the value back.* The answer is searched for every brokered value
     and stopped before one, raw and without its chunked framing; `Accept-Encoding` is
     forced to `identity` and an answer with any other content coding is refused.
