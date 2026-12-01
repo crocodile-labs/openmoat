@@ -16,24 +16,64 @@ and agents that keep their configuration somewhere other than the default.
 ## Install
 
 Release builds cover macOS (arm64, x64), Linux (x64, arm64; glibc and static musl)
-and Windows (x64). The installer URLs below always fetch the latest release; every
-release is listed on [Releases](https://github.com/crocodile-labs/openmoat/releases).
+and Windows (x64). The installers below fetch the latest release; every release is
+listed on [Releases](https://github.com/crocodile-labs/openmoat/releases).
+
+Run one line in your own terminal, not from inside an agent: `openmoat init` asks you
+before it changes each agent's files, and with no person at a terminal it changes none.
 
 ```bash
+# macOS and Linux: install, then offer to run `openmoat init`
+curl --proto '=https' --tlsv1.2 -LsSf https://raw.githubusercontent.com/crocodile-labs/openmoat/main/scripts/install.sh | sh
+
 # Homebrew (macOS, Linux)
-brew install crocodile-labs/tap/openmoat
+brew install crocodile-labs/tap/openmoat && openmoat init
+```
 
-# macOS and Linux: installs openmoat into ~/.cargo/bin
+```powershell
+# Windows (PowerShell): install, then offer to run `openmoat init`
+irm https://raw.githubusercontent.com/crocodile-labs/openmoat/main/scripts/install.ps1 | iex
+```
+
+What the two install scripts do ([`scripts/install.sh`](../scripts/install.sh),
+[`scripts/install.ps1`](../scripts/install.ps1)):
+
+1. **Download and check.** The shell script runs the release's own installer
+   (`openmoat-installer.sh`), which picks the build for your system and checks the
+   archive's SHA-256 before it installs. The PowerShell script downloads the Windows
+   archive and its `.sha256` file and stops on a mismatch.
+2. **Install.** `openmoat` and `moat` go into `~/.cargo/bin` (`$CARGO_HOME/bin` when
+   set). Nothing else is installed, and no administrator rights are needed.
+3. **PATH, only if you say yes.** When that folder is not on your PATH, the script asks
+   before it adds it to your shell startup files (on Windows, your user PATH). Answer no,
+   or run it with no person at the terminal, and nothing is changed: it prints the one
+   line to run yourself.
+4. **`openmoat init`, only if you say yes.** It asks `Run openmoat init now? [Y/n]`.
+   `init` then asks again for each agent before it changes anything, and shows the diff
+   on `d` ([below](#set-up-with-openmoat-init)). With no person at the terminal (CI, a
+   container) nothing is asked and nothing runs; the script prints the command instead.
+
+Options: `sh -s -- --no-init` or `--no-modify-path` skip a question (on Windows,
+`$env:OPENMOAT_NO_INIT = "1"` and `$env:OPENMOAT_NO_MODIFY_PATH = "1"`), and
+`OPENMOAT_VERSION=0.30.0` installs that release instead of the latest.
+
+The two scripts are served from this repository's `main` branch, not from a release. To
+read one before it runs, download it first (`curl -fsSLO <url>`), then run `sh install.sh`
+or `.\install.ps1`. To install only files a release build attested, use the release's own
+installers below and check them with `gh attestation verify` (end of this section).
+
+Other ways to install:
+
+```bash
+# The release's own installers, without the questions (they add ~/.cargo/bin to PATH)
 curl --proto '=https' --tlsv1.2 -LsSf https://github.com/crocodile-labs/openmoat/releases/latest/download/openmoat-installer.sh | sh
-
-# Windows (PowerShell)
 powershell -ExecutionPolicy Bypass -c "irm https://github.com/crocodile-labs/openmoat/releases/latest/download/openmoat-installer.ps1 | iex"
 
-# From crates.io (Rust 1.99)
+# From crates.io (Rust 1.99; get it with https://rustup.rs)
 cargo install openmoat --locked
 ```
 
-Then run `openmoat init` ([below](#set-up-with-openmoat-init)).
+After any of these, run `openmoat init` ([below](#set-up-with-openmoat-init)).
 
 > [!NOTE]
 > **Windows.** On Windows, OpenMoat applies the policy through the agents' hooks. It
@@ -108,7 +148,7 @@ agent's protection, the steps left to you (only the ones this run needs) and how
 undo:
 
 ```
-OpenMoat 0.15.0 · protecting the agents on this machine
+OpenMoat 0.30.0 · protecting the agents on this machine
 
   Each file is backed up first · d shows the full diff · openmoat uninstall undoes it
 
@@ -167,7 +207,8 @@ that changes later, or of a new one, are refused until you run `openmoat mcp acc
 After the agents, `openmoat init` at a terminal asks two more questions. Both default to
 no (Enter), except sandboxed start for an agent whose real release passed OpenMoat's
 weekly run under `openmoat run` on this system where `openmoat run` scores 100/100 here
-(ADR-136; no agent has such a run recorded yet). `d` shows every file the yes would write,
+(ADR-136: goose and GitHub Copilot CLI on Linux and macOS, and Gemini CLI on Linux,
+have passed it). `d` shows every file the yes would write,
 and `openmoat uninstall` takes them back. `--yes`, `--dry-run`, `--hooks-only`, `--format json` and a run without a terminal
 never ask and change nothing here (ADR-106).
 

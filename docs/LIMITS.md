@@ -101,7 +101,8 @@ Each agent's gaps and the reasons are in
   cause is their read of `/proc/self/maps`, which the run keeps closed, and on macOS the
   cause is not known.
   The end-to-end tests prove the command with a stand-in program; the weekly job starts
-  the real agents with it (ADR-136), and no agent has a passing run recorded yet.
+  the real agents with it (ADR-136): goose and GitHub Copilot CLI have a passing run
+  recorded on Linux and macOS, and Gemini CLI on Linux; no other agent has one yet.
   Confining stays your choice: `openmoat init` asks per agent and `openmoat confine` turns
   it on later; until then each such agent's row says `protection 0/100`. `init`'s answer
   on Enter is no unless `openmoat run` scores 100/100 here and the agent's spec records a

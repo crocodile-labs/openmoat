@@ -266,8 +266,10 @@ What the job changes for it, and nothing more:
 `confined_run_checked` comes from the host's spec (`weekly.confined_run_checked`, with the
 run that passed), which a person sets from a passing run's results in a pull request that
 names the run; the job never sets it. Where it names this system's runner and `openmoat
-run` scores 100/100, `openmoat init`'s question defaults to yes. No run has passed yet, so
-every record has `[]`. Windows has no runner here; its default stays no.
+run` scores 100/100, `openmoat init`'s question defaults to yes. goose and GitHub Copilot
+CLI record `ubuntu-latest` and `macos-15`, Gemini CLI `ubuntu-latest`
+([run 46683097482](https://github.com/crocodile-labs/openmoat/actions/runs/46683097482));
+every other record has `[]`. Windows has no runner here; its default stays no.
 
 `python3 -I scripts/ci/latest-agents/test_check.py` (run by hand) tests each outcome, the
 command read from `status` and the policy's read roots; only a run of this job shows

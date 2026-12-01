@@ -3,13 +3,15 @@
 [README](../README.md) · [Docs index](README.md) · [openmoat.dev/docs](https://openmoat.dev/docs/)
 
 > [!NOTE]
-> **Read this when** you want to know what exists today, what comes next and what is not planned.
+> **Read this when** you want to know what exists today, what is on `main` for the next
+> release, what comes next and what is not planned.
 
-**On this page:** [Where it is today](#where-it-is-today) · [Next](#next) · [Later](#later) · [More agents](#more-agents) · [Not planned](#not-planned) · [How OpenMoat is built to grow](#how-openmoat-is-built-to-grow)
+**On this page:** [Where it is today](#where-it-is-today) · [On main, in the next release](#on-main-in-the-next-release) · [In progress](#in-progress) · [Next](#next) · [Later](#later) · [More agents](#more-agents) · [Not planned](#not-planned) · [How OpenMoat is built to grow](#how-openmoat-is-built-to-grow)
 
 The live, ordered work list is the roadmap issue
 [#562](https://github.com/crocodile-labs/openmoat/issues/562). Neither it nor this page
-carries dates. Release stages and their exit criteria come from ADR-013.
+carries dates. Release stages and their exit criteria come from ADR-013. **Preview**
+marks a feature that works but may still change.
 
 ## Where it is today
 
@@ -21,90 +23,87 @@ complete: installers for every target with the conformance suite green on every 
 platform and false positives from daily use turned into fixtures, then enforcement
 (`openmoat run` with Seatbelt and Landlock + seccomp, the egress proxy, session taint,
 the MCP proxy with description pinning) shown by the executing fixtures in
-[EVIDENCE.md](EVIDENCE.md), where exfiltration fails at the OS level. What 1.0 still
-needs, as ADR-013 sets it: MoatBench meeting a 1.0 gate. Its other two needs are built:
-a stable policy schema with `openmoat policy migrate` (#136: the versioning rules, the
-version-first errors, the command and a JSON Schema for editors; ADR-103, POLICY.md
-§1.1), and `openmoat serve` (#320, ADR-066). [MOATBENCH.md](MOATBENCH.md)
-defines the gate CI applies today (every bundled scenario decided as expected, with no
-false positive, on every platform); the threshold 1.0 asks beyond that is not yet set.
-What exists:
+[EVIDENCE.md](EVIDENCE.md). Of what 1.0 needs, a stable policy schema with `openmoat
+policy migrate` (ADR-103) and `openmoat serve` (ADR-066) are built; MoatBench meeting a
+1.0 gate is not: [MOATBENCH.md](MOATBENCH.md) defines the gate CI applies today (every
+bundled scenario decided as expected, with no false positive, on every platform), and
+the threshold 1.0 asks beyond that is not yet set.
 
-- **Agents.** One policy for Claude Code, Codex, Cursor, OpenClaw (a `before_tool_call`
-  plugin, ADR-033), GitHub Copilot CLI, pi (an extension), Gemini CLI, OpenCode 1 and 2
-  (one plugin on `tool.execute.before` and `execute.before`, ADR-040), Hermes Agent (a
-  `pre_tool_call` shell hook, approved in its hook allowlist), the Cline CLI (`PreToolUse`
-  and `PostToolUse` hook scripts), goose (a `PreToolUse` hook in a plugin), the
-  Antigravity CLI (a `PreToolUse` hook in `~/.gemini/config/hooks.json`), Qwen Code (a
-  `PreToolUse` hook in `settings.json`, preview) and Crush (a `PreToolUse` hook in
-  `crush.json`, preview), 14 agents, each through its own hooks; the Continue CLI adapter waits for a `cn` release that runs hooks. Claude
-  Code in the VS Code extension and the JetBrains plugin goes through the same hook, and
-  Cursor's Tab reads through `beforeTabFileRead` (ADR-060, [IDE.md](IDE.md)).
-- **Policy.** Kinds `shell`, `fs.read`, `fs.write`, `net`, `fetch`, `env.read`, `env.set`,
-  `mcp`, `web.search` and `tool.unknown`; verdicts `allow`, `defer` (the default for
-  anything no rule names, ADR-025), `review` and `deny`. Policy schema version 1 is
-  stable and has a JSON Schema editors can validate against (ADR-103, POLICY.md §1.1).
-- **Shell parsing.** OpenMoat's own POSIX lexer and classifier, executable pins
-  (ADR-008) and symlink resolution (ADR-009).
-- **Audit.** A redacted, hash-chained local log with `show`, `replay` and `report`;
-  `openmoat audit export`, `verify` and `report` for a team; audit anchors (ADR-031);
-  `openmoat watch` follows the log live and `openmoat why` explains one decision.
-- **Block messages.** A deny or review from a rule with a `title` tells the agent and the
-  person what was stopped, why and the next step; every default deny and review rule has
-  one (ADR-059).
-- **Compliance evidence.** `openmoat audit evidence` reports the log per control of
-  OWASP LLM 2025, SOC 2 and ISO/IEC 27001 (ADR-051, [COMPLIANCE.md](COMPLIANCE.md)).
-- **Merge check.** `openmoat policy check-diff` and a composite GitHub Action report a
-  pull request's changes to protected files and added tokens (ADR-050), and what its
-  added lines do: supply chain, CI takeover, decoded or downloaded code that runs,
-  private keys and new hosts, each level set by `check_diff.levels` (ADR-055,
-  [MERGE_CHECK.md](MERGE_CHECK.md)).
-- **Provenance.** `openmoat provenance` attributes a commit's files and lines to agent
-  sessions from the audit log, keeps notes on `refs/notes/openmoat` and verifies them;
-  `check-diff` shows them (ADR-056, [PROVENANCE.md](PROVENANCE.md)).
-- **Approvals.** `openmoat allow` for a command, a site or a directory (ADR-007).
-- **Self-protection.** A policy lock checked on every call (ADR-006), `kernel-self`
-  rules, Claude Code's `ConfigChange` veto, stable hook binary paths (ADR-016), and
-  person-only commands that refuse when an agent is among their parent processes.
-- **Session taint.** After a secret read or untrusted content, risky follow-up calls
-  need review (ADR-020), also across the files a tainted session writes (ADR-029); after a
-  secret read, a URL carrying a long encoded value is denied (`encoded-egress`, ADR-047).
-  A payment card number sent off the machine is denied (`card-egress`, ADR-052). With
-  Claude Code, the Continue CLI, Codex, Gemini CLI, GitHub Copilot CLI, the Cline CLI and
-  wrapped MCP servers, a later command or write that uses
-  a host, path or command untrusted output named needs review (`injected-input`,
-  ADR-057), also in another spelling of the same request (ADR-063, proposed). A send of a
-  file the session packed from files outside the project, or any send after it wrote
-  private data into a file, needs review (`staging-egress`, ADR-061, ADR-113); a send
-  after many outside reads with nothing packed is recorded and counted in `openmoat
-  report`, with no verdict yet. After a session read private data and content someone
-  else may have written, every call that can send data out needs review
-  (`lethal-trifecta`, ADR-113).
-- **Package installs.** A name one typo away from a popular package needs review (ADR-030);
-  `openmoat run` keeps npm and uv off versions published in the last 7 days.
-- **MCP.** Server definitions pinned in the lock (ADR-026); `openmoat mcp proxy`, opt-in
-  per server with `openmoat mcp wrap` or `openmoat init --mcp-proxy`, pins
-  each tool's description and holds a new server's tools until `openmoat mcp accept`
-  (ADR-032), and is a gateway: it passes only the messages it checked and rewrote itself,
-  and a call only when the policy does not deny it as the server receives it and the
-  agent's hook decided exactly that call (ADR-045). A browser MCP call that only opens a
-  page is a `fetch`, judged by every host a client may read its URL as (ADR-047). Text
-  one wrapped server returned that reaches another server's acting tool needs review
-  (`mcp-cross-server`, ADR-058).
-- **Signed policy packs.** `openmoat policy trust-key`, `install` and `remove`, verified
-  with OpenSSH signatures (ADR-031).
-- **Repository policy.** `<repo>/.moat/policy.yaml` only tightens until `openmoat trust`
-  (ADR-022).
-- **Standard tier.** Claude Code's, Codex's and Cursor's own sandboxes configured and
-  pinned from the policy (ADR-018), and a protection level per agent in `openmoat status`.
-  Every sandbox denies the agents' logins to the commands they run (ADR-054).
-- **Lightweight tier.** `openmoat run`: Seatbelt on macOS 13 or later, Landlock and seccomp
-  on Linux, around the whole agent. On Windows a preview: a write-restricted token in a
-  job object (ADR-115) and, after `openmoat agent-account setup`, the agent's own account,
+What 0.30.0 has, by group:
+
+**Agents and setup**
+- **Fourteen agents, one policy,** each through its own hooks: Claude Code, Codex,
+  Cursor, OpenClaw (a plugin, ADR-033), GitHub Copilot CLI, pi (an extension), Gemini
+  CLI, OpenCode 1 and 2 (ADR-040), Hermes Agent, the Cline CLI, goose, the Antigravity
+  CLI, Qwen Code (preview) and Crush (preview). Claude Code in VS Code and JetBrains uses
+  the same hook, and Cursor's Tab is refused secret files (ADR-060, [IDE.md](IDE.md)). The
+  Continue CLI adapter waits for a `cn` release that runs hooks.
+- **`openmoat init`** asks per agent and backs up every file; `openmoat uninstall` undoes
+  it; `--managed` writes the hook where an administrator's hooks live (ADR-098). Two
+  opt-in questions: decoy keys (rule `canary`) and sandboxed start (ADR-106).
+- **Health:** the home screen (`openmoat`), `openmoat status` with a protection level and
+  score per agent, `openmoat doctor` (`--accept`, `--bundle`), hook liveness for the
+  agents whose session files are known (ADR-104).
+- **Plugin packages** for each agent's own plugin channel (preview, ADR-099).
+
+**Decisions**
+- **Policy:** kinds `shell`, `fs.read`, `fs.write`, `net`, `fetch`, `env.read`,
+  `env.set`, `mcp`, `web.search` and `tool.unknown` (`openmoat policy check --kind`
+  takes `shell`, `fs-read`, `fs-write`, `net`, `fetch` and `mcp`); verdicts `allow`,
+  `defer` (ADR-025), `review` and `deny`; schema version 1 with a JSON Schema (ADR-103);
+  argument conditions (`when:`, ADR-113).
+- **Shell parsing:** OpenMoat's own POSIX lexer and classifier, executable pins (ADR-008),
+  symlink resolution (ADR-009), the `obfuscated` rule for lines built to hide what they
+  run, and a PowerShell reader (preview, ADR-116).
+- **Block messages** that say what was stopped, why and the next step (ADR-059);
+  `openmoat why` and `openmoat watch`.
+- **Approvals:** `openmoat allow` for a command, a site or a directory, for a time with
+  `--for`, and `openmoat allowed` (ADR-007); reviews answered from a phone over Telegram,
+  `openmoat approvals` (ADR-078, ADR-093, ADR-094); a second factor before anything is
+  loosened, `openmoat gate` (ADR-117).
+- **Session rules:** session taint (ADR-020, ADR-029), `encoded-egress` (ADR-047),
+  `card-egress` (ADR-052), injected input (ADR-057), staging (ADR-061, ADR-113), the
+  lethal trifecta (ADR-113), secrets hidden by an encoding and data in host names
+  (ADR-123), data labels by source (preview, ADR-126), and `unattended:` for modes in
+  which no one is asked (ADR-102).
+- **Packages:** look-alike names need review (ADR-030); `openmoat run` keeps npm and uv
+  off versions published in the last 7 days.
+
+**Self-protection**
+- **The policy lock** checked on every call (ADR-006), `kernel-self` rules, Claude Code's
+  `ConfigChange` veto, stable hook binary paths (ADR-016), person-only commands, and a
+  keyed audit chain (ADR-101).
+- **Other hooks the agents run:** `openmoat hooks list` and `hooks accept`, with
+  `hooks.foreign: warn` the default in 0.30.0 (ADR-109).
+
+**Policy files and teams**
+- `openmoat edit`, `policy lint`, `policy compile`, `policy upgrade` (with `--undo`),
+  `policy migrate`, and `policy diff --widen`, which lists every call a change decides
+  less strictly (ADR-111).
+- **Repository policy** that only tightens until `openmoat trust` (ADR-022); **signed
+  policy packs** (`policy trust-key`, `install`, `remove`, ADR-031); **team mode**
+  (`openmoat team join`, `update`, `leave`) and **`openmoat inventory`** with `--check`
+  and OCSF output (ADR-119, [TEAM.md](TEAM.md)); a required protection level (ADR-064).
+
+**OS sandboxes**
+- **Standard tier:** Claude Code's, Codex's and Cursor's own sandboxes written and pinned
+  from the policy (ADR-018); every sandbox denies the agents' logins to the commands
+  they run (ADR-054). `openmoat sandbox show` and `sync`.
+- **Lightweight tier,** `openmoat run`: Seatbelt on macOS 13 or later, Landlock and
+  seccomp on Linux, around the whole agent, with a boundary record, a protection score
+  out of 100 and strict mode (ADR-089, ADR-108), `--scrub-env` (ADR-105) and `--listen`
+  for one loopback port on Linux. On Windows a preview: a write-restricted token in a job
+  object (ADR-115) and, after `openmoat agent-account setup`, the agent's own account,
   whose denied reads in your profile and whose network but name lookups Windows refuses
   (ADR-129).
-- **Isolated tier on Linux.** `openmoat run --isolate` under bubblewrap, rootless.
-- **Egress proxy.** `openmoat proxy`: default deny, SNI check, its own DNS, an audit
+- **Isolated tier on Linux:** `openmoat run --isolate` under bubblewrap, rootless.
+- **`openmoat confine`:** typing a hook-only agent's name starts it under `openmoat run`
+  (ADR-108).
+- **Snapshots:** `openmoat run` snapshots the project before and after; `openmoat
+  snapshot` and `openmoat restore` put it back, and a restore can be undone (ADR-085).
+
+**Network, secrets and MCP**
+- **Egress proxy,** `openmoat proxy`: default deny, SNI check, its own DNS, an audit
   row per connection, a secrets broker, and a user service on macOS and Linux. It serves
   agent sessions only: `openmoat run`'s proxy issues its run's credentials (ADR-027), and
   the standalone proxy the host sandboxes use accepts the ones Claude Code's
@@ -112,23 +111,82 @@ What exists:
   the connections (#558, ADR-044). Inside `openmoat run`, a brokered secret with
   `tls: terminate` is injected into HTTPS requests, and only into the requests its
   `allow` rules name (ADR-043).
-- **Evidence.** A conformance suite tagged by threat ([COVERAGE.md](COVERAGE.md)), a
-  differential suite across the hook and the host sandboxes ([EVIDENCE.md](EVIDENCE.md)),
-  MoatBench ([MOATBENCH.md](MOATBENCH.md)) and fuzz targets.
-- **SDK.** `openmoat-sdk` for Rust and `@openmoat/sdk` for JavaScript (the engine as
-  WebAssembly): the same decisions inside your own agent product, which enforces them
-  (ADR-046, [SDK.md](SDK.md)). `openmoat-sdk` is on crates.io from 0.12.0; from
-  0.16.0 `@openmoat/sdk` is published to npm by the release workflow, at the same version.
+- **Brokered secrets** (`openmoat secret add`), request rules for allowed hosts
+  (`requests:`), and minted short-lived GitHub App, AWS and Google Cloud
+  credentials under `openmoat run` (preview, ADR-118).
+- **MCP:** server definitions pinned in the lock (ADR-026); the gateway (`openmoat mcp
+  wrap`, `init --mcp-proxy`) pins each tool's description and package release, holds a
+  new server's tools until `openmoat mcp accept`, and holds one server's data sent into
+  another's acting tool (ADR-032, ADR-045, ADR-058, ADR-069); MCP 2026-07-28, sampling and
+  sign-in link checks (ADR-114); remote (HTTP) servers through `openmoat mcp wrap` and
+  `openmoat mcp login` (preview, ADR-127).
 
-- **Opt-in choices of `openmoat init`.** Decoy keys that catch any session going looking
-  for keys (rule `canary`), and sandboxed start: typing a hook-only agent's command starts
-  it in `openmoat run` (ADR-106). Both default to no, show their files first and are
-  undone by `openmoat uninstall`.
+**Audit and evidence**
+- **A local, redacted, hash-chained log** with `show`, `replay`, `report`, `openmoat
+  serve` in a browser (ADR-066), `audit export`, `verify` and `report`, anchors
+  (`audit anchor`, ADR-031) and signed checkpoints (`audit checkpoint`, ADR-110).
+- **Live delivery** to OTLP/HTTP or a signed webhook (`audit deliver`, ADR-081,
+  [DELIVERY.md](DELIVERY.md)); **compliance evidence** (`audit evidence`, ADR-051,
+  [COMPLIANCE.md](COMPLIANCE.md)); **time cost** per guard phase (`audit stats`,
+  ADR-130, [DISTURBANCE.md](DISTURBANCE.md)).
+- **Provenance:** `openmoat provenance` attributes a commit's files and lines to agent
+  sessions (ADR-056, [PROVENANCE.md](PROVENANCE.md)).
+
+**CI, tests and the SDK**
+- **Merge check:** `openmoat policy check-diff` and a GitHub Action: protected files,
+  added tokens, supply chain and lockfiles, CI takeover, decoded or downloaded code,
+  keys and new hosts (ADR-050, ADR-055, ADR-125, [MERGE_CHECK.md](MERGE_CHECK.md)).
+- **Evidence:** a conformance suite tagged by threat ([COVERAGE.md](COVERAGE.md)), a
+  differential suite across the hook and the host sandboxes ([EVIDENCE.md](EVIDENCE.md)),
+  MoatBench with a proof report per layer (`openmoat bench --report`, ADR-065,
+  [MOATBENCH.md](MOATBENCH.md)), outside benchmarks ([BENCHMARKS.md](BENCHMARKS.md)) and
+  fuzz targets.
+- **SDK:** `openmoat-sdk` for Rust and `@openmoat/sdk` for JavaScript, the same decisions
+  inside your own agent product, which enforces them (ADR-046, [SDK.md](SDK.md)).
 
 What it does not do: confine every call. Only commands inside the host sandboxes or
 `openmoat run` are confined by the operating system. Elsewhere an allowed call runs with
 your permissions and the hook's decision is the only check
 ([THREAT_MODEL.md](THREAT_MODEL.md#5-known-limitations)).
+
+## On main, in the next release
+
+Merged after 0.30.0; [`changelog.d/`](../changelog.d/) holds each entry until the
+release folds them into the CHANGELOG.
+
+- **Held by default:** `unattended: review` (#894, ADR-134) and `hooks.foreign: hold`
+  (#898, ADR-138). `openmoat policy upgrade` offers both to an existing policy.
+- **Lockfiles checked before an install reads them** (`lockfile-install`, #899,
+  ADR-139).
+- **Credential helpers hand out only minted values** (#900).
+- **Witnessed checkpoints:** `openmoat audit checkpoint --witness <url>` and `openmoat
+  audit witness add`, `remove`, `list` (#901, ADR-142).
+- **Default rules for data labels** (`data-egress`, preview, #902, ADR-140).
+- **PowerShell lines read in full** are decided as their POSIX twin; here-strings, an
+  `iex` of a literal string and `Start-Process` are read; inline Python and Node code
+  that runs a command through a literal call is read too (#904, ADR-144).
+- **Remote MCP servers wrapped by default** by `openmoat init` and `mcp wrap` (preview,
+  #897, ADR-137).
+- **`openmoat bench --calls`** sends your own tool calls through `openmoat guard` in a
+  session (#905, ADR-145).
+- **Shell and request rules proven, not sampled,** in the never-widen check (#908,
+  ADR-143).
+- **Windows name lookups in the score:** a Windows run scores at most 95/100, and strict
+  mode refuses it (#895, ADR-135).
+- **Confined runs of the real agents:** goose and GitHub Copilot CLI passed the weekly
+  run under `openmoat run` on Linux and macOS, and Gemini CLI on Linux, so `init`'s
+  sandboxed-start question defaults to yes for them there (#896, #909, #911, ADR-136,
+  ADR-147).
+- **The macOS VM boundary** (preview; see [In progress](#in-progress)).
+
+## In progress
+
+- **The Isolated tier on macOS:** `openmoat run --isolate` (or `--vm`) in a Linux guest of
+  Apple's Virtualization framework (#175, ADR-146, superseding ADR-023's choice). Built as
+  a preview (#906), with a reference image recipe, `scripts/vm/build-image.sh`, that
+  booted on an Intel Mac (#910). Left: a real agent in the guest, an arm64 image for Apple
+  silicon, and release binaries signed with the virtualization entitlement, so a person
+  no longer signs the binary themselves.
 
 ## Next
 
@@ -136,18 +194,21 @@ Making what exists solid in daily use, in the order of
 [#562](https://github.com/crocodile-labs/openmoat/issues/562):
 
 - Every false positive found in daily use becomes a fixture and a fix.
-- The gaps in what each agent's hook shows OpenMoat, closed one at a time, each with a fixture.
+- The gaps in what each agent's hook shows OpenMoat, closed one at a time, each with a
+  fixture.
 - Hardening items found in review, each with a fixture.
 - The Continue CLI checked end to end once a released `cn` runs hooks (#264).
 - A bypass round with security people (#131); the public challenge is open
   ([CHALLENGE.md](CHALLENGE.md), #323).
-- After-call hooks of more agents, each once a real payload is captured (ADR-063), and
-  a verdict for a send after many outside reads with nothing packed, once `openmoat
+- After-call hooks of more agents, each once a real payload is captured (ADR-063).
+  Claude Code, Codex, Gemini CLI, GitHub Copilot CLI and the Cline CLI have them.
+- A verdict for a send after many outside reads with nothing packed, once `openmoat
   report` has measured its thresholds on real sessions (ADR-113).
 - Hook liveness (ADR-104) for the agents whose session files are not known yet (Cline,
   goose, Hermes Agent, Antigravity CLI, Crush), each once its session place is checked
-  against a real run, and the session places the specs name checked by the weekly
-  latest-agent job.
+  against a real run.
+- Confined runs of more real agents in the weekly job, so `init` can default to yes for
+  them too (ADR-136).
 
 ## Later
 
@@ -158,21 +219,17 @@ Planned for 1.0 or after, not yet scheduled:
 - Windows enforcement out of preview: the Windows tier of `openmoat run` (ADR-115,
   ADR-129) stays a preview until a test runs a real agent under it, and name lookups
   under the agent account still leave through Windows' DNS Client service, so strict
-  mode refuses every Windows run; ADR-135 §3 names what holding them would take (an RPC
-  filter for the account on the DNS Client service, once a Windows test shows it holds).
+  mode refuses every Windows run; ADR-135 §3 names what holding them would take.
 - A user service for `openmoat proxy` on Windows (#272).
-- The Isolated tier on macOS: `openmoat run --isolate` in an Apple Virtualization guest (#175, ADR-146, superseding ADR-023's choice): built as a preview, with a reference image recipe (`scripts/vm/build-image.sh`) that booted on an Intel Mac; next, a real agent in the guest, an arm64 image for Apple silicon, and signed release binaries.
 - HTTPS injection of brokered secrets in the standalone `openmoat proxy`, and keep-alive
   inside a terminated tunnel; `openmoat run` has both injection and the method and path
   rules (ADR-043, #247).
-- More of PowerShell read. Since 0.27.0 a reader (preview, ADR-116) decides each simple
-  PowerShell statement as the POSIX command that does the same, so what a default rule
-  denies is denied; the line itself is still `unparseable`, never allowed on that reading
-  alone, and defers where no rule denies or reviews it. Here-strings, splatting, `-f`
-  formats and script blocks are not read.
+- More of PowerShell read: splatting, script blocks and `-f` formats still go to the
+  agent's own prompt (ADR-144).
 - A scrubbed environment by default for `openmoat run`, once real agent runs show its lists
   complete, and in the agents' own sandboxes once Claude Code's and Codex's switches are
-  tried against OpenMoat's hook (ADR-105; `sandbox.env: scrubbed` turns it on today).
+  tried against OpenMoat's hook (ADR-105; `sandbox.env: scrubbed` or `--scrub-env` turns
+  it on today).
 
 ## More agents
 
