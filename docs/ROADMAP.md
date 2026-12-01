@@ -207,6 +207,14 @@ Making what exists solid in daily use, in the order of
   against a real run.
 - Confined runs of more real agents in the weekly job, so `init` can default to yes for
   them too (ADR-136).
+- Teams edition (optional service): a control plane run by Crocodile Labs that a
+  person can enrol a machine in, to see every machine and search delivered decisions in
+  one place and route held calls to a teammate. It receives only what `audit deliver`
+  and `inventory --deliver` already send, can narrow a machine and never widen it, and
+  never decides a call (ADR-148). The client changes it needs ship here, open source,
+  each in its own pull request: metadata-only delivery, `openmoat cloud enrol`, a Slack
+  approvals channel and `openmoat team update --from <url>`. Team mode without a service
+  ([TEAM.md](TEAM.md)) stays complete.
 
 ## Later
 
@@ -256,7 +264,10 @@ safe choices an adapter would make.
 
 ## Not planned
 
-- A chat assistant, channel integration, memory system, skills marketplace or UI.
+- A chat assistant, channel integration, memory system or skills marketplace.
+- A hosted UI in this repository. `openmoat serve` is the local one. An optional, paid
+  control plane run by Crocodile Labs, outside this repository, is planned
+  ([Next](#next), ADR-148); the client stays open source and needs no service.
 - A model runtime. OpenMoat does not know which model is running.
 - A new tool protocol. MCP is the protocol.
 - A replacement for VM or container isolation of whole workloads. OpenMoat works alongside them.

@@ -14,6 +14,12 @@ machine has, without a server of any kind. Three pieces do it, all local:
 Nothing leaves the machine unless you configure a sink for it. The design is
 [ADR-119](adr/ADR-119-team-mode-without-a-service.md).
 
+This mode is complete without any service and stays that way. An optional service run
+by Crocodile Labs may later receive the same delivery and inventory output from the
+machines a person enrols in it, as one more sink you accept with `openmoat doctor
+--accept`; it can make a machine's rules stricter, never looser, and never decides a
+call ([ADR-148](adr/ADR-148-optional-control-plane.md)).
+
 ## Try it in two minutes
 
 Play both roles on one machine, with a throwaway key and folder. Run it in your own
