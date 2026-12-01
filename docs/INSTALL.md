@@ -38,14 +38,17 @@ irm https://raw.githubusercontent.com/crocodile-labs/openmoat/main/scripts/insta
 What the two install scripts do ([`scripts/install.sh`](../scripts/install.sh),
 [`scripts/install.ps1`](../scripts/install.ps1)):
 
-1. **Download and check.** The shell script runs the release's own installer
-   (`openmoat-installer.sh`), which picks the build for your system and checks the
-   archive's SHA-256 before it installs. The PowerShell script downloads the Windows
-   archive and its `.sha256` file and stops on a mismatch.
+1. **Download and check.** Each script downloads the release archive for your system
+   (on Linux the static build, which runs on any distribution) and its `.sha256` file,
+   and checks the archive's SHA-256 with `sha256sum`, `shasum` or `openssl` (on Windows,
+   `Get-FileHash`). On a mismatch, or with no tool to check it, it stops and installs
+   nothing.
 2. **Install.** `openmoat` and `moat` go into `~/.cargo/bin` (`$CARGO_HOME/bin` when
    set). Nothing else is installed, and no administrator rights are needed.
 3. **PATH, only if you say yes.** When that folder is not on your PATH, the script asks
-   before it adds it to your shell startup files (on Windows, your user PATH). Answer no,
+   before it adds one `export PATH=…` line to your shell's startup file (`~/.zshrc`,
+   `~/.bash_profile` on macOS or `~/.bashrc` on Linux for bash, else `~/.profile`; on
+   Windows, your user PATH). Answer no,
    or run it with no person at the terminal, and nothing is changed: it prints the one
    line to run yourself.
 4. **`openmoat init`, only if you say yes.** It asks `Run openmoat init now? [Y/n]`.
@@ -65,7 +68,8 @@ installers below and check them with `gh attestation verify` (end of this sectio
 Other ways to install:
 
 ```bash
-# The release's own installers, without the questions (they add ~/.cargo/bin to PATH)
+# The release's own installers, without the questions (they add ~/.cargo/bin to PATH;
+# on macOS the shell one skips its checksum check, which needs `sha256sum`)
 curl --proto '=https' --tlsv1.2 -LsSf https://github.com/crocodile-labs/openmoat/releases/latest/download/openmoat-installer.sh | sh
 powershell -ExecutionPolicy Bypass -c "irm https://github.com/crocodile-labs/openmoat/releases/latest/download/openmoat-installer.ps1 | iex"
 
