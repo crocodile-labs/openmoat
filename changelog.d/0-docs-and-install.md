@@ -1,2 +1,0 @@
-### Changed
-- Installing is one line per system: `scripts/install.sh` (macOS, Linux) runs the release's own installer, which checks the archive's SHA-256, and `scripts/install.ps1` (Windows) downloads the archive and its `.sha256` file and stops on a mismatch. Both put `openmoat` in `~/.cargo/bin`, change your PATH or shell startup files only after you answer yes, and then ask `Run openmoat init now? [Y/n]`; with no person at the terminal they ask nothing, change nothing else and print the command to run ([#0](https://github.com/crocodile-labs/openmoat/pull/0)).
