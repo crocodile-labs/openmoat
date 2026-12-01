@@ -10,9 +10,9 @@ name: pr-standards
 # and edits labels.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled, ready_for_review]
   pull_request_target: # zizmor: ignore[dangerous-triggers] no checkout, no PR code runs
-    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled, ready_for_review]
 
 # A newer edit, label or push cancels the run before, per trigger: the
 # `pull_request` and `pull_request_target` runs of one change both finish.
@@ -29,7 +29,8 @@ jobs:
     name: labels · size · risk · body
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    if: github.actor != 'dependabot[bot]'
+    # A draft cannot merge: its checks run when it is marked ready for review.
+    if: github.actor != 'dependabot[bot]' && !github.event.pull_request.draft
     env:
       GH_TOKEN: ${{ github.token }}
       PR: ${{ github.event.pull_request.number }}
