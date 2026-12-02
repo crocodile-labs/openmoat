@@ -274,7 +274,14 @@ OpenMoat checks the tool calls an agent's hook reports. It does not confine ever
 - **Allowed code is not inspected.** An allowed `npm test` runs whatever it contains; only
   a sandbox bounds it.
 - **Some agents run a call when the hook fails** or is not loaded, and agent settings can
-  turn hooks off. `openmoat status` reports what it can see.
+  turn hooks off. `openmoat status` reports what it can see. A hook that crashes or
+  cannot start lets the call run unchecked in Claude Code before 2.1.295 (from 2.1.295
+  `openmoat init` writes `onFailure: "block"`), in the Cline CLI when OpenMoat's hook
+  script cannot start (native Windows), and in the Continue CLI, which runs no hooks.
+  To close that, update the agent and run `openmoat init` again, or start it with
+  `openmoat run`, whose OS sandbox holds when the hook does not. With
+  `sandbox.strict: true` in your policy OpenMoat denies every call of such an agent
+  outside `openmoat run` (`openmoat doctor` names each one and its fix).
 - **A program running as you outside any sandbox** can change the policy and the lock.
 
 The full list: [docs/LIMITS.md](docs/LIMITS.md). Per agent:

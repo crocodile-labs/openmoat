@@ -1730,7 +1730,7 @@ A deny or review from one of OpenMoat's own checks that reaches the agent (`unpa
 `unchecked`, `executables`, `kernel-integrity`, `kernel-error`, `mcp-server-changed`,
 `ungoverned`, `project-settings`, `session-taint`, `injected-input`, `lethal-trifecta`, `mcp-cross-server`,
 `protected-contents`, `session-written-code`, `push-secret`, `push-runs-later`,
-`push-unchecked`, `protection-required`, `unattended`, `request-rule`, `canary`) carries the block message as a titled rule does (§2), with OpenMoat's
+`push-unchecked`, `protection-required`, `hook-fails-open`, `unattended`, `request-rule`, `canary`) carries the block message as a titled rule does (§2), with OpenMoat's
 own title and `why` (ADR-059, amended); a rule of your policy with one of these ids keeps
 your words. `default.<kind>` and the ids of `openmoat mcp proxy`, `openmoat proxy` and
 `policy check-diff` keep their own output.
@@ -1748,6 +1748,7 @@ your words. `default.<kind>` and the ids of `openmoat mcp proxy`, `openmoat prox
 | `mcp-proxy`, `mcp-tool-held`, `mcp-unattributed`, `mcp-server-request` | allow, deny | audit rows of `openmoat mcp proxy` (host `mcp-proxy`, with the session and call id of the hook's decision it matched): a call passed to the server; refused because the tool's or prompt's definition (title, description, input or output schema, annotations) is not the one a person accepted; refused because no hook decision names that exact call (ADR-045); a request the server sent the agent (`sampling/createMessage`, `elicitation/create`, …), recorded under the session the proxy served last, or refused (deny) when a sampling request asks for the session's context (`includeContext` other than `none`, ADR-069). A call the policy denies at the proxy carries the policy's rules (§8) |
 | `mcp-server-text` | allow | a row `openmoat mcp proxy` records under an agent's own host and session, before it passes that session's first call to a wrapped server, for the server's accepted `initialize` instructions (tool `mcp__<server>__initialize`): text the model read that the server wrote, so the session counts as having read untrusted content (ADR-069) |
 | `protection-required` | deny | the agent is below the protection level `require:` asks of it (§9.2): every call, ungoverned tools included, until it meets it; the reason names which policy asks, what is missing and the step that fixes it (ADR-064) |
+| `hook-fails-open` | deny | `sandbox.strict: true` and the agent runs a call unchecked when its hook fails, outside `openmoat run` (§9.7): every call, ungoverned tools included; for an agent that fails closed from a version, unless every copy found is that version or later and OpenMoat's entry carries the flag; the reason names the case and the fix (ADR-149) |
 | `kernel-error` | deny | `openmoat guard` could not evaluate at all: missing state directory, malformed payload, unreadable policy, a repository policy that cannot be read or parsed (§10); exit 2 |
 | `hook-deadline` | deny | no decision came before the guard's deadline for the agent (30 s, or the agent's shortest hook time limit less 5 s, ADR-120): the answer carries it beside `kernel-error`, and the audit row the guard leaves where the log can still be written (tool `guard`) carries it alone; `~/.moat/guard-hangs.log` lists every such call |
 | `repo:<id>` | from its list | a rule of the project's repository policy (§10) |
@@ -3059,6 +3060,38 @@ leave through Windows' DNS Client service, which nothing in OpenMoat holds yet, 
 the agent account with its filters scores 95 and strict mode refuses every Windows run,
 saying why and that a run without strict mode, or in WSL2 under Linux's tier, is the way
 out (ADR-135). It fails closed: an unknown score is a refusal.
+
+Strict mode also refuses an agent whose hook fails open (ADR-149). Some agents run a call
+unchecked when OpenMoat's hook crashes or cannot start, which the hook cannot catch
+itself: [LIMITS.md "If the hook fails"](LIMITS.md#if-the-hook-fails) gives each agent's
+state, from its host spec. With `strict: true`, `openmoat guard` denies every call of such
+an agent with `hook-fails-open` (tools OpenMoat does not govern included), unless the call
+comes through `openmoat run`, whose OS sandbox holds whether or not the hook answers:
+
+```text
+moat: deny [hook-fails-open] — `sandbox.strict: true` in your policy refuses an agent whose
+hook fails open outside `openmoat run`: Cline CLI runs a call unchecked when OpenMoat's hook
+cannot start, crashes or exits non-zero; to fix it, …, or turn `sandbox.strict` off with
+`openmoat edit`
+```
+
+- **An agent that fails open** (the Cline CLI, the Continue CLI) is refused outside
+  `openmoat run`. OpenMoat has no `openmoat run` command for either yet, and the reason
+  says so.
+- **An agent that fails closed from a version** (Claude Code from 2.1.295, with
+  `onFailure: "block"` on OpenMoat's entry) is decided as usual when every copy found, the
+  one on `PATH` and each an editor extension bundles, reports that version or later and
+  the entry carries the flag. Its hook payload names no version, so the guard asks the
+  programs, as `openmoat init` does, and keeps each answer by the program file's path,
+  size and time, so a program is asked again only after it changed. No copy found, a
+  version that cannot be read, an older copy beside a new one, or an entry without the
+  flag is a refusal: update it, then run `openmoat init`.
+- **An agent that fails closed** is decided as usual.
+
+`openmoat doctor` reports each refused agent as a problem with its fix, and
+`openmoat doctor --verbose` lists every agent's state. Without strict mode none of this
+applies: the call is decided as before, and `status` and `doctor` name the agent that
+fails open with what to do.
 
 Only your own policy reads it: a repository policy or a pack with `sandbox:` is
 refused, so a project can neither turn strict mode on for you nor off. It asks more
