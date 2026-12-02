@@ -148,3 +148,24 @@ fn an_empty_allowlist_leaves_only_the_proxy_port() {
         assert_eq!(out.rules.connect_port, Some(18080), "{yaml:?}");
     }
 }
+
+/// Landlock grants by folder: no rule the default policy makes reaches the
+/// proxy CA's key and certificate or the key session credentials are signed
+/// with, so `openmoat run`'s commands can open none of them.
+#[test]
+fn no_grant_reaches_the_proxy_keys() {
+    let home = crate::home::Home::at("/home/me/.moat".into());
+    let mut keys = crate::proxy_ca::files(&home);
+    keys.push(crate::proxy_session::key_path(&home));
+    let out = generated(DEFAULT_POLICY);
+    let rules = &out.rules;
+    for key in keys {
+        for granted in rules.read.iter().chain(&rules.write).chain(&rules.list) {
+            assert!(
+                !key.starts_with(granted),
+                "{granted} grants {}",
+                key.display()
+            );
+        }
+    }
+}

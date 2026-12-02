@@ -1247,6 +1247,16 @@ back to `false` with `openmoat policy edit` and restart `openmoat proxy`: sessio
 that get no trust files. [ADR-141](adr/ADR-141-credentials-for-hook-only-sessions.md)
 §4 has the design; [POLICY.md](POLICY.md) §9 the details.
 
+To rotate the CA, run `openmoat proxy ca init` again, then restart `openmoat proxy`
+(`openmoat proxy install` again where it runs as a service): the proxy reads the CA when
+it starts. The new key replaces the old one on disk, so nothing can sign with the old
+key once the proxy restarts. Leaf certificates (the per-host certificates the proxy shows
+the session's clients) are made in memory, never written, and valid for three days at
+most, so none outlives the restart by long. Sessions started before the rotation still
+trust the old certificate until their next start, and until the proxy restarts, sessions
+started after it trust a CA the proxy does not sign with yet: their HTTPS to those hosts
+fails, and the token is not sent.
+
 ### git and AWS with a short-lived credential, without `openmoat run`
 
 git and the AWS tools can ask OpenMoat for a credential the proxy mints (`source: { mint:

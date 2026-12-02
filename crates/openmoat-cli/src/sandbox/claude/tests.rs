@@ -526,3 +526,29 @@ fn a_secret_bound_to_a_port_is_left_to_the_proxy() {
             .any(|l| l.rule == "secrets.dev" && l.to_string().contains("port 8080"))
     );
 }
+
+/// Claude Code's sandbox denies its commands the proxy CA's folder, which
+/// holds the CA key, and the key session credentials are signed with (and the
+/// temporary files they are written through), on macOS and Linux alike.
+#[test]
+fn the_proxy_keys_are_denied_to_sandboxed_commands() {
+    let home = crate::home::Home::at("/Users/me/.moat".into());
+    let ca_folder = crate::proxy_ca::key_path(&home)
+        .parent()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    let session_key = format!(
+        "{}*",
+        crate::proxy_session::key_path(&home).to_string_lossy()
+    );
+    for linux in [false, true] {
+        let deny = list(
+            &generated_for(DEFAULT_POLICY, linux),
+            "/filesystem/denyRead",
+        );
+        for expected in [&ca_folder, &session_key] {
+            assert!(deny.contains(expected), "{expected}: {deny:?}");
+        }
+    }
+}
