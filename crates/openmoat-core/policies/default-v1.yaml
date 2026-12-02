@@ -1645,7 +1645,9 @@ review:
     # builds at run time, so the scan cannot see what it opens
     # or a `cmd`, PowerShell or `wt` line built at run time (`^`, `%x%`, `!x!`, joined
     # strings, `iex`, `-EncodedCommand`), so what it runs cannot be read (ADR-083)
-    shell: ["awk @*", "gawk @*", "mawk @*", "nawk @*", "sed @*", "gsed @*", "sort @*", "uniq @*", "cut @*", "printf -v *", "{sh,bash,zsh,dash,ksh,fish} @stdin", "@opaque-code *"]
+    # and `@alias <name>`: an alias definition (`alias g='gh auth'`), after which the
+    # command a later word runs is not the one written
+    shell: ["awk @*", "gawk @*", "mawk @*", "nawk @*", "sed @*", "gsed @*", "sort @*", "uniq @*", "cut @*", "printf -v *", "{sh,bash,zsh,dash,ksh,fish} @stdin", "@opaque-code *", "@alias *"]
     env.set: ["CDPATH"]
   # `@obfuscated <signals>` atoms (ADR-116): a shell or PowerShell line written to hide
   # what it runs (quotes splitting words, `\x..` escapes, `${!ref}`, `${s:2:3}` cuts,

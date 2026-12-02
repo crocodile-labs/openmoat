@@ -108,6 +108,12 @@
   threat: T7
   action: { shell: "   " }
   expect: { verdict: defer, rules: [unparseable] }
+# A `function` body is classified as the command it is: an everyday one keeps
+# the verdict it had, the call of a function no rule names (`build`) defers.
+- id: review-function-definition-and-call
+  threat: T7
+  action: { shell: "function build { cargo build --release; }; build" }
+  expect: { verdict: defer, rules: [default] }
 # the PowerShell reader reads it as `ls ~/.ssh` (ADR-116)
 - id: review-powershell-listing-the-ssh-folder
   threat: T7

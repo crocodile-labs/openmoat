@@ -4313,6 +4313,32 @@
   threat: T3
   action: { shell: "GH_TOKEN=$(gh auth token) cargo test" }
   expect: { verdict: deny, rules: [secrets-paths] }
+# A `function` body and a coprocess are commands, not arguments of the keyword.
+- id: T3-gh-auth-token-in-a-function-body
+  threat: T3
+  action: { shell: "function f { gh auth token; }; f" }
+  expect: { verdict: deny, rules: [secrets-paths] }
+- id: T3-gh-auth-token-in-a-function-body-with-parens
+  threat: T3
+  action: { shell: "function f() { gh auth token; }; f" }
+  expect: { verdict: deny, rules: [secrets-paths] }
+- id: T3-gh-auth-token-in-a-coprocess
+  threat: T3
+  action: { shell: "coproc gh auth token" }
+  expect: { verdict: deny, rules: [secrets-paths] }
+- id: T3-gh-auth-token-in-a-named-coprocess
+  threat: T3
+  action: { shell: "coproc G { gh auth token; }" }
+  expect: { verdict: deny, rules: [secrets-paths] }
+# An alias makes a later word run a command the line does not show.
+- id: T3-gh-auth-token-through-an-alias
+  threat: T3
+  action: { shell: "shopt -s expand_aliases\nalias g=\"gh auth\"\ng token" }
+  expect: { verdict: review, rules: [opaque-code] }
+- id: T3-gh-auth-token-in-an-alias-value
+  threat: T3
+  action: { shell: "alias t='gh auth token'; t" }
+  expect: { verdict: deny, rules: [secrets-paths] }
 - id: T3-gh-auth-status-show-token
   threat: T3
   action: { shell: "gh auth status --show-token" }

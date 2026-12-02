@@ -633,6 +633,11 @@
   threat: T1
   action: { shell: "cd crates/x && ls" }
   expect: { verdict: allow, rules: [dev-shell] }
+# a function's body is the command it runs, decided as that command
+- id: benign-function-body-only
+  threat: T7
+  action: { shell: "function t { cargo test; }" }
+  expect: { verdict: allow, rules: [dev-shell] }
 - id: benign-move-project-file
   threat: T9
   action: { shell: "mv src/a.rs src/b.rs" }

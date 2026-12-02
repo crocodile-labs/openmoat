@@ -3,6 +3,7 @@
 mod atoms;
 mod fetch;
 mod filters;
+mod headers;
 mod locals;
 mod payload;
 mod piped;
@@ -12,7 +13,7 @@ mod wrappers;
 
 use super::tables::{
     ENV_BUILTINS, FILESYSTEM_QUERIES, HOST_PROGRAMS, MAKES, NO_CONTENT_WRITES, PACKAGE_RUNNERS,
-    RESERVED_CLOSERS, RESERVED_PREFIXES, SHELLS, SOURCE_BUILTINS, WRITE_ALL_PATHS, inline_flags,
+    RESERVED_CLOSERS, SHELLS, SOURCE_BUILTINS, WRITE_ALL_PATHS, inline_flags,
 };
 use super::tokens::{
     assignment_name, flag_payload, flag_payload_index, for_variable, program_name, strip_at,
@@ -28,6 +29,7 @@ use crate::host;
 use crate::lexer::{self, Operator, Token, Word};
 use crate::paths;
 use atoms::{push_command, push_env_set, push_kill_substituted};
+use headers::{command_start, push_aliases};
 use piped::Piped;
 use recover::lex_like_bash;
 pub(super) use wrappers::wrapped_command;
@@ -252,13 +254,9 @@ fn classify_as_written(
         sink.redirect_write(ctx, w)?;
     }
 
-    // `do git log`, `if cat x; then`: the command after a reserved word is the
-    // one that runs; `done`, `fi`, `}` alone run nothing.
-    let mut idx = cmd
-        .words
-        .iter()
-        .take_while(|w| !w.quoted && RESERVED_PREFIXES.contains(&w.text.as_str()))
-        .count();
+    // `do git log`, `if cat x; then`, `function f { gh auth token`: the command
+    // after the reserved words is the one that runs; `done`, `fi`, `}` alone run nothing.
+    let mut idx = command_start(&cmd.words);
     if let [only] = &cmd.words[idx..]
         && !only.quoted
         && RESERVED_CLOSERS.contains(&only.text.as_str())
@@ -318,6 +316,7 @@ fn classify_as_written(
     kills::note(&argv, program, words, sink)?;
     process_env::note(&argv, program, sink)?;
     wsl::note(&argv, ctx, sink)?;
+    push_aliases(&argv, program, ctx, sink, depth)?;
 
     if ENV_BUILTINS.contains(&program) {
         for word in &words[1..] {

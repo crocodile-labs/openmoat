@@ -1,0 +1,2 @@
+### Security
+- A command inside a `function f { … }` body or after `coproc` is now decided as the command it is, as one in `f() { … }` already was, so `function f { gh auth token; }; f` and `coproc gh auth token` are denied by `secrets-paths`; before, the command was read as arguments of `function` or `coproc` and deferred. An alias definition (`alias g='gh auth'`) is now held for review (`opaque-code`), since a later word may run a command the line does not show, and its value is decided as a command of its own ([#917](https://github.com/crocodile-labs/openmoat/pull/917)).
