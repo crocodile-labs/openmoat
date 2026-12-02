@@ -196,8 +196,13 @@ Making what exists solid in daily use, in the order of
   fixture.
 - Hardening items found in review, each with a fixture.
 - The Continue CLI checked end to end once a released `cn` runs hooks (#264).
-- A bypass round with security people (#131); the public challenge is open
-  ([CHALLENGE.md](CHALLENGE.md), #323).
+- An independent security review: a bypass round with security people outside the
+  project, against the hooks, the sandboxes OpenMoat writes and `openmoat run` (#131).
+  Why: OpenMoat's own authors wrote MoatBench and the conformance suite, so passing them
+  shows the policy and its tests agree, not that nothing gets past.
+- The bypass challenge, open to anyone ([CHALLENGE.md](CHALLENGE.md), #323). Why: for
+  hook-only calls the policy check is the only layer, so every way past it found becomes
+  a fixture that closes it for every agent.
 - After-call hooks of more agents, each once a real payload is captured (ADR-063).
   Claude Code, Codex, Gemini CLI, GitHub Copilot CLI and the Cline CLI have them.
 - A verdict for a send after many outside reads with nothing packed, once `openmoat
