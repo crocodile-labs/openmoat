@@ -216,11 +216,18 @@ fn wrong_codes_lock_the_gate_until_the_window_passes() {
     let now = 1_234_567_890;
     for n in 0..MAX_FAILURES {
         let at = now + u64::try_from(n).unwrap();
-        take(&home, "openmoat edit", RFC_SECRET, at, typed("000000")).unwrap_err();
+        take(
+            &home,
+            "openmoat policy edit",
+            RFC_SECRET,
+            at,
+            typed("000000"),
+        )
+        .unwrap_err();
     }
     // Locked: even the right code is not asked for, let alone taken.
     let code = totp::code(RFC_SECRET, totp::step(now + 10));
-    let error = take(&home, "openmoat edit", RFC_SECRET, now + 10, || {
+    let error = take(&home, "openmoat policy edit", RFC_SECRET, now + 10, || {
         panic!("the code is asked for while the gate is locked")
     })
     .unwrap_err();
@@ -231,7 +238,7 @@ fn wrong_codes_lock_the_gate_until_the_window_passes() {
     assert_ne!(code, code_later);
     take(
         &home,
-        "openmoat edit",
+        "openmoat policy edit",
         RFC_SECRET,
         later,
         typed(&code_later),

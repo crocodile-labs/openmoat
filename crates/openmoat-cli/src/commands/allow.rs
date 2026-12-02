@@ -257,7 +257,7 @@ fn approve(
             }
             writeln!(
                 out,
-                "  `openmoat allow --dir <dir>` allows a whole directory, `openmoat edit` any pattern"
+                "  `openmoat allow --dir <dir>` allows a whole directory, `openmoat policy edit` any pattern"
             )?;
         }
         writeln!(out, "  {ends}")?;
@@ -502,7 +502,7 @@ fn dir_spellings(dir: &Path) -> Result<Vec<String>> {
         !spellings
             .iter()
             .any(|s| s.contains(['*', '?', '[', ']', '{', '}', '\\'])),
-        "{} contains glob characters; write it in the policy with `openmoat edit` instead",
+        "{} contains glob characters; write it in the policy with `openmoat policy edit` instead",
         written.display()
     );
     Ok(spellings)
@@ -536,7 +536,7 @@ pub(super) fn reviewed(event: &Event) -> Result<Action> {
         .with_context(|| {
             format!(
                 "review {} names no file `openmoat allow` can approve (none, or a relative path \
-                 without a working directory); allow it with `openmoat edit` instead",
+                 without a working directory); allow it with `openmoat policy edit` instead",
                 event.id
             )
         })

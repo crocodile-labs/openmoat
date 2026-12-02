@@ -107,9 +107,6 @@ start on this machine is named with why. Guide: docs/USAGE.md, \"How each agent 
     /// List what you allowed: permanent rules from `openmoat allow`, active session
     /// grants, and trusted repositories, each with how to take it back.
     Allowed(AllowedArgs),
-    /// Edit ~/.moat/policy.yaml in $VISUAL or $EDITOR; lint it, show the diff and ask
-    /// before applying and re-pinning. Refused unless run from an interactive terminal.
-    Edit,
     /// Keep a secret from the agent: OpenMoat adds it to the policy, shows the diff and
     /// asks, then syncs the sandbox. Refused unless run from an interactive terminal.
     Secret {
@@ -224,7 +221,7 @@ Examples:
 Guide: docs/TEAM.md")]
     Inventory(InventoryArgs),
     /// A second factor on every command that loosens the protection (ADR-117): once
-    /// set up, `allow`, `trust`, `edit`, `doctor --accept` and the other commands that
+    /// set up, `allow`, `trust`, `policy edit`, `doctor --accept` and the other commands that
     /// widen or re-pin ask for a code from your authenticator app as well.
     #[command(after_help = "\
 Try it, with an authenticator app (any that shows time-based codes, on your phone or another device):

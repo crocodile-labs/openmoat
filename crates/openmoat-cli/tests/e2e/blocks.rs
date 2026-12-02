@@ -173,7 +173,7 @@ fn why_explains_the_newest_deny_with_its_rule_and_source() {
         "{shown}"
     );
     assert!(
-        shown.contains("only you can change it, with `openmoat edit`"),
+        shown.contains("only you can change it, with `openmoat policy edit`"),
         "{shown}"
     );
 

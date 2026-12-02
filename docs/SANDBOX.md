@@ -1415,7 +1415,7 @@ does not give it:
 
 1. Its installation directory readable: it is a script that starts the Node.js and
    JavaScript files beside it. Add `~/.local/share/cursor-agent` to
-   `sandbox.read_roots` (`openmoat edit`).
+   `sandbox.read_roots` (`openmoat policy edit`).
 2. Its API host allowed: add an allow rule with `net: ["api2.cursor.sh"]`. The
    audit log names any other host the proxy refused.
 3. Its state directory writable, and credentials from `CURSOR_API_KEY`: on macOS

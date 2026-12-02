@@ -1,4 +1,4 @@
-//! `moat edit`: change the policy in the person's editor. The draft is linted
+//! `openmoat policy edit`: change the policy in the person's editor. The draft is linted
 //! and its diff shown, and nothing is written or re-pinned until the person agrees.
 
 use std::fs;
@@ -15,13 +15,16 @@ use crate::home::{Home, write_private};
 use crate::integrity::{self, HookPins};
 use crate::render::{DIFF_CONTEXT_LINES, Deferred};
 
+/// The command as a person types it, in refusals and in the gate's prompt.
+pub const COMMAND: &str = "openmoat policy edit";
+
 /// The editor when neither `VISUAL` nor `EDITOR` is set.
 const FALLBACK_EDITOR: &str = if cfg!(windows) { "notepad" } else { "vi" };
 
 pub fn run() -> Result<Code> {
-    crate::terminal::refuse_agent("openmoat edit")?;
+    crate::terminal::refuse_agent(COMMAND)?;
     if !crate::terminal::interactive() {
-        bail!("`openmoat edit` must be run by a person in a terminal, not from a hook or script");
+        bail!("`{COMMAND}` must be run by a person in a terminal, not from a hook or script");
     }
     let home = Home::locate()?;
     let path = home.policy_path();
@@ -74,7 +77,7 @@ fn edit(home: &Home, draft: &Path, before: &str) -> Result<Code> {
             writeln!(out, "the policy was not changed")?;
             break;
         }
-        apply(home, "openmoat edit", before, &after, &mut out)?;
+        apply(home, COMMAND, before, &after, &mut out)?;
         break;
     }
     out.finish()?;

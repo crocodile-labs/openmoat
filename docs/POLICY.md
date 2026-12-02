@@ -179,7 +179,7 @@ version: 1
 
 OpenMoat ignores the comment, and neither `openmoat init` nor `openmoat policy upgrade`
 writes it: the file is yours. Your installed policy is pinned by the lock (§8), so add
-the line with `openmoat edit`, which re-pins it; written straight into the file, it is
+the line with `openmoat policy edit`, which re-pins it; written straight into the file, it is
 drift, and every call is denied (`kernel-integrity`) until `openmoat doctor --accept`. For a repository policy, VS Code can map the file
 instead, in the project's `.vscode/settings.json`:
 
@@ -555,14 +555,14 @@ by the proxy only, each time it mints, and sent only to the provider's own endpo
    **installation ID**.
 3. On the App's page, **Generate a private key**, and move the downloaded `.pem` to
    `~/.config/moat/app.pem`.
-4. In your own terminal, `openmoat edit`, and add the `gh-git` entry below (your Client
+4. In your own terminal, `openmoat policy edit`, and add the `gh-git` entry below (your Client
    ID, installation ID and repository name) and the `mint-credentials` deny rule.
 5. Start the agent under OpenMoat's sandbox: `openmoat run -- claude` (or any agent).
    Inside it, `git push` and `git pull` to that repository work with a token that lasts
    an hour and reaches that repository alone; the agent never sees the key. Claude Code
    without `openmoat run` gets the same from a new session when the policy sets
    `sandbox.proxy_port` and `openmoat proxy` is running (ADR-141).
-6. To stop: remove the entry with `openmoat edit`, and uninstall the App on GitHub.
+6. To stop: remove the entry with `openmoat policy edit`, and uninstall the App on GitHub.
 
 `openmoat run` sets up the git and AWS credential helpers that hand minted values to
 those tools, and so does Claude Code's session-start hook for a session `openmoat proxy`
@@ -2429,7 +2429,7 @@ openmoat allow --remove approved-3     # take a permanent rule out again
 `--site` and `--dir` add to the same overlay, check that the merged policy still lints,
 re-pin, and print what was written plus the `--remove` command that undoes it. `--site`
 appends a rule and takes a plain host name or address only (no wildcard, scheme or port;
-write those with `openmoat edit`). `--dir` must name an existing directory; it is stored as
+write those with `openmoat policy edit`). `--dir` must name an existing directory; it is stored as
 written and, when that differs, with its symlinks resolved, since the hook checks a path
 both ways. The home directory, its ancestors and filesystem roots are refused, as are names
 with glob characters. `--remove` takes any `approved-N` id, including one `--always` wrote.
@@ -2494,10 +2494,10 @@ The agents' sandbox settings, a running `openmoat run` session and a running `op
 proxy` compiled the policy when they started or were last synced, and keep an ended grant
 until then ([LIMITS.md](LIMITS.md)).
 
-`openmoat edit` opens `~/.moat/policy.yaml` in `$VISUAL`, `$EDITOR` or `vi` (`notepad` on
+`openmoat policy edit` opens `~/.moat/policy.yaml` in `$VISUAL`, `$EDITOR` or `vi` (`notepad` on
 Windows) on a copy inside `~/.moat`. When the editor exits, an unchanged copy changes
 nothing; a copy that does not lint (with the overlay merged, as `guard` loads it) is
-reported and never written, and you can reopen it. Otherwise `openmoat edit` prints the lint
+reported and never written, and you can reopen it. Otherwise `openmoat policy edit` prints the lint
 warnings and a unified diff and asks `Apply? [y/N]`; only `y` writes the policy, keeps the
 previous one in `~/.moat/policy.yaml.bak` and re-pins. Like `openmoat allow` it needs a
 terminal, refuses over a drifted lock, and is denied to agents by `kernel-self`.
@@ -2683,7 +2683,7 @@ for Claude Code sessions:
   lint` warns when it is on, names the hosts, and says when there is no pinned CA.
   `openmoat doctor` and `openmoat status` say whether it is on and which hosts the proxy
   decrypts. The proxy reads the policy at start-up: restart it after a change.
-- **Undo.** Set it back to `false` (with `openmoat edit`), remove the secret, or delete
+- **Undo.** Set it back to `false` (with `openmoat policy edit`), remove the secret, or delete
   `~/.moat/proxy-ca/`, then restart `openmoat proxy`. Sessions started after that get no
   trust lines and an untrusted credential; one already open keeps its lines until
   `/clear` or a new session.
@@ -2694,7 +2694,7 @@ and Claude Code's sandbox sending traffic to `openmoat proxy` (`sandbox.proxy_po
 ```bash
 openmoat secret add gh --tls-terminate --allow 'GET /repos/**'
 openmoat proxy ca init                    # makes the CA for api.github.com (skip it if secret add made one), asks first
-openmoat edit                             # under sandbox: add  proxy_tls_sessions: true
+openmoat policy edit                      # under sandbox: add  proxy_tls_sessions: true
 openmoat policy lint                      # names api.github.com
 openmoat proxy                            # "HTTPS to api.github.com is decrypted …"
 ```
@@ -2818,7 +2818,7 @@ What happens below the level:
 
   The step is `openmoat sandbox sync` when OpenMoat's sandbox settings for the agent are
   missing or differ from the policy, `openmoat run` for an agent OpenMoat writes no
-  sandbox for, and `openmoat edit` (lower that agent's line) where no OS sandbox exists
+  sandbox for, and `openmoat policy edit` (lower that agent's line) where no OS sandbox exists
   on this system.
 - **`openmoat run` refuses to start** a program it cannot bring to the level: any program
   when it has no sandbox on this system and `hook-and-os-sandbox` is required, a program
@@ -2846,7 +2846,7 @@ out of the policy is a change to a pinned file: every call is denied (`kernel-in
 until you re-pin.
 
 ```bash
-openmoat edit                # add `require:` to your policy
+openmoat policy edit         # add `require:` to your policy
 openmoat status              # each agent's level and whether it meets it
 openmoat sandbox sync        # put OpenMoat's sandbox settings back for Claude Code, Codex, Cursor
 openmoat run -- gemini       # start an agent OpenMoat writes no sandbox for in an OS sandbox

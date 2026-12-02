@@ -87,7 +87,7 @@ What 0.31.0 has, by group:
   holds the agent's calls until `openmoat hooks accept` (ADR-109, ADR-138).
 
 **Policy files and teams**
-- `openmoat edit`, `policy lint`, `policy compile`, `policy upgrade` (with `--undo`),
+- `openmoat policy edit`, `policy lint`, `policy compile`, `policy upgrade` (with `--undo`),
   `policy migrate`, and `policy diff --widen`, which lists every call a change decides
   less strictly (ADR-111) and proves shell and request rules over every command and
   request rather than sampling them (ADR-143).

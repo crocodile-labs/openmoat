@@ -198,7 +198,7 @@ that works but may still change.
 - Lockfiles checked before an install reads them: look-alike names, install scripts, changed hashes ([POLICY §4.2.1](docs/POLICY.md#421-the-lockfile-check-at-install))
 
 **Change and share the policy**
-- Edit, lint, compare, upgrade: `openmoat edit` · `openmoat policy lint` · `openmoat policy diff OLD NEW --widen` · `openmoat policy upgrade --dry-run` ([POLICY](docs/POLICY.md))
+- Edit, lint, compare, upgrade: `openmoat policy edit` · `openmoat policy lint` · `openmoat policy diff OLD NEW --widen` · `openmoat policy upgrade --dry-run` ([POLICY](docs/POLICY.md))
 - Repository rules for everyone who clones: commit `.moat/policy.yaml`; `openmoat trust` lets it allow too ([POLICY §10](docs/POLICY.md#10-repository-policy))
 - Signed policy packs and team bundles that can only narrow: `openmoat policy install` · `openmoat team join <bundle> --signer "<key>"` · `openmoat inventory` ([TEAM](docs/TEAM.md))
 - Other hooks and git programs the agents load, listed and accepted (a new one holds the agent's calls until you accept it): `openmoat hooks list` · `openmoat hooks accept` ([USAGE](docs/USAGE.md#other-hooks-the-agents-run))

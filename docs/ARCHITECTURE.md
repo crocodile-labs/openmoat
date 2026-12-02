@@ -794,7 +794,7 @@ away. Codex has no such key: a failed hook "continues the tool call"
   `context`, `advanced`, an unknown one), a file with comments or that no longer
   parses, a link, or a lock without the rest's digest still denies every call.
   Only a person re-pins: `openmoat init`, or
-  `openmoat doctor --accept`, `openmoat allow`, `openmoat edit`, `openmoat secret`, `openmoat trust` and `openmoat sandbox sync` from an
+  `openmoat doctor --accept`, `openmoat allow`, `openmoat policy edit`, `openmoat secret`, `openmoat trust` and `openmoat sandbox sync` from an
   interactive terminal.
 - **ConfigChange veto.** Claude Code reports settings changes; while any pinned file
   no longer matches the lock, every change is blocked for the session, unless all of
@@ -847,7 +847,7 @@ away. Codex has no such key: a failed hook "continues the tool call"
   With `require_signed_repo_policy: true`, `repo.rs` trusts a repository policy only
   when its `policy.yaml.sig` verifies against `allowed_signers`; a `trust.json` record
   alone no longer counts (`repo::is_trusted`).
-- **Terminal check.** `openmoat allow`, `openmoat edit`, `openmoat secret`, `openmoat trust`, `openmoat uninstall`, `openmoat doctor --accept`,
+- **Terminal check.** `openmoat allow`, `openmoat policy edit`, `openmoat secret`, `openmoat trust`, `openmoat uninstall`, `openmoat doctor --accept`,
   `openmoat sandbox sync`, `openmoat policy upgrade`, `openmoat policy migrate`, `openmoat policy install`/`trust-key`/`remove`,
   `openmoat audit anchor`, `openmoat mcp accept`/`wrap`/`unwrap` and
   `openmoat proxy install`/`uninstall` refuse to
@@ -1242,7 +1242,7 @@ Only a table whose `CHECK` is not the text the ladder wrote is rebuilt instead.
 ```
 ~/.moat/                       ($MOAT_HOME overrides; directory 0700, files 0600 on macOS and Linux; on Windows inherited permissions)
   policy.yaml                  user policy (openmoat init writes the default once)
-  policy.yaml.bak              the policy before the last `openmoat edit` applied a change
+  policy.yaml.bak              the policy before the last `openmoat policy edit` applied a change
   policy.base.yaml             the shipped default the policy started from or was last upgraded to
   policy.yaml.before-upgrade   the policy before the last `openmoat policy upgrade` (and the base's copy)
   policy.yaml.before-migrate   the policy before the last `openmoat policy migrate` (ADR-103)

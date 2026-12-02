@@ -97,7 +97,7 @@ pub fn add(args: &SecretAddArgs) -> Result<Code> {
         .any(|s| s.id == secret.id)
     {
         bail!(
-            "the policy already brokers a secret `{}`; `openmoat edit` changes it",
+            "the policy already brokers a secret `{}`; `openmoat policy edit` changes it",
             secret.id
         );
     }
@@ -219,7 +219,7 @@ fn secret(args: &SecretAddArgs) -> Result<Secret> {
     })
 }
 
-/// Lint `text` as `moat edit` does, in the state directory agents cannot write.
+/// Lint `text` as `openmoat policy edit` does, in the state directory agents cannot write.
 fn lint_draft(home: &Home, text: &str) -> Result<openmoat_core::Policy> {
     let draft = home.root().join("policy.secret.yaml");
     write_private(&draft, text.as_bytes())?;
@@ -301,7 +301,7 @@ fn with_entry(policy: &str, secret: &Secret) -> Result<String> {
             .map_or("  ", |l| &l[..l.len() - l.trim_start().len()]),
         "[]" => "  ",
         _ => bail!(
-            "the policy's `secrets:` is not a block list; add the secret with `openmoat edit`"
+            "the policy's `secrets:` is not a block list; add the secret with `openmoat policy edit`"
         ),
     };
     let mut out = String::new();

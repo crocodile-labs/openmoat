@@ -540,7 +540,7 @@ impl Overlay {
             .find(|p| p.contains(['*', '?', '[', ']', '{', '}', '\\']))
         {
             bail!(
-                "{bad} contains glob characters; write it in the policy with `openmoat edit` instead"
+                "{bad} contains glob characters; write it in the policy with `openmoat policy edit` instead"
             );
         }
         Ok(self.push("openmoat allow --always", |g| {
@@ -578,7 +578,7 @@ impl Overlay {
         if !plain {
             bail!(
                 "`{host}` is not a host name such as docs.rs; wildcards, URLs and ports \
-                 are not accepted here (write those in the policy with `openmoat edit`)"
+                 are not accepted here (write those in the policy with `openmoat policy edit`)"
             );
         }
         Ok(self.push("openmoat allow --site", |g| g.net = vec![host]))

@@ -8,6 +8,9 @@ use super::Format;
 
 #[derive(Debug, Subcommand)]
 pub enum PolicyCommand {
+    /// Edit ~/.moat/policy.yaml in $VISUAL or $EDITOR; lint it, show the diff and ask
+    /// before applying and re-pinning. Refused unless run from an interactive terminal.
+    Edit,
     /// Validate a policy file and print a summary.
     Lint(LintArgs),
     /// Decide one action against a policy and explain the result.
@@ -248,4 +251,27 @@ pub struct MigrateArgs {
     /// Apply without asking (still only from a terminal).
     #[arg(long, short = 'y')]
     pub yes: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use clap::Parser as _;
+
+    use super::PolicyCommand;
+    use crate::cli::{Cli, Command};
+
+    /// The policy is edited with `openmoat policy edit`; the top-level
+    /// `openmoat edit` is gone, with no alias.
+    #[test]
+    fn edit_is_a_policy_subcommand() {
+        let cli = Cli::try_parse_from(["openmoat", "policy", "edit"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Command::Policy {
+                command: PolicyCommand::Edit
+            })
+        ));
+        let error = Cli::try_parse_from(["openmoat", "edit"]).unwrap_err();
+        assert_eq!(error.kind(), clap::error::ErrorKind::InvalidSubcommand);
+    }
 }

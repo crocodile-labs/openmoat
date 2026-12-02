@@ -802,7 +802,7 @@ call.
   contiguous number counts only in a card's context (a card field's value, or beside a
   security code or expiry); a bare id in a URL path, query or search is not a card, but a
   number printed in card groups (`4000 1234 5678 9017`) counts anywhere. `openmoat allow`
-  cannot lift a deny: narrow or remove the `card-egress` rule with `openmoat edit`
+  cannot lift a deny: narrow or remove the `card-egress` rule with `openmoat policy edit`
   ([POLICY.md §4.4](POLICY.md#44-personal-data-on-its-way-out)).
 - **The pull request check reads added lines, not programs.** It matches the text a
   change adds (and the lockfile lines it removes), offline, without parsing each

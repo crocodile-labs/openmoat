@@ -290,7 +290,7 @@ fn describe_policy(
     if plan.merge.conflicts().next().is_some() {
         writeln!(
             out,
-            "Make those by hand with `openmoat edit` if you want them."
+            "Make those by hand with `openmoat policy edit` if you want them."
         )?;
     } else if count == 0 {
         writeln!(

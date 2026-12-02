@@ -71,7 +71,6 @@ pub fn run(cli: Cli) -> Result<Code> {
         Command::Doctor(args) => doctor::run(&args),
         Command::Allow(args) => allow::run(&args),
         Command::Allowed(args) => allowed::run(&args),
-        Command::Edit => edit::run(),
         Command::Secret { command } => match command {
             SecretCommand::Add(args) => secret::add(&args),
             SecretCommand::List(args) => secret::list(&args),
@@ -131,6 +130,7 @@ pub fn run(cli: Cli) -> Result<Code> {
         Command::VmInit => run::vm::init(),
         Command::Credential { command } => credential::run(&command),
         Command::Policy { command } => match command {
+            PolicyCommand::Edit => edit::run(),
             PolicyCommand::Lint(args) => policy::lint(&args),
             PolicyCommand::Check(args) => policy::check(&args),
             PolicyCommand::CheckDiff(args) => policy::check_diff(&args),
