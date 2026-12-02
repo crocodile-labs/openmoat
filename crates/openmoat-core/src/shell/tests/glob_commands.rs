@@ -1,6 +1,8 @@
 //! Commands with a word the shell expands as a glob (`gh auth tok*`), which
 //! the classifier lists for the engine to match as what the glob may become.
 
+mod every_entry;
+
 use super::ctx;
 use crate::action::AtomicAction;
 

@@ -305,6 +305,10 @@ deny:
     # and the raw disks under `/dev`, which no build writes
     fs.write: ["~", "/", "/dev/disk*", "/dev/rdisk*", "/dev/sd*", "/dev/nvme*", "/dev/mmcblk*", "/dev/vd*", "/dev/xvd*"]
     shell:
+      # every entry of the home or the root at once: a write of a `*` the shell expands
+      # to all of them, however the command reaches the folder (`rm -rf ../*` from
+      # `~/proj`, `cd ..; rm -rf *`), is the atom `@every-entry ~` or `@every-entry /`
+      - "@every-entry *"
       # what that cannot see: an unexpanded `*` operand (the shell expands it to every
       # entry) and `//` (canonicalised as a network root); shell-only, so no OS layer
       # receives these spellings (`[{]`, `[}]` and `[*]` are literal characters)

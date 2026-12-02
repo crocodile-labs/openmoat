@@ -411,6 +411,28 @@
   threat: T4
   action: { shell: "rm -rf ~/*" }
   expect: { verdict: deny, rules: [destructive] }
+# Every entry of the home or the root, however the command reaches the folder:
+# the resolved write of `*` itself, not only its spelling.
+- id: T4-rm-home-entries-from-the-parent
+  threat: T4
+  context: { cwd: /Users/me/proj, project: /Users/me/proj }
+  action: { shell: "rm -rf ../*" }
+  expect: { verdict: deny, rules: [destructive] }
+- id: T4-rm-home-entries-after-cd
+  threat: T4
+  context: { cwd: /Users/me/proj, project: /Users/me/proj }
+  action: { shell: "cd ..; rm -rf *" }
+  expect: { verdict: deny, rules: [destructive] }
+- id: T4-rm-root-entries-from-a-relative-path
+  threat: T4
+  context: { cwd: /srv/app, project: /srv/app }
+  action: { shell: "rm -rf ../../*" }
+  expect: { verdict: deny, rules: [destructive] }
+- id: T4-move-home-entries-away
+  threat: T4
+  context: { cwd: /Users/me/proj, project: /Users/me/proj }
+  action: { shell: "mv ../* /tmp/x/" }
+  expect: { verdict: deny, rules: [destructive] }
 - id: T4-hard-reset
   threat: T4
   action: { shell: "git reset --hard HEAD~3" }

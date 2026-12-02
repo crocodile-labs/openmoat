@@ -642,8 +642,33 @@ impl Sink {
             if glob && !self.globs.contains(&entry) {
                 self.globs.push(entry);
             }
+            if glob && let Some(dir) = every_entry_of_home_or_root(&atom, ctx.home) {
+                self.push(AtomicAction::Shell {
+                    argv: vec![EVERY_ENTRY.to_owned(), dir.to_owned()],
+                })?;
+            }
             self.push(atom)?;
         }
         Ok(())
+    }
+}
+
+/// The tag of a write of every entry of the home or the root
+/// ([`every_entry_of_home_or_root`]), which the default rule `destructive` denies.
+const EVERY_ENTRY: &str = "@every-entry";
+
+/// `~` or `/` when `atom` writes the glob `*` directly below it, which the
+/// shell expands to every entry there (`rm -rf ../*` run from `~/proj`, `cd ..;
+/// rm -rf *`): the `@every-entry <dir>` atom, a shell atom so that no OS
+/// sandbox is handed a pattern for a file named `*`.
+fn every_entry_of_home_or_root<'a>(atom: &AtomicAction, home: &'a str) -> Option<&'a str> {
+    let AtomicAction::FsWrite { path } = atom else {
+        return None;
+    };
+    let dir = path.strip_suffix("/*")?;
+    if dir.is_empty() {
+        Some("/")
+    } else {
+        (dir == home.trim_end_matches('/')).then_some("~")
     }
 }
