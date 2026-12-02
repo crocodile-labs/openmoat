@@ -96,11 +96,14 @@ fn each_port_closes_a_connection_of_the_other_kind() {
         (CONTROL_PORT, b"GET / HTTP/1.1\r\n\r\n".to_vec()),
     ] {
         let (mut guest, host) = UnixStream::pair().unwrap();
-        let handler = std::thread::spawn(move || host_connection(vsock, host, port));
-        guest.write_all(&send).unwrap();
+        // Before the handler runs: macOS refuses `SO_RCVTIMEO` (EINVAL) on a
+        // socket whose peer has already closed it, which the handler does
+        // at once with the wrong kind of request.
         guest
             .set_read_timeout(Some(Duration::from_secs(10)))
             .unwrap();
+        let handler = std::thread::spawn(move || host_connection(vsock, host, port));
+        let _ = guest.write_all(&send);
         let mut back = Vec::new();
         let _ = guest.read_to_end(&mut back);
         handler.join().unwrap();
