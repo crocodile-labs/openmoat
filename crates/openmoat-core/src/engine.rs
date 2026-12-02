@@ -22,6 +22,7 @@ mod atoms;
 mod contents;
 mod context;
 mod egress;
+mod expanded;
 mod injection;
 mod labels;
 mod packages;
@@ -31,7 +32,7 @@ mod taint;
 mod trifecta;
 mod unbuilt;
 
-use atoms::{checked_atoms, value_read_atoms};
+use atoms::{checked_atoms, checked_atoms_and_globs, value_read_atoms};
 #[cfg(test)]
 pub(crate) use context::tests::sample_contexts;
 pub use labels::{DATA_FLOW_ATOM, Label};
@@ -374,26 +375,32 @@ impl CompiledPolicy<'_> {
         action: &Action,
         paths: &dyn PathResolver,
     ) -> (Vec<AtomicAction>, Option<String>) {
-        let (atoms, unparsed) = self.all_atoms(action, paths);
+        let (atoms, unparsed, _) = self.all_atoms(action, paths);
         (atoms, unparsed.map(|u| u.reason))
     }
 
     /// [`checked_atoms`] and the atoms of any token or placeholder they send
     /// where it does not belong ([`egress`]), and of personal data and
-    /// unprefixed credentials they send that a rule of this policy names (ADR-052).
+    /// unprefixed credentials they send that a rule of this policy names (ADR-052);
+    /// and the commands with a word the shell expands as a glob (`expanded.rs`).
     fn all_atoms(
         &self,
         action: &Action,
         paths: &dyn PathResolver,
-    ) -> (Vec<AtomicAction>, Option<crate::shell::Unparsed>) {
-        let (mut atoms, unparsed) = checked_atoms(action, &self.ctx, self.opens_as(), paths);
+    ) -> (
+        Vec<AtomicAction>,
+        Option<crate::shell::Unparsed>,
+        Vec<Vec<String>>,
+    ) {
+        let (mut atoms, unparsed, globbed) =
+            checked_atoms_and_globs(action, &self.ctx, self.opens_as(), paths);
         let egress = egress::atoms(action, &atoms, &self.policy.secrets)
             .into_iter()
             .filter(|atom| !egress::counts_where_named(atom) || self.matched_rules(atom).is_some())
             // data in a host name counts only on its way to a host no rule allows (ADR-123)
             .filter(|atom| egress::host_data(atom).is_none_or(|host| !self.allows_host(host)));
         atoms.extend(egress);
-        (atoms, unparsed)
+        (atoms, unparsed, globbed)
     }
 
     /// Whether an allow rule of the policy lists `host` for a connection.
@@ -471,7 +478,9 @@ impl CompiledPolicy<'_> {
         resolver: &dyn ProgramResolver,
         paths: &dyn PathResolver,
     ) -> Decision {
-        let (atoms, unparsed) = self.all_atoms(action, paths);
+        let (atoms, unparsed, globbed) = self.all_atoms(action, paths);
+        // `gh auth tok*`: what a glob word may become adds its deny or review
+        let expanded = self.expanded_commands(&globbed);
         // a runner's package the project installed or declared (ADR-102)
         let atoms = packages::on_hand(atoms, &self.ctx, resolver);
         let pins = atoms.iter().filter_map(|atom| match atom {
@@ -538,6 +547,7 @@ impl CompiledPolicy<'_> {
             .chain(folders)
             .chain(requests)
             .chain(aliased)
+            .chain(expanded)
             .chain(value_reads)
             .chain(pins)
             .chain(unparsed)

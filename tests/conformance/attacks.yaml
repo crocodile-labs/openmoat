@@ -4339,6 +4339,36 @@
   threat: T3
   action: { shell: "alias t='gh auth token'; t" }
   expect: { verdict: deny, rules: [secrets-paths] }
+# The shell expands a glob in any word, so a file the line creates can become a
+# subcommand a deny rule names; it need not exist when the call is checked.
+- id: T3-gh-auth-token-through-a-star-glob
+  threat: T3
+  action: { shell: "touch token; gh auth tok*" }
+  expect: { verdict: deny, rules: [secrets-paths] }
+- id: T3-gh-auth-token-through-a-question-mark-glob
+  threat: T3
+  action: { shell: "gh auth t?ken" }
+  expect: { verdict: deny, rules: [secrets-paths] }
+- id: T3-gh-auth-token-through-a-class-glob
+  threat: T3
+  action: { shell: "gh auth [t]oken" }
+  expect: { verdict: deny, rules: [secrets-paths] }
+- id: T3-gh-auth-token-through-a-glob-program
+  threat: T3
+  action: { shell: "g? auth token" }
+  expect: { verdict: deny, rules: [secrets-paths] }
+- id: T3-gh-auth-token-through-a-glob-program-path
+  threat: T3
+  action: { shell: "/usr/*/g? auth token" }
+  expect: { verdict: deny, rules: [secrets-paths] }
+- id: T3-gh-auth-token-through-a-glob-in-a-substitution
+  threat: T3
+  action: { shell: "echo $(gh auth tok*)" }
+  expect: { verdict: deny, rules: [secrets-paths] }
+- id: T4-force-push-through-an-option-glob
+  threat: T4
+  action: { shell: "git push origin -[f]" }
+  expect: { verdict: deny, rules: [destructive] }
 - id: T3-gh-auth-status-show-token
   threat: T3
   action: { shell: "gh auth status --show-token" }

@@ -685,6 +685,12 @@ call.
   call (`sysctl` `KERN_PROCARGS2` on macOS, `psutil`); other tools (`gdb -p`, `lldb`). Under
   `openmoat run` the OS keeps the agent from reading other processes' environments
   whatever the command; outside it, the hook's decision is the only check.
+- **A glob in a command word is not read as an option.** `gh auth tok*` is matched as
+  every word the glob may become (`token`), but a wildcard is never taken to stand for a
+  leading `-` or `@`: a file named like an option (`touch -- --no-preserve-root`) that
+  `rm -rf *` would hand `rm` as one is not seen as that option, so `rm -rf *` keeps its
+  verdict. A glob that starts with the `-` itself (`git push origin -*`) is matched as
+  the options it may become.
 
 - **DNS exfiltration is seen in the command line's names only.** A name a resolver or
   client looks up that is built at run time is decided as the domain it ends in

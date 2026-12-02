@@ -1,6 +1,7 @@
 mod compound;
 mod database;
 mod fields;
+mod glob_commands;
 mod inline_writes;
 mod installs;
 mod opaque;

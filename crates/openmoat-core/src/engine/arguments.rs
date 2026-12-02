@@ -136,7 +136,7 @@ impl CompiledPolicy<'_> {
         if !conditional {
             return decision;
         }
-        let (atoms, _) = self.all_atoms(action, paths);
+        let (atoms, _, _) = self.all_atoms(action, paths);
         let mut all = derived(action);
         all.extend(args);
         let call = Call {

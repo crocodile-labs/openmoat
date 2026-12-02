@@ -259,7 +259,27 @@ pub(super) fn checked_atoms(
     opens_as: Opens,
     paths: &dyn PathResolver,
 ) -> (Vec<AtomicAction>, Option<Unparsed>) {
+    let (atoms, unparsed, _) = checked_atoms_and_globs(action, ctx, opens_as, paths);
+    (atoms, unparsed)
+}
+
+/// [`checked_atoms`], and the argv of every command with a word the shell
+/// expands as a glob (`gh auth tok*`), which the engine matches against the
+/// words that glob may become (`crate::shell::classify_globs`).
+pub(super) fn checked_atoms_and_globs(
+    action: &Action,
+    ctx: &EvalContext,
+    opens_as: Opens,
+    paths: &dyn PathResolver,
+) -> (Vec<AtomicAction>, Option<Unparsed>, Vec<Vec<String>>) {
     let (outcome, globs) = classify_action(action, ctx, opens_as);
+    let glob_commands = globs
+        .iter()
+        .filter_map(|(atom, _)| match atom {
+            AtomicAction::Shell { argv } => Some(argv.clone()),
+            _ => None,
+        })
+        .collect();
     let (mut atoms, unparsed) = outcome.into_parts();
     let mut expansion = Expansion::new(paths);
     for (glob, dot_dirs) in &globs {
@@ -289,7 +309,7 @@ pub(super) fn checked_atoms(
         (why, None) => why,
     };
     let atoms = with_environ_reads(with_resolved_paths(atoms, paths));
-    (atoms, unparsed)
+    (atoms, unparsed, glob_commands)
 }
 
 /// The read atoms of the paths an MCP call's values only look like

@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 mod built;
 mod check;
+mod expands_to;
 mod lazy;
 mod literal;
 mod sequence;
@@ -302,6 +303,46 @@ impl ShellPattern {
         matches_from(&self.tokens, argv)
     }
 
+    /// A command the shell may make of `argv` that this pattern matches,
+    /// when `argv` does not match as written: each word `expands` says the
+    /// shell expands as a glob (`gh auth tok*`) may become any word the glob
+    /// names (`gh auth token`, `expands_to.rs`). `None` for an exclusion,
+    /// which is never matched this way.
+    #[must_use]
+    pub fn expansion_match(
+        &self,
+        argv: &[String],
+        expands: impl Fn(&str) -> bool,
+    ) -> Option<Vec<String>> {
+        if self.negated || self.is_match(argv) {
+            return None;
+        }
+        let words: Vec<Indexed<'_>> = argv
+            .iter()
+            .enumerate()
+            .map(|(i, w)| Indexed(i, w))
+            .collect();
+        let made = std::cell::RefCell::new(argv.to_vec());
+        let matched = sequence::prefix_match(&self.tokens, &words, |glob, source, word| {
+            if glob.is_match(word.1) {
+                return true;
+            }
+            let Some(witness) = expands(word.1)
+                .then(|| expands_to::witness(word.1, source))
+                .flatten()
+                .filter(|w| glob.is_match(w))
+            else {
+                return false;
+            };
+            made.borrow_mut()[word.0] = witness;
+            true
+        });
+        // A word made on a path the walk gave up stays one the glob may become;
+        // the command is matched again as a whole, as the policy would.
+        let made = made.into_inner();
+        (matched && self.is_match(&made)).then_some(made)
+    }
+
     /// The pattern as the never-widen proof reads it (ADR-143): its tokens
     /// without a trailing `$`, and whether it had one.
     pub(crate) fn proof_tokens(&self) -> (Vec<ProofToken<'_>>, bool) {
@@ -349,6 +390,15 @@ impl ShellPattern {
         }
         let words: Vec<&str> = words.iter().map(String::as_str).collect();
         covers_from(&self.tokens, &words)
+    }
+}
+
+/// A command word with its position, for [`ShellPattern::expansion_match`].
+struct Indexed<'a>(usize, &'a str);
+
+impl AsRef<str> for Indexed<'_> {
+    fn as_ref(&self) -> &str {
+        self.1
     }
 }
 
@@ -402,6 +452,43 @@ mod tests {
         let star = ShellPattern::compile(r"echo '\*'").unwrap();
         assert!(star.is_match(&argv("echo *")));
         assert!(!star.is_match(&argv("echo x")), "an escaped `*` is literal");
+    }
+
+    /// A glob word matches as the words it may become, and the command made
+    /// is one the pattern matches as written.
+    #[test]
+    fn a_glob_word_matches_as_what_it_may_become() {
+        let globbed = |w: &str| w.contains(['*', '?', '[']);
+        let p = ShellPattern::compile("{gh,*/gh} auth token*").unwrap();
+        for (cmd, made) in [
+            ("gh auth tok*", "gh auth token"),
+            ("gh auth t?ken --hostname x", "gh auth token --hostname x"),
+            ("g? auth token", "gh auth token"),
+            ("/usr/*/gh auth [t]oken", "/usr/*/gh auth token"),
+        ] {
+            let made_argv = p.expansion_match(&argv(cmd), globbed);
+            assert_eq!(made_argv, Some(argv(made)), "{cmd}");
+            assert!(p.is_match(&argv(made)));
+        }
+        // as written it already matches, or no expansion can
+        for cmd in ["gh auth token", "gh auth st*", "gh pr list *", "ls *.rs"] {
+            assert_eq!(p.expansion_match(&argv(cmd), globbed), None, "{cmd}");
+        }
+        // only the words the caller says the shell expands
+        assert_eq!(p.expansion_match(&argv("gh auth tok*"), |_| false), None);
+        // an exclusion is never matched this way
+        let not = ShellPattern::compile("!gh auth token*").unwrap();
+        assert_eq!(not.expansion_match(&argv("gh auth tok*"), globbed), None);
+        // a `*` over several words, and an end anchor
+        let p = ShellPattern::compile("git push * -f*").unwrap();
+        assert_eq!(
+            p.expansion_match(&argv("git push origin main -[f]"), globbed),
+            Some(argv("git push origin main -f"))
+        );
+        assert_eq!(p.expansion_match(&argv("git push origin *"), globbed), None);
+        let p = ShellPattern::compile("env $").unwrap();
+        assert_eq!(p.expansion_match(&argv("e?v"), globbed), Some(argv("env")));
+        assert_eq!(p.expansion_match(&argv("e?v x"), globbed), None);
     }
 
     #[test]

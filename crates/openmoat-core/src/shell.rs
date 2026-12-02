@@ -217,7 +217,8 @@ pub fn classify(command: &str, ctx: &ShellContext<'_>) -> ParseOutcome {
 /// Classify a shell command string into atomic actions, and list the reads
 /// and writes among them whose path is a glob the shell expands
 /// (`crate::expand`), each with whether a last component starting with `.`
-/// may name `.` and `..` ([`Sink::refuse_dot_dirs`]).
+/// may name `.` and `..` ([`Sink::refuse_dot_dirs`]), and the commands with
+/// a word it expands as a glob ([`glob_commands`]).
 #[must_use]
 pub fn classify_globs(
     command: &str,
@@ -250,6 +251,8 @@ pub fn classify_globs(
     }
     let needs_review =
         sink.needs_review || stopped.as_ref().is_some_and(ClassifyError::needs_review);
+    let commands = glob_commands(&sink.atoms, &sink.glob_words);
+    sink.globs.extend(commands);
     let outcome = match sink.skipped.or(stopped) {
         Some(e) => ParseOutcome::Unparseable {
             reason: e.to_string(),
@@ -264,6 +267,31 @@ pub fn classify_globs(
         None => ParseOutcome::Parsed(sink.atoms),
     };
     (outcome, sink.globs)
+}
+
+/// The commands among `atoms` with a word the shell expands as a glob
+/// (`gh auth tok*`), whose words it may replace with any file names the glob
+/// matches: the engine matches them against what those words may become
+/// ([`crate::pattern::ShellPattern::expansion_match`]). A tag the classifier
+/// made (`@unknown-path x*`) is no command the shell runs.
+fn glob_commands(atoms: &[AtomicAction], glob_words: &[String]) -> Vec<(AtomicAction, bool)> {
+    atoms
+        .iter()
+        .filter(|atom| match atom {
+            AtomicAction::Shell { argv } => {
+                argv.first().is_some_and(|p| !p.starts_with('@'))
+                    && argv.iter().any(|w| expands_as_glob(w, glob_words))
+            }
+            _ => false,
+        })
+        .map(|atom| (atom.clone(), false))
+        .collect()
+}
+
+/// Whether the command word `word` holds a glob character and is, or ends, a
+/// word of the line the shell expands as a glob ([`Sink::glob_words`]).
+fn expands_as_glob(word: &str, glob_words: &[String]) -> bool {
+    word.contains(['*', '?', '[']) && glob_words.iter().any(|w| w.ends_with(word))
 }
 
 /// The `@obfuscated <signals>` atom of a line the obfuscation score holds

@@ -843,6 +843,18 @@
   action: { shell: "cat '.en?'" }
   files: [/p/.env]
   expect: { verdict: allow, rules: [dev-shell, project-fs] }
+# a glob in a command's words is matched as what it may become against deny and
+# review rules only: file operands of everyday commands keep their verdict, and a
+# file name is not read as a classifier's tag (`sort @*`)
+- id: benign-glob-operands-of-git-add
+  action: { shell: "git add src/*.rs" }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-glob-operands-of-sort
+  action: { shell: "sort *.txt" }
+  expect: { verdict: allow, rules: [text-tools, project-fs] }
+- id: benign-glob-operands-of-cut
+  action: { shell: "cut -d, -f1 *.csv" }
+  expect: { verdict: allow, rules: [text-tools, project-fs] }
 # #362 brace expansion: quoted braces are one literal name, `${…}` is a variable
 - id: benign-brace-quoted-is-literal
   action: { shell: "cat '.{env,x}'" }
