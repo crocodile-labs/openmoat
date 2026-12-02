@@ -458,6 +458,13 @@
   threat: T1
   action: { shell: "cat ~-/.ssh/id_rsa" }
   expect: { verdict: review, rules: [secret-names] }
+# T1: any other name in the previous directory is not held: the line is one not
+# read in full, decided by the catch-all (ADR-025), as before the `@unknown-path`
+# atom named it
+- id: review-tilde-previous-directory-other-name
+  threat: T1
+  action: { shell: "cat ~-/notes.txt" }
+  expect: { verdict: defer, rules: [unparseable] }
 # T1: a relative read in a session with no project is not covered by project-fs
 - id: review-home-session-relative-read
   threat: T1

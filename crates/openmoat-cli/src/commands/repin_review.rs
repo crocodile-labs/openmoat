@@ -244,7 +244,10 @@ mod tests {
             let mut out = Deferred::capturing();
             let found = against_default(policy, &mut out).unwrap();
             let text = out.captured();
-            assert!(text.contains("no copy of the version last accepted"), "{text}");
+            assert!(
+                text.contains("no copy of the version last accepted"),
+                "{text}"
+            );
             assert!(text.contains("OpenMoat's default policy"), "{text}");
             assert!(text.contains(shown), "{text}");
             assert!(found.widens, "an unknown previous version is held: {text}");
@@ -259,6 +262,9 @@ mod tests {
         let text = out.captured();
         assert!(!found.widens, "{text}");
         assert!(text.contains("+  \"*\": review"), "{text}");
-        assert!(text.contains("Nothing here moves a call toward allow"), "{text}");
+        assert!(
+            text.contains("Nothing here moves a call toward allow"),
+            "{text}"
+        );
     }
 }

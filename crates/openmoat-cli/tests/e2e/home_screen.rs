@@ -57,7 +57,10 @@ fn drift_accepted_with_y_repins() {
         shown.contains("Accept this policy and re-pin the lock? [y/N]"),
         "{shown}"
     );
-    assert!(!shown.contains("Accept these changes?"), "asked twice: {shown}");
+    assert!(
+        !shown.contains("Accept these changes?"),
+        "asked twice: {shown}"
+    );
     assert!(shown.contains("lock re-pinned"), "{shown}");
     assert!(shown.contains("Nothing needs you."), "{shown}");
     let doctor = sb.moat(&["doctor"]);
@@ -72,7 +75,10 @@ fn a_loosened_policy_is_listed_and_not_accepted_with_y() {
     let sb = Sandbox::installed_with_review(&[&dir_of(Host::ClaudeCode)]);
     let path = sb.home.join(".moat/policy.yaml");
     let policy = fs::read_to_string(&path).unwrap();
-    assert!(policy.contains("unattended: review"), "the default holds it");
+    assert!(
+        policy.contains("unattended: review"),
+        "the default holds it"
+    );
     fs::write(
         &path,
         policy.replacen("unattended: review", "unattended: defer", 1),

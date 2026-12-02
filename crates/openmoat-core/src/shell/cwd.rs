@@ -278,6 +278,36 @@ mod tests {
         }
     }
 
+    /// The three tilde forms a shell word may start with: `~+` is the
+    /// working directory, read where it is; `~-` is the previous one, not
+    /// known, so the word is an `@unknown-path` atom on a line not read in
+    /// full, never one to review; `~alice` is another user's home, an
+    /// `@other-home` atom. Each keeps its own tag, so `secret-names` and
+    /// `other-home` decide them and the catch-all decides the rest.
+    #[test]
+    fn tilde_forms_keep_their_atoms() {
+        assert_eq!(reads("cat ~+/notes.txt"), ["/p/notes.txt"]);
+        for (cmd, tag, word) in [
+            ("cat ~-/notes.txt", "@unknown-path", "~-/notes.txt"),
+            ("cat ~-/.ssh/id_rsa", "@unknown-path", "~-/.ssh/id_rsa"),
+            ("cat ~alice/notes.txt", "@other-home", "~alice/notes.txt"),
+        ] {
+            let ParseOutcome::Unparseable {
+                atoms,
+                needs_review,
+                ..
+            } = classified(cmd)
+            else {
+                panic!("{cmd}: parsed");
+            };
+            let tagged = AtomicAction::Shell {
+                argv: vec![tag.to_owned(), word.to_owned()],
+            };
+            assert!(atoms.contains(&tagged), "{cmd}: {atoms:?}");
+            assert!(!needs_review, "{cmd}");
+        }
+    }
+
     /// `cd ~/.ss?` moves to whichever directory the glob names: a path
     /// relative to it is that glob below it, listed for the engine to expand.
     #[test]
