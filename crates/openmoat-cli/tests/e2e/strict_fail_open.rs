@@ -59,7 +59,9 @@ fn strict(sb: &Sandbox) {
         openmoat_core::yaml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     policy["sandbox"]["strict"] = true.into();
     std::fs::write(&path, openmoat_core::yaml::to_string(&policy).unwrap()).unwrap();
-    let out = sb.moat_as_person(&["doctor", "--accept"]);
+    // Turning strict mode on narrows the policy, so the re-pin review asks
+    // only for the person's `y` after the diff, not `--accept-widening`.
+    let out = sb.moat_approving(&["doctor", "--accept"]);
     assert!(text(&out).contains("re-pinned"), "{}", text(&out));
 }
 

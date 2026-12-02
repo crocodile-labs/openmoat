@@ -58,10 +58,18 @@ fn init_creates_state_and_installs_claude_code_hook() {
 
     let again = sb.moat(&["init", "--yes", "--verbose"]);
     assert_eq!(again.status.code(), Some(0));
-    assert!(
-        stdout(&again)
-            .contains("(unchanged: PreToolUse, ConfigChange, SessionStart, PostToolUse →")
-    );
+    // Every entry the spec installs, in its order (SessionEnd since ADR-150).
+    let events: Vec<&str> = Host::ClaudeCode
+        .spec()
+        .install
+        .as_ref()
+        .unwrap()
+        .hooks
+        .iter()
+        .map(|h| h.event)
+        .collect();
+    let unchanged = format!("(unchanged: {} →", events.join(", "));
+    assert!(stdout(&again).contains(&unchanged), "{}", stdout(&again));
     assert!(stdout(&again).contains("(kept)"));
     assert!(!stdout(&again).contains("Restart your agents"));
     assert_eq!(
