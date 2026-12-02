@@ -1085,7 +1085,7 @@ openmoat doctor --accept         # shows the policy's diff and asks y/N before i
 
 `openmoat doctor --accept` shows the change as a diff against the policy as you last
 accepted it (OpenMoat keeps a copy, `~/.moat/policy.accepted.yaml`, each time it re-pins)
-and runs the same never-widen check as `openmoat edit`. A change that only narrows asks
+and runs the same never-widen check as `openmoat policy edit`. A change that only narrows asks
 `Accept this policy and re-pin the lock? [y/N]`. A change that loosens the policy is
 listed case by case and not accepted on a plain `y`:
 
@@ -1102,7 +1102,7 @@ loosening some other program wrote into the file is never accepted by the usual
 `doctor --accept` reflex. A policy pinned by an older release has no copy yet: OpenMoat
 says the previous version is unknown, lists where the policy is looser than its default,
 and asks for `--accept-widening` once; from then on it has the copy. Changed hook files
-are named and re-pinned as before. `openmoat edit` is still the simpler way: it shows
+are named and re-pinned as before. `openmoat policy edit` is still the simpler way: it shows
 the diff before it writes anything.
 
 To see whether an edit lets any call through that the old policy stopped, compare the two

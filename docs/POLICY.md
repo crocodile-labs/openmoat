@@ -2133,7 +2133,7 @@ pinned file changed or disappeared, every call is denied with rule `kernel-integ
 until a person re-pins with `openmoat doctor --accept` (refused outside an interactive terminal) or
 by re-running `openmoat init` (over an existing lock it refuses when an agent is among its parent
 processes, and over drift when it has no terminal; a first install has no lock and is not
-checked). To change the policy, run `openmoat edit`, which shows the diff and checks it
+checked). To change the policy, run `openmoat policy edit`, which shows the diff and checks it
 for loosening before it writes. A policy changed any other way (an editor, a script,
 another program) is denied as drift; `openmoat doctor --accept` then shows what changed
 before it re-pins, and so does `openmoat init` over drift:
@@ -2141,8 +2141,8 @@ before it re-pins, and so does `openmoat init` over drift:
 - Every re-pin keeps a copy of the policy it pinned, `~/.moat/policy.accepted.yaml`,
   which is trusted only while its digest is the one the lock pins for the policy. The
   change is shown as a diff against it.
-- The two versions then go through the never-widen check (ADR-111), as `openmoat edit` and
-  `openmoat policy upgrade` do. When nothing moves toward allow, you answer `y` to
+- The two versions then go through the never-widen check (ADR-111), as `openmoat policy edit`
+  and `openmoat policy upgrade` do. When nothing moves toward allow, you answer `y` to
   re-pin. When something does (`unattended: review` changed to `defer`, a rule removed
   from `deny`, a setting the check cannot rank), each loosening is listed and the
   re-pin is refused unless you run `openmoat doctor --accept --accept-widening` (or

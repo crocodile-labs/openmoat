@@ -33,7 +33,7 @@ fn a_human_only_command_started_by_an_agent_is_refused() {
         &["allow", "--last"][..],
         &["doctor", "--accept"],
         &["trust"],
-        &["edit"],
+        &["policy", "edit"],
         &["secret", "add", "TOKEN", "--env", "TOKEN"],
         &["uninstall"],
         &["sandbox", "sync"],
