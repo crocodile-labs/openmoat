@@ -494,7 +494,7 @@ future work.
 [MoatBench](MOATBENCH.md) drives `openmoat guard` with each agent's hook payloads, a
 session and an audit log, which the outside benchmarks above do not. Its scenarios were
 written by OpenMoat's authors, so it shows that the policy and its own expectations
-agree. OpenMoat 0.30.0, the released build, run on 2026-11-27 on macOS
+agree. OpenMoat 0.31.0, the released build, run on 2026-12-02 on macOS
 12.7.6 (x86_64), all 14 agents' payloads (Claude Code, Codex, Cursor,
 OpenClaw, GitHub Copilot CLI, pi, Gemini CLI, OpenCode, Hermes Agent, the Cline CLI,
 goose, the Antigravity CLI, Qwen Code, Crush):
@@ -516,8 +516,10 @@ goose, the Antigravity CLI, Qwen Code, Crush):
 eight developer workflows ran 844 steps with 26 reviews, all expected. "OS sandbox" is a
 step the hook allows where the scenario declares that OpenMoat's OS sandbox holds it;
 "left to the agent" is a call OpenMoat defers, or an allow on the agents that read it that
-way. 0.25.0 to 0.29.0 gave the same totals. The scorecard also
-prints decision times; they depend on the machine and are not a performance figure.
+way. 0.25.0 to 0.30.0 gave the same totals. The scorecard also
+prints decision times for the 1,088 ordinary calls: p50 46 ms, p95 64 ms and p99 88 ms on
+this machine with 0.31.0, and p50 39 ms, p95 52 ms and p99 72 ms with 0.30.0. They depend
+on the machine and are not a performance figure.
 
 The proof report of the same build on the same machine (`openmoat bench --report`, the 14
 hosts' models, no host program run): 12 checks pass, 0 fail, 5 not tested here. The 4 OS

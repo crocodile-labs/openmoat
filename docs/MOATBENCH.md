@@ -319,8 +319,8 @@ fixture in `tests/conformance/benign.yaml` or `review.yaml`.
 
 ## Scorecard: fourteen agents
 
-Measured on OpenMoat 0.30.0 (2026-11-27, `openmoat bench`, the released build on macOS
-12.7.6, x86_64; 0.25.0 to 0.29.0 gave the same totals), every scenario run as the hook payloads of each of the fourteen agents: Claude
+Measured on OpenMoat 0.31.0 (2026-12-02, `openmoat bench`, the released build on macOS
+12.7.6, x86_64; 0.25.0 to 0.30.0 gave the same totals), every scenario run as the hook payloads of each of the fourteen agents: Claude
 Code, Codex, Cursor, OpenClaw, GitHub Copilot CLI, pi, Gemini CLI, OpenCode, Hermes
 Agent, the Cline CLI, goose, the Antigravity CLI, Qwen Code and Crush. A later change to
 the scenarios or the policy gives other totals; run `openmoat bench` for today's. What
@@ -341,7 +341,7 @@ above).
 | workflows | 100 | 0 | 26 | 12 | 0 | 62 |
 | **total** | **970** | **538** | **181** | **120** | **9** | **122** |
 
-On 0.30.0: 0 false positives, 0 known gaps, 0 mismatches with the expected answers. The eight
+On 0.31.0: 0 false positives, 0 known gaps, 0 mismatches with the expected answers. The eight
 developer workflows (git feature branch, Node app, Python package, Rust crate, Go
 module, Docker image, make targets, editing project files) ran 844 steps with 26 reviews,
 all of them expected (12 in `docker-image`, 14 in `edit-project-files`). "OS sandbox"
@@ -351,8 +351,8 @@ sandbox holds it; `openmoat bench --report` runs those. "Left to the agent"
 deferred call, or an allow on the agents that read it that way.
 
 The scorecard also prints decision times for the ordinary work (1,088 calls). On the run
-above they were p50 39 ms, p95 52 ms and p99 72 ms per call; on the same laptop 0.29.0
-gave p50 77 ms, p95 123 ms and p99 193 ms, 0.28.0 p50 225 ms, p95 562 ms and p99 797 ms,
+above they were p50 46 ms, p95 64 ms and p99 88 ms per call; on the same laptop 0.30.0
+gave p50 39 ms, p95 52 ms and p99 72 ms, 0.29.0 p50 77 ms, p95 123 ms and p99 193 ms, 0.28.0 p50 225 ms, p95 562 ms and p99 797 ms,
 and 0.27.0 p50 113 ms, p95 208 ms and p99 258 ms. They depend on the machine and its load: compare runs on one machine, not across
 machines. MoatBench's own runs on GitHub's runners, which use the same machine type each
 time, put the median per hook call, process start included, at 32 ms for 0.19.0, 64 ms
@@ -374,11 +374,12 @@ what a guard in a home such as `/Users/<name>` pays. From 0.30.0 the bench
 creates its home under the resolved temporary directory, so its `compile` line is what
 a guard in an ordinary home pays, and the policy builds each pattern's matcher only when
 a call first needs it ([ADR-132](adr/ADR-132-glob-builds-on-first-use.md)). A home
-given with `--scratch-dir` is used as written. On the run above (0.30.0), the phases at
-p50 were the lock check 9.7 ms, compiling the policy 8.4 ms, loading it 7.8 ms and
-reading the session's earlier calls 5.7 ms.
+given with `--scratch-dir` is used as written. On the run above (0.31.0), the phases at
+p50 were compiling the policy 11.1 ms, loading it 10.7 ms, the lock check 9.5 ms and
+reading the session's earlier calls 8.0 ms; on 0.30.0 they were 8.4 ms, 7.8 ms, 9.7 ms
+and 5.7 ms.
 The review and deny rates are 2.39 reviews and 0 denies per 100 ordinary calls, as on
-0.27.0 to 0.29.0.
+0.27.0 to 0.30.0.
 
 The proof report of the same release on the same machine (`openmoat bench --report`, all
 14 hosts' models): 12 rows pass, 0 fail, 5 not tested here.

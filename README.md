@@ -283,8 +283,8 @@ The full list: [docs/LIMITS.md](docs/LIMITS.md). Per agent:
 ## Proof
 
 `openmoat bench` sends OpenMoat's own attack and everyday scenarios as each agent's hook
-payloads. On 0.30.0, none of the 762 attack runs was allowed, and none of the 844
-everyday steps was denied (26 were held for review, as the scenarios expect). OpenMoat's
+payloads. On 0.31.0, as on 0.30.0, none of the 762 attack runs was allowed, and none of
+the 844 everyday steps was denied (26 were held for review, as the scenarios expect). OpenMoat's
 authors wrote these scenarios, so they show that the policy and the benchmark agree, not
 that OpenMoat is complete ([docs/MOATBENCH.md](docs/MOATBENCH.md)). Results on attack sets others wrote:
 [docs/BENCHMARKS.md](docs/BENCHMARKS.md). Every security claim is a test in
