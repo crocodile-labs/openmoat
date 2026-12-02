@@ -42,10 +42,17 @@ impl Side {
 
     /// The matchers of `self` (the old policy) and `new` whose change may
     /// lower a verdict: a subject none of them matches gets from `new` at
-    /// least the old verdict, when the defaults agree. `None` when they do
-    /// not: every subject may differ.
+    /// least the old verdict, when the new default is at least as strict as
+    /// the old one. `None` when it is less strict: every subject may differ.
+    ///
+    /// A stricter default (the catch-all `defer` made `review`) keeps that
+    /// stop: such a subject is matched by the same rules in both policies,
+    /// so it gets the same verdict, or, matched by none, the new default,
+    /// which is no lower. The review exception below still reads the old
+    /// default: a review pattern the new policy adds can lower only a verdict
+    /// the old policy gives by default, and only when that default is `deny`.
     pub(super) fn differing(&self, new: &Self) -> Option<BTreeSet<usize>> {
-        if self.default != new.default {
+        if new.default < self.default {
             return None;
         }
         let (old_places, new_places) = (self.placed(), new.placed());

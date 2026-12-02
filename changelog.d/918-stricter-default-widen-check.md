@@ -1,0 +1,2 @@
+### Fixed
+- The never-widen check (`openmoat policy diff --widen`, `policy edit`, `policy upgrade`, and `doctor --accept` over a changed policy) proves a stricter default, such as the catch-all `"*": defer` changed to `review`, in about a second. Before, any changed default made it search every file path and shell command to its state limit, which took minutes and left `fs.write` and shell commands checked over samples only. A default made less strict is still searched in full ([#918](https://github.com/crocodile-labs/openmoat/pull/918)).

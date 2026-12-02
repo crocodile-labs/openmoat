@@ -1,5 +1,35 @@
 use super::*;
 
+/// A catch-all made stricter (`"*": defer` to `review`, what a person who
+/// wants every unmatched call held writes) is proven not to widen, kind by
+/// kind: the search stops where no changed pattern can match, as it does when
+/// the defaults agree. Before, a default that differed at all made every
+/// subject a candidate, and `fs.write` and shell commands ran to the state
+/// limit (minutes in a debug build) and were left unproven.
+#[test]
+fn a_stricter_default_is_proven_not_to_widen() {
+    let stricter = crate::DEFAULT_POLICY.replacen("\"*\": defer", "\"*\": review", 1);
+    assert_ne!(stricter, crate::DEFAULT_POLICY);
+    let report = compare_yaml(crate::DEFAULT_POLICY, &stricter);
+    assert!(!report.widens(), "{:#?}", report.widenings);
+    for proof in &report.proof {
+        assert_eq!(proof.outcome, Outcome::Proven, "{proof:?}");
+    }
+}
+
+/// A default made less strict still lets every subject differ: under the
+/// same rules, a path no rule names is found at the looser default.
+#[test]
+fn a_looser_default_with_the_same_rules_is_found() {
+    let rules = "deny:\n  - id: keys\n    fs.write: ['~/.ssh/**']\n";
+    let report = compare_yaml(
+        &format!("version: 1\ndefaults: {{ '*': review }}\n{rules}"),
+        &format!("version: 1\ndefaults: {{ '*': defer }}\n{rules}"),
+    );
+    assert!(report.widens(), "{report:#?}");
+    assert_eq!(outcome(&report, "fs.write"), Outcome::Widens, "{report:#?}");
+}
+
 fn ctx() -> EvalContext {
     EvalContext {
         home: "/Users/me".into(),

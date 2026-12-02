@@ -6,7 +6,9 @@
 //! (list, group, kind, exclusion or not) of the other gets the same verdict
 //! from both: deciding it cannot find a widening. The check decides only the
 //! atoms some such pattern matches, which keeps it fast without skipping
-//! anything that could widen.
+//! anything that could widen. A default made stricter is no reason to decide
+//! an atom either: with the same rules matching, its verdict cannot fall.
+//! Whole calls are still decided whenever a default changes either way.
 
 use std::collections::BTreeSet;
 
@@ -89,9 +91,12 @@ impl<'p> Relevant<'p> {
                 .any(|k| self.old.defaults.for_kind(*k).0 != self.new.defaults.for_kind(*k).0)
     }
 
-    /// Whether the two policies may decide `atom` differently.
+    /// Whether the new policy may decide `atom` less strictly than the old
+    /// one. A default made stricter cannot: an atom gets the verdict of the
+    /// rules that match it, the same in both when no differing pattern
+    /// does, or the default when none matches, which is no lower.
     pub(super) fn atom(&self, atom: &AtomicAction) -> bool {
-        if self.old.defaults.for_atom(atom).0 != self.new.defaults.for_atom(atom).0 {
+        if self.new.defaults.for_atom(atom).0 < self.old.defaults.for_atom(atom).0 {
             return true;
         }
         match atom {
