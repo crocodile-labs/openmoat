@@ -26,9 +26,16 @@ fn run(client: &[u8], upstream: &[u8], ruled: bool, reads_only: bool) -> Exchang
 fn an_allowed_request_gets_the_value_and_its_answer() {
     let out = run(&get("/repos/o/r", HOST), OK, false, false);
     assert!(out.opened && out.refused.is_empty(), "{out:?}");
-    let sent = text(&out.sent);
-    assert!(sent.contains(&format!("Bearer {VALUE}")), "{sent}");
-    assert!(sent.ends_with("Connection: close\r\n\r\n"), "{sent}");
+    let (sent, shown) = (text(&out.sent), redacted(&out.sent));
+    assert!(sent.contains(&format!("Bearer {VALUE}")), "{shown}");
+    // The head closes the connection, and a head a value went into asks for
+    // no content coding, so the answer can be searched for the value.
+    assert!(sent.contains("\r\nConnection: close\r\n"), "{shown}");
+    assert!(
+        sent.contains("\r\nAccept-Encoding: identity\r\n"),
+        "{shown}"
+    );
+    assert!(sent.ends_with("\r\n\r\n"), "{shown}");
     assert!(text(&out.answered).starts_with("HTTP/1.1 200 OK"));
 }
 
@@ -48,7 +55,7 @@ fn a_second_request_in_the_tunnel_never_reaches_the_host() {
     assert!(
         !text(&out.sent).contains("/user/keys"),
         "{}",
-        text(&out.sent)
+        redacted(&out.sent)
     );
 }
 
@@ -63,7 +70,11 @@ fn another_hosts_secret_split_across_chunks_is_cut() {
     );
     let out = run(client.as_bytes(), OK, false, false);
     assert!(out.refused.iter().any(|r| r == PROXY_SECRET), "{out:?}");
-    assert!(!text(&out.sent).contains(b), "{}", text(&out.sent));
+    // `b`, a part of the value, is not one `redacted` knows: name it only.
+    assert!(
+        !text(&out.sent).contains(b),
+        "the second part of another host's value was sent"
+    );
 }
 
 #[test]
@@ -74,7 +85,25 @@ fn a_value_in_the_answer_never_reaches_the_agent() {
     );
     let out = run(&get("/repos/o/r", HOST), echo.as_bytes(), false, false);
     assert!(out.refused.iter().any(|r| r == PROXY_SECRET), "{out:?}");
-    assert!(!text(&out.answered).contains(VALUE));
+    assert!(
+        !text(&out.answered).contains(VALUE),
+        "the brokered value reached the agent"
+    );
+}
+
+/// The `Debug` and messages the tests and `check` print never carry a value
+/// or a placeholder, only their labels.
+#[test]
+fn printed_exchanges_carry_labels_not_values() {
+    let out = run(&get("/repos/o/r", HOST), OK, false, false);
+    let shown = format!("{out:?}");
+    for secret in [VALUE, OTHER_VALUE, PLACEHOLDER, OTHER_PLACEHOLDER] {
+        assert!(
+            !shown.contains(secret),
+            "a secret is printed in the Debug output"
+        );
+    }
+    assert!(shown.contains("Bearer <value>"), "the label is missing");
 }
 
 #[test]

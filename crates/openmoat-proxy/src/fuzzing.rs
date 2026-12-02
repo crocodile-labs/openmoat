@@ -51,8 +51,9 @@ const SECRETS: &str = "version: 1\nsecrets:\n  - id: gh\n    host: owner.test\n 
     - POST /repos/*/*/pulls\n  - id: other\n    host: other.test\n    header: X-Key\n    \
     source: { env: FAKE_OTHER }\n";
 
-/// What one exchange did.
-#[derive(Debug, Default)]
+/// What one exchange did. Its `Debug` shows the bytes through [`redacted`],
+/// so an assertion message that prints it carries no value or placeholder.
+#[derive(Default)]
 pub struct Exchanged {
     /// Whether the upstream was opened: only once the request passed every check.
     pub opened: bool,
@@ -64,6 +65,35 @@ pub struct Exchanged {
     pub method: Option<String>,
     /// The rules of the refusal or cut, empty when it ran to the end.
     pub refused: Vec<String>,
+}
+
+impl std::fmt::Debug for Exchanged {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Exchanged")
+            .field("opened", &self.opened)
+            .field("sent", &redacted(&self.sent))
+            .field("answered", &redacted(&self.answered))
+            .field("method", &self.method)
+            .field("refused", &self.refused)
+            .finish()
+    }
+}
+
+/// `bytes` as text with every brokered value and placeholder replaced by its
+/// label (`<value>`, `<other value>`, `<placeholder>`, `<other placeholder>`),
+/// for an assertion message: none of them is ever printed.
+pub fn redacted(bytes: &[u8]) -> String {
+    [
+        (VALUE, "<value>"),
+        (OTHER_VALUE, "<other value>"),
+        (PLACEHOLDER, "<placeholder>"),
+        (OTHER_PLACEHOLDER, "<other placeholder>"),
+    ]
+    .iter()
+    .fold(
+        String::from_utf8_lossy(bytes).into_owned(),
+        |text, (secret, label)| text.replace(secret, label),
+    )
 }
 
 /// One side of the exchange: what it sends, and what it was sent, kept where
@@ -231,11 +261,7 @@ pub fn check(data: &[u8]) {
         !out.opened || out.refused.iter().all(|r| r != REQUEST_RULE),
         "opened for a refused request"
     );
-    assert!(
-        at_most_one_request(sent),
-        "{:?}",
-        String::from_utf8_lossy(sent)
-    );
+    assert!(at_most_one_request(sent), "{:?}", redacted(sent));
     // Named, never printed: an assertion message must not carry a value.
     for (secret, what) in [
         (OTHER_VALUE, "another host's secret"),
@@ -260,10 +286,13 @@ pub fn check(data: &[u8]) {
             assert!(["GET", "HEAD", "OPTIONS"].contains(&method), "{method}");
         }
     }
-    for value in [VALUE, OTHER_VALUE] {
+    for (value, what) in [
+        (VALUE, "the brokered value"),
+        (OTHER_VALUE, "another host's value"),
+    ] {
         assert!(
             !contains(&out.answered, value.as_bytes()),
-            "{value} reached the agent"
+            "{what} reached the agent"
         );
     }
 }
