@@ -144,7 +144,14 @@ fn against_previous(previous: &str, current: &str, out: &mut Deferred) -> Result
     );
     write!(out, "{diff}")?;
     let report = crate::widen::between(previous, current);
-    let widens = written(&report, "This change loosens your policy:", out)?;
+    let widens = written(
+        &report,
+        [
+            "This change loosens your policy:",
+            "✔ Nothing here moves a call toward allow",
+        ],
+        out,
+    )?;
     let mut details = vec!["policy.yaml changed since it was last accepted".to_owned()];
     details.extend(ledger(&report));
     Ok(Found {
@@ -165,7 +172,11 @@ fn against_default(current: &str, out: &mut Deferred) -> Result<Found> {
     let report = crate::widen::between(DEFAULT_POLICY, current);
     written(
         &report,
-        "Compared with OpenMoat's default policy, this policy is looser here:",
+        [
+            "Compared with OpenMoat's default policy, this policy is looser here:",
+            "✔ Compared with OpenMoat's default policy, nothing in this policy moves a call \
+             toward allow",
+        ],
         out,
     )?;
     let mut details = vec![
@@ -180,19 +191,20 @@ fn against_default(current: &str, out: &mut Deferred) -> Result<Found> {
     })
 }
 
-/// Write what `report` widens under `heading`; whether it widens, or could
-/// not be compared, which counts as widening.
-fn written(report: &Result<Report>, heading: &str, out: &mut Deferred) -> Result<bool> {
+/// Write what `report` widens under the first of `[widens, none]`, or the
+/// second when nothing does, each naming what was compared; whether it
+/// widens, or could not be compared, which counts as widening.
+fn written(report: &Result<Report>, [widens, none]: [&str; 2], out: &mut Deferred) -> Result<bool> {
     writeln!(out)?;
     match report {
         Ok(report) if report.widens() || report.unchecked() => {
-            writeln!(out, "{heading}")?;
+            writeln!(out, "{widens}")?;
             crate::widen::write_widenings(out, report, false)?;
             writeln!(out, "  {}", crate::widen::summary(report))?;
             Ok(true)
         }
         Ok(report) => {
-            writeln!(out, "✔ Nothing here moves a call toward allow")?;
+            writeln!(out, "{none}")?;
             writeln!(out, "  {}", crate::widen::summary(report))?;
             Ok(false)
         }
@@ -211,5 +223,42 @@ fn ledger(report: &Result<Report>) -> Vec<String> {
     match report {
         Ok(report) => crate::widen::ledger_lines(report),
         Err(error) => vec![format!("not compared: {error:#}")],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Without the last accepted version, the person is told what the
+    /// policy was compared with whichever way the comparison goes, and the
+    /// re-pin is held as a loosening either way.
+    #[test]
+    fn an_unknown_previous_version_names_the_default_it_was_compared_with() {
+        let stricter = DEFAULT_POLICY.replacen("\"*\": defer", "\"*\": review", 1);
+        let looser = DEFAULT_POLICY.replacen("unattended: review", "unattended: defer", 1);
+        for (policy, shown) in [
+            (stricter.as_str(), "nothing in this policy moves a call"),
+            (looser.as_str(), "this policy is looser here:"),
+        ] {
+            let mut out = Deferred::capturing();
+            let found = against_default(policy, &mut out).unwrap();
+            let text = out.captured();
+            assert!(text.contains("no copy of the version last accepted"), "{text}");
+            assert!(text.contains("OpenMoat's default policy"), "{text}");
+            assert!(text.contains(shown), "{text}");
+            assert!(found.widens, "an unknown previous version is held: {text}");
+        }
+    }
+
+    #[test]
+    fn a_narrowing_says_nothing_moves_toward_allow() {
+        let stricter = DEFAULT_POLICY.replacen("\"*\": defer", "\"*\": review", 1);
+        let mut out = Deferred::capturing();
+        let found = against_previous(DEFAULT_POLICY, &stricter, &mut out).unwrap();
+        let text = out.captured();
+        assert!(!found.widens, "{text}");
+        assert!(text.contains("+  \"*\": review"), "{text}");
+        assert!(text.contains("Nothing here moves a call toward allow"), "{text}");
     }
 }
