@@ -32,9 +32,7 @@ fn a_credential_replayed_after_its_session_ended_gets_407() {
     };
     assert!(send(&user_a, &password_a).starts_with("HTTP/1.1 403"));
 
-    let mut cmd = sb.command();
-    cmd.args(["guard", "--host", Host::ClaudeCode.id()]);
-    let out = crate::common::output(&mut cmd, Some(&session_end(SESSION_A, &project)));
+    let out = hook(&sb, &session_end(SESSION_A, &project), None);
     assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
     assert_eq!(stdout(&out), "", "Claude Code reads nothing back");
     let ended = rows(&sb, SESSION_A);

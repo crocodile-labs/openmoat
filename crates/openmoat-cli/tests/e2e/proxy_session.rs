@@ -47,12 +47,17 @@ fn session_start(session: &str, cwd: &Path) -> String {
 /// Run the `SessionStart` hook for `session` with `env_file` as
 /// `CLAUDE_ENV_FILE`.
 fn start(sb: &Sandbox, session: &str, cwd: &Path, env_file: Option<&Path>) -> std::process::Output {
+    hook(sb, &session_start(session, cwd), env_file)
+}
+
+/// Run Claude Code's hook on `payload`, with `env_file` as `CLAUDE_ENV_FILE`.
+fn hook(sb: &Sandbox, payload: &str, env_file: Option<&Path>) -> std::process::Output {
     let mut cmd = sb.command();
     cmd.args(["guard", "--host", Host::ClaudeCode.id()]);
     if let Some(file) = env_file {
         cmd.env("CLAUDE_ENV_FILE", file);
     }
-    crate::common::output(&mut cmd, Some(&session_start(session, cwd)))
+    crate::common::output(&mut cmd, Some(payload))
 }
 
 /// The proxy URL the hook wrote for the session's commands.
