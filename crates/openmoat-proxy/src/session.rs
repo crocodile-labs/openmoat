@@ -155,6 +155,15 @@ pub trait TaintLookup: Send + Sync {
     fn version(&self) -> Option<i64> {
         None
     }
+
+    /// Whether `session` ended after its newest credential was issued (its
+    /// host's session-end hook, ADR-149): the proxy then refuses its
+    /// credential and closes its open connections. `false` when the lookup
+    /// cannot tell; [`Self::taint`] fails closed on its own.
+    fn ended(&self, session: &str) -> bool {
+        let _ = session;
+        false
+    }
 }
 
 /// Why a request's credential is refused. The reply does not say whether the
@@ -171,6 +180,10 @@ pub enum AuthError {
     /// No session has this id and token.
     #[error("the session credential is not valid")]
     Invalid,
+    /// A valid credential of a session that has ended since it was issued
+    /// (ADR-149): a process the session left running.
+    #[error("the session credential belongs to a session that has ended")]
+    Ended,
 }
 
 /// A taint as looked up: when, at which [`TaintLookup::version`], and what.
@@ -303,8 +316,20 @@ impl<'a> Sessions<'a> {
                     Trust::None
                 },
             });
+            // An issued credential lasts a day and every process of the
+            // session inherits it: once the session ended, it opens nothing.
+            if found.as_ref().is_some_and(|a| self.ended(&a.session)) {
+                return Err(AuthError::Ended);
+            }
         }
         found.ok_or(AuthError::Invalid)
+    }
+
+    /// Whether `session` ended after its newest credential was issued
+    /// ([`TaintLookup::ended`]).
+    #[must_use]
+    pub fn ended(&self, session: &str) -> bool {
+        self.taint.ended(session)
     }
 
     /// The taint of `session`, from the lookup.

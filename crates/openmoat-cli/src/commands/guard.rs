@@ -40,6 +40,7 @@ mod post_tool_use;
 mod record;
 mod relayed;
 mod required;
+mod session_end;
 mod session_start;
 mod shown;
 mod unattended;
@@ -385,6 +386,10 @@ fn evaluate(
         let env = |name: &str| std::env::var_os(name);
         let (decision, pending) = session_start::decision(&home, &request, &env, within_run)?;
         out.proxy_credential = pending;
+        return Ok((Some(request), decision));
+    }
+    if let HookEvent::SessionEnd { .. } = &request.event {
+        let decision = session_end::decision(&request, within_run);
         return Ok((Some(request), decision));
     }
     if let HookEvent::ConfigChange {

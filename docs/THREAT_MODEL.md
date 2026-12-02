@@ -766,7 +766,19 @@ something OpenMoat claims to stop.
   each Bash command, by its own account inlining them into the command line it starts.
   OpenMoat makes the file readable by the person's account alone, but a process of the same user that can read
   another session's file, or the command lines of its shell, can send as that session.
-  A tainted session that does so sends under a clean session's taint. The default
+  A tainted session that does so sends under a clean session's taint, until that
+  session ends. Every process the session's commands start, a background one
+  included, inherits the credential: under the hook alone Claude Code, not OpenMoat,
+  starts them, and each needs it to reach the network, so it cannot be narrowed below
+  the session. What limits such a process is what limits the session: the policy's
+  allow rules and the session's taint at the proxy, a secret's `allow` rules inside a
+  decrypted tunnel, the 24-hour expiry, and the session's end. Claude Code's
+  `SessionEnd` hook records the end; from then on the proxy refuses every credential
+  issued to the session before it (`407`, the helper protocol too) and closes its open
+  connections at their next taint check, so neither a process the session left running
+  nor anyone it handed the credential to can replay it; a resume issues a new one
+  (ADR-149). A session Claude Code does not end through the hook (killed, crashed, the
+  hook timed out, hooks turned off) keeps its credential until it expires. The default
   policy does not deny reading `~/.claude/session-env/` to sandboxed commands, since
   whether Claude Code reads the file from inside the sandbox is not documented; a
   policy that denies it closes that path where Claude Code reads the file outside.

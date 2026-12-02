@@ -626,6 +626,7 @@ a grant must be denied, not only reported.
 | goose `PreToolUse` (OpenMoat's plugin) | `{"decision":"allow"}` for `allow`, nothing for a `defer`, `{"decision":"block","reason":…}` for a `review` and a deny | 0, or 2 on deny |
 | Claude Code `ConfigChange` | `{}` or `{"decision":"block","reason":…}` | 0, or 2 on block |
 | Claude Code `SessionStart` | nothing; the session's credential for `openmoat proxy` is appended to `CLAUDE_ENV_FILE` (ADR-044) | 0, or 2 when no credential could be written |
+| Claude Code `SessionEnd` | nothing; the end is recorded, after which `openmoat proxy` refuses the session's earlier credentials (ADR-149) | 0 (Claude Code reads neither) |
 
 Every adapter sends OpenMoat's `review` as its host protocol's word (`"ask"`) through one
 function in `openmoat-hosts`, `wire::host_verdict`, so the verdict's name never reaches a host.

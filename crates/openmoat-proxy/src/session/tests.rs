@@ -168,6 +168,48 @@ fn an_issued_credential_names_the_session_its_verifier_says() {
     );
 }
 
+/// A lookup that says which sessions have ended (ADR-149).
+struct EndedLookup(&'static [&'static str]);
+
+impl TaintLookup for EndedLookup {
+    fn taint(&self, _session: &str) -> Result<Taint, String> {
+        Ok(Taint::default())
+    }
+
+    fn ended(&self, session: &str) -> bool {
+        self.0.contains(&session)
+    }
+}
+
+/// A valid issued credential of a session that has ended opens nothing: a
+/// process the session left running, or anyone it handed the credential to,
+/// cannot replay it in another session's time. Other sessions are unaffected.
+#[test]
+fn an_issued_credential_of_an_ended_session_is_refused() {
+    let lookup = EndedLookup(&["claude-a"]);
+    let ended = Issued::new("claude-a");
+    let live = Issued::new("claude-b");
+    let sessions = Sessions::issued(&ended, &lookup);
+    assert_eq!(
+        sessions.verify(&[header(&ended.user, &ended.password)]),
+        Err(AuthError::Ended)
+    );
+    assert!(sessions.ended("claude-a"));
+    let sessions = Sessions::issued(&live, &lookup);
+    assert_eq!(
+        sessions
+            .verify(&[header(&live.user, &live.password)])
+            .as_deref(),
+        Ok("claude-b")
+    );
+    // A wrong password for an ended session is still just invalid.
+    let sessions = Sessions::issued(&ended, &lookup);
+    assert_eq!(
+        sessions.verify(&[header(&ended.user, &fresh_token())]),
+        Err(AuthError::Invalid)
+    );
+}
+
 #[test]
 fn a_missing_wrong_or_borrowed_credential_is_refused() {
     let lookup = Fixed(HashMap::new());

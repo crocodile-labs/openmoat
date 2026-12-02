@@ -404,6 +404,13 @@ pub enum HookEvent {
         /// Why it started (`startup`, `resume`, `clear`, `compact`).
         source: String,
     },
+    /// A session ended (Claude Code only): no call to decide; OpenMoat
+    /// records the end, after which `openmoat proxy` refuses every credential
+    /// issued to the session before it (ADR-149).
+    SessionEnd {
+        /// Why it ended (`clear`, `logout`, `prompt_input_exit`, `other`, …).
+        reason: String,
+    },
     /// A tool ran and the host reports what it returned (Claude Code
     /// `PostToolUse`): nothing to decide; OpenMoat keeps fingerprints of
     /// untrusted output for later calls (ADR-057).

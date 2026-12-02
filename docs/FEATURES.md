@@ -100,7 +100,7 @@ tool, is in [INSTALL.md](INSTALL.md#set-up-with-openmoat-init); the files and ti
 <!-- generated:features-hooked -->
 | Agent | How OpenMoat is hooked | Protection | `openmoat init --hosts` |
 |---|---|---|---|
-| Claude Code | `PreToolUse`, `PostToolUse`, `ConfigChange` and `SessionStart` hooks in `settings.json` | hook + OS sandbox (macOS, Linux, WSL2); hook only on native Windows | `claude-code` |
+| Claude Code | `PreToolUse`, `PostToolUse`, `ConfigChange`, `SessionStart` and `SessionEnd` hooks in `settings.json` | hook + OS sandbox (macOS, Linux, WSL2); hook only on native Windows | `claude-code` |
 | Codex | `PreToolUse` and `PostToolUse` hooks in `hooks.json`; a `review` becomes a deny you approve with `openmoat allow --last` | hook + OS sandbox | `codex` |
 | Cursor | `beforeShellExecution`, `beforeMCPExecution`, `beforeReadFile`, `preToolUse` and `beforeTabFileRead` hooks, fail-closed | hook + OS sandbox (macOS, Linux); hook only on Windows | `cursor` |
 | OpenClaw | OpenMoat's plugin on OpenClaw's `before_tool_call` hook | hook only | `openclaw` |

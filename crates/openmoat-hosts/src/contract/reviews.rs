@@ -192,6 +192,7 @@ pub(crate) fn answer(spec: &HostSpec, event: &HookEvent, decision: &Decision) ->
         HookEvent::PreToolUseNoPrompt => spec.reviews.on_no_prompt.or(spec.reviews.on_pre_tool_use),
         HookEvent::ConfigChange { .. }
         | HookEvent::SessionStart { .. }
+        | HookEvent::SessionEnd { .. }
         | HookEvent::PostToolUse { .. } => None,
     };
     let mut answer = decision.clone();

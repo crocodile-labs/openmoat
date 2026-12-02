@@ -1,6 +1,6 @@
 //! Anthropic's Claude Code: `PreToolUse` ([`crate::wire::pre_tool_use`]),
-//! `ConfigChange` ([`config_change`]), `SessionStart` ([`session_start`]) and
-//! `PostToolUse` ([`post_tool_use`]).
+//! `ConfigChange` ([`config_change`]), `SessionStart` ([`session_start`]),
+//! `PostToolUse` ([`post_tool_use`]) and `SessionEnd` ([`session_end`]).
 
 use openmoat_core::Decision;
 use serde_json::json;
@@ -25,6 +25,7 @@ mod ide_tools;
 mod mcp;
 mod post_tool_use;
 pub(crate) mod project_settings;
+mod session_end;
 mod session_start;
 mod settings;
 mod weekly;
@@ -47,7 +48,8 @@ const OUTPUT_MATCHER: &str = "Bash|WebFetch|WebSearch|ReadMcpResourceTool|mcp__.
 /// cannot be blocked. `SessionStart` gives each session its own credential for
 /// `openmoat proxy` (ADR-044) at every start, resume, `/clear` and compaction.
 /// `PostToolUse` reports what a call returned, after it ran, so it has
-/// nothing to block (ADR-057).
+/// nothing to block (ADR-057). `SessionEnd` ends the session's credential
+/// for `openmoat proxy` (ADR-149); it cannot block anything either.
 const HOOKS: &[HookSpec] = &[
     HookSpec::new("PreToolUse", TOOL_MATCHER, TOOL_HOOK_TIMEOUT_S, true),
     HookSpec::new(
@@ -63,6 +65,8 @@ const HOOKS: &[HookSpec] = &[
         false,
     ),
     HookSpec::new(post_tool_use::EVENT, OUTPUT_MATCHER, CONFIG_HOOK_TIMEOUT_S, false),
+    // Every reason: an empty matcher matches them all.
+    HookSpec::new(session_end::EVENT, "", CONFIG_HOOK_TIMEOUT_S, false),
 ];
 
 /// Claude Code prompts on `PreToolUse`, except in a permission mode that puts no
@@ -426,6 +430,7 @@ impl HostAdapter for Adapter {
             }
             Some(config_change::EVENT) => config_change::parse(host, payload),
             Some(session_start::EVENT) => session_start::parse(host, payload),
+            Some(session_end::EVENT) => session_end::parse(host, payload),
             Some(post_tool_use::EVENT) => post_tool_use::parse(host, payload),
             other => Err(wrong_event(other)),
         }
@@ -442,6 +447,10 @@ impl HostAdapter for Adapter {
                 source: String::new(),
             },
             // Cursor's name for it too, when Cursor runs this hook (`from_cursor`).
+            session_end::EVENT | "sessionEnd" => HookEvent::SessionEnd {
+                reason: String::new(),
+            },
+            // Cursor's name for it too, when Cursor runs this hook (`from_cursor`).
             post_tool_use::EVENT | "postToolUse" => HookEvent::PostToolUse {
                 output: String::new(),
             },
@@ -456,6 +465,7 @@ impl HostAdapter for Adapter {
             HookEvent::PreToolUse | HookEvent::PreToolUseNoPrompt => pre_tool_use::render(decision),
             HookEvent::ConfigChange { .. } => config_change::render(decision),
             HookEvent::SessionStart { .. } => session_start::render(decision),
+            HookEvent::SessionEnd { .. } => session_end::render(decision),
             HookEvent::PostToolUse { .. } => post_tool_use::render(decision),
         }
     }

@@ -85,6 +85,9 @@ pub const UNATTENDED: &str = "unattended";
 pub const CONFIG_CHANGE: &str = "config-change";
 /// A session start that issues nothing.
 pub const SESSION_START: &str = "session-start";
+/// A session end (Claude Code's `SessionEnd` hook): `openmoat proxy` refuses
+/// every credential issued to the session before it (ADR-149).
+pub const SESSION_END: &str = "session-end";
 /// Settings drift within the keys a host's spec allowlists
 /// (`integrity/relaxed.rs`).
 pub const SETTINGS_DRIFT: &str = "settings-drift";
@@ -344,6 +347,7 @@ pub const BUILTIN_RULES: &[BuiltinRule] = &[
     worded(UNATTENDED, &words::UNATTENDED),
     quiet(CONFIG_CHANGE),
     quiet(SESSION_START),
+    quiet(SESSION_END),
     quiet(SETTINGS_DRIFT),
     worded(CANARY, &words::CANARY),
     worded(PUSH_SECRET, &words::PUSH_SECRET),
