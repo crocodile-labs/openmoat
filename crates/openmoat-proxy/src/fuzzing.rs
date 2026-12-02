@@ -236,11 +236,12 @@ pub fn check(data: &[u8]) {
         "{:?}",
         String::from_utf8_lossy(sent)
     );
-    for secret in [OTHER_VALUE, OTHER_PLACEHOLDER] {
-        assert!(
-            !contains(sent, secret.as_bytes()),
-            "{secret} reached {HOST}"
-        );
+    // Named, never printed: an assertion message must not carry a value.
+    for (secret, what) in [
+        (OTHER_VALUE, "another host's secret"),
+        (OTHER_PLACEHOLDER, "another host's placeholder"),
+    ] {
+        assert!(!contains(sent, secret.as_bytes()), "{what} reached {HOST}");
     }
     // Opened, a request may still be cut before its first byte is sent.
     if out.opened && !sent.is_empty() {
