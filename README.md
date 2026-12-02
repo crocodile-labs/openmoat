@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="#install">Install</a> · <a href="#the-first-two-minutes">First two minutes</a> · <a href="#features">Features</a> · <a href="#agents">Agents</a> · <a href="#limits">Limits</a> · <a href="docs/README.md">Docs</a> · <a href="https://openmoat.dev">Website</a> · <a href="https://x.com/openmoat">X (Twitter)</a>
+  <a href="#what-protects-what">What protects what</a> · <a href="#install">Install</a> · <a href="#the-first-two-minutes">First two minutes</a> · <a href="#features">Features</a> · <a href="#agents">Agents</a> · <a href="#limits">Limits</a> · <a href="docs/README.md">Docs</a> · <a href="https://openmoat.dev">Website</a> · <a href="https://x.com/openmoat">X (Twitter)</a>
 </p>
 
 <!-- demo video (52 s): normal work allowed; a look-alike package held for review; an SSH key sent off the machine denied; a command planted in a web page held for review; openmoat watch and openmoat why. Real openmoat output (docs/DEMO.md). -->
@@ -47,6 +47,40 @@ Where an OS sandbox applies (an agent's own, or `openmoat run`), the operating s
 also confines what an allowed call runs. Rules decide, not an AI model. OpenMoat sends
 nothing off your machine unless you set that up (phone approvals or live audit
 delivery). How it works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## What protects what
+
+OpenMoat's policy check runs on every call an agent's hook reports. Whether the
+operating system also stands behind it depends on how the call runs.
+
+**Hook only: the policy check is the only thing between an allowed call and your
+machine.** Once OpenMoat answers allow, the call runs with your permissions, so a call
+the check misreads gets through. This is the case for:
+
+- Claude Code's and Cursor's file tools, `WebFetch`, and MCP servers that `openmoat mcp
+  wrap` does not start in a sandbox, on every OS: the agents' own sandboxes confine only
+  the commands they run.
+- Every call of OpenClaw, GitHub Copilot CLI, pi, Gemini CLI, OpenCode, Hermes Agent,
+  the Cline CLI, goose, the Antigravity CLI, Qwen Code and Crush: none of them has a
+  sandbox OpenMoat sets up.
+- Every call of Claude Code and Cursor on native Windows, where their sandboxes do not
+  run.
+
+**Under an agent's own sandbox, or `openmoat run`: the OS also refuses what the sandbox
+covers,** such as a secret read, a write outside the project or a connection to a host
+the policy does not list, even when the check got a call wrong.
+
+- `openmoat init` writes the agents' own sandboxes from the policy: Claude Code's
+  (macOS, Linux, WSL2; it covers `Bash`, `PowerShell` and `Monitor`), Codex's (the
+  commands it runs; a preview on Windows) and Cursor's (macOS, Linux; a preview, and
+  some commands Cursor runs outside it).
+- `openmoat run -- <agent>` puts the whole agent in one sandbox, its file tools, fetches
+  and MCP servers included. `openmoat status` names the command for each agent, or says
+  why there is none (the Antigravity CLI, the Cline CLI and OpenCode have none yet). On
+  Windows it is a preview: see [Install](#install).
+
+Each agent on each OS: [docs/PROTECTION.md](docs/PROTECTION.md). What none of these
+stops: [docs/LIMITS.md](docs/LIMITS.md).
 
 ## Install
 
