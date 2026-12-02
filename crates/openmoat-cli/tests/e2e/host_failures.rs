@@ -398,10 +398,9 @@ fn doctor_names_an_agent_that_runs_the_call_when_the_hook_fails() {
             .map(|c| {
                 assert_eq!(c["status"], "note", "{host}: {c}");
                 let detail = c["detail"].as_str().unwrap_or_default();
-                assert!(
-                    detail.contains("require.run: full-boundary"),
-                    "{host}: {detail}"
-                );
+                // The fix: `openmoat run` where it has a command for the
+                // agent, else why not (`protection::hook_failure::fix`).
+                assert!(detail.contains("`openmoat run`"), "{host}: {detail}");
                 let cases = detail
                     .strip_prefix("fails open: runs the call when the hook ")
                     .and_then(|rest| rest.split_once(';'))

@@ -259,10 +259,12 @@ fn protection(home: &Home, binary: &Path, inputs: &Inputs, host: Host) -> Result
         }
     });
     // Asked only of an agent whose hook is in place: whether its version
-    // reads the flag that blocks a failed hook can take a `--version` run.
+    // reads the flag that blocks a failed hook can take a `--version` run,
+    // and the flag must be on OpenMoat's entry too, as the guard asks under
+    // strict mode (`hook_failure::blocks_here`).
     let hook_failure = level
         .hooked()
-        .then(|| hook_failure::of(host, (config.blocks_on_failure)(host)));
+        .then(|| hook_failure::of(host, hook_failure::blocks_here(&config)));
     Ok(Protection {
         host: host.id(),
         name: host.display_name(),

@@ -69,6 +69,10 @@ pub const UNGOVERNED: &str = "ungoverned";
 pub const APPROVED_SESSION: &str = "approved-session";
 /// The guard's deny for an agent below the required protection level.
 pub const PROTECTION_REQUIRED: &str = "protection-required";
+/// The guard's deny, under `sandbox.strict: true`, for every call of an agent
+/// that would run a call unchecked when its hook fails, outside `openmoat run`
+/// (ADR-149).
+pub const HOOK_FAILS_OPEN: &str = "hook-fails-open";
 /// A blocked project settings change, and its audit row.
 pub const PROJECT_SETTINGS: &str = "project-settings";
 /// The review of running code the session wrote.
@@ -334,6 +338,7 @@ pub const BUILTIN_RULES: &[BuiltinRule] = &[
     worded(UNGOVERNED, &words::UNGOVERNED),
     quiet(APPROVED_SESSION),
     worded(PROTECTION_REQUIRED, &words::PROTECTION_REQUIRED),
+    worded(HOOK_FAILS_OPEN, &words::HOOK_FAILS_OPEN),
     worded(PROJECT_SETTINGS, &words::PROJECT_SETTINGS),
     worded(SESSION_WRITTEN_CODE, &words::SESSION_WRITTEN_CODE),
     worded(UNATTENDED, &words::UNATTENDED),

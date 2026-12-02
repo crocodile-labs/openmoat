@@ -101,6 +101,17 @@ pub(super) const PROTECTION_REQUIRED: Words = Words {
     )),
 };
 
+pub(super) const HOOK_FAILS_OPEN: Words = Words {
+    title: "any call, in strict mode, of an agent whose hook fails open",
+    why: "if OpenMoat's hook crashed or could not start, this agent would run the call with no \
+          check, and `sandbox.strict: true` refuses that outside `openmoat run`",
+    next: Some((
+        Verdict::Deny,
+        "update the agent and run `openmoat init`, start it with `openmoat run`, or turn \
+         `sandbox.strict` off with `openmoat edit`",
+    )),
+};
+
 pub(super) const KERNEL_ERROR: Words = Words {
     title: "a call OpenMoat could not check",
     why: "a call that cannot be checked or recorded is not let through",
