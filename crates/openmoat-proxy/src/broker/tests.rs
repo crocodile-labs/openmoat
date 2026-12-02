@@ -104,9 +104,42 @@ fn the_owner_head_gets_the_value_in_place_of_the_placeholder() {
         format!(
             "GET /moat-secret:gh:placeholder HTTP/1.1\r\nHost: api.github.com\r\n\
              authorization: Bearer {VALUE}\r\nX-Other: moat-secret:gh:placeholder\r\n\
-             Connection: close\r\n\r\n"
+             Connection: close\r\nAccept-Encoding: identity\r\n\r\n"
         )
     );
+}
+
+/// The answer is searched for the value on its exact bytes, so a head a
+/// value went into asks for no compression, whatever the client asked.
+#[test]
+fn a_head_a_value_went_into_asks_for_no_compression() {
+    let b = broker_with(VALUE, true).unwrap();
+    for asked in [
+        "Accept-Encoding: gzip, br\r\n",
+        "accept-encoding: *\r\n",
+        "",
+    ] {
+        let head = format!(
+            "GET / HTTP/1.1\r\nHost: api.github.com\r\n{asked}\
+             Authorization: moat-secret:gh:placeholder\r\n\r\n"
+        );
+        let out = b
+            .inject("api.github.com", Channel::Plain(80), head.as_bytes())
+            .unwrap();
+        let out = String::from_utf8(out.to_vec()).unwrap();
+        assert_eq!(
+            out.to_ascii_lowercase().matches("accept-encoding").count(),
+            1,
+            "{asked:?}: {out}"
+        );
+        assert!(
+            out.ends_with("Accept-Encoding: identity\r\n\r\n"),
+            "{asked:?}: {out}"
+        );
+    }
+    // a head no value goes into is left as the client wrote it
+    let head = b"GET / HTTP/1.1\r\nAccept-Encoding: gzip\r\n\r\n";
+    assert!(b.inject("github.com", Channel::Plain(80), head).is_none());
 }
 
 #[test]
@@ -116,7 +149,8 @@ fn a_missing_header_is_added_and_other_hosts_get_nothing() {
     let out = b
         .inject("api.github.com", Channel::Plain(80), head)
         .unwrap();
-    let added = format!("Connection: close\r\nAuthorization: {VALUE}\r\n\r\n");
+    let added =
+        format!("Connection: close\r\nAuthorization: {VALUE}\r\nAccept-Encoding: identity\r\n\r\n");
     assert!(out.ends_with(added.as_bytes()));
     assert!(b.inject("github.com", Channel::Plain(80), head).is_none());
     assert!(
@@ -178,7 +212,10 @@ fn a_secret_header_without_the_placeholder_is_replaced_by_the_secret() {
     .unwrap();
     assert_eq!(
         out,
-        format!("GET / HTTP/1.1\r\nauthorization: Bearer {VALUE}\r\nX-Other: 1\r\n\r\n")
+        format!(
+            "GET / HTTP/1.1\r\nauthorization: Bearer {VALUE}\r\nX-Other: 1\r\n\
+             Accept-Encoding: identity\r\n\r\n"
+        )
     );
     let head = b"GET / HTTP/1.1\r\nAUTHORIZATION: chosen-by-client\r\n\r\n";
     let out = String::from_utf8(
@@ -189,7 +226,7 @@ fn a_secret_header_without_the_placeholder_is_replaced_by_the_secret() {
     .unwrap();
     assert_eq!(
         out,
-        format!("GET / HTTP/1.1\r\nAuthorization: {VALUE}\r\n\r\n")
+        format!("GET / HTTP/1.1\r\nAuthorization: {VALUE}\r\nAccept-Encoding: identity\r\n\r\n")
     );
 }
 

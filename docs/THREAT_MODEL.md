@@ -867,10 +867,12 @@ something OpenMoat claims to stop.
   - the owner host itself misusing the token. Its plain-HTTP answer to a request the
     value went into is searched for the value, as a terminated tunnel's answer is: the
     connection closes before the value reaches the agent, and a `proxy-secret` row says
-    so. That search reads the raw stream: a value the host sends compressed, encoded or
-    split by a chunked body's framing is not recognised there (the terminated path reads
-    the framing and forces `identity`), and later requests on the same connection carry
-    no value, so their answers are not searched;
+    so. The request asks for `Accept-Encoding: identity` in place of the agent's
+    codings, as in a terminated tunnel. That search reads the raw stream: a value the
+    host sends compressed anyway, encoded or split by a chunked body's framing is not
+    recognised there (the terminated path reads the framing and refuses an answer with
+    a content coding), and later requests on the same connection carry no value, so
+    their answers are not searched;
   - traffic that does not go through `openmoat proxy`: the agent's own requests and
     in-process tools; every host sandbox command unless the policy sets
     `sandbox.proxy_port`; and even then, under Codex, every command whose Codex was

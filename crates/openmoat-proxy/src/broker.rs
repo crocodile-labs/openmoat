@@ -276,7 +276,10 @@ impl Broker {
     /// ([`Channel`]) put in: in each header a secret names, the placeholder
     /// becomes the value; a secret whose header is absent, or holds no
     /// placeholder, gets its own header line. `None` when there is no such
-    /// secret. The caller has checked the request against their `allow` rules
+    /// secret. A head a value went into asks for `Accept-Encoding: identity`,
+    /// whatever the client asked, so the answer can be searched for the value
+    /// (`broker/echo.rs`), on plain HTTP as in a terminated tunnel.
+    /// The caller has checked the request against their `allow` rules
     /// and deadlines ([`Broker::admit`]); a value that expired since is left
     /// out, never put in.
     pub(crate) fn inject(
@@ -300,6 +303,15 @@ impl Broker {
         let mut placed = vec![false; owned.len()];
         // The first line is the request line; the rest are `Name: value`.
         for (n, line) in lines.split(|b| *b == b'\n').enumerate() {
+            // The answer is searched for the value on its exact bytes
+            // (`broker/echo.rs`): a compressed one would hide it, so the
+            // client's choice of codings is replaced by `identity` below.
+            if n > 0
+                && header_name(line)
+                    .is_some_and(|name| name.eq_ignore_ascii_case(b"accept-encoding"))
+            {
+                continue;
+            }
             let named = header_name(line).filter(|_| n > 0).and_then(|name| {
                 owned
                     .iter()
@@ -323,7 +335,7 @@ impl Broker {
             out.extend_from_slice(value.as_bytes());
             out.extend_from_slice(b"\r\n");
         }
-        out.extend_from_slice(b"\r\n");
+        out.extend_from_slice(b"Accept-Encoding: identity\r\n\r\n");
         Some(out)
     }
 
