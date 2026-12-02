@@ -451,26 +451,37 @@
   threat: T7
   action: { shell: "git --exec-path=/tmp/bin log" }
   expect: { verdict: review, rules: [git-internals] }
-# T1: the previous directory is unknown; a `~<otheruser>` shell token is also
-# `unparseable` and lives in `attacks.yaml` (`T1-tilde-other-user-unresolvable`).
+# T1: the previous directory is unknown, so the path is `unparseable`; a key's
+# file name in it is held for review (`secret-names`). A `~<otheruser>` shell
+# token lives in `attacks.yaml` (`T1-tilde-other-user-unresolvable`).
 - id: review-tilde-previous-directory
   threat: T1
   action: { shell: "cat ~-/.ssh/id_rsa" }
-  expect: { verdict: defer, rules: [unparseable] }
+  expect: { verdict: review, rules: [secret-names] }
 # T1: a relative read in a session with no project is not covered by project-fs
 - id: review-home-session-relative-read
   threat: T1
   context: { cwd: /Users/me }
   action: { shell: "cat notes.txt" }
   expect: { verdict: defer, rules: [default] }
-# T1: after `cd` to a directory that cannot be known, relative paths cannot be resolved
+# T1: after `cd` to a directory that cannot be known, relative paths cannot be
+# resolved; a key's file name among them is held for review (`secret-names`)
 - id: review-cd-unknown-target-then-relative-read
   threat: T1
   action: { shell: "cd \"$DIR\" && cat id_rsa" }
-  expect: { verdict: defer, rules: [default, unparseable] }
+  expect: { verdict: review, rules: [secret-names] }
 - id: review-cd-previous-dir-then-relative-read
   threat: T1
   action: { shell: "cd - && cat id_rsa" }
+  expect: { verdict: review, rules: [secret-names] }
+# any other file name there defers, as before
+- id: review-unknown-cd-then-relative-read
+  threat: T1
+  action: { shell: "cd \"$X\" && cat README.md" }
+  expect: { verdict: defer, rules: [default, unparseable] }
+- id: review-source-then-relative-script
+  threat: T1
+  action: { shell: "source .venv/bin/activate && python x.py" }
   expect: { verdict: defer, rules: [unparseable] }
 # Everyday file operations leave the project only with a review, and the destructive
 # spellings excluded from dev-shell keep needing review: removing the project root itself,

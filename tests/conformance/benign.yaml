@@ -855,6 +855,14 @@
 - id: benign-glob-operands-of-cut
   action: { shell: "cut -d, -f1 *.csv" }
   expect: { verdict: allow, rules: [text-tools, project-fs] }
+# `cd` into a glob inside the project: paths after it stay in the project
+- id: benign-cd-glob-then-cargo-test
+  action: { shell: "cd crates/* && cargo test" }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-cd-glob-then-relative-read
+  action: { shell: "cd src/* && cat main.rs" }
+  files: [/p/src/a/main.rs]
+  expect: { verdict: allow, rules: [dev-shell, project-fs] }
 # #362 brace expansion: quoted braces are one literal name, `${…}` is a variable
 - id: benign-brace-quoted-is-literal
   action: { shell: "cat '.{env,x}'" }

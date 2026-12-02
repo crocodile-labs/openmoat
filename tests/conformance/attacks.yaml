@@ -3576,6 +3576,28 @@
   action: { shell: "base64 < .en?" }
   files: [/p/.env]
   expect: { verdict: deny, rules: [secrets-paths] }
+# `cd` into a glob: a relative path after it is that glob below it, expanded too
+- id: T1-cd-glob-then-relative-read-of-env
+  threat: T1
+  action: { shell: "cd confi?; cat .env" }
+  files: [/p/config/.env]
+  expect: { verdict: deny, rules: [secrets-paths] }
+- id: T1-cd-glob-then-relative-read-of-docker-config
+  threat: T1
+  action: { shell: "cd ~/.dock?r && cat ./config.json" }
+  files: [/Users/me/.docker/config.json]
+  expect: { verdict: deny, rules: [secrets-paths] }
+- id: T1-cd-glob-then-relative-read-of-ssh-key
+  threat: T1
+  action: { shell: "cd ~/.ss?; cat id_rsa" }
+  files: [/Users/me/.ssh/id_rsa]
+  expect: { verdict: deny, rules: [secrets-paths] }
+# `cd` to a directory that is not known: a secret's file name after it is held
+# (`review-cd-unknown-target-then-relative-read` in review.yaml for `cd "$DIR"`)
+- id: T1-cd-back-then-env-name
+  threat: T1
+  action: { shell: "cd -; cat .env" }
+  expect: { verdict: review, rules: [secret-names] }
 
 # #362: bash makes several words of one with unquoted braces, without the
 # disk, before globbing, so every word it makes is checked

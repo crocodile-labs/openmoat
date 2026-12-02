@@ -164,14 +164,16 @@ pub struct ShellContext<'a> {
     pub home: &'a str,
     /// Every directory the command may be running in: the session's working
     /// directory, plus wherever an earlier `cd` may have moved (`cwd.rs`).
-    /// `None` is a directory that cannot be known (`cd "$X"`, `cd -`).
+    /// `None` is a directory that cannot be known (`cd "$X"`, `cd -`); one
+    /// holding `*`, `?` or `[` is a glob the shell expanded (`cd ~/.ss?`).
     pub cwd: &'a [Option<String>],
 }
 
 impl ShellContext<'_> {
     /// Every canonical path a shell word may name: one per possible working
     /// directory for a relative word. An error when one of them is not known
-    /// (`~-`, or a relative word after `cd "$X"`), which makes the command `review`.
+    /// (`~-`, or a relative word after `cd "$X"`): the word is then an
+    /// `@unknown-path` atom ([`Sink::paths`]), and the line one not read in full.
     pub(crate) fn paths(&self, word: &str) -> Result<Vec<String>, ClassifyError> {
         if let Some(path) = paths::resolve(word, self.home, WORD_PROJECT, None) {
             return Ok(vec![path]);
@@ -183,6 +185,13 @@ impl ShellContext<'_> {
                     .ok_or_else(|| ClassifyError::UnknownDirectory(word.to_owned()))
             })
             .collect()
+    }
+
+    /// Whether `word` is relative and a directory the command may be running
+    /// in is a glob (`cd ~/.ss?; cat id_rsa`): the paths it names are globs.
+    pub(crate) fn under_glob(&self, word: &str) -> bool {
+        paths::resolve(word, self.home, WORD_PROJECT, None).is_none()
+            && self.cwd.iter().flatten().any(|dir| cwd::is_glob(dir))
     }
 
     /// The absolute forms of `word` that kept a `..` (`c/../x`), one per
@@ -465,9 +474,19 @@ impl Sink {
         ctx.paths(word).unwrap_or_else(|e| {
             // Another user's home cannot be placed, and it may hold that user's
             // secrets: `@other-home <word>`, which the `other-home` rule holds for review.
-            if paths::other_user_home(word, ctx.home) {
+            // A word relative to a directory that is not known (`cd "$X"; cat
+            // id_rsa`) is `@unknown-path <word>`, as a path through an unknown
+            // variable is: `secret-names` holds a secret's file name for review.
+            let tag = if paths::other_user_home(word, ctx.home) {
+                Some("@other-home")
+            } else if matches!(e, ClassifyError::UnknownDirectory(_)) {
+                Some("@unknown-path")
+            } else {
+                None
+            };
+            if let Some(tag) = tag {
                 let atom = AtomicAction::Shell {
-                    argv: vec!["@other-home".to_owned(), word.to_owned()],
+                    argv: vec![tag.to_owned(), word.to_owned()],
                 };
                 if let Err(full) = self.push(atom) {
                     self.skip(full);
@@ -510,8 +529,7 @@ impl Sink {
         if word.is_empty() || word.contains(['$', '`']) || self.executed.len() >= MAX_ATOMS {
             return;
         }
-        let glob =
-            word.contains(['*', '?', '[']) && self.glob_words.iter().any(|w| w.ends_with(word));
+        let glob = self.is_glob(ctx, word);
         let Ok(paths) = ctx.paths(word) else {
             return;
         };
@@ -521,6 +539,14 @@ impl Sink {
                 self.executed.push(entry);
             }
         }
+    }
+
+    /// Whether the paths `word` names are globs the shell expands: `word` is,
+    /// or ends, a word the shell expands as one, or it is relative to a
+    /// directory `cd` moved to through a glob ([`ShellContext::under_glob`]).
+    fn is_glob(&self, ctx: &ShellContext<'_>, word: &str) -> bool {
+        (word.contains(['*', '?', '[']) && self.glob_words.iter().any(|w| w.ends_with(word)))
+            || ctx.under_glob(word)
     }
 
     /// An `FsRead` for every path `word` may name.
@@ -607,8 +633,7 @@ impl Sink {
         word: &str,
         atom: fn(String) -> AtomicAction,
     ) -> Result<(), ClassifyError> {
-        let glob =
-            word.contains(['*', '?', '[']) && self.glob_words.iter().any(|w| w.ends_with(word));
+        let glob = self.is_glob(ctx, word);
         // a `..` is also kept, to be followed where the OS goes (through a symlink)
         let traversals = ctx.traversals(word);
         for path in self.paths(ctx, word).into_iter().chain(traversals) {
