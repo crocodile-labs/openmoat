@@ -102,6 +102,41 @@ impl FailureOutcome {
     }
 }
 
+/// Whether a host lets a call run unchecked when OpenMoat's hook fails, in
+/// one word: the one per-host answer `openmoat doctor`, `docs/LIMITS.md` and
+/// strict mode's refusal (`hook-fails-open`, ADR-149) read. It is not a fact
+/// of its own: [`HookFailure::state`] derives it from [`HookFailure::fails`]
+/// and [`HookFailure::times_out`], so it cannot disagree with them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FailState {
+    /// A failed hook's call is blocked in every case the facts name, with the
+    /// hook entry as `openmoat init` writes it.
+    Closed,
+    /// A failed hook's call is blocked only from this version of the agent,
+    /// and only when its entry carries the flag that asks for it (Claude
+    /// Code's `onFailure: "block"`); below it, or without the flag, the call
+    /// runs.
+    ClosedFrom(Version),
+    /// In some case the facts name the call runs unchecked, or the agent's
+    /// documentation does not say and OpenMoat assumes it runs.
+    Open,
+}
+
+impl FailState {
+    /// The state in a few words, as the generated table and `doctor` say it.
+    #[must_use]
+    pub fn words(self) -> String {
+        match self {
+            Self::Closed => "fails closed".to_owned(),
+            Self::ClosedFrom((major, minor, patch)) => format!(
+                "fails closed from {major}.{minor}.{patch} (with the flag `openmoat init` \
+                 writes), open before"
+            ),
+            Self::Open => "fails open".to_owned(),
+        }
+    }
+}
+
 /// What the host does when OpenMoat's hook fails, case by case: the hook
 /// itself is OpenMoat's (it denies with exit 2 on every error it can catch,
 /// ADR-004), so these are the failures it cannot catch.
@@ -150,6 +185,25 @@ impl HookFailure {
         }
     }
 
+    /// Whether the host fails open, closed, or closed only from a version
+    /// ([`FailState`]): open when either case runs the call
+    /// ([`FailureOutcome::runs`]), closed from the later version a
+    /// [`FailureOutcome::BlocksFrom`] names when one does, closed otherwise.
+    #[must_use]
+    pub fn state(&self) -> FailState {
+        if self.fails.runs() || self.times_out.runs() {
+            return FailState::Open;
+        }
+        let from = |outcome: FailureOutcome| match outcome {
+            FailureOutcome::BlocksFrom(version) => Some(version),
+            _ => None,
+        };
+        match from(self.fails).max(from(self.times_out)) {
+            Some(version) => FailState::ClosedFrom(version),
+            None => FailState::Closed,
+        }
+    }
+
     /// The cases in which the call runs with no decision, in words, from the
     /// facts alone ([`FailureOutcome::runs`]); empty for a host that blocks
     /// both. `blocks_from` says whether a [`FailureOutcome::BlocksFrom`] holds
@@ -175,7 +229,7 @@ impl HookFailure {
 
 #[cfg(test)]
 mod tests {
-    use super::{FailureOutcome, HookFailure, Unanswered};
+    use super::{FailState, FailureOutcome, HookFailure, Unanswered};
 
     #[test]
     fn a_host_that_blocks_both_cases_has_no_open_case() {
@@ -185,6 +239,47 @@ mod tests {
             ..HookFailure::BASE
         };
         assert_eq!(blocks.open_cases(false), Vec::<&str>::new());
+        assert_eq!(blocks.state(), FailState::Closed);
+    }
+
+    /// The one-word state follows the cases: any case that runs the call is
+    /// open, a version-gated block is closed from that version, a timeout the
+    /// guard answers first is closed.
+    #[test]
+    fn the_state_follows_the_cases() {
+        let with = |fails, times_out| HookFailure {
+            fails,
+            times_out,
+            ..HookFailure::BASE
+        };
+        let guard_first = FailureOutcome::GuardDenies(Unanswered::Runs);
+        assert_eq!(HookFailure::BASE.state(), FailState::Open);
+        assert_eq!(
+            with(FailureOutcome::Runs, guard_first).state(),
+            FailState::Open
+        );
+        assert_eq!(
+            with(FailureOutcome::BlocksWhenMissing, guard_first).state(),
+            FailState::Open
+        );
+        assert_eq!(
+            with(FailureOutcome::Blocks, guard_first).state(),
+            FailState::Closed
+        );
+        let gated = FailureOutcome::BlocksFrom((2, 1, 295));
+        assert_eq!(
+            with(gated, gated).state(),
+            FailState::ClosedFrom((2, 1, 295))
+        );
+        assert_eq!(
+            with(gated, FailureOutcome::BlocksFrom((2, 2, 0))).state(),
+            FailState::ClosedFrom((2, 2, 0))
+        );
+        assert_eq!(with(gated, FailureOutcome::Runs).state(), FailState::Open);
+        assert_eq!(
+            FailState::ClosedFrom((2, 1, 295)).words(),
+            "fails closed from 2.1.295 (with the flag `openmoat init` writes), open before"
+        );
     }
 
     #[test]

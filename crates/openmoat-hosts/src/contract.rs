@@ -43,7 +43,7 @@ pub use convention::{AGENT_SKILLS, Convention, every_runs_later};
 pub use deadline::{DEADLINE_MARGIN_S, MIN_DEADLINE_S, deadline_for};
 pub use docs::{HostDocs, ToolRow};
 pub use heartbeat::{Activity, HEARTBEAT_FLAG, Heartbeat, Liveness, Sessions, Started};
-pub use hook_failure::{FailureOutcome, HookFailure, Unanswered};
+pub use hook_failure::{FailState, FailureOutcome, HookFailure, Unanswered};
 pub use hook_file::HookLayout;
 pub use hook_off::{
     HookOff, Managed, ManagedHooks, ManagedShape, ProjectFile, ProjectOff, SessionOverride,
