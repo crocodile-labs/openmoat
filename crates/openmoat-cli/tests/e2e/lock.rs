@@ -9,6 +9,7 @@ use crate::hosts::{dir_of, hook_file, hook_file_name};
 use openmoat_hosts::Host;
 
 mod binary;
+mod review;
 
 fn sandbox() -> Sandbox {
     Sandbox::installed(&[&dir_of(Host::ClaudeCode)])
@@ -106,8 +107,9 @@ fn edited_policy_makes_guard_fail_closed_until_repinned() {
     );
     assert_eq!(guard_read_src(&sb)["permissionDecision"], "deny");
 
+    // At a terminal it shows the change and re-pins on a `y`.
     assert_eq!(
-        sb.moat_as_person(&["init", "--yes"]).status.code(),
+        sb.moat_approving(&["init", "--yes"]).status.code(),
         Some(OK),
         "init re-pins"
     );
@@ -364,7 +366,8 @@ fn repin_from_another_config_dir_keeps_the_pinned_hook_file() {
         cmd.args(args)
             .env("CLAUDE_CONFIG_DIR", dir)
             .env("MOAT_ASSUME_TTY", "1");
-        output(&mut cmd, None)
+        // `y` to the question `doctor --accept` asks after showing the policy's change.
+        output(&mut cmd, Some("y\n"))
     };
     let pinned = |dir: &Path| {
         let lock: Value =

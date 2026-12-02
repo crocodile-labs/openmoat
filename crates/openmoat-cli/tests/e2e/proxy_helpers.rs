@@ -52,7 +52,7 @@ fn setup() -> (Sandbox, std::path::PathBuf) {
         }
     ]);
     std::fs::write(&path, openmoat_core::yaml::to_string(&policy).unwrap()).unwrap();
-    let accepted = sb.moat_as_person(&["doctor", "--accept"]);
+    let accepted = sb.accept_policy();
     assert!(text(&accepted).contains("re-pinned"), "{}", text(&accepted));
     (sb, project)
 }

@@ -137,7 +137,7 @@ fn an_approved_secret_read_makes_later_network_need_review() {
     .unwrap();
     // `doctor --accept` re-pins the edited policy; the host sandbox it generated is
     // then out of date until `sandbox sync` rewrites it, as a person would.
-    let accept = sb.moat_as_person(&["doctor", "--accept"]);
+    let accept = sb.accept_policy();
     assert!(text(&accept).contains("re-pinned"), "{}", text(&accept));
     let sync = sb.moat_as_person(&["sandbox", "sync"]);
     assert_eq!(sync.status.code(), Some(OK), "{}", text(&sync));
@@ -264,7 +264,7 @@ fn a_web_search_is_recorded_and_needs_review_after_a_secret_read() {
          review:\n  - id: secrets-paths\n    fs.read: ['~/.ssh/**']\n",
     )
     .unwrap();
-    let accept = sb.moat_as_person(&["doctor", "--accept"]);
+    let accept = sb.accept_policy();
     assert!(text(&accept).contains("re-pinned"), "{}", text(&accept));
     assert_eq!(
         sb.moat_as_person(&["sandbox", "sync"]).status.code(),

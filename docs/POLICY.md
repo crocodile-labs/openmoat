@@ -2133,7 +2133,29 @@ pinned file changed or disappeared, every call is denied with rule `kernel-integ
 until a person re-pins with `openmoat doctor --accept` (refused outside an interactive terminal) or
 by re-running `openmoat init` (over an existing lock it refuses when an agent is among its parent
 processes, and over drift when it has no terminal; a first install has no lock and is not
-checked). Edit the policy, then run `openmoat doctor --accept`. Which hook files are pinned is decided only by `openmoat init`: it keeps the ones already in the lock and adds those installed in the directories it records (its own value of each agent's directory variable, such as `CLAUDE_CONFIG_DIR`, `CODEX_HOME` or `HERMES_HOME`, listed in [INSTALL.md](INSTALL.md#non-default-config-directories), else the recorded or default ones). `openmoat doctor --accept`, `openmoat allow` and `openmoat trust` re-pin exactly the files already in the lock, plus OpenMoat's own state files (`trust.json` once `openmoat trust` writes it), so running them from a shell where those variables differ from the agent's never drops the agent's hook file; `openmoat doctor` and `openmoat status` name a hook file installed under the current environment that the lock does not pin, and a pinned one outside it. A pinned file is identified by its location, so replacing it with a symlink, or re-pointing an existing link, counts as a modification even when the bytes read through it are unchanged. The same holds for a directory on its path: if `~/.claude` is moved and replaced by a link to a copy, `settings.json` resolves somewhere else and is reported as modified.
+checked). To change the policy, run `openmoat edit`, which shows the diff and checks it
+for loosening before it writes. A policy changed any other way (an editor, a script,
+another program) is denied as drift; `openmoat doctor --accept` then shows what changed
+before it re-pins, and so does `openmoat init` over drift:
+
+- Every re-pin keeps a copy of the policy it pinned, `~/.moat/policy.accepted.yaml`,
+  which is trusted only while its digest is the one the lock pins for the policy. The
+  change is shown as a diff against it.
+- The two versions then go through the never-widen check (ADR-111), as `openmoat edit` and
+  `openmoat policy upgrade` do. When nothing moves toward allow, you answer `y` to
+  re-pin. When something does (`unattended: review` changed to `defer`, a rule removed
+  from `deny`, a setting the check cannot rank), each loosening is listed and the
+  re-pin is refused unless you run `openmoat doctor --accept --accept-widening` (or
+  `openmoat init --accept-widening`), which still asks `y`.
+- Without a trusted copy (a lock from a release that kept none, a copy someone changed,
+  or a missing or unreadable lock), the previous version is unknown: you are told so,
+  the policy is compared with OpenMoat's default instead, and the re-pin needs
+  `--accept-widening` as a loosening does.
+- With the gate on (ADR-117), the code from your authenticator app is still asked after
+  that, and the ledger records each loosening accepted.
+- Changed hook files are listed and re-pinned without a question, as before.
+
+Which hook files are pinned is decided only by `openmoat init`: it keeps the ones already in the lock and adds those installed in the directories it records (its own value of each agent's directory variable, such as `CLAUDE_CONFIG_DIR`, `CODEX_HOME` or `HERMES_HOME`, listed in [INSTALL.md](INSTALL.md#non-default-config-directories), else the recorded or default ones). `openmoat doctor --accept`, `openmoat allow` and `openmoat trust` re-pin exactly the files already in the lock, plus OpenMoat's own state files (`trust.json` once `openmoat trust` writes it), so running them from a shell where those variables differ from the agent's never drops the agent's hook file; `openmoat doctor` and `openmoat status` name a hook file installed under the current environment that the lock does not pin, and a pinned one outside it. A pinned file is identified by its location, so replacing it with a symlink, or re-pointing an existing link, counts as a modification even when the bytes read through it are unchanged. The same holds for a directory on its path: if `~/.claude` is moved and replaced by a link to a copy, `settings.json` resolves somewhere else and is reported as modified.
 
 <a id="what-the-lock-is-not"></a>**What the lock is not.** The lock is a list of
 SHA-256 digests in a file, with no key and no signature. It catches a change the agent
@@ -2141,7 +2163,9 @@ makes through its tools, and the agents' OS sandboxes stop the commands inside t
 from changing `~/.moat` and the hook files at all (§9, [SANDBOX.md](SANDBOX.md)). It
 does not stop a program that runs as the same user outside any sandbox: such a program
 can change the policy and write new digests into the lock, and `openmoat guard` then finds
-nothing wrong. In hook-only mode (OpenClaw, GitHub Copilot CLI, pi, Gemini CLI, OpenCode,
+nothing wrong. A program that changes only the policy is shown to you, loosening
+included, the next time you re-pin (above); one that writes new digests into the
+lock as well leaves no drift to show. In hook-only mode (OpenClaw, GitHub Copilot CLI, pi, Gemini CLI, OpenCode,
 Hermes Agent, the Cline CLI, goose, the Antigravity CLI, Claude Code and Cursor on native Windows, or a sandbox
 that is off) every program an allowed command starts is such a program.
 There the OS sandboxes (the agents' own sandboxes in the Standard tier, `openmoat run` and

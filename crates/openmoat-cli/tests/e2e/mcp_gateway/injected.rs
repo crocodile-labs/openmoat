@@ -129,7 +129,7 @@ fn a_host_a_wrapped_servers_sampling_request_names_makes_a_later_curl_need_revie
         openmoat_core::yaml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     policy["mcp"]["allow_sampling"] = true.into();
     std::fs::write(&path, openmoat_core::yaml::to_string(&policy).unwrap()).unwrap();
-    let repinned = gw.sb.moat_as_person(&["doctor", "--accept"]);
+    let repinned = gw.sb.accept_policy();
     assert!(text(&repinned).contains("re-pinned"), "{}", text(&repinned));
     assert!(!decide(&gw, "q1", "mcp__docs__search", &search).starts_with("deny"));
     let host = gw.session("sample", &[call(1, "search", &search)]);

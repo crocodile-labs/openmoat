@@ -146,7 +146,7 @@ fn turned_off_in_the_policy_nothing_follows_the_file() {
     let policy = sb.home.join(".moat/policy.yaml");
     let text = std::fs::read_to_string(&policy).unwrap();
     std::fs::write(&policy, format!("{text}\ntaint:\n  provenance: false\n")).unwrap();
-    let accept = sb.moat_as_person(&["doctor", "--accept"]);
+    let accept = sb.accept_policy();
     assert!(
         crate::common::text(&accept).contains("re-pinned"),
         "{}",

@@ -26,7 +26,7 @@ fn older_home(policy: &str) -> Sandbox {
     let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);
     std::fs::write(sb.home.join(".moat/policy.yaml"), policy).unwrap();
     std::fs::remove_file(sb.home.join(".moat/policy.base.yaml")).unwrap();
-    sb.moat_as_person(&["doctor", "--accept"]);
+    sb.accept_policy();
     let out = sb.moat_as_person(&["sandbox", "sync"]);
     assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
     intact(&sb);
@@ -96,7 +96,7 @@ fn upgrade_offers_unattended_review_as_a_protection() {
     let before = before_unattended_review();
     std::fs::write(sb.home.join(".moat/policy.yaml"), &before).unwrap();
     std::fs::write(sb.home.join(".moat/policy.base.yaml"), &before).unwrap();
-    sb.moat_as_person(&["doctor", "--accept"]);
+    sb.accept_policy();
     let bypass = || {
         let payload = json!({
             "session_id": "s1", "cwd": sb.project().to_string_lossy(),
@@ -463,7 +463,7 @@ fn an_old_dir_grant_is_brought_up_to_date() {
     }
     let overlay = sb.home.join(".moat/policy.d/approved.yaml");
     std::fs::write(&overlay, old_dir_rule(&spellings)).unwrap();
-    sb.moat_as_person(&["doctor", "--accept"]);
+    sb.accept_policy();
     let settings = shared.join(".vscode/settings.json");
     assert_eq!(
         write_check(&sb, &settings),

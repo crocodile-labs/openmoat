@@ -303,7 +303,7 @@ fn a_call_held_for_review_after_a_secret_read_and_refused_never_reaches_the_serv
     )
     .unwrap();
     // A person re-pins the edited policy and brings the host sandbox in line.
-    let accept = gw.sb.moat_as_person(&["doctor", "--accept"]);
+    let accept = gw.sb.accept_policy();
     assert!(text(&accept).contains("re-pinned"), "{}", text(&accept));
     let sync = gw.sb.moat_as_person(&["sandbox", "sync"]);
     assert_eq!(sync.status.code(), Some(OK), "{}", text(&sync));

@@ -83,7 +83,12 @@ pub fn run(args: &InitArgs) -> Result<Code> {
         )?;
     }
     // Whether a lock existed before this run; `repin` below always leaves one.
-    let lock_existed = !dry_run && refuse_repin(&home, &mut out)?;
+    let repin = if dry_run {
+        refuse::Repin::default()
+    } else {
+        refuse_repin(&home, args.accept_widening, json, &mut out)?
+    };
+    let lock_existed = repin.lock_existed;
     // No person over an existing lock: what the lock trusts stays (`unattended.rs`).
     // A person may run a binary the lock does not record yet: moving the hooks
     // to it is what `init` is for.
@@ -138,6 +143,10 @@ pub fn run(args: &InitArgs) -> Result<Code> {
         }
         writeln!(files.out, "dry run: nothing was written")?;
     } else {
+        // The changed policy the person accepted, and no later one.
+        if let Some(accepted) = &repin.policy {
+            accepted.still_shown(&home)?;
+        }
         let pins = integrity::HookPins::for_init(hooks_only, &hosts);
         let written = integrity::repin(&home, &binary, pins)?;
         writeln!(

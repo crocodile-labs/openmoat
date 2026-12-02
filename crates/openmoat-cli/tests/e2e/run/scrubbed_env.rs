@@ -33,7 +33,7 @@ fn scrubbed(sb: &Sandbox) {
         "the default policy has a `sandbox:` section"
     );
     std::fs::write(&path, edited).unwrap();
-    let out = sb.moat_as_person(&["doctor", "--accept"]);
+    let out = sb.accept_policy();
     assert!(text(&out).contains("re-pinned"), "{}", text(&out));
 }
 

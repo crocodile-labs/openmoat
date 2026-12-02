@@ -22,7 +22,7 @@ fn attributed_codex_requests_reach_stdio_only_with_their_own_exact_ticket() {
         ),
     )
     .unwrap();
-    let accepted = gw.sb.moat_as_person(&["doctor", "--accept"]);
+    let accepted = gw.sb.accept_policy();
     assert!(text(&accepted).contains("re-pinned"), "{}", text(&accepted));
 
     let arguments = json!({"q": "same query"});

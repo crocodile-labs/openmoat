@@ -353,7 +353,7 @@ fn doctor_accept_over_drift_removes_a_clear_value_and_succeeds() {
     let mut edited = std::fs::read_to_string(&policy).unwrap();
     edited.push_str("\n# edited by hand\n");
     std::fs::write(&policy, edited).unwrap();
-    let out = sb.moat_as_person(&["doctor", "--accept"]);
+    let out = sb.accept_policy();
     assert!(text(&out).contains("lock re-pinned"), "{}", text(&out));
     assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
     assert!(

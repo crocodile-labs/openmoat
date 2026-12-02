@@ -307,7 +307,7 @@ pub struct StatusArgs {
 #[derive(Debug, Args)]
 #[expect(
     clippy::struct_excessive_bools,
-    reason = "four command-line flags, each of its own: clap reads them as bools"
+    reason = "five command-line flags, each of its own: clap reads them as bools"
 )]
 pub struct InitArgs {
     /// Hosts to install hooks for, without asking. Defaults to every supported host
@@ -340,6 +340,12 @@ pub struct InitArgs {
     /// files the lock pins.
     #[arg(long)]
     pub verbose: bool,
+
+    /// Over drift: also accept a policy change that loosens the policy (each
+    /// loosening is listed first), or one whose previous version is unknown.
+    /// Still asked about, and still only from a terminal.
+    #[arg(long)]
+    pub accept_widening: bool,
 
     #[command(flatten)]
     pub managed: InitManagedArgs,
@@ -568,9 +574,16 @@ pub struct TrustArgs {
 #[derive(Debug, Args)]
 pub struct DoctorArgs {
     /// Accept the current policy and hook files as trusted and re-pin the lock.
-    /// Refused unless run from an interactive terminal.
+    /// Refused unless run from an interactive terminal. A changed policy is
+    /// shown against the version last accepted, and asked about, first.
     #[arg(long)]
     pub accept: bool,
+
+    /// With `--accept`: also accept a policy change that loosens the policy
+    /// (each loosening is listed first), or one whose previous version is
+    /// unknown. Still asked about, and still only from a terminal.
+    #[arg(long, requires = "accept")]
+    pub accept_widening: bool,
 
     /// Also print every check with its paths, each agent's known gaps, and every
     /// place each host sandbox is stricter or wider than the policy.

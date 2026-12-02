@@ -215,7 +215,7 @@ fn a_review_with_approvals_off_is_a_deny() {
     let policy = sb.home.join(".moat/policy.yaml");
     let now = fs::read_to_string(&policy).unwrap();
     fs::write(&policy, now.replacen("\"*\": defer", "\"*\": review", 1)).unwrap();
-    let accepted = sb.moat_as_person(&["doctor", "--accept"]);
+    let accepted = sb.accept_policy();
     assert!(text(&accepted).contains("re-pinned"), "{}", text(&accepted));
     let outside = sb.home.join("notes").join("todo.txt");
     let (code, doc) = guard(&sb, &payload(&sb, "read_file", &json!({ "path": outside })));

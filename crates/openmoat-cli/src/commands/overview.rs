@@ -53,6 +53,9 @@ pub fn run() -> Result<Code> {
         }
         let code = super::doctor::run(&DoctorArgs {
             accept: true,
+            // A loosening is listed and refused; the person runs
+            // `openmoat doctor --accept --accept-widening` for it.
+            accept_widening: false,
             verbose: false,
             format: crate::cli::Format::Text,
             bundle: None,

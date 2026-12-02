@@ -49,7 +49,7 @@ fn a_program_the_agent_could_change_is_never_run() {
         fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
     }
     broker_from(&sb, &format!("'{}', token", program.display()));
-    let out = sb.moat_as_person(&["doctor", "--accept"]);
+    let out = sb.accept_policy();
     assert_eq!(out.status.code(), Some(OK), "{}", stderr(&out));
 
     let out = sb.moat(&["proxy", "--listen", "127.0.0.1:0"]);

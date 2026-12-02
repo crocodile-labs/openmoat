@@ -24,7 +24,7 @@ fn require(sb: &Sandbox, section: &str) {
     policy.push('\n');
     policy.push_str(section);
     fs::write(&path, policy).unwrap();
-    let out = sb.moat_as_person(&["doctor", "--accept"]);
+    let out = sb.accept_policy();
     assert!(text(&out).contains("re-pinned"), "{}", text(&out));
 }
 

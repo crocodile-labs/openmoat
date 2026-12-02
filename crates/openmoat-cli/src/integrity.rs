@@ -23,6 +23,7 @@ use serde::{Deserialize, Serialize};
 use crate::home::{Home, write_private};
 use crate::install::{HookState, HostConfig};
 
+pub mod accepted;
 pub mod binary;
 mod checkpoint;
 mod digest;
@@ -141,8 +142,9 @@ impl<'a> HookPins<'a> {
 }
 
 /// Pin everything the kernel trusts: policy, environment snapshot, approval
-/// files and the host hook files `hooks` selects. Used by `init`,
-/// `doctor --accept` and `allow`, which are the only human paths that may re-pin.
+/// files and the host hook files `hooks` selects, and keep the pinned policy
+/// as the last accepted one (`accepted.rs`). Used by `init`, `doctor --accept`
+/// and `allow`, which are the only human paths that may re-pin.
 pub fn repin(home: &Home, binary: &Path, hooks: HookPins<'_>) -> Result<Lock> {
     repin_with(home, binary, hooks, &[], &[])
 }
@@ -244,6 +246,8 @@ pub fn repin_with(
         lock.codex_profiles.insert(key(path), digest);
     }
     lock.save(&lock_path)?;
+    // What the next re-pin over a changed policy shows the change against.
+    accepted::record(home, &lock);
     Ok(lock)
 }
 

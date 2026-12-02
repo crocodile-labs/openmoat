@@ -75,7 +75,7 @@ fn set_unattended(sb: &Sandbox, value: &str) {
     assert!(policy.contains(&line), "the default holds it");
     let policy = policy.replace(&line, &format!("{eol}unattended: {value}{eol}"));
     std::fs::write(&path, policy).unwrap();
-    let out = sb.moat_as_person(&["doctor", "--accept"]);
+    let out = sb.accept_policy();
     assert_eq!(out.status.code(), Some(OK), "{}", stderr(&out));
 }
 

@@ -1079,10 +1079,31 @@ You can also edit the file by hand:
 ```bash
 $EDITOR ~/.moat/policy.yaml
 openmoat policy lint             # schema, ids, globs; warnings for unreachable rules
-openmoat                         # shows what changed and asks to accept it (terminal only)
+openmoat                         # asks whether to accept the changes (terminal only)
+openmoat doctor --accept         # shows the policy's diff and asks y/N before it re-pins
 ```
 
-`openmoat doctor --accept` does the same without the question.
+`openmoat doctor --accept` shows the change as a diff against the policy as you last
+accepted it (OpenMoat keeps a copy, `~/.moat/policy.accepted.yaml`, each time it re-pins)
+and runs the same never-widen check as `openmoat edit`. A change that only narrows asks
+`Accept this policy and re-pin the lock? [y/N]`. A change that loosens the policy is
+listed case by case and not accepted on a plain `y`:
+
+```
+This change loosens your policy:
+  ✖ widens: unattended: review → defer …
+
+the lock was not changed: this change loosens the policy (listed above). Read what is
+listed above; if the change is yours, run `openmoat doctor --accept --accept-widening` to accept it
+```
+
+`--accept-widening` still asks `y`, and with the gate on still asks for your code. So a
+loosening some other program wrote into the file is never accepted by the usual
+`doctor --accept` reflex. A policy pinned by an older release has no copy yet: OpenMoat
+says the previous version is unknown, lists where the policy is looser than its default,
+and asks for `--accept-widening` once; from then on it has the copy. Changed hook files
+are named and re-pinned as before. `openmoat edit` is still the simpler way: it shows
+the diff before it writes anything.
 
 To see whether an edit lets any call through that the old policy stopped, compare the two
 files ([POLICY.md §8.3](POLICY.md#83-does-a-change-widen-openmoat-policy-diff---widen-adr-111)):
@@ -1935,7 +1956,7 @@ reads `~`. The file must not exist yet, and an agent cannot run it.
 | `openmoat init [--hosts …] [--yes] [--dry-run] [--hooks-only] [--format text\|json] [--verbose] [--mcp-proxy [--mcp-no-sandbox] \| --no-mcp-proxy]` | install policy, lock and audit log, and pin the agents' MCP server definitions; asks before hooking each agent found (`--hosts`, `--yes` skip the questions), but not about an agent whose files already have everything; at a terminal also offers to run the stdio MCP servers through OpenMoat, showing the change first ([ADR-076](adr/ADR-076-hook-only-os-sandbox-and-mcp-startup.md)); `--no-mcp-proxy` opts out; `--verbose` also prints each file written with its hook entries, the backups and the files the lock pins. Over an existing lock without a person at a terminal, new and changed MCP servers are listed and left for `openmoat mcp accept`, the recorded binary, agent directories and search path are kept, and drift is refused. `--hooks-only` and `--format json`: [below](#init-for-scripts-hooks-only-and-json) |
 | `openmoat uninstall [--hosts …] [--purge]` | remove OpenMoat's hooks and sandbox settings, restoring the backups (`--purge` also deletes `~/.moat`) |
 | `openmoat confine <agent>… \| --all` · `openmoat confine --off <agent>… \| --all` | make typing a hook-only agent's name start it in `openmoat run`'s sandbox, showing the protection score it gains · start it as before again; person-only; exit 64 when nothing could be done for the agents named ([above](#how-each-agent-is-protected), [ADR-108](adr/ADR-108-os-boundary-score-and-strict-mode.md) §8) |
-| `openmoat status [--format json]` · `openmoat doctor [--accept] [--verbose]` | check the installation and each agent's protection level · list drift and re-pin (`--verbose` lists every check with its paths, each agent's known gaps and where each sandbox is stricter or wider than the policy); `doctor` also prints the protection score of each `openmoat run` tier this system can start and of the hook alone ([above](#how-each-agent-is-protected)), the audit log's checkpoint public key and whether its newest checkpoint verifies ([signed checkpoints](#check-that-the-audit-log-was-not-changed)), and the other hooks waiting for `openmoat hooks accept` |
+| `openmoat status [--format json]` · `openmoat doctor [--accept [--accept-widening]] [--verbose]` | check the installation and each agent's protection level · list drift and re-pin, a changed policy shown as a diff and asked about first, a loosening only with `--accept-widening` ([above](#change-the-policy)) (`--verbose` lists every check with its paths, each agent's known gaps and where each sandbox is stricter or wider than the policy); `doctor` also prints the protection score of each `openmoat run` tier this system can start and of the hook alone ([above](#how-each-agent-is-protected)), the audit log's checkpoint public key and whether its newest checkpoint verifies ([signed checkpoints](#check-that-the-audit-log-was-not-changed)), and the other hooks waiting for `openmoat hooks accept` |
 | `openmoat doctor --bundle <file> [--bundle-events N]` | write one local file for a bug report: version, system, agents, policy findings, the checks and the last N decisions without their commands or paths; nothing is sent ([Report a bug](#report-a-bug)) |
 | `openmoat show [id] [--session …] [--since …] [--recent N]` | see events |
 | `openmoat watch [--host …] [--only deny\|review] [--session …] [--recent N] [--no-follow]` | follow the agents' calls live, one line each; reads the audit log only ([Watch the agents live](#watch-the-agents-live)) |

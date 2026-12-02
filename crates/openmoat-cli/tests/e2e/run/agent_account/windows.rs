@@ -32,6 +32,18 @@ fn person(sb: &Sandbox, account: &str, args: &[&str]) -> Output {
     )
 }
 
+/// `openmoat doctor --accept --accept-widening` as a person who read the
+/// policy's change and answers `y`.
+fn accept_policy(sb: &Sandbox, account: &str) -> Output {
+    output(
+        sb.command()
+            .args(["doctor", "--accept", "--accept-widening"])
+            .env("MOAT_ASSUME_TTY", "1")
+            .env(NAME, account),
+        Some("y\n"),
+    )
+}
+
 /// `openmoat run -- cmd /d /c <script>` in `project`.
 fn run_cmd(sb: &Sandbox, project: &Path, account: &str, script: &str) -> Output {
     output(
@@ -167,7 +179,7 @@ fn setup_then_a_run_as_the_account_then_remove() {
         "the default policy has a `sandbox:` section"
     );
     std::fs::write(&policy_path, strict).unwrap();
-    let out = person(&sb, &account, &["doctor", "--accept"]);
+    let out = accept_policy(&sb, &account);
     assert!(text(&out).contains("re-pinned"), "{}", text(&out));
     let out = print_boundary();
     assert_eq!(out.status.code(), Some(USAGE), "{}", text(&out));
@@ -182,7 +194,7 @@ fn setup_then_a_run_as_the_account_then_remove() {
     assert_eq!(out.status.code(), Some(USAGE), "{}", text(&out));
     assert!(!stdout(&out).contains("started"), "{}", text(&out));
     std::fs::write(&policy_path, &policy).unwrap();
-    let out = person(&sb, &account, &["doctor", "--accept"]);
+    let out = accept_policy(&sb, &account);
     assert!(text(&out).contains("re-pinned"), "{}", text(&out));
 
     network::the_filters_hold_the_account(&sb, &project, &account);

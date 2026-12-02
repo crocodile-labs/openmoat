@@ -48,7 +48,7 @@ fn set_tls_sessions(sb: &Sandbox, on: bool) {
         openmoat_core::yaml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     policy["sandbox"]["proxy_tls_sessions"] = on.into();
     std::fs::write(&path, openmoat_core::yaml::to_string(&policy).unwrap()).unwrap();
-    let accepted = sb.moat_as_person(&["doctor", "--accept"]);
+    let accepted = sb.accept_policy();
     assert!(text(&accepted).contains("re-pinned"), "{}", text(&accepted));
 }
 

@@ -117,6 +117,27 @@ fn wrong_codes_are_refused_and_then_rate_limited() {
 }
 
 #[test]
+fn a_loosening_accepted_by_doctor_still_needs_the_code_and_is_recorded() {
+    let sb = enrolled();
+    let path = sb.home.join(".moat/policy.yaml");
+    let policy = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(
+        &path,
+        policy.replacen("unattended: review", "unattended: defer", 1),
+    )
+    .unwrap();
+    let args = ["doctor", "--accept", "--accept-widening"];
+    // `y` to the change, then no code: refused.
+    let out = at(&sb, 59, &args, Some("y\n"));
+    assert_eq!(out.status.code(), Some(USAGE), "{}", text(&out));
+    assert!(!text(&out).contains("lock re-pinned"), "{}", text(&out));
+    let out = at(&sb, 59, &args, Some(&format!("y\n{AT_59}\n")));
+    assert!(text(&out).contains("lock re-pinned"), "{}", text(&out));
+    let rows = ledger(&sb);
+    assert!(rows.contains("widens: unattended"), "{rows}");
+}
+
+#[test]
 fn narrowing_asks_no_code() {
     let sb = enrolled();
     let input = format!("{AT_59}\n");

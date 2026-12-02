@@ -1,22 +1,22 @@
 //! `moat doctor`: verify the installation and, from a terminal, accept changes.
 
-use std::io::Write as _;
 use std::path::Path;
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 use openmoat_audit::{ChainReport, Store};
 use openmoat_core::Policy;
 
 use crate::cli::{DoctorArgs, Format};
 use crate::exit::Code;
 use crate::home::Home;
-use crate::integrity::{self, HookPins, Lock};
+use crate::integrity::{self, Lock};
 use crate::protection;
 use crate::render::Deferred;
 use crate::report::{Mark, Row};
 use human::Place;
 use rows::Report;
 
+mod accept;
 mod bundle;
 mod foreign_hooks;
 mod hooks;
@@ -238,7 +238,12 @@ pub fn run(args: &DoctorArgs) -> Result<Code> {
     }
     if args.accept {
         let intact = drift.is_empty() && lock.is_some();
-        accept(&mut report, &home, &binary, policy.is_some(), intact)?;
+        let state = accept::State {
+            policy_lints: policy.is_some(),
+            intact,
+            accept_widening: args.accept_widening,
+        };
+        accept::run(&mut report, &home, &binary, &state)?;
     }
     if let Some(path) = &args.bundle {
         return bundle::write(&home, &binary, &report.rows, path, args.bundle_events);
@@ -411,57 +416,6 @@ fn environment(report: &mut Report, home: &Home) {
             format!("environment      {e:#}; run `openmoat init`"),
         ),
     }
-}
-
-/// `--accept`: re-pin from a terminal when the policy lints and the lock is
-/// not intact, clearing the problems a re-pin fixes.
-fn accept(
-    report: &mut Report,
-    home: &Home,
-    binary: &Path,
-    policy_lints: bool,
-    intact: bool,
-) -> Result<()> {
-    crate::terminal::refuse_agent("openmoat doctor --accept")?;
-    if !crate::terminal::interactive() {
-        bail!(
-            "`openmoat doctor --accept` must be run by a person in a terminal, not from a hook or script"
-        );
-    }
-    if !policy_lints {
-        bail!(
-            "refusing to pin a policy that does not lint; fix it, then run `openmoat doctor --accept` again"
-        );
-    }
-    writeln!(report.out)?;
-    if intact {
-        // MCP definitions are not files of the lock: accepted on their own, after
-        // a person has seen each change.
-        if home.lock_path().is_file() {
-            mcp::accept(report, home, binary)?;
-            foreign_hooks::accept(report, home, binary)?;
-        }
-        writeln!(report.out, "nothing else to accept: lock is intact")?;
-        return Ok(());
-    }
-    // Re-pinning over drift accepts every changed file: the gate asks (ADR-117).
-    let drifted: Vec<String> = integrity::Lock::load(&home.lock_path()).map_or_else(
-        |error| vec![format!("the lock cannot be read: {error:#}")],
-        |lock| lock.verify().iter().map(ToString::to_string).collect(),
-    );
-    let pass = crate::gate::pass(home, "openmoat doctor --accept")?;
-    let lock = integrity::repin(home, binary, HookPins::Keep)?;
-    pass.record(home, "lock re-pinned over drift", &drifted);
-    writeln!(
-        report.out,
-        "✔ lock re-pinned for {} files",
-        lock.entries.len()
-    )?;
-    report
-        .problems
-        .retain(|(area, _)| !matches!(area, Area::Lock | Area::Binary));
-    mcp::accept(report, home, binary)?;
-    foreign_hooks::accept(report, home, binary)
 }
 
 /// The closing line, the output and the exit code.

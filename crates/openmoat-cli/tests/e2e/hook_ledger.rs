@@ -209,7 +209,7 @@ fn warn_in_the_persons_policy_only_names_a_new_hook() {
     let policy = std::fs::read_to_string(&path).unwrap();
     assert!(policy.contains("foreign: hold"), "the default holds");
     std::fs::write(&path, policy.replacen("foreign: hold", "foreign: warn", 1)).unwrap();
-    let repinned = sb.moat_as_person(&["doctor", "--accept"]);
+    let repinned = sb.accept_policy();
     assert_eq!(repinned.status.code(), Some(OK), "{}", text(&repinned));
 
     update_plugin(&sb, "./fmt.sh");

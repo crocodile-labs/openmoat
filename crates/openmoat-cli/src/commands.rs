@@ -22,6 +22,7 @@ mod overview;
 mod policy;
 mod provenance;
 mod proxy;
+mod repin_review;
 mod replay;
 mod report;
 mod restore;

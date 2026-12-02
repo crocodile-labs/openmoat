@@ -13,7 +13,7 @@ use openmoat_hosts::Host;
 fn with_policy(policy: &str) -> Sandbox {
     let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);
     std::fs::write(sb.home.join(".moat/policy.yaml"), policy).unwrap();
-    let accept = sb.moat_as_person(&["doctor", "--accept"]);
+    let accept = sb.accept_policy();
     assert!(text(&accept).contains("re-pinned"), "{}", text(&accept));
     let sync = sb.moat_as_person(&["sandbox", "sync"]);
     assert_eq!(sync.status.code(), Some(OK), "{}", text(&sync));

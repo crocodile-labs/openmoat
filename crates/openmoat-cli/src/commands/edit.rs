@@ -96,7 +96,7 @@ pub(super) fn apply(
 ) -> Result<()> {
     // A pinned file changed while the editor was open would be accepted unseen.
     integrity::refuse_drift(home, "apply the edit")?;
-    let widened = widenings(before, after);
+    let widened = crate::widen::widenings(before, after);
     let pass = match &widened {
         Some(_) => Some(crate::gate::pass(home, command)?),
         None => None,
@@ -118,21 +118,6 @@ pub(super) fn apply(
         backup.display()
     )?;
     Ok(())
-}
-
-/// What the change from `before` to `after` widens, one line each (ADR-111);
-/// `None` when it only narrows. A policy either side that cannot be read or
-/// compared counts as a widening: the gate asks rather than guess.
-fn widenings(before: &str, after: &str) -> Option<Vec<String>> {
-    let compared = openmoat_core::Policy::parse(before)
-        .and_then(|old| Ok((old, openmoat_core::Policy::parse(after)?)))
-        .map_err(anyhow::Error::from)
-        .and_then(|(old, new)| crate::widen::compare(&old, &new, &[]));
-    match compared {
-        Ok(report) if !report.widens() && !report.unchecked() => None,
-        Ok(report) => Some(crate::widen::ledger_lines(&report)),
-        Err(error) => Some(vec![format!("not compared: {error:#}")]),
-    }
 }
 
 /// Run `$VISUAL`, `$EDITOR` or the fallback on `draft` and wait for it. The

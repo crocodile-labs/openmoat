@@ -70,7 +70,7 @@ mod macos {
             rootfs.display()
         );
         std::fs::write(&path, policy.replacen(&needle, &block, 1)).unwrap();
-        let out = sb.moat_as_person(&["doctor", "--accept"]);
+        let out = sb.accept_policy();
         assert!(text(&out).contains("lock re-pinned"), "{}", text(&out));
     }
 
