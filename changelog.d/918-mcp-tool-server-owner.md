@@ -1,0 +1,2 @@
+### Fixed
+- The MCP cross-server check now gives each tool to one server, the longest pinned, wrapped or trusted name that claims it: with `mcp.flow_trusted: [github]`, the tools of a server named `github__mirror` (`mcp__github__mirror__send`) are no longer taken as `github`'s and exempt, and results of server `a` that reach a tool of server `a__b` count as crossing servers ([#918](https://github.com/crocodile-labs/openmoat/pull/918)).
