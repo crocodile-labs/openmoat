@@ -192,6 +192,38 @@ pub fn tool_of(host: Host, tool: &str, name: &str) -> bool {
             .is_some_and(|mcp| mcp.tool_names.tool_of(tool, name))
 }
 
+/// The one server among `names` that `tool` (as `host` names it) belongs to:
+/// the longest name that claims it. `mcp__a__b__x` is a tool of server `a__b`
+/// when such a server is known, not of server `a`, whose prefix it also
+/// starts with: a decision that exempts or compares servers by name must
+/// compare this one, never ask [`tool_of`] of each name on its own.
+pub fn owner<'a>(
+    host: Host,
+    tool: &str,
+    names: impl IntoIterator<Item = &'a str>,
+) -> Option<&'a str> {
+    names
+        .into_iter()
+        .filter(|name| tool_of(host, tool, name))
+        .max_by_key(|name| name.len())
+}
+
+/// The names of the MCP servers the policy lock at `home` pins for `host`:
+/// every server a configuration file of `host` defines that a person
+/// accepted. None when there is no lock or it cannot be read; the guard
+/// refuses every call then anyway.
+pub fn pinned_names(home: &Home, host: Host) -> Vec<String> {
+    let Ok(lock) = Lock::load(&home.lock_path()) else {
+        return Vec::new();
+    };
+    lock.mcp_servers
+        .iter()
+        .flat_map(|pins| pins.values())
+        .filter(|pin| pin.host.parse::<Host>().is_ok_and(|h| h == host))
+        .map(|pin| pin.name.clone())
+        .collect()
+}
+
 /// Whether `hook_name`, the MCP tool name `host`'s hook decided, names tool
 /// `tool` of server `server`: the server as the host spells it
 /// ([`tool_of`]), then `__<tool>` (or `-<tool>` where the host joins them
