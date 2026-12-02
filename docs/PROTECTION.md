@@ -111,7 +111,9 @@ the agent's permission flow. Some agents have modes in which neither reaches a p
 Where the hook is shown such a mode, the default policy's `unattended: review` holds a
 deferred call there, and a review there becomes a deny that says how to approve it
 (`openmoat allow --last`) wherever the agent would not ask; where the agent still asks
-(Claude Code's `auto`, Qwen Code's modes), the person is asked. Where the hook is not
+(Claude Code's `acceptEdits`, Qwen Code's modes), the person is asked. Claude Code's
+`auto` is not such a mode: its own checker sees every call, and it still puts OpenMoat's
+reviews to the person, so a deferred call is left to it. Where the hook is not
 shown the mode, OpenMoat cannot tell such a run from one a person watches, so it does
 not hold the call: use `openmoat run` or the agent's own setting that refuses the mode
 ([POLICY.md §5.4](POLICY.md#54-when-no-one-is-asked-unattended), ADR-102, ADR-134).
@@ -119,7 +121,7 @@ not hold the call: use `openmoat run` or the agent's own setting that refuses th
 <!-- generated:hosts-unattended -->
 | Agent | The hook is shown | A call held there (`unattended: review`) | Not shown to the hook | Source |
 |---|---|---|---|---|
-| Claude Code | permission mode `bypassPermissions`, `auto`; `acceptEdits` for a file edit and `mkdir`, `touch`, `rm`, `rmdir`, `mv`, `cp`, `sed` | in `bypassPermissions`: a deny that says how to approve it; in `auto`, `acceptEdits`: the agent's prompt to the person | nothing known | [1](https://code.claude.com/docs/en/hooks) [2](https://code.claude.com/docs/en/settings) |
+| Claude Code | permission mode `bypassPermissions`; `acceptEdits` for a file edit and `mkdir`, `touch`, `rm`, `rmdir`, `mv`, `cp`, `sed` | in `bypassPermissions`: a deny that says how to approve it; in `acceptEdits`: the agent's prompt to the person | nothing known | [1](https://code.claude.com/docs/en/hooks) [2](https://code.claude.com/docs/en/settings) |
 | Codex | permission mode `bypassPermissions` | a deny that says how to approve it | nothing known | [1](https://learn.chatgpt.com/docs/hooks) [2](https://github.com/openai/codex/blob/rust-v0.166.0/codex-rs/core/src/hook_runtime.rs) |
 | Cursor | nothing | none seen: the agent decides | Run Everything (auto-run) and the CLI's headless runs; what Cursor does with a hook's `ask` there is not documented | [1](https://cursor.com/docs/agent/hooks) |
 | OpenClaw | nothing | none seen: the agent decides | the approval settings of OpenClaw's own tools: a call OpenMoat defers runs as those settings say | [1](https://docs.openclaw.ai/plugins/hooks/tool-policy) |

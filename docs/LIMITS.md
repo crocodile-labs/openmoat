@@ -21,9 +21,10 @@ Each agent's gaps and the reasons are in
   The default policy's `unattended: review` (`openmoat policy upgrade` offers it to an
   older policy) holds a deferred call where the hook is shown
   the mode, and a review there is a deny that says how to approve it wherever the agent
-  would not ask (POLICY.md §5.4, ADR-102, ADR-134). In Claude Code's `auto` and
-  `acceptEdits` and in Qwen Code's modes the hold is the agent's prompt, so it holds only
-  while someone answers it. Where the hook is not shown the mode, a deferred call still
+  would not ask (POLICY.md §5.4, ADR-102, ADR-134). In Claude Code's `acceptEdits` and
+  in Qwen Code's modes the hold is the agent's prompt, so it holds only while someone
+  answers it. Claude Code's `auto` is not counted: its own checker decides a deferred
+  call there, and OpenMoat's `deny` and `review` apply as in any mode. Where the hook is not shown the mode, a deferred call still
   runs unasked, and where the agent also approves reviews itself (OpenCode 2's `--auto`,
   Antigravity CLI's `--dangerously-skip-permissions`, Hermes Agent's `/yolo`; GitHub
   Copilot CLI's `--allow-all-tools` is not documented either way) so does a review:
@@ -34,7 +35,7 @@ Each agent's gaps and the reasons are in
   <!-- generated:hosts-unattended -->
   | Agent | The hook is shown | A call held there (`unattended: review`) | Not shown to the hook | Source |
   |---|---|---|---|---|
-  | Claude Code | permission mode `bypassPermissions`, `auto`; `acceptEdits` for a file edit and `mkdir`, `touch`, `rm`, `rmdir`, `mv`, `cp`, `sed` | in `bypassPermissions`: a deny that says how to approve it; in `auto`, `acceptEdits`: the agent's prompt to the person | nothing known | [1](https://code.claude.com/docs/en/hooks) [2](https://code.claude.com/docs/en/settings) |
+  | Claude Code | permission mode `bypassPermissions`; `acceptEdits` for a file edit and `mkdir`, `touch`, `rm`, `rmdir`, `mv`, `cp`, `sed` | in `bypassPermissions`: a deny that says how to approve it; in `acceptEdits`: the agent's prompt to the person | nothing known | [1](https://code.claude.com/docs/en/hooks) [2](https://code.claude.com/docs/en/settings) |
   | Codex | permission mode `bypassPermissions` | a deny that says how to approve it | nothing known | [1](https://learn.chatgpt.com/docs/hooks) [2](https://github.com/openai/codex/blob/rust-v0.166.0/codex-rs/core/src/hook_runtime.rs) |
   | Cursor | nothing | none seen: the agent decides | Run Everything (auto-run) and the CLI's headless runs; what Cursor does with a hook's `ask` there is not documented | [1](https://cursor.com/docs/agent/hooks) |
   | OpenClaw | nothing | none seen: the agent decides | the approval settings of OpenClaw's own tools: a call OpenMoat defers runs as those settings say | [1](https://docs.openclaw.ai/plugins/hooks/tool-policy) |

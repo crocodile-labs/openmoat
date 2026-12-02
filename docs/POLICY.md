@@ -1883,7 +1883,7 @@ unattended: review    # the default policy's; absent, or `defer`, leaves the cal
 
 - **Which modes count.** Only what the agent's hook is shown, as each agent's spec states
   (the per-agent table is in [PROTECTION.md](PROTECTION.md#when-no-one-is-asked)):
-  Claude Code's `permission_mode` `bypassPermissions` or `auto` in the payload, and
+  Claude Code's `permission_mode` `bypassPermissions` in the payload, and
   `acceptEdits` for a file write or a `mkdir`, `touch`, `rm`, `rmdir`, `mv`, `cp` or `sed`
   command (what that mode approves unasked; OpenMoat counts these wherever the paths are);
   Codex's `permission_mode` `bypassPermissions`, which it sends for the approval policy
@@ -1892,7 +1892,9 @@ unattended: review    # the default policy's; absent, or `defer`, leaves the cal
   Antigravity CLI with `toolPermission: always-proceed`, GitHub Copilot CLI with
   `COPILOT_ALLOW_ALL` and goose with `GOOSE_MODE=auto`, as `openmoat guard` reads them from
   the hook's variables and the agent's settings. A mode that refuses what it would ask
-  about (Claude Code's `dontAsk`) is not one: a deferred call does not run there.
+  about (Claude Code's `dontAsk`) is not one: a deferred call does not run there. Nor is
+  Claude Code's `auto`: its own checker sees every call there, and it still puts
+  OpenMoat's reviews to you, so a deferred call is left to it, as in `default`.
   Flags, session toggles and defaults the hook is not shown are not detected: Cline's
   `--auto-approve` (on by default), OpenCode 2's `--auto`, Gemini CLI's `--yolo`, GitHub
   Copilot CLI's `--allow-all-tools`, Crush's `--yolo`, Antigravity CLI's
@@ -1901,7 +1903,7 @@ unattended: review    # the default policy's; absent, or `defer`, leaves the cal
   there; [LIMITS.md](LIMITS.md#approvals-and-prompts) says what to use instead.
 - **What changes.** A call that would be a `defer` becomes a `review` with the rule
   `unattended` (the `default` and other rules stay). The review is then what the agent
-  makes of any review: Claude Code still puts a hook's question to the person in `auto` and
+  makes of any review: Claude Code still puts a hook's question to the person in
   `acceptEdits`, so you are asked; where no one is asked (`bypassPermissions`, pi without a
   screen, an agent that approves reviews unseen) it reaches the agent as a deny that says
   how to approve it: `openmoat`, `openmoat allow --last`, or the approvals channel
@@ -1917,7 +1919,7 @@ unattended: review    # the default policy's; absent, or `defer`, leaves the cal
   `hostname-data`, `obfuscated`) and every deferred call would otherwise run with no one
   looking in such a mode. The cost falls on a person who watches with the agent's prompts
   off: in `bypassPermissions` each deferred call waits for `openmoat allow --last`, and in
-  Claude Code's `auto` and `acceptEdits` and Qwen Code's modes it is the agent's prompt.
+  Claude Code's `acceptEdits` and Qwen Code's modes it is the agent's prompt.
   Set `unattended: defer` to leave those calls to the agent, as earlier releases did;
   `openmoat policy diff --widen` reports that as a widening, and `openmoat doctor` warns
   while it is set.

@@ -80,12 +80,14 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         prompt_free_modes: &["bypassPermissions", "dontAsk"],
         // The payload's `permission_mode` (hooks reference, "Common input
         // fields"; `defaultMode` in the settings reference): `bypassPermissions`
-        // runs every call unasked and `auto` lets a classifier approve calls in
-        // place of the person (`settings::PROMPTING_MODES`); `dontAsk` refuses
-        // what it would ask about, so a deferred call does not run there. In
-        // `auto` Claude Code still puts a hook's `ask` to the person (hooks
-        // reference), so a review there is a prompt, not a deny.
-        unattended_modes: &["bypassPermissions", "auto"],
+        // runs every call unasked; `dontAsk` refuses what it would ask about,
+        // so a deferred call does not run there. `auto` is not counted: Claude
+        // Code runs its own checker on every call there and still puts a
+        // hook's `ask` to the person (hooks reference), so OpenMoat's reviews
+        // reach them and a deferred call is the agent's own decision, as in
+        // `default`. Counting it held harmless calls no rule names (`sleep
+        // 10`) for a prompt, against quiet by default (ADR-025).
+        unattended_modes: &["bypassPermissions"],
         // `acceptEdits` approves file edits, and the file commands `mkdir`,
         // `touch`, `rm`, `rmdir`, `mv`, `cp` and `sed` in the working
         // directory, unasked; everything else it asks about (permission

@@ -99,13 +99,12 @@ fn unattended_defer_leaves_a_deferred_call_to_the_agent() {
     assert_eq!(out.status.code(), Some(DENY), "{}", stderr(&out));
 }
 
-/// `unattended: review`, the default (ADR-102, ADR-134): in `bypassPermissions`
-/// and `auto`, where Claude Code runs a deferred call with no one asked, the
-/// defer is held for review. In `bypassPermissions` no one sees a prompt, so
-/// it reaches Claude Code as a deny that says how to approve it; in `auto`
-/// Claude Code puts a hook's `ask` to the person, so it is asked; in
-/// `acceptEdits` only a file edit or a file command is held, as an `ask`; in
-/// a mode that asks, the defer stays Claude Code's to decide.
+/// `unattended: review`, the default (ADR-102, ADR-134): in `bypassPermissions`,
+/// where Claude Code runs a deferred call with no one asked, the defer is held
+/// for review; no one sees a prompt, so it reaches Claude Code as a deny that
+/// says how to approve it. In `acceptEdits` only a file edit or a file command
+/// is held, as an `ask`. In `auto`, where Claude Code's own checker sees every
+/// call, and in a mode that asks, the defer stays Claude Code's to decide.
 #[test]
 fn unattended_review_holds_a_defer_in_a_mode_that_asks_no_one() {
     let sb = installed();
@@ -122,9 +121,12 @@ fn unattended_review_holds_a_defer_in_a_mode_that_asks_no_one() {
     let out = guard(&sb, &bash(&sb, "u1", "bypassPermissions", command));
     assert_eq!(out.status.code(), Some(OK), "{}", stderr(&out));
 
-    let out = guard(&sb, &bash(&sb, "u2", "auto", command));
-    assert_eq!(out.status.code(), Some(OK), "{}", stderr(&out));
-    assert_eq!(hook_output(&out)["permissionDecision"], "ask");
+    // `auto`: Claude Code's checker decides a call no rule names, unasked by OpenMoat
+    for uncovered in [command, "sleep 10"] {
+        let out = guard(&sb, &bash(&sb, "u2", "auto", uncovered));
+        assert_eq!(out.status.code(), Some(OK), "{}", stderr(&out));
+        assert!(stdout(&out).trim().is_empty(), "{}", stdout(&out));
+    }
 
     // `acceptEdits`: a file command is held as an `ask`, other commands are not
     let out = guard(
