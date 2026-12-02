@@ -99,6 +99,20 @@ brew install crocodile-labs/tap/openmoat && openmoat init
 irm https://raw.githubusercontent.com/crocodile-labs/openmoat/main/scripts/install.ps1 | iex
 ```
 
+> [!WARNING]
+> **Windows is a preview.** The hooks apply the policy, but:
+> - **No real agent has been tested on Windows yet** (#135). The tests there run
+>   OpenMoat with recorded agent payloads and `cmd.exe`, not a real Claude Code or Codex.
+> - **Claude Code and Cursor get no OS sandbox** on native Windows, so every call of
+>   theirs is hook only. For OS confinement, run the agent and `openmoat` inside WSL2.
+> - **`openmoat run` holds writes and processes only**, until you run `openmoat
+>   agent-account setup`, which holds reads in your profile and the network too. Even
+>   then **name lookups leave the machine** through Windows' DNS Client service, so a
+>   run scores 95/100 and `sandbox.strict: true` refuses it.
+>
+> Details: [docs/INSTALL.md](docs/INSTALL.md#windows-preview) ·
+> [docs/SANDBOX.md](docs/SANDBOX.md#openmoat-run-on-windows-preview).
+
 The install scripts check the download's SHA-256, put `openmoat` in `~/.cargo/bin`, and
 then ask before each change: adding that folder to your PATH, and running
 `openmoat init`. Say no and nothing else changes. `cargo install openmoat --locked`, the

@@ -79,18 +79,10 @@ cargo install openmoat --locked
 
 After any of these, run `openmoat init` ([below](#set-up-with-openmoat-init)).
 
-> [!NOTE]
-> **Windows.** On Windows, OpenMoat applies the policy through the agents' hooks. It
-> sets up no OS sandbox for Claude Code or Cursor (Codex's own sandbox settings are
-> written as on other systems), `openmoat run` starts a preview tier that refuses writes
-> outside the project and ends the agent's processes, and holds reads and the network too
-> once `openmoat agent-account setup` has run (a preview; [SANDBOX.md](SANDBOX.md#openmoat-run-on-windows-preview)), and `openmoat proxy` cannot
-> be installed as a service. `openmoat init` gives the state directory an access list of
-> your account and `SYSTEM` only (on an NTFS drive; it refuses a folder another account
-> owns), which keeps other accounts out but not the agent, which runs as you: the hook's
-> rules keep the agent out of it. The hook denies commands and
-> paths that cross into WSL (`wsl`, `\\wsl$`), where no Windows path rule reaches. For
-> full OS confinement, run the agent and `openmoat` inside WSL2 ([details below](#set-up-with-openmoat-init)).
+> [!WARNING]
+> **Windows is a preview:** no real agent has been tested there yet (#135), and name
+> lookups leave the machine even in the strongest `openmoat run`. Read
+> [Windows (preview)](#windows-preview) before you rely on it.
 
 > [!NOTE]
 > **The `moat` name.** The command is `openmoat`. Releases up to 0.7.0 called it
@@ -135,6 +127,44 @@ Each release carries `sha256.sum`, and every release file (archives, installers,
 gh release download --repo crocodile-labs/openmoat --pattern openmoat-installer.sh
 gh attestation verify openmoat-installer.sh --repo crocodile-labs/openmoat
 ```
+
+### Windows (preview)
+
+OpenMoat applies the policy through the agents' hooks on Windows, as on other systems,
+but two things are missing today:
+
+- **No real agent has been tested on Windows yet** (#135). Every agent's hook on
+  Windows is marked preview in [PROTECTION.md](PROTECTION.md#summary): CI on Windows
+  runs OpenMoat with recorded agent payloads, and starts `cmd.exe` under `openmoat run`,
+  not a real Claude Code, Codex or other agent. For the same reason, `init`'s question
+  whether to start an agent under `openmoat run` always defaults to no on Windows.
+- **Name lookups leave the machine,** even in the strongest Windows run. Under `openmoat
+  run` as the agent account (below), Windows refuses every connection but the one to the
+  run's proxy, except DNS lookups: Windows' DNS Client service makes them under its own
+  account. So such a run scores 95/100 (`windows_dns` missing), and `sandbox.strict:
+  true` and `require.run: full-boundary` refuse it (ADR-135).
+
+What else differs on Windows:
+
+- **The agents' own sandboxes.** OpenMoat sets up no OS sandbox for Claude Code or
+  Cursor, whose sandboxes do not run on native Windows, so every call of theirs is
+  decided by the hook alone. Codex's own sandbox settings are written as on other
+  systems (a preview); in Codex's `unelevated` mode its sandbox does not enforce read
+  denies ([below](#set-up-with-openmoat-init)).
+- **`openmoat run`** starts a preview tier that refuses writes outside the project and
+  ends the agent's processes, but holds neither reads nor the network. After `openmoat
+  agent-account setup` (from an administrator terminal, once) it starts the agent as its
+  own account, and Windows also refuses the reads your policy denies in your profile and
+  the network, except the name lookups above
+  ([SANDBOX.md](SANDBOX.md#openmoat-run-on-windows-preview)).
+- **`openmoat proxy`** cannot be installed as a service yet (#272).
+- **The state directory.** `openmoat init` gives it an access list of your account and
+  `SYSTEM` only (on an NTFS drive; it refuses a folder another account owns). That keeps
+  other accounts out, but not the agent, which runs as you: the hook's rules keep the
+  agent out of it.
+- **WSL.** The hook denies commands and paths that cross into WSL (`wsl`, `\\wsl$`),
+  where no Windows path rule reaches. For full OS confinement, run the agent and
+  `openmoat` inside WSL2.
 
 ## Set up with `openmoat init`
 

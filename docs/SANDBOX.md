@@ -1079,6 +1079,21 @@ cd / && rm -rf /tmp/om-vm                             # undo
 
 ## `openmoat run` on Windows (preview)
 
+> [!WARNING]
+> **Both Windows ways are previews, and two things are missing today:**
+> - **No real agent has run under them yet** (#135). The tests start `cmd.exe`, not a
+>   real Claude Code, Codex or other agent, and the weekly run of the real agents under
+>   `openmoat run` covers Linux and macOS only, so `init`'s sandboxed-start question
+>   defaults to no on Windows.
+> - **Name lookups leave the machine,** even as the agent account: Windows' DNS Client
+>   service makes them under its own account. A run scores at most 95/100
+>   (`windows_dns` missing), and `sandbox.strict: true` and `require.run: full-boundary`
+>   refuse every Windows run (ADR-135).
+>
+> Claude Code's and Cursor's own sandboxes do not run on native Windows at all
+> ([Host sandboxes](#host-sandboxes-standard-tier)). For full OS confinement, run the
+> agent and `openmoat` inside WSL2.
+
 On native Windows `openmoat run` starts the program in one of two ways, both previews.
 Until `openmoat agent-account setup` has run, it starts it under a **write-restricted
 token**, in a **job object**, with the proxy variables pointing at the run's proxy
