@@ -6,8 +6,8 @@
 //! loosen it and wait for the person's usual `doctor --accept` after a
 //! `kernel-integrity` block. So the change is shown as a diff against the
 //! policy as last accepted (`integrity/accepted.rs`) and run through the
-//! never-widen check (ADR-111), as `openmoat edit` and `openmoat policy
-//! upgrade` do:
+//! never-widen check (ADR-111), as `openmoat policy edit` and `openmoat
+//! policy upgrade` do:
 //!
 //! - nothing widens: the diff, then `[y/N]`;
 //! - something widens, or cannot be ranked: each widening listed, and the

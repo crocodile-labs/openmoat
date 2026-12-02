@@ -1,7 +1,7 @@
 //! The never-widen check as the commands use it (ADR-111): the evaluation
 //! contexts and the bundled cases it decides both policies in, and the text
 //! a person reads. `openmoat policy diff --widen`, `policy upgrade`,
-//! `openmoat trust`, `policy install`, `policy check-diff`, `openmoat edit`
+//! `openmoat trust`, `policy install`, `policy check-diff`, `policy edit`
 //! and a re-pin over a changed policy (`doctor --accept`, `init`) call it.
 
 use std::io::Write;

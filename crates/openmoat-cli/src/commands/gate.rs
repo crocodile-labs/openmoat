@@ -48,7 +48,7 @@ pub fn setup() -> Result<Code> {
     enrolment.confirm(&home, &typed)?;
     writeln!(
         out,
-        "✔ gate on: `openmoat allow`, `trust`, `edit`, `doctor --accept` and every other command \
+        "✔ gate on: `openmoat allow`, `trust`, `policy edit`, `doctor --accept` and every other command \
          that widens or re-pins now ask for a code too ({})",
         gate::path(&home).display()
     )?;
