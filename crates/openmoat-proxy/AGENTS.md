@@ -13,7 +13,7 @@ The default-deny egress proxy behind `openmoat proxy` and `openmoat run` (ADR-02
 - Typed `thiserror` errors; every public item has a doc comment.
 
 ## Test
-- `cargo test -p openmoat-proxy`: unit tests and `tests/proxy/` (`broker`, `http`, `limits`, `post`, `private`, `requests`, `sessions`, `terminate`, `tls_sessions`, `tunnel`). `src/exchange/tests` runs terminated tunnels over socket pairs, which need no port. The tests bind loopback sockets; a sandbox that forbids binding fails them for that reason only.
+- `cargo test -p openmoat-proxy`: unit tests and `tests/proxy/` (`broker`, `http`, `limits`, `post`, `private`, `requests`, `sessions`, `terminate`, `tls_sessions`, `tunnel`). `src/exchange/tests` runs terminated tunnels over socket pairs, which need no port. `src/fuzzing.rs` runs the same exchange over byte buffers for the `tunnel_exchange` fuzz target (hidden from the docs, not an API); its tests run the target's checks on its seeds. The tests bind loopback sockets; a sandbox that forbids binding fails them for that reason only.
 - Every widening (a new allowed address class, a relaxed SNI check) carries an attack test for the skipped case as a host, an address and a redirect.
 
 ## Do not

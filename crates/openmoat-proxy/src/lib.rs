@@ -46,6 +46,8 @@ mod broker;
 pub mod coalesce;
 mod decide;
 mod exchange;
+#[doc(hidden)]
+pub mod fuzzing;
 mod local;
 mod post;
 mod request;

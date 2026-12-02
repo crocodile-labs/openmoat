@@ -283,7 +283,12 @@ and a `pip` that only prints. The temporary directory is kept so you can inspect
 `decide_shell` (any command line through the lexer, classifier and engine),
 `policy_parse` (any policy file), `host_payload` (any hook payload, every host),
 `literal_pattern` (`openmoat allow --always` must produce a rule that lints and matches its
-command), `proxy_parse` (any request head or TLS `ClientHello` `openmoat proxy` reads) and
+command), `proxy_parse` (any request head or TLS `ClientHello` `openmoat proxy` reads),
+`tunnel_exchange` (any request and answer inside a tunnel the proxy decrypts, through the
+proxy's own plaintext exchange, `openmoat_proxy::fuzzing`: the head and its `Host` against
+the CONNECT host, the leak check, the request and `allow` rules, chunked bodies, one
+request per tunnel, and the answer's search for brokered values; TLS itself is rustls's
+and not fuzzed there) and
 `openclaw_json5` (any `openclaw.json`: the CLI's JSON5 reader, compiled from
 `crates/openmoat-cli/src/json5.rs`), `repo_policy_merge` (any repository
 `.moat/policy.yaml` merged into the default policy: untrusted it never weakens a verdict
