@@ -273,6 +273,9 @@ fn a_credential_of_session_a_does_not_open_session_b() {
     assert!(rows(&sb, SESSION_B).iter().all(|r| r["host"] != "proxy"));
 }
 
+/// A credential replayed after its session ended (ADR-149).
+mod ended;
+
 /// HMAC-SHA-256, for a credential the hook would not issue: one that expired.
 fn hmac(key: &[u8], message: &[u8]) -> String {
     let mut block = [0u8; 64];
