@@ -46,7 +46,7 @@ had such an agent's calls decided as if a failed hook would be caught.
    reason names what the agent does when the hook fails and the fix: update the agent and
    run `openmoat init` (for a version-gated one), start it with `openmoat run` (where
    OpenMoat has a command for it; where it has none the reason says so and why), or turn
-   `sandbox.strict` off with `openmoat edit`. The check sits beside the required level's
+   `sandbox.strict` off with `openmoat policy edit`. The check sits beside the required level's
    (ADR-064), after the lock check, so a policy changed past the lock is still
    `kernel-integrity` first.
 

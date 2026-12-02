@@ -88,7 +88,7 @@ pub fn strict_refusal(
     };
     let reason = format!(
         "`sandbox.strict: true` in your policy refuses an agent whose hook fails open outside \
-         `openmoat run`: {why}; to fix it, {}, or turn `sandbox.strict` off with `openmoat edit`",
+         `openmoat run`: {why}; to fix it, {}, or turn `sandbox.strict` off with `openmoat policy edit`",
         fix(host)
     );
     Some(Decision::single(Verdict::Deny, HOOK_FAILS_OPEN, reason))

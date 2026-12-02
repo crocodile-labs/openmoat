@@ -3076,7 +3076,7 @@ comes through `openmoat run`, whose OS sandbox holds whether or not the hook ans
 moat: deny [hook-fails-open] — `sandbox.strict: true` in your policy refuses an agent whose
 hook fails open outside `openmoat run`: Cline CLI runs a call unchecked when OpenMoat's hook
 cannot start, crashes or exits non-zero; to fix it, …, or turn `sandbox.strict` off with
-`openmoat edit`
+`openmoat policy edit`
 ```
 
 - **An agent that fails open** (the Cline CLI, the Continue CLI) is refused outside

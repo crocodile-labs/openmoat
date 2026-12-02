@@ -108,7 +108,7 @@ pub(super) const HOOK_FAILS_OPEN: Words = Words {
     next: Some((
         Verdict::Deny,
         "update the agent and run `openmoat init`, start it with `openmoat run`, or turn \
-         `sandbox.strict` off with `openmoat edit`",
+         `sandbox.strict` off with `openmoat policy edit`",
     )),
 };
 
