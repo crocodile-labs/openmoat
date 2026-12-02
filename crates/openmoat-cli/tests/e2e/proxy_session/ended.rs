@@ -1,4 +1,4 @@
-//! A session's credential after the session ended (ADR-149): Claude Code's
+//! A session's credential after the session ended (ADR-150): Claude Code's
 //! `SessionEnd` hook records the end, and the proxy refuses the credential.
 
 use super::*;

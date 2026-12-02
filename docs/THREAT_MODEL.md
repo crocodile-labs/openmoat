@@ -777,7 +777,7 @@ something OpenMoat claims to stop.
   issued to the session before it (`407`, the helper protocol too) and closes its open
   connections at their next taint check, so neither a process the session left running
   nor anyone it handed the credential to can replay it; a resume issues a new one
-  (ADR-149). A session Claude Code does not end through the hook (killed, crashed, the
+  (ADR-150). A session Claude Code does not end through the hook (killed, crashed, the
   hook timed out, hooks turned off) keeps its credential until it expires. The default
   policy does not deny reading `~/.claude/session-env/` to sandboxed commands, since
   whether Claude Code reads the file from inside the sandbox is not documented; a
@@ -941,7 +941,7 @@ something OpenMoat claims to stop.
   - while the run lasts, plaintext of terminated requests and answers in the proxy's
     memory (outside the sandbox).
 - **The standalone proxy's TLS interception is attack surface (ADR-043, ADR-062,
-  ADR-141 §4, ADR-149).** With a proxy CA, `openmoat proxy` decrypts the tunnels of
+  ADR-141 §4, ADR-150).** With a proxy CA, `openmoat proxy` decrypts the tunnels of
   Claude Code sessions to `requests:` hosts, and with `sandbox.proxy_tls_sessions` to
   the hosts of `tls: terminate` secrets. Three parts can be attacked, each with its
   limit:

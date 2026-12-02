@@ -1,5 +1,5 @@
 //! Claude Code `SessionEnd` hook: a session ends, on exit, `/clear`, logout
-//! or another reason (ADR-149).
+//! or another reason (ADR-150).
 //!
 //! OpenMoat uses it to end the session's `openmoat proxy` credential: the
 //! guard records the end, and the proxy then refuses every credential issued

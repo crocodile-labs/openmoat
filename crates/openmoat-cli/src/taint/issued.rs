@@ -53,7 +53,7 @@ struct Followed {
     /// Whether the session's newest row of the two is a session end
     /// ([`SESSION_END`]) rather than a credential issue
     /// ([`PROXY_CREDENTIAL`]): every credential it holds was issued before
-    /// it ended (ADR-149).
+    /// it ended (ADR-150).
     ended: bool,
 }
 

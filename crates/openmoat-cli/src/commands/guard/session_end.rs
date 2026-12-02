@@ -1,5 +1,5 @@
 //! Claude Code's `SessionEnd` hook: the end of the session's `openmoat proxy`
-//! credential (ADR-149).
+//! credential (ADR-150).
 //!
 //! The session-start hook gives a session's sandboxed commands a credential
 //! that lasts a day (`proxy_session.rs`), and every process the session

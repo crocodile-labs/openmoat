@@ -11,7 +11,7 @@ Anthropic's Claude Code. Its `PreToolUse` format is also what the Continue CLI s
 | `PreToolUse` | `Bash\|Monitor\|PowerShell\|Edit\|Write\|MultiEdit\|NotebookEdit\|Read\|Glob\|Grep\|LSP\|SendFile\|WebFetch\|WebSearch\|ReadMcpResourceTool\|EnterWorktree\|Skill\|Artifact\|ArtifactData\|mcp__.*` | 600 s | sets `onFailure: "block"` |
 | `ConfigChange` | `user_settings\|project_settings\|local_settings` | 60 s | the settings-change veto |
 | `SessionStart` | `startup\|resume\|clear\|compact` | 60 s | with `sandbox.proxy_port`, issues the session its `openmoat proxy` credential in `CLAUDE_ENV_FILE` (ADR-044); prints nothing, a failure exits 2 |
-| `SessionEnd` | (every reason) | 60 s | records the end, after which `openmoat proxy` refuses every credential issued to the session before it (ADR-149); Claude Code reads nothing back and cannot block the end |
+| `SessionEnd` | (every reason) | 60 s | records the end, after which `openmoat proxy` refuses every credential issued to the session before it (ADR-150); Claude Code reads nothing back and cannot block the end |
 | `PostToolUse` | `Bash\|WebFetch\|WebSearch\|ReadMcpResourceTool\|mcp__.*` | 60 s | what the call returned (`tool_response`): when it is untrusted output, keeps keyed fingerprints of its hosts, paths and code-span commands for `injected-input` (ADR-057); prints nothing, writes no audit row, a failure exits 2, which Claude Code shows the model; new after 0.15.0, so an older install reports "run `openmoat init`" |
 
 ## Tools OpenMoat sees

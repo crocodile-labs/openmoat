@@ -49,7 +49,7 @@ const OUTPUT_MATCHER: &str = "Bash|WebFetch|WebSearch|ReadMcpResourceTool|mcp__.
 /// `openmoat proxy` (ADR-044) at every start, resume, `/clear` and compaction.
 /// `PostToolUse` reports what a call returned, after it ran, so it has
 /// nothing to block (ADR-057). `SessionEnd` ends the session's credential
-/// for `openmoat proxy` (ADR-149); it cannot block anything either.
+/// for `openmoat proxy` (ADR-150); it cannot block anything either.
 const HOOKS: &[HookSpec] = &[
     HookSpec::new("PreToolUse", TOOL_MATCHER, TOOL_HOOK_TIMEOUT_S, true),
     HookSpec::new(

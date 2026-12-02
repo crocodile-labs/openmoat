@@ -30,7 +30,7 @@ impl Proxy<'_> {
             return None;
         };
         // A connection the session opened before it ended is closed at the
-        // next check (ADR-149); new ones were refused at the credential.
+        // next check (ADR-150); new ones were refused at the credential.
         if sessions.ended(session) {
             return Some(Decision::single(
                 Verdict::Deny,

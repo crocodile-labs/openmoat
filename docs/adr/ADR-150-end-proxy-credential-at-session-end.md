@@ -1,4 +1,4 @@
-# ADR-149: End a session's proxy credential when the session ends
+# ADR-150: End a session's proxy credential when the session ends
 
 Status: accepted · Date: 2026-12-02 · Amends ADR-044 (standalone proxy sessions) ·
 Builds on ADR-027 (session credentials), ADR-062 (trust files), ADR-141 §4

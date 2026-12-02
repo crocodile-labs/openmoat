@@ -406,7 +406,7 @@ pub enum HookEvent {
     },
     /// A session ended (Claude Code only): no call to decide; OpenMoat
     /// records the end, after which `openmoat proxy` refuses every credential
-    /// issued to the session before it (ADR-149).
+    /// issued to the session before it (ADR-150).
     SessionEnd {
         /// Why it ended (`clear`, `logout`, `prompt_input_exit`, `other`, …).
         reason: String,

@@ -168,7 +168,7 @@ fn an_issued_credential_names_the_session_its_verifier_says() {
     );
 }
 
-/// A lookup that says which sessions have ended (ADR-149).
+/// A lookup that says which sessions have ended (ADR-150).
 struct EndedLookup(&'static [&'static str]);
 
 impl TaintLookup for EndedLookup {

@@ -1776,7 +1776,7 @@ your words. `default.<kind>` and the ids of `openmoat mcp proxy`, `openmoat prox
 | `approved-<n>` | allow | a standing rule in `~/.moat/policy.d/approved.yaml` written by `openmoat allow --always` or `--site`, or a directory grant from `--dir`, while it is in force (`--for`, §8.2) |
 | `proxy-address`, `proxy-sni`, `proxy-request`, `proxy-upstream`, `proxy-secret`, `proxy-secret-route`, `proxy-tls`, `proxy-port`, `proxy-session`, `proxy-capacity`, `proxy-audit` | deny | `openmoat proxy` refused a connection: a loopback, link-local, metadata, or unnamed private destination, a TLS server name that does not match the CONNECT host or is encrypted (ECH), a request it does not serve, a destination it could not reach, a brokered secret sent to a host other than its own, a request to a secret's host that its `allow` rules do not name (§2.1, ADR-043), a terminated tunnel whose TLS handshake failed or whose upstream certificate did not verify (§2.1), an allowed host on a port no rule names, a request without a valid session credential, or over its session's share of the connections (§9, ADR-044), (counted, without a host) connections over its capacity, or a connection it could not record (§2.1, §5.2) |
 | `proxy-credential`, `session-start` | allow (audit only) | the row Claude Code's `SessionStart` hook records when it issues the session its credential for `openmoat proxy`, which the proxy folds the session's taint with (§9, ADR-044); or a session start that issued none (the reason says why) |
-| `session-end` | allow (audit only) | the row Claude Code's `SessionEnd` hook records when a session ends: from then on `openmoat proxy` refuses every credential issued to the session before it (`407`) and closes its open connections, until a resume issues a new one (§9, ADR-149) |
+| `session-end` | allow (audit only) | the row Claude Code's `SessionEnd` hook records when a session ends: from then on `openmoat proxy` refuses every credential issued to the session before it (`407`) and closes its open connections, until a resume issues a new one (§9, ADR-150) |
 
 ### 5.2 `openmoat proxy`
 
@@ -2657,7 +2657,7 @@ that session and decided with its taint (§4.1) and its share of the connections
   before each Bash command of that session. A credential is accepted for 24 hours, or
   until the session ends: its `SessionEnd` hook records the end, and from then on the
   proxy refuses every credential issued to the session before it, so a process the
-  session left running loses the proxy too; a resume issues a new one (ADR-149).
+  session left running loses the proxy too; a resume issues a new one (ADR-150).
 - **Codex:** its proxy sends no credential, so `openmoat proxy` refuses what Codex hands
   on (407). `openmoat run -- codex` gives each run a credential of its own (ADR-027).
 - **Cursor:** its sandboxed commands never reach `openmoat proxy`.

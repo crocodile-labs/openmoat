@@ -86,7 +86,7 @@ pub const CONFIG_CHANGE: &str = "config-change";
 /// A session start that issues nothing.
 pub const SESSION_START: &str = "session-start";
 /// A session end (Claude Code's `SessionEnd` hook): `openmoat proxy` refuses
-/// every credential issued to the session before it (ADR-149).
+/// every credential issued to the session before it (ADR-150).
 pub const SESSION_END: &str = "session-end";
 /// Settings drift within the keys a host's spec allowlists
 /// (`integrity/relaxed.rs`).
