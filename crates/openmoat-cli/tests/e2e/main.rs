@@ -116,6 +116,7 @@ mod session_code;
 #[cfg(unix)]
 mod snapshot;
 mod staging;
+mod strict_fail_open;
 mod taint;
 mod taint_answered;
 mod team;

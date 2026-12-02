@@ -19,6 +19,7 @@ use rows::Report;
 mod accept;
 mod bundle;
 mod foreign_hooks;
+mod hook_failures;
 mod hooks;
 mod human;
 mod json;
@@ -173,7 +174,8 @@ pub fn run(args: &DoctorArgs) -> Result<Code> {
     for warning in crate::project_settings::git_config::warnings_here() {
         report.warn(&format!("{:<16} git config {warning}", "Repository"));
     }
-    protections(&mut report, &home, &binary)?;
+    let strict = policy.as_ref().is_some_and(Policy::sandbox_strict);
+    protections(&mut report, &home, &binary, strict)?;
     mcp::servers(&mut report, &home, &binary);
     let boundary = protection::run_boundary(&home, &binary);
     if let Some(boundary) = &boundary {
@@ -256,8 +258,11 @@ pub fn run(args: &DoctorArgs) -> Result<Code> {
 
 /// Each agent's protection level, its limit and its known gaps; the text
 /// output shows the level in its `Agents` section, the rest with `--verbose`.
-fn protections(report: &mut Report, home: &Home, binary: &Path) -> Result<()> {
+/// Under `sandbox.strict: true` (`strict`), an agent whose hook fails open is
+/// a problem: the guard denies its calls outside `openmoat run` (ADR-149).
+fn protections(report: &mut Report, home: &Home, binary: &Path, strict: bool) -> Result<()> {
     let agents = protection::report(home, binary)?;
+    hook_failures::rows(report, &agents, strict);
     for agent in &agents {
         if let Some(line) = crate::install::trust_note::protection_line(agent) {
             report.note(&line);
