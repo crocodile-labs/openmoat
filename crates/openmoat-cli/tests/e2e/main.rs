@@ -60,6 +60,7 @@ mod injected;
 mod injected_hosts;
 #[cfg(unix)]
 mod install_path;
+mod installers;
 mod listings;
 mod lock;
 mod lock_settings;

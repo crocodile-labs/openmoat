@@ -45,7 +45,10 @@ What 0.31.0 has, by group:
   macOS, and for Gemini CLI on Linux, where the real agents passed OpenMoat's weekly run
   under `openmoat run` (ADR-136, ADR-147).
 - **One-line installers,** `scripts/install.sh` (macOS, Linux) and `scripts/install.ps1`
-  (Windows): they check the release archive's SHA-256 and install nothing on a mismatch.
+  (Windows): they check the release archive's SHA-256 and, with `gh` installed and signed
+  in, its build attestation from the release workflow, and install nothing when either
+  fails; `--require-attestation` (`OPENMOAT_REQUIRE_ATTESTATION=1`) refuses to install
+  without the attestation (next release).
 - **Health:** the home screen (`openmoat`), `openmoat status` with a protection level and
   score per agent, `openmoat doctor` (`--accept`, `--bundle`), hook liveness for the
   agents whose session files are known (ADR-104).

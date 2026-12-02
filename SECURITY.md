@@ -127,8 +127,10 @@ every attempt. Full version: `docs/THREAT_MODEL.md`.
 
 Every release carries SHA-256 checksums (`sha256.sum`) and GitHub build provenance
 attestations. Verify a downloaded artefact with
-`gh attestation verify <file> --repo crocodile-labs/openmoat`
-before installing it by hand.
+`gh attestation verify <file> --repo crocodile-labs/openmoat --signer-workflow crocodile-labs/openmoat/.github/workflows/release.yml --deny-self-hosted-runners`
+before installing it by hand. The one-line installers run the same check when `gh` is
+installed and signed in. What each install path verifies, and whom it trusts:
+`docs/INSTALL.md`, "What each install path verifies".
 
 ## Hardening already in place
 

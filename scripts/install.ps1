@@ -4,7 +4,13 @@
 #
 # What it does, in order (docs/INSTALL.md "Install"):
 #   1. Downloads the release's Windows archive and its .sha256 file, and stops
-#      unless the archive's SHA-256 matches.
+#      unless the archive's SHA-256 matches. The checksum comes from the same
+#      release as the archive, so it catches a damaged download, not a changed
+#      release. When the GitHub CLI (gh) is installed and signed in, it also
+#      checks the release's build attestation: that crocodile-labs/openmoat's
+#      release workflow built and signed this exact archive
+#      (`gh attestation verify`); if that fails, it stops and installs nothing.
+#      Without gh it says that only the checksum was checked.
 #   2. Puts openmoat.exe and moat.exe in %USERPROFILE%\.cargo\bin (or
 #      $env:CARGO_HOME\bin), where the release's own installer puts them.
 #   3. Changes your user PATH only if you answer yes. Without a person at the
@@ -16,6 +22,10 @@
 #   $env:OPENMOAT_VERSION = "0.30.0"   install that release instead of the latest
 #   $env:OPENMOAT_NO_INIT = "1"        do not offer to run `openmoat init`
 #   $env:OPENMOAT_NO_MODIFY_PATH = "1" do not offer to change PATH
+#   $env:OPENMOAT_REQUIRE_ATTESTATION = "1"
+#                                      install only after the build attestation
+#                                      is verified: without a signed-in gh, stop
+#                                      before downloading
 #
 # Windows PowerShell 5.1 or PowerShell 7. Needs no administrator rights.
 
@@ -38,6 +48,42 @@ function Install-OpenMoat {
         $base = "$repo/latest/download"
     }
     $archive = 'openmoat-x86_64-pc-windows-msvc.zip'
+
+    # Who must have built and signed the archive: the `host` job of release.yml
+    # attests every release file with actions/attest-build-provenance, on a
+    # GitHub-hosted runner.
+    $attestRepo = 'crocodile-labs/openmoat'
+    $attestWorkflow = 'crocodile-labs/openmoat/.github/workflows/release.yml'
+    $requireAttestation = $env:OPENMOAT_REQUIRE_ATTESTATION -and $env:OPENMOAT_REQUIRE_ATTESTATION -ne '0'
+
+    # Runs gh with its exit code and output. Windows PowerShell 5.1 turns a native
+    # program's stderr into errors, which 'Stop' would throw on, so not here.
+    function Invoke-Gh([string]$ghPath, [string[]]$ghArgs) {
+        $saved = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            $text = & $ghPath @ghArgs 2>&1 | Out-String
+            return @{ Code = $LASTEXITCODE; Text = $text }
+        } finally {
+            $ErrorActionPreference = $saved
+        }
+    }
+
+    # Can this machine check the build attestation? It needs the GitHub CLI, new
+    # enough to have `gh attestation verify` with --signer-workflow, and signed in
+    # to github.com (the attestations are read through GitHub's API).
+    $ghMissing = $null
+    $gh = Get-Command gh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $gh) {
+        $ghMissing = 'the GitHub CLI (gh) is not installed'
+    } elseif ((Invoke-Gh $gh.Source @('attestation', 'verify', '--help')).Text -notmatch '--signer-workflow') {
+        $ghMissing = 'this gh has no `gh attestation verify --signer-workflow` (update gh)'
+    } elseif ((Invoke-Gh $gh.Source @('auth', 'status', '--hostname', 'github.com')).Code -ne 0) {
+        $ghMissing = 'gh is not signed in to github.com (run gh auth login)'
+    }
+    if ($ghMissing -and $requireAttestation) {
+        throw "The build attestation is required (OPENMOAT_REQUIRE_ATTESTATION), but $ghMissing. Nothing was downloaded or installed."
+    }
 
     # A person answers at the console. Under CI, a service or an agent's tool
     # call, input is redirected or there is no user session, and nothing is asked.
@@ -63,6 +109,35 @@ function Install-OpenMoat {
             throw "SHA-256 mismatch for ${archive}: expected $want, got $got. Nothing was installed."
         }
         Write-Host "SHA-256 checked: $got"
+
+        # The checksum above came from the same release as the archive. The build
+        # attestation is signed outside the release (Sigstore, through GitHub's
+        # API), so a release whose files were swapped with their .sha256 fails here.
+        if (-not $ghMissing) {
+            $saved = $env:GH_HOST
+            $env:GH_HOST = 'github.com'
+            try {
+                $check = Invoke-Gh $gh.Source @('attestation', 'verify', $zip, '--repo', $attestRepo,
+                    '--signer-workflow', $attestWorkflow, '--deny-self-hosted-runners')
+            } finally {
+                $env:GH_HOST = $saved
+            }
+            if ($check.Code -ne 0) {
+                Write-Host $check.Text
+                throw "$archive has no valid build attestation from $attestWorkflow (gh's output is above; if gh could not reach GitHub, try again). Nothing was installed."
+            }
+            Write-Host "Build attestation checked: signed by $attestWorkflow"
+        } else {
+            $tag = if ($env:OPENMOAT_VERSION) { ' v' + $env:OPENMOAT_VERSION.TrimStart('v') } else { '' }
+            Write-Host "Not checked: the build attestation, because $ghMissing."
+            Write-Host '  Only the SHA-256 was checked. It comes from the same release as the archive, so it'
+            Write-Host '  catches a damaged download, not a release whose files were replaced. To check the'
+            Write-Host '  attestation by hand (docs/INSTALL.md "What each install path verifies"):'
+            Write-Host "    gh release download$tag --repo $attestRepo --pattern $archive"
+            Write-Host "    gh attestation verify $archive --repo $attestRepo --signer-workflow $attestWorkflow --deny-self-hosted-runners"
+            Write-Host '  With gh installed and signed in, this script checks it itself;'
+            Write-Host '  $env:OPENMOAT_REQUIRE_ATTESTATION = "1" makes it stop instead when it cannot.'
+        }
 
         $unpacked = Join-Path $tmp 'unpacked'
         Expand-Archive -LiteralPath $zip -DestinationPath $unpacked

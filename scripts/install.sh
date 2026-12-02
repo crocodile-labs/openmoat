@@ -6,8 +6,14 @@
 # What it does, in order (docs/INSTALL.md "Install"):
 #   1. Downloads the release archive for this system and its `.sha256`, checks
 #      the archive's SHA-256 (with sha256sum, shasum or openssl; with none of
-#      them, or on a mismatch, it stops and installs nothing), and puts
-#      `openmoat` and `moat` in ~/.cargo/bin (or $CARGO_HOME/bin).
+#      them, or on a mismatch, it stops and installs nothing). The checksum
+#      comes from the same release as the archive, so it catches a damaged
+#      download, not a changed release. When the GitHub CLI (`gh`) is installed
+#      and signed in, it also checks the release's build attestation: that
+#      crocodile-labs/openmoat's release workflow built and signed this exact
+#      archive (`gh attestation verify`); if that fails, it stops and installs
+#      nothing. Without `gh` it says that only the checksum was checked.
+#      Then it puts `openmoat` and `moat` in ~/.cargo/bin (or $CARGO_HOME/bin).
 #   2. Changes no shell startup file unless you answer yes: then it adds one
 #      `export PATH=…` line to your shell's startup file. Without a person at a
 #      terminal it changes none and prints the line to add yourself.
@@ -18,25 +24,42 @@
 # Options (after `sh -s --` when piped):
 #   --no-init          do not offer to run `openmoat init`
 #   --no-modify-path   do not offer to change shell startup files
+#   --require-attestation
+#                      install only after the build attestation is verified:
+#                      without a signed-in `gh`, stop before downloading
 # Environment:
-#   OPENMOAT_VERSION=0.30.0   install that release instead of the latest one
+#   OPENMOAT_VERSION=0.30.0            install that release instead of the latest one
+#   OPENMOAT_REQUIRE_ATTESTATION=1     the same as --require-attestation
 #
 # POSIX sh. Installs nothing else and needs no root.
 set -eu
 
 repo="https://github.com/crocodile-labs/openmoat/releases"
+# Who must have built and signed the archive: the `host` job of release.yml
+# attests every release file with actions/attest-build-provenance, on a
+# GitHub-hosted runner.
+attest_repo="crocodile-labs/openmoat"
+attest_workflow="crocodile-labs/openmoat/.github/workflows/release.yml"
 offer_init=1
 offer_path=1
+require_attestation=0
+case "${OPENMOAT_REQUIRE_ATTESTATION:-}" in
+    "" | 0) ;;
+    *) require_attestation=1 ;;
+esac
 
 for arg in "$@"; do
     case "$arg" in
         --no-init) offer_init=0 ;;
         --no-modify-path) offer_path=0 ;;
+        --require-attestation) require_attestation=1 ;;
         -h | --help)
-            echo "usage: install.sh [--no-init] [--no-modify-path]"
-            echo "  --no-init          do not offer to run openmoat init"
-            echo "  --no-modify-path   do not offer to change shell startup files"
+            echo "usage: install.sh [--no-init] [--no-modify-path] [--require-attestation]"
+            echo "  --no-init              do not offer to run openmoat init"
+            echo "  --no-modify-path       do not offer to change shell startup files"
+            echo "  --require-attestation  install only after gh verifies the build attestation"
             echo "  OPENMOAT_VERSION=0.30.0 installs that release instead of the latest"
+            echo "  OPENMOAT_REQUIRE_ATTESTATION=1 is the same as --require-attestation"
             exit 0
             ;;
         *)
@@ -83,6 +106,22 @@ case "$os/$arch" in
 esac
 archive="openmoat-$target.tar.xz"
 url="$base/$archive"
+
+# Can this machine check the build attestation? It needs the GitHub CLI, new
+# enough to have `gh attestation verify` with --signer-workflow, and signed in
+# to github.com (the attestations are read through GitHub's API). Every gh call
+# reads /dev/null: under `curl | sh` the shell's stdin is the rest of this script.
+gh_missing=
+if ! command -v gh >/dev/null 2>&1; then
+    gh_missing="the GitHub CLI (gh) is not installed"
+elif ! gh attestation verify --help </dev/null 2>/dev/null | grep -q -- '--signer-workflow'; then
+    gh_missing="this gh has no \`gh attestation verify --signer-workflow\` (update gh)"
+elif ! gh auth status --hostname github.com </dev/null >/dev/null 2>&1; then
+    gh_missing="gh is not signed in to github.com (run gh auth login)"
+fi
+if [ -n "$gh_missing" ] && [ "$require_attestation" = 1 ]; then
+    fail "the build attestation is required (--require-attestation or OPENMOAT_REQUIRE_ATTESTATION), but $gh_missing; nothing was downloaded or installed"
+fi
 
 # A person can answer only through the terminal: under `curl | sh` the script's
 # own stdin is the download, so questions are read from /dev/tty. In CI, a
@@ -180,6 +219,29 @@ case "$want" in
 esac
 [ "$got" = "$want" ] || fail "the download's SHA-256 is $got, the release says $want; nothing was installed"
 say "Checked: SHA-256 $got"
+
+# The checksum above came from the same release as the archive. The build
+# attestation is signed outside the release (Sigstore, through GitHub's API), so
+# a release whose files were swapped together with their .sha256 fails here.
+if [ -z "$gh_missing" ]; then
+    if GH_HOST=github.com gh attestation verify "$tmp/$archive" --repo "$attest_repo" \
+        --signer-workflow "$attest_workflow" --deny-self-hosted-runners </dev/null >"$tmp/attestation.log" 2>&1; then
+        say "Checked: build attestation, signed by $attest_workflow"
+    else
+        cat "$tmp/attestation.log" >&2
+        fail "$archive has no valid build attestation from $attest_workflow (gh's output is above; if gh could not reach GitHub, try again); nothing was installed"
+    fi
+else
+    if [ -n "${OPENMOAT_VERSION:-}" ]; then tag=" v${OPENMOAT_VERSION#v}"; else tag=; fi
+    say "Not checked: the build attestation, because $gh_missing."
+    say "  Only the SHA-256 was checked. It comes from the same release as the archive, so it"
+    say "  catches a damaged download, not a release whose files were replaced. To check the"
+    say "  attestation by hand (docs/INSTALL.md \"What each install path verifies\"):"
+    say "    gh release download$tag --repo $attest_repo --pattern $archive"
+    say "    gh attestation verify $archive --repo $attest_repo --signer-workflow $attest_workflow --deny-self-hosted-runners"
+    say "  With gh installed and signed in, this script checks it itself; --require-attestation"
+    say "  makes it stop instead when it cannot."
+fi
 
 mkdir "$tmp/x"
 tar -xJf "$tmp/$archive" -C "$tmp/x" 2>/dev/null ||

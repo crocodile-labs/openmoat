@@ -113,9 +113,13 @@ irm https://raw.githubusercontent.com/crocodile-labs/openmoat/main/scripts/insta
 > Details: [docs/INSTALL.md](docs/INSTALL.md#windows-preview) ·
 > [docs/SANDBOX.md](docs/SANDBOX.md#openmoat-run-on-windows-preview).
 
-The install scripts check the download's SHA-256, put `openmoat` in `~/.cargo/bin`, and
-then ask before each change: adding that folder to your PATH, and running
-`openmoat init`. Say no and nothing else changes. `cargo install openmoat --locked`, the
+The install scripts check the download's SHA-256 and, when the GitHub CLI (`gh`) is
+installed and signed in, its build attestation from OpenMoat's release workflow (without
+`gh` they say that only the checksum was checked; `sh -s -- --require-attestation` makes
+that stop the install). Then they put `openmoat` in `~/.cargo/bin` and ask before each
+change: adding that folder to your PATH, and running `openmoat init`. Say no and nothing
+else changes. What each install path verifies:
+[docs/INSTALL.md](docs/INSTALL.md#what-each-install-path-verifies). `cargo install openmoat --locked`, the
 release's own installers and a build from source: [docs/INSTALL.md](docs/INSTALL.md#install).
 
 **Undo:** `openmoat uninstall` puts back every file `init` changed.
