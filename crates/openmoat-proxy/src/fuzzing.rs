@@ -144,7 +144,7 @@ pub fn exchange(client: &[u8], upstream: &[u8], ruled: bool, reads_only: bool) -
         Requests::default()
     };
     let limits = Limits::default();
-    let allowed = Decision::single(Verdict::Allow, "fuzz", "allowed");
+    let allowed = Decision::new(Verdict::Allow);
     let record = |_: Option<&str>, _: &Decision| true;
     let still_allowed = || true;
     let reads = move || reads_only;

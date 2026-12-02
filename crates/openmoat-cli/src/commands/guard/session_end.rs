@@ -41,15 +41,26 @@ pub(super) fn decision(request: &HookRequest, within_run: bool) -> Decision {
 
 #[cfg(test)]
 mod tests {
-    use openmoat_hosts::Host;
+    use openmoat_hosts::{Host, ProxySessions};
 
     use super::*;
 
+    /// A session end of the host whose sessions take an `openmoat proxy`
+    /// credential, as its hook sends it.
     fn request(reason: &str) -> HookRequest {
+        let host = Host::ALL
+            .iter()
+            .find(|h| {
+                h.spec()
+                    .sandbox
+                    .as_ref()
+                    .is_some_and(|s| matches!(s.proxy_sessions, ProxySessions::EnvFile(_)))
+            })
+            .expect("a host whose sessions take a proxy credential");
         let payload = format!(
             r#"{{"hook_event_name": "SessionEnd", "session_id": "s-1", "cwd": "/p", "reason": "{reason}"}}"#
         );
-        Host::ClaudeCode.parse_request(&payload).unwrap()
+        host.parse_request(&payload).unwrap()
     }
 
     #[test]

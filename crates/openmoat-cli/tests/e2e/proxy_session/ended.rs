@@ -34,7 +34,7 @@ fn a_credential_replayed_after_its_session_ended_gets_407() {
 
     let out = hook(&sb, &session_end(SESSION_A, &project), None);
     assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
-    assert_eq!(stdout(&out), "", "Claude Code reads nothing back");
+    assert_eq!(stdout(&out), "", "the agent reads nothing back");
     let ended = rows(&sb, SESSION_A);
     assert!(
         ended.iter().any(|r| rules(r) == ["session-end"]),
