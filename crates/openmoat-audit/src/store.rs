@@ -129,6 +129,18 @@ pub enum StoreError {
         /// Where the key says keyed events start after.
         after: EventId,
     },
+    /// The newest event comes after the key's start and has no hash: the
+    /// chain was stripped from keyed events, and a new event would start a
+    /// fresh chain on top of them.
+    #[error(
+        "event {newest} of the audit log has no hash although it was written after the audit key \
+         was made: the chain was removed. Keep the file as evidence: move it aside and run \
+         `openmoat init` to start a new log"
+    )]
+    KeyedEventUnhashed {
+        /// The newest event in the log.
+        newest: EventId,
+    },
 }
 
 impl From<rusqlite::Error> for StoreError {
@@ -509,7 +521,7 @@ impl Store {
         // the chain. `BEGIN IMMEDIATE` takes the write lock up front (waiting up
         // to the busy timeout); dropping the transaction on error rolls back.
         let tx = Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)?;
-        let (id, prev_hash) = chain::next_link(&tx)?;
+        let (id, prev_hash) = chain::next_link(&tx, key)?;
         // An event at or before where the key says keyed events start would
         // pass as older than the key: the log lost events since it was made.
         if id <= key.after().0 {
