@@ -231,7 +231,7 @@ agent's protection, the steps left to you (only the ones this run needs) and how
 undo:
 
 ```
-OpenMoat 0.31.0 · protecting the agents on this machine
+OpenMoat 0.32.0 · protecting the agents on this machine
 
   Each file is backed up first · d shows the full diff · openmoat uninstall undoes it
 
@@ -631,6 +631,64 @@ Then, in a terminal of your own:
    accept` once after the upgrade: it records what OpenMoat now also reads (your own git
    configuration, the agents' plugin folders), so nothing you already had is held
    ([POLICY.md §5.5](POLICY.md#55-other-hooks-the-agents-run-hooksforeign), ADR-138).
+
+### From 0.31.0 to 0.32.0
+
+What you will see, and what to run:
+
+- **Run `openmoat init` once, for Claude Code's new `SessionEnd` hook** (ADR-150). The hook
+  records when a Claude Code session ends, and from then on `openmoat proxy` refuses that
+  session's proxy credential (`407`) and closes its open connections, so a process the
+  session left running can no longer use the proxy as the session. It matters when the
+  standalone proxy serves Claude Code (`sandbox.proxy_port`). Until you run `openmoat
+  init`, `openmoat doctor` reports Claude Code's `hook entry … is out of date` and the
+  hooks keep working as before. `init` keeps your policy and backs up `settings.json`
+  before it changes OpenMoat's entry.
+- **`openmoat edit` is now `openmoat policy edit`,** beside `policy lint`, `policy diff`
+  and `policy upgrade`. The old name is gone, with no alias; the command works as before.
+  Change scripts or notes that call `openmoat edit`.
+- **`openmoat doctor --accept` now shows what changed** in a policy edited outside
+  `openmoat policy edit`: a diff against the policy as last accepted, then the
+  never-widen check. A change that only narrows asks `y/N`. A change that loosens the
+  policy (`unattended: review` changed to `defer`, a rule removed from `deny`) is listed
+  and is not re-pinned unless you run `openmoat doctor --accept --accept-widening`, which
+  still asks `y/N` and, with the gate on (`openmoat gate setup`), your code. `openmoat
+  init` over a changed policy does the same. The copy OpenMoat compares against,
+  `~/.moat/policy.accepted.yaml`, is written at each re-pin, so a policy pinned by 0.31.0
+  or earlier has none: the first time, OpenMoat says the previous version is unknown,
+  lists where your policy is looser than the default, and asks for `--accept-widening`
+  once ([USAGE.md](USAGE.md#change-the-policy)).
+- **Claude Code's `auto` mode is no longer held by `unattended: review`.** In `auto`,
+  Claude Code runs its own checker on every call and still puts OpenMoat's reviews to
+  you, so a call no rule names (`sleep 10`, a variable) is now left to Claude Code, as in
+  `default`. `bypassPermissions`, and `acceptEdits` for file edits and file commands, are
+  held as before. If you set `unattended: defer` after 0.31.0 only to stop those prompts
+  in `auto`, set it back to `review` with `openmoat policy edit`: that narrows the
+  policy, so it needs no `--accept-widening`, and `openmoat doctor` stops warning.
+- **Strict mode refuses agents whose hook fails open** (ADR-149). With `sandbox.strict:
+  true`, every call of an agent that runs a call unchecked when OpenMoat's hook crashes
+  or cannot start is denied outside `openmoat run` (`hook-fails-open`): the Cline CLI and
+  the Continue CLI, and Claude Code unless every copy found is 2.1.295 or later and
+  OpenMoat's entry carries `onFailure: "block"` (which `openmoat init` writes). `openmoat
+  doctor` names each such agent and its fix, and `doctor --verbose` lists every agent's
+  hook-failure state ([LIMITS.md](LIMITS.md)). Without strict mode nothing changes.
+- **The one-line installers check the build attestation** too. `scripts/install.sh` and
+  `scripts/install.ps1`, with `gh` installed and signed in, run `gh attestation verify`
+  on the release archive after its SHA-256, and install nothing when it fails. Without
+  `gh` they say only the SHA-256 was checked and print the commands to check the
+  attestation by hand; `--require-attestation` (`OPENMOAT_REQUIRE_ATTESTATION=1`) makes
+  them stop instead ([What each install path verifies](#what-each-install-path-verifies)).
+- **Some calls are decided more strictly:** a command inside `function f { … }` or after
+  `coproc`, an unquoted `*`, `?` or `[` that may expand to a protected name (`gh auth
+  tok*`), a `cd` into a glob, and `rm -rf ../*` or `cd ..; rm -rf *` reaching the home
+  directory are now denied where the plain command is; an `alias` definition, and a key
+  or `.env` file name after a `cd` to a directory OpenMoat cannot know (`cd "$X"; cat
+  id_rsa`), need review. Nothing to run.
+- **The audit chain check uses the audit key for its boundary:** a log whose hashes were
+  removed after the key's start, or whose schema version was set back while an audit key
+  exists, is now reported as broken by `openmoat doctor`, `audit checkpoint`, `audit
+  evidence`, `audit anchor` and `provenance`, and no new event is recorded on top of it.
+  A log from before the chain still verifies. Nothing to run.
 
 ### From 0.30.0 to 0.31.0
 

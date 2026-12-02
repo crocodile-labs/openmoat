@@ -131,7 +131,7 @@ agent it finds and asks `Protect? [Y/n/d]` (`d` shows the full diff). Every file
 backed up before it changes, and an agent already set up is not asked again:
 
 ```
-OpenMoat 0.31.0 · protecting the agents on this machine
+OpenMoat 0.32.0 · protecting the agents on this machine
 
   Each file is backed up first · d shows the full diff · openmoat uninstall undoes it
 
@@ -303,10 +303,10 @@ that OpenMoat is complete ([docs/MOATBENCH.md](docs/MOATBENCH.md)). Results on a
 
 ## Status
 
-**Usable daily.** The latest release is `0.31.0`. The policy format and the commands can
+**Usable daily.** The latest release is `0.32.0`. The policy format and the commands can
 still change before 1.0; every such change has a CHANGELOG line. To upgrade, update the
 binary the way you installed it, then run `openmoat doctor` and `openmoat policy upgrade`
-in your own terminal ([what 0.31.0 changes](docs/INSTALL.md#from-0300-to-0310)). What
+in your own terminal ([what 0.32.0 changes](docs/INSTALL.md#from-0310-to-0320)). What
 comes next: [docs/ROADMAP.md](docs/ROADMAP.md). Releases up to 0.7.0 called the command
 `moat`; that name still runs `openmoat` for a few releases.
 

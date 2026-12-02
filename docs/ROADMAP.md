@@ -15,7 +15,7 @@ marks a feature that works but may still change.
 
 ## Where it is today
 
-The latest release is `0.31.0`, from GitHub Releases, the Homebrew tap and crates.io
+The latest release is `0.32.0`, from GitHub Releases, the Homebrew tap and crates.io
 ([INSTALL.md](INSTALL.md)).
 
 **Release stage:** 0.x, usable daily, before 1.0. ADR-013's first two stages are
@@ -29,7 +29,7 @@ policy migrate` (ADR-103) and `openmoat serve` (ADR-066) are built; MoatBench me
 bundled scenario decided as expected, with no false positive, on every platform), and
 the threshold 1.0 asks beyond that is not yet set.
 
-What 0.31.0 has, by group:
+What 0.32.0 has, by group:
 
 **Agents and setup**
 - **Fourteen agents, one policy,** each through its own hooks: Claude Code, Codex,
@@ -48,10 +48,12 @@ What 0.31.0 has, by group:
   (Windows): they check the release archive's SHA-256 and, with `gh` installed and signed
   in, its build attestation from the release workflow, and install nothing when either
   fails; `--require-attestation` (`OPENMOAT_REQUIRE_ATTESTATION=1`) refuses to install
-  without the attestation (next release).
+  without the attestation.
 - **Health:** the home screen (`openmoat`), `openmoat status` with a protection level and
   score per agent, `openmoat doctor` (`--accept`, `--bundle`), hook liveness for the
-  agents whose session files are known (ADR-104).
+  agents whose session files are known (ADR-104). `doctor --accept` shows the diff of a
+  policy edited by hand and re-pins a change that loosens it only with
+  `--accept-widening`.
 - **Plugin packages** for each agent's own plugin channel (preview, ADR-099).
 
 **Decisions**
@@ -88,6 +90,11 @@ What 0.31.0 has, by group:
 - **Other hooks the agents run:** `openmoat hooks list` and `hooks accept`, with
   `hooks.foreign: hold` the default: a hook, plugin or git program no person accepted
   holds the agent's calls until `openmoat hooks accept` (ADR-109, ADR-138).
+- **Hooks that fail open refused in strict mode:** with `sandbox.strict: true`, the calls
+  of an agent that runs a call unchecked when its hook crashes or cannot start (the Cline
+  CLI, the Continue CLI, and Claude Code unless every copy found is 2.1.295 or later with
+  the `onFailure` flag `openmoat init` writes) are denied outside `openmoat run`
+  (`hook-fails-open`, ADR-149).
 
 **Policy files and teams**
 - `openmoat policy edit`, `policy lint`, `policy compile`, `policy upgrade` (with `--undo`),
@@ -127,7 +134,8 @@ What 0.31.0 has, by group:
   agent sessions only: `openmoat run`'s proxy issues its run's credentials (ADR-027), and
   the standalone proxy the host sandboxes use accepts the ones Claude Code's
   `SessionStart` hook issues, so each request carries its session's taint and share of
-  the connections (#558, ADR-044). Inside `openmoat run`, a brokered secret with
+  the connections (#558, ADR-044), and stops accepting one when Claude Code's
+  `SessionEnd` hook records the session's end (ADR-150). Inside `openmoat run`, a brokered secret with
   `tls: terminate` is injected into HTTPS requests, and only into the requests its
   `allow` rules name (ADR-043); with `sandbox.proxy_tls_sessions: true` (off unless
   set) the standalone proxy does the same for Claude Code sessions (ADR-141 §4).
@@ -177,7 +185,7 @@ your permissions and the hook's decision is the only check
 
 ## On main, in the next release
 
-Nothing has been merged after 0.31.0 yet; [`changelog.d/`](../changelog.d/) holds each
+Nothing has been merged after 0.32.0 yet; [`changelog.d/`](../changelog.d/) holds each
 entry until the release folds them into the CHANGELOG.
 
 ## In progress

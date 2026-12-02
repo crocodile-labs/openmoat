@@ -1,2 +1,0 @@
-### Changed
-- `openmoat edit` is now `openmoat policy edit`, beside `policy lint`, `policy diff` and `policy upgrade`; the top-level `openmoat edit` is gone, with no alias. It works as before: an interactive terminal only, refused when an agent started it and denied to agents by `kernel-self` in every spelling, and the draft is linted, its diff shown and nothing applied or re-pinned until you say yes. Messages, `--help`, `openmoat why`, `doctor` and `policy upgrade` hints name the new command ([#918](https://github.com/crocodile-labs/openmoat/pull/918)).
