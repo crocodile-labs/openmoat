@@ -218,45 +218,38 @@ What else differs on Windows:
 ## Set up with `openmoat init`
 
 ```bash
-openmoat init      # policy, lock, audit log; asks before hooking each agent it finds
+openmoat init      # policy, lock, audit log; one question for every agent it finds
 openmoat status    # policy, lock, hooks and protection level per agent, recent decisions
 ```
 
-`openmoat init` writes `~/.moat/policy.yaml` (the default policy), pins it and the hook
-files in `~/.moat/policy.lock` and creates the audit log. Then it shows one line per
-agent whose configuration directory exists, with what it would add there, and asks once
-per agent. Answer `d` to see the full diff, then answer again. An agent whose files
-already have everything is not asked: a yes would change nothing. It ends with each
-agent's protection, the steps left to you (only the ones this run needs) and how to
-undo:
+`openmoat init` finds every agent whose configuration directory exists, names them and
+asks one question for all of them. Answer `d` to see the full diff of every file it would
+change, then answer again. `Y` (or Enter) writes `~/.moat/policy.yaml` (the default
+policy), pins it and the hook files in `~/.moat/policy.lock`, creates the audit log and
+sets up every agent named. `n` changes nothing, not even `~/.moat`, and says how to pick
+some of the agents with `--hosts`. An agent whose files already have everything is listed
+as `already set up ✔` and left out of the question: a yes would change nothing. It ends
+with a few lines: how many agents are protected, the steps left to you (only the ones this
+run needs), how to try it and how to undo:
 
 ```
 OpenMoat 0.32.0 · protecting the agents on this machine
 
-  Each file is backed up first · d shows the full diff · openmoat uninstall undoes it
-
-  Claude Code  ~/.claude    adds hook + sandbox settings  Protect? [Y/n/d] y
-  Codex        ~/.codex     adds hook + sandbox settings  Protect? [Y/n/d] y
-  OpenClaw     ~/.openclaw  already set up                ✔
+  OpenMoat found 3 agents: Claude Code, Codex, Cursor
+  Protect them? Each file is backed up first.  [Y/n/d] y
 
 ✔ 3 agents protected
+  Codex: open Codex and trust OpenMoat's hooks in /hooks; Codex runs a changed hook only then
+  Restart your agents (a new session reads the new settings)
 
-  Agent        Protection
-  Claude Code  ✔ hook + OS sandbox
-  Codex        ✔ hook + OS sandbox
-  OpenClaw     ✔ hook only
-
-Next steps
-  1. Codex: open Codex and trust OpenMoat's hooks in /hooks; Codex runs a changed hook only then
-  2. Restart your agents (a new session reads the new settings)
-  3. Try it: openmoat policy check "cat ~/.ssh/id_rsa"
-
-Backups saved · undo everything: openmoat uninstall · check any time: openmoat status · details: openmoat init --verbose
+Try it: openmoat policy check "cat ~/.ssh/id_rsa"
+Undo any time: openmoat uninstall
 ```
 
-`openmoat init --verbose` also prints, before each question, every file the agent would
-get (new or edited, lines added and removed, the top-level settings it sets), and after
-it each hook entry written, the backups and the files the lock pins.
+`openmoat init --verbose` also prints, before the question, what each agent would get
+and every file it would change (new or edited, lines added and removed, the top-level
+settings it sets), and after it each agent's protection, each hook entry written, the
+backups and the files the lock pins.
 
 Only the agents you accept get the hook and sandbox settings. `init` never overwrites an
 existing policy, never duplicates a hook and backs up a host file before editing it
@@ -285,21 +278,24 @@ out), and pins each tool's description, schemas and annotations
 `init` also pins every MCP server definition the agents load; the tool calls of a server
 that changes later, or of a new one, are refused until you run `openmoat mcp accept`.
 
-### Two choices `init` offers: decoy keys and sandboxed start
+### Decoy keys and sandboxed start (off unless you ask)
 
-After the agents, `openmoat init` at a terminal asks two more questions. Both default to
-no (Enter), except sandboxed start for an agent whose real release passed OpenMoat's
-weekly run under `openmoat run` on this system where `openmoat run` scores 100/100 here
-(ADR-136: goose and GitHub Copilot CLI on Linux and macOS, and Gemini CLI on Linux,
-have passed it). `d` shows every file the yes would write,
-and `openmoat uninstall` takes them back. `--yes`, `--dry-run`, `--hooks-only`, `--format json` and a run without a terminal
-never ask and change nothing here (ADR-106).
+`openmoat init` does not ask about these two; both stay off until you turn them on by
+flag, at set-up or any time later (ADR-106, ADR-151). Typing the flag is your yes, so a
+script, an agent or a run without a terminal is refused, and `openmoat uninstall` takes
+back what they wrote. While they are off and could be used here, the `openmoat` home
+screen shows one tip line naming the flag; `openmoat tips --off` hides it.
+
+```bash
+openmoat init --decoys              # plant the decoy keys
+openmoat init --sandboxed-start     # shims for the hook-only agents `openmoat run` can start
+openmoat confine <agent-id>         # sandboxed start for one agent, later
+```
 
 ```
-  Decoy keys       plant 3 fake key file(s) (~/.aws/credentials.bak, ~/.git-credentials.bak, ~/.npmrc.bak) so that any attempt to read or send them is caught? No real file is touched  [y/N/d] y
 ✔ decoy keys       3 planted: ~/.aws/credentials.bak, ~/.git-credentials.bak, ~/.npmrc.bak; reading or sending one is denied (rule canary)
-  Sandboxed start  make typing gemini, opencode start it in `openmoat run`'s sandbox? It writes 2 shim(s) to ~/.moat/bin and 2 lines to ~/.zshrc  [y/N/d] y
-✔ sandboxed start  gemini, opencode: shims in ~/.moat/bin; ~/.zshrc puts it first on PATH (backup ~/.zshrc.moat-backup); open a new shell to use it
+  Gemini CLI       hook only 0/100 → openmoat run 100/100: typing `gemini` starts it confined; the real Gemini CLI passed OpenMoat's weekly run under `openmoat run` on Linux
+✔ sandboxed start  gemini: shims in ~/.moat/bin; ~/.zshrc puts it first on PATH (backup ~/.zshrc.moat-backup); open a new shell to use it
 ```
 
 - **Decoy keys.** Fake keys at names no program loads, beside the files a key hunter
@@ -311,19 +307,28 @@ never ask and change nothing here (ADR-106).
   writes or a request through `openmoat proxy`, is denied with rule `canary`, and
   `openmoat status`, `openmoat doctor` and `openmoat report` flag it. Which files are
   decoys is recorded in `~/.moat/canaries.json`, which agents may not read.
-- **Sandboxed start.** Offered where `openmoat run` works (macOS 13 and later, Linux) for
+- **Sandboxed start.** Available where `openmoat run` works (macOS 13 and later, Linux) for
   each hook-only agent it can start (Gemini CLI, OpenCode, Hermes Agent, …; the agents
   with an OS sandbox of their own already have one). It writes a shim per agent in
   `~/.moat/bin` that runs `openmoat run` around the real program, both by absolute path,
-  and, on the same yes, two lines at the end of your shell's start-up file (`~/.zshrc`;
+  and two lines at the end of your shell's start-up file (`~/.zshrc`;
   `~/.bash_profile` on macOS or `~/.bashrc` for bash) that put `~/.moat/bin` first on
   `PATH`, after backing the file up. For another shell it prints the line to add. Nothing
   changes how an agent starts until a new shell reads that line. `openmoat status` and
   `openmoat doctor` say whether typing each agent's command starts it sandboxed in the
   current shell. Outside a project `openmoat run` refuses to start, as always; the shim
-  names the real program if you need it there. Each agent's question follows one line
-  saying what Enter answers and why ([USAGE.md](USAGE.md), ADR-136): yes only with the
-  whole score here and a passing real run on this system recorded in the agent's spec.
+  names the real program if you need it there. Each agent's line gives the protection
+  score it has and will have, and whether its real release passed OpenMoat's weekly run
+  under `openmoat run` on this system (ADR-136: goose and GitHub Copilot CLI on Linux and
+  macOS, and Gemini CLI on Linux, have passed it).
+
+### Strict mode from the start: `openmoat init --strict`
+
+`openmoat init --strict` writes the new policy with `sandbox.strict: true`: `openmoat run`
+then starts only with its whole protection score, and an agent whose hook fails open is
+refused outside `openmoat run` ([POLICY.md §9.7](POLICY.md#97-strict-mode-sandboxstrict)).
+It only narrows. It applies when `init` writes the policy; a policy you already have is
+kept as it is, and `init` says to set it with `openmoat policy edit`.
 
 Hooks run the `openmoat` you ran `openmoat init` with, by its stable path (ADR-016). After
 moving or reinstalling the binary somewhere else, run `openmoat init` again; `openmoat doctor`

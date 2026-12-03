@@ -85,6 +85,13 @@ pub fn run() -> Result<Code> {
         if update.is_none() {
             println!("Nothing needs you.");
         }
+        // What `init` no longer asks about, offered here instead (ADR-151).
+        if let Some(tip) = crate::install::hook_binary()
+            .ok()
+            .and_then(|binary| super::tips::home_line(&home, &binary))
+        {
+            println!("{tip}");
+        }
         println!("`openmoat show` lists recent decisions; `openmoat --help` lists every command.");
         return Ok(Code::Ok);
     };

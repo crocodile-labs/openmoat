@@ -44,6 +44,39 @@ fn nothing_needs_a_person() {
     assert!(shown.contains("Nothing needs you."), "{shown}");
 }
 
+/// What `init` no longer asks about is offered by one line on the home
+/// screen, until the person turns it on or hides the tip (ADR-151).
+#[test]
+fn the_tip_offers_what_init_leaves_off_until_acted_on_or_hidden() {
+    let sb = Sandbox::installed_with_review(&[&dir_of(Host::ClaudeCode)]);
+    let home = |sb: &Sandbox| text(&output(&mut sb.command(), Some("")));
+    // Claude Code has an OS sandbox of its own, so only decoys are offered.
+    let tip = "Tip: decoy keys are off; turn on: openmoat init --decoys \
+               (hide: openmoat tips --off)";
+    assert!(home(&sb).contains(tip), "{}", home(&sb));
+
+    let hidden = sb.moat(&["tips", "--off"]);
+    assert_eq!(hidden.status.code(), Some(OK), "{}", text(&hidden));
+    assert!(!home(&sb).contains("Tip:"), "{}", home(&sb));
+    let shown = sb.moat(&["tips", "--on"]);
+    assert_eq!(shown.status.code(), Some(OK), "{}", text(&shown));
+    assert!(home(&sb).contains(tip), "{}", home(&sb));
+
+    let planted = output(
+        sb.command()
+            .args(["init", "--decoys"])
+            .env("MOAT_ASSUME_TTY", "1"),
+        Some(""),
+    );
+    assert_eq!(planted.status.code(), Some(OK), "{}", text(&planted));
+    assert!(
+        text(&planted).contains("✔ decoy keys"),
+        "{}",
+        text(&planted)
+    );
+    assert!(!home(&sb).contains("Tip:"), "acted on: {}", home(&sb));
+}
+
 /// A changed policy is shown as a diff and asked about once, by the re-pin
 /// review: a comment added narrows nothing away, so one `y` re-pins.
 #[test]

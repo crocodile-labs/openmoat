@@ -57,19 +57,22 @@ agent has been tested there yet. Details, other installers and upgrades:
 
 ## Quick start
 
-**1. Protect your agents: `openmoat init`.** It writes the default policy, shows one line
-per agent it finds and asks `Protect? [Y/n/d]` (`d` shows the full diff). Each file is
-backed up before it changes:
+**1. Protect your agents: `openmoat init`.** It names the agents it finds and asks one
+question for all of them (`d` shows the full diff, `n` changes nothing). Yes writes the
+default policy and sets each agent up; each file is backed up before it changes:
 
 ```
 OpenMoat 0.32.0 · protecting the agents on this machine
 
-  Each file is backed up first · d shows the full diff · openmoat uninstall undoes it
+  OpenMoat found 3 agents: Claude Code, Codex, Cursor
+  Protect them? Each file is backed up first.  [Y/n/d] y
 
-  Claude Code         ~/.claude    already set up  ✔
-  …
+✔ 3 agents protected
+  Codex: open Codex and trust OpenMoat's hooks in /hooks; Codex runs a changed hook only then
+  Restart your agents (a new session reads the new settings)
 
-✔ 5 agents protected
+Try it: openmoat policy check "cat ~/.ssh/id_rsa"
+Undo any time: openmoat uninstall
 ```
 
 Then start a new agent session, so the agent reads its new settings. Codex runs a new hook
@@ -133,7 +136,7 @@ Every feature by agent and OS: [docs/FEATURES.md](docs/FEATURES.md). Every comma
 
 ## Supported agents
 
-`openmoat init` finds the agents installed and asks before it sets up each. Each name links
+`openmoat init` finds the agents installed and asks once before it sets them up. Each name links
 to what protects that agent on each OS:
 
 <!-- generated:hosts-agents -->

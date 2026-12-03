@@ -2,7 +2,7 @@
 //! place of the text `init` prints. A script cannot answer a question whose
 //! text it does not see, so a JSON run asks none: it is refused unless the
 //! agents are named (`--hosts`), all taken (`--yes`) or only planned
-//! (`--dry-run`), and it never asks the MCP or opt-in questions.
+//! (`--dry-run`), and it never asks the MCP question.
 
 use std::path::Path;
 

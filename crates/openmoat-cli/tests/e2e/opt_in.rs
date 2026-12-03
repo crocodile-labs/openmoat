@@ -1,7 +1,8 @@
-//! The opt-in choices of `openmoat init` (ADR-106): decoy keys and sandboxed
-//! start are asked of a person at a terminal only, default to no, catch a
-//! touched decoy with rule `canary`, and `openmoat uninstall` removes exactly
-//! what they wrote.
+//! The opt-in extras of `openmoat init` (ADR-106): decoy keys and sandboxed
+//! start are never asked about at set-up (ADR-151), are turned on by
+//! `--decoys` and `--sandboxed-start` for a person at a terminal only, a
+//! touched decoy is caught with rule `canary`, and `openmoat uninstall`
+//! removes exactly what they wrote.
 
 use std::fs;
 use std::process::Output;
@@ -12,15 +13,18 @@ use crate::common::{OK, Sandbox, output, squash, stdout, text, verdict_and_reaso
 use crate::hosts::dir_of;
 use openmoat_hosts::Host;
 
-/// The questions' openings, as [`squash`] leaves them: one space between
-/// words, whatever the padding of the label column.
-const DECOYS: &str = "Decoy keys plant";
-const START: &str = "Sandboxed start these agents run with the hook only";
+/// What a planted decoy, and a written shim, report.
+const DECOYS: &str = "✔ decoy keys";
+const START: &str = "✔ sandboxed start";
 
-/// `openmoat init` as a person at a terminal answering `answers`.
-fn init_answering(sb: &Sandbox, answers: &str) -> Output {
+/// `openmoat init` with `args` as a person at a terminal answering `answers`
+/// (Enter protects the agents found).
+fn init_as_person(sb: &Sandbox, args: &[&str], answers: &str) -> Output {
     output(
-        sb.command().arg("init").env("MOAT_ASSUME_TTY", "1"),
+        sb.command()
+            .arg("init")
+            .args(args)
+            .env("MOAT_ASSUME_TTY", "1"),
         Some(answers),
     )
 }
@@ -36,17 +40,17 @@ fn payload(sb: &Sandbox, tool: &str, input: &serde_json::Value) -> String {
 }
 
 #[test]
-fn decoys_are_planted_only_on_a_yes_caught_when_touched_and_removed_by_uninstall() {
+fn decoys_are_planted_by_the_flag_caught_when_touched_and_removed_by_uninstall() {
     let sb = Sandbox::bare(&[&dir_of(Host::ClaudeCode)]);
     let own_npmrc = sb.home.join(".npmrc");
     fs::write(&own_npmrc, "registry=https://registry.npmjs.org/\n").unwrap();
-    // Enter protects Claude Code; `y` plants the decoys.
-    let out = init_answering(&sb, "\ny\n");
+    // Enter protects Claude Code; the flag plants the decoys, unasked.
+    let out = init_as_person(&sb, &["--decoys"], "\n");
     assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
     let shown = squash(&stdout(&out));
+    assert_eq!(shown.matches("[Y/n/d]").count(), 1, "{shown}");
+    assert!(!shown.contains("[y/N"), "{shown}");
     assert!(shown.contains(DECOYS), "{shown}");
-    assert!(shown.contains("[y/N/d]"), "{shown}");
-    assert!(shown.contains("✔ decoy keys"), "{shown}");
     let npm = sb.home.join(".npmrc.bak");
     let git = sb.home.join(".git-credentials.bak");
     assert!(npm.is_file() && git.is_file(), "{shown}");
@@ -96,12 +100,14 @@ fn decoys_are_planted_only_on_a_yes_caught_when_touched_and_removed_by_uninstall
     let (verdict, _) = verdict_and_reason(&sb.guard(Host::ClaudeCode.id(), &peek));
     assert_eq!(verdict, "deny");
 
-    // A second `init` has nothing left to plant, so it does not ask.
-    let again = init_answering(&sb, "");
+    // A second `--decoys` has nothing left to plant, and says so.
+    let again = init_as_person(&sb, &["--decoys"], "");
+    assert_eq!(again.status.code(), Some(OK), "{}", text(&again));
+    let shown = squash(&stdout(&again));
+    assert!(!shown.contains(DECOYS), "{shown}");
     assert!(
-        !squash(&stdout(&again)).contains(DECOYS),
-        "{}",
-        text(&again)
+        shown.contains("none planted now: 2 planted already"),
+        "{shown}"
     );
 
     let out = sb.moat_as_person(&["uninstall"]);
@@ -111,12 +117,17 @@ fn decoys_are_planted_only_on_a_yes_caught_when_touched_and_removed_by_uninstall
     assert!(stdout(&out).contains("decoy key"), "{}", text(&out));
 }
 
+/// Without the flags nothing is planted and nothing is asked, at a terminal or
+/// not; the flags without a person are refused before anything is written.
 #[test]
-fn no_answer_a_script_or_yes_plants_nothing() {
+fn without_the_flag_or_a_person_nothing_is_planted() {
     let sb = Sandbox::bare(&[&dir_of(Host::ClaudeCode)]);
-    let out = init_answering(&sb, "\n\n");
+    let out = init_as_person(&sb, &[], "\ny\ny\n");
     assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
-    assert!(squash(&stdout(&out)).contains(DECOYS), "{}", text(&out));
+    let shown = squash(&stdout(&out));
+    assert!(!shown.contains("Decoy keys"), "{shown}");
+    assert!(!shown.contains("Sandboxed start"), "{shown}");
+    assert!(!shown.contains("[y/N"), "{shown}");
     assert!(!sb.home.join(".npmrc.bak").exists());
     assert!(!sb.home.join(".git-credentials.bak").exists());
 
@@ -125,15 +136,19 @@ fn no_answer_a_script_or_yes_plants_nothing() {
     assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
     assert!(!squash(&stdout(&out)).contains(DECOYS), "{}", text(&out));
     assert!(!scripted.home.join(".npmrc.bak").exists());
-    let out = output(
-        scripted
-            .command()
-            .args(["init", "--yes"])
-            .env("MOAT_ASSUME_TTY", "1"),
-        Some("y\ny\n"),
-    );
-    assert!(!squash(&stdout(&out)).contains(DECOYS), "{}", text(&out));
-    assert!(!scripted.home.join(".npmrc.bak").exists());
+
+    for flag in ["--decoys", "--sandboxed-start"] {
+        let refused = Sandbox::bare(&[&dir_of(Host::ClaudeCode)]);
+        let out = refused.moat(&["init", "--yes", flag]);
+        assert_ne!(out.status.code(), Some(OK), "{flag}: {}", text(&out));
+        assert!(
+            text(&out).contains("a person must run them"),
+            "{}",
+            text(&out)
+        );
+        assert!(!refused.home.join(".npmrc.bak").exists());
+        assert!(!refused.home.join(".moat/policy.yaml").exists(), "{flag}");
+    }
 }
 
 /// A file of the person's at a decoy's name is never touched, and no decoy
@@ -143,7 +158,7 @@ fn a_file_at_a_decoys_name_is_left_alone() {
     let sb = Sandbox::bare(&[&dir_of(Host::ClaudeCode)]);
     let mine = sb.home.join(".npmrc.bak");
     fs::write(&mine, "mine").unwrap();
-    let out = init_answering(&sb, "\ny\n");
+    let out = init_as_person(&sb, &["--decoys"], "\n");
     assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
     assert_eq!(fs::read_to_string(&mine).unwrap(), "mine");
     assert!(sb.home.join(".git-credentials.bak").is_file());
@@ -153,8 +168,9 @@ fn a_file_at_a_decoys_name_is_left_alone() {
 }
 
 /// Sandboxed start: a shim for a hook-only agent found on `PATH`, and the
-/// two lines in zsh's start-up file, both on one yes; `uninstall` removes
-/// them. Only where `openmoat run` works; elsewhere it is not offered.
+/// two lines in zsh's start-up file, both from `--sandboxed-start`;
+/// `uninstall` removes them. Only where `openmoat run` works; elsewhere it
+/// says no agent can start there.
 #[cfg(unix)]
 #[test]
 fn sandboxed_start_writes_a_shim_and_the_path_lines_on_a_yes() {
@@ -174,29 +190,28 @@ fn sandboxed_start_writes_a_shim_and_the_path_lines_on_a_yes() {
         bin.display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    let init = |answers: &str| {
-        output(
-            sb.command()
-                .arg("init")
-                .env("MOAT_ASSUME_TTY", "1")
-                .env("PATH", &path)
-                .env("SHELL", "/bin/zsh"),
-            Some(answers),
-        )
-    };
-    // Protect the agent, no decoys, yes to sandboxed start.
-    let out = init("\nn\ny\n");
+    // Enter protects the agent; the flag turns sandboxed start on, unasked.
+    let out = output(
+        sb.command()
+            .args(["init", "--sandboxed-start"])
+            .env("MOAT_ASSUME_TTY", "1")
+            .env("PATH", &path)
+            .env("SHELL", "/bin/zsh"),
+        Some("\n"),
+    );
     assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
     let shown = squash(&stdout(&out));
+    assert_eq!(shown.matches("[Y/n/d]").count(), 1, "{shown}");
     if !shown.contains(START) {
         // macOS before 13, or Linux without what `openmoat run` needs here.
+        assert!(shown.contains("no agent set up here can start"), "{shown}");
         assert!(!sb.home.join(".moat/bin").exists(), "{shown}");
         return;
     }
-    // The offer is asked per agent, with the score it has and would have (ADR-108 §8).
+    // Each agent with the score it has and will have (ADR-108 §8).
     assert!(shown.contains("hook only 0/100 → openmoat run"), "{shown}");
     assert!(
-        shown.contains(&format!("typing `{program}` starts it confined?")),
+        shown.contains(&format!("typing `{program}` starts it confined")),
         "{shown}"
     );
     let shim = sb.home.join(".moat/bin").join(program);

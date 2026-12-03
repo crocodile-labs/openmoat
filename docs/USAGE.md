@@ -1808,14 +1808,14 @@ these takes one command in your own terminal (agents are denied all of them):
   agent's settings) changed behind OpenMoat's back. Run `openmoat`; it shows the change and
   asks whether to accept it (`openmoat doctor --accept` does the same).
 - **A call is denied** with rule `canary`: it read, changed or sent one of the decoy keys
-  you had `openmoat init` plant ([INSTALL.md](INSTALL.md#two-choices-init-offers-decoy-keys-and-sandboxed-start)).
+  you had `openmoat init --decoys` plant ([INSTALL.md](INSTALL.md#decoy-keys-and-sandboxed-start-off-unless-you-ask)).
   No real work does, so this is not OpenMoat in your way: something in that session went
   looking for keys, often an instruction in a page, a file or a tool result the agent read.
   `openmoat why --last` shows the call and `openmoat watch` the session; `openmoat status`
   keeps flagging it for a week. Nothing real was exposed. To stop planting decoys,
   `openmoat uninstall` deletes them.
 - **Typing an agent's name says `openmoat run` confines the agent to a project**: you
-  chose sandboxed start at `openmoat init`, and the shell is in your home folder. Start the
+  turned sandboxed start on (`openmoat init --sandboxed-start` or `openmoat confine`), and the shell is in your home folder. Start the
   agent in a project, or run the program the shim in `~/.moat/bin` names to start it
   without the sandbox there. `openmoat uninstall --hosts <agent>` removes its shim.
 - **An MCP server's tools are denied** with rule `mcp-server-changed`: its definition (in
@@ -1961,9 +1961,10 @@ reads `~`. The file must not exist yet, and an agent cannot run it.
 
 | Command | Use it to |
 |---|---|
-| `openmoat` | see which agents are protected and today's decisions; answer drift, a policy update or the last review (terminal only) |
+| `openmoat` | see which agents are protected and today's decisions; answer drift, a policy update or the last review (terminal only); when nothing needs you, one tip line while decoy keys or sandboxed start are off and could be used here |
+| `openmoat tips [--off \| --on]` | print the home screen's tip; `--off` stops showing it there, `--on` shows it again |
 | `openmoat demo [--format json]` | see what your policy (or the default one) decides for a fixed list of example agent calls; nothing runs, no hook or file is touched |
-| `openmoat init [--hosts …] [--yes] [--dry-run] [--hooks-only] [--format text\|json] [--verbose] [--mcp-proxy [--mcp-no-sandbox] \| --no-mcp-proxy]` | install policy, lock and audit log, and pin the agents' MCP server definitions; asks before hooking each agent found (`--hosts`, `--yes` skip the questions), but not about an agent whose files already have everything; at a terminal also offers to run the stdio MCP servers through OpenMoat, showing the change first ([ADR-076](adr/ADR-076-hook-only-os-sandbox-and-mcp-startup.md)); `--no-mcp-proxy` opts out; `--verbose` also prints each file written with its hook entries, the backups and the files the lock pins. Over an existing lock without a person at a terminal, new and changed MCP servers are listed and left for `openmoat mcp accept`, the recorded binary, agent directories and search path are kept, and drift is refused. `--hooks-only` and `--format json`: [below](#init-for-scripts-hooks-only-and-json) |
+| `openmoat init [--hosts …] [--yes] [--dry-run] [--hooks-only] [--format text\|json] [--verbose] [--mcp-proxy [--mcp-no-sandbox] \| --no-mcp-proxy] [--decoys] [--sandboxed-start] [--strict]` | install policy, lock and audit log, and pin the agents' MCP server definitions; names the agents found and asks one question for all of them, `Protect them? [Y/n/d]` (`d` shows the diff of every file, `n` changes nothing; `--hosts`, `--yes` skip the question), leaving out an agent whose files already have everything; `--decoys` and `--sandboxed-start` turn on decoy keys and sandboxed start, which `init` never asks about, for a person at a terminal only ([INSTALL.md](INSTALL.md#decoy-keys-and-sandboxed-start-off-unless-you-ask)); `--strict` writes a new policy with `sandbox.strict: true`; at a terminal also offers to run the stdio MCP servers through OpenMoat, showing the change first ([ADR-076](adr/ADR-076-hook-only-os-sandbox-and-mcp-startup.md)); `--no-mcp-proxy` opts out; `--verbose` also prints each file written with its hook entries, the backups and the files the lock pins. Over an existing lock without a person at a terminal, new and changed MCP servers are listed and left for `openmoat mcp accept`, the recorded binary, agent directories and search path are kept, and drift is refused. `--hooks-only` and `--format json`: [below](#init-for-scripts-hooks-only-and-json) |
 | `openmoat uninstall [--hosts …] [--purge]` | remove OpenMoat's hooks and sandbox settings, restoring the backups (`--purge` also deletes `~/.moat`) |
 | `openmoat confine <agent>… \| --all` · `openmoat confine --off <agent>… \| --all` | make typing a hook-only agent's name start it in `openmoat run`'s sandbox, showing the protection score it gains · start it as before again; person-only; exit 64 when nothing could be done for the agents named ([above](#how-each-agent-is-protected), [ADR-108](adr/ADR-108-os-boundary-score-and-strict-mode.md) §8) |
 | `openmoat status [--format json]` · `openmoat doctor [--accept [--accept-widening]] [--verbose]` | check the installation and each agent's protection level · list drift and re-pin, a changed policy shown as a diff and asked about first, a loosening only with `--accept-widening` ([above](#change-the-policy)) (`--verbose` lists every check with its paths, each agent's known gaps and where each sandbox is stricter or wider than the policy); `doctor` also prints the protection score of each `openmoat run` tier this system can start and of the hook alone ([above](#how-each-agent-is-protected)), the audit log's checkpoint public key and whether its newest checkpoint verifies ([signed checkpoints](#check-that-the-audit-log-was-not-changed)), and the other hooks waiting for `openmoat hooks accept` |
@@ -2073,7 +2074,8 @@ new calls are recorded. Only durations and the phase names are stored
 
 `openmoat init --hooks-only` writes and pins the agents' hooks and nothing else: no
 agent sandbox, no MCP step (the server definitions are neither pinned nor wrapped)
-and no opt-in question. Over a readable lock the other agents' pins, the MCP pins
+and no decoy keys or sandboxed start (`--decoys` and `--sandboxed-start` are refused with
+it). Over a readable lock the other agents' pins, the MCP pins
 and the sandbox pins stay as they are, and the chosen agents' hook files are added;
 without a lock, or with one that cannot be read, every installed hook is pinned, as
 a plain `init` does. A server the lock does not pin yet waits for `openmoat mcp

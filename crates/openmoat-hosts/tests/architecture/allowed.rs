@@ -82,7 +82,7 @@ pub const ALLOWED_IN_SHARED_TESTS: &[(&str, usize)] = &[
     ("sandbox_exec.rs", 7),
     ("sandbox_sync.rs", 10),
     ("session_code.rs", 1),
-    ("uninstall.rs", 9),
+    ("uninstall.rs", 5),
 ];
 
 /// `scripts/` (relative to it).

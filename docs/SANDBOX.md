@@ -1083,8 +1083,9 @@ cd / && rm -rf /tmp/om-vm                             # undo
 > **Both Windows ways are previews, and two things are missing today:**
 > - **No real agent has run under them yet** (#135). The tests start `cmd.exe`, not a
 >   real Claude Code, Codex or other agent, and the weekly run of the real agents under
->   `openmoat run` covers Linux and macOS only, so `init`'s sandboxed-start question
->   defaults to no on Windows.
+>   `openmoat run` covers Linux and macOS only, so no agent's sandboxed start
+>   (`openmoat init --sandboxed-start`, `openmoat confine`) names a passing real run on
+>   Windows.
 > - **Name lookups leave the machine,** even as the agent account: Windows' DNS Client
 >   service makes them under its own account. A run scores at most 95/100
 >   (`windows_dns` missing), and `sandbox.strict: true` and `require.run: full-boundary`

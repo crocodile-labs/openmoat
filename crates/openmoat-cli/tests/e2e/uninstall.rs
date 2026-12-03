@@ -51,47 +51,83 @@ fn init_without_a_terminal_changes_no_agent() {
     assert!(!mcp_user_file(&sb, Host::Codex).exists());
 }
 
+/// The question every first `init` at a terminal asks (ADR-151).
+const QUESTION: &str = "Each file is backed up first. [Y/n/d]";
+
+/// One question names every agent found; Enter protects them all, with the
+/// default policy, and nothing else is asked.
 #[test]
-fn init_asks_per_agent_and_changes_only_the_accepted_ones() {
+fn init_asks_once_and_protects_every_agent_on_yes() {
     let sb = Sandbox::bare(&[&dir_of(Host::ClaudeCode), &dir_of(Host::Codex)]);
-    let out = init_answering(&sb, "\nn\n");
+    let out = init_answering(&sb, "\n");
     assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
     let shown = squash(&stdout(&out));
-    // The answers are not echoed here as a terminal echoes them, so one
-    // question follows the other on the same line.
-    let main = std::path::MAIN_SEPARATOR;
+    let names = format!(
+        "OpenMoat found 2 agents: {}, {}\n",
+        Host::ClaudeCode.display_name(),
+        Host::Codex.display_name()
+    );
+    assert!(shown.contains(&names), "{shown}");
     assert!(
-        shown.contains(&format!(" Claude Code ~{main}.claude adds hook")),
+        shown.contains(&format!("Protect them? {QUESTION}")),
+        "{shown}"
+    );
+    assert_eq!(shown.matches("[Y/n/d]").count(), 1, "{shown}");
+    assert!(shown.contains("✔ 2 agents protected"), "{shown}");
+    assert!(
+        shown.contains("Try it: openmoat policy check \"cat ~/.ssh/id_rsa\""),
         "{shown}"
     );
     assert!(
-        shown.contains(&format!(" Codex ~{main}.codex adds hook")),
+        shown.contains("Undo any time: openmoat uninstall"),
         "{shown}"
     );
-    assert_eq!(shown.matches("Protect? [Y/n/d]").count(), 2, "{shown}");
-    assert!(shown.contains("✔ 1 agent protected"), "{shown}");
-    assert!(
-        shown.contains("undo everything: openmoat uninstall"),
-        "{shown}"
-    );
+    // Decoy keys and sandboxed start are not asked about at set-up.
+    assert!(!shown.contains("[y/N"), "{shown}");
+    assert!(!shown.contains("Decoy keys"), "{shown}");
+    assert!(!shown.contains("Sandboxed start"), "{shown}");
+    assert!(!sb.home.join(".npmrc.bak").exists());
     assert!(hook_file(&sb, Host::ClaudeCode).is_file());
-    assert!(!hook_file(&sb, Host::Codex).exists());
-    assert!(!mcp_user_file(&sb, Host::Codex).exists());
-
-    let declined = Sandbox::bare(&[&dir_of(Host::ClaudeCode)]);
-    let out = init_answering(&declined, "");
-    assert!(stdout(&out).contains("No agent accepted"), "{}", text(&out));
-    assert!(!hook_file(&declined, Host::ClaudeCode).exists());
+    assert!(hook_file(&sb, Host::Codex).is_file());
+    let policy = fs::read_to_string(sb.home.join(".moat/policy.yaml")).unwrap();
+    assert_eq!(policy, openmoat_core::DEFAULT_POLICY, "the default policy");
 }
 
-/// An agent whose files need no change is not asked again: a yes would
-/// change nothing. One that does need a change still is.
+/// `n`, or the end of input, changes nothing at all, not even OpenMoat's own
+/// state, and says how to pick some of the agents instead.
+#[test]
+fn init_no_changes_nothing() {
+    for answer in ["n\n", ""] {
+        let sb = Sandbox::bare(&[&dir_of(Host::ClaudeCode), &dir_of(Host::Codex)]);
+        let out = init_answering(&sb, answer);
+        assert_eq!(out.status.code(), Some(OK), "{answer:?}: {}", text(&out));
+        let shown = squash(&stdout(&out));
+        assert!(shown.contains("Nothing changed."), "{shown}");
+        assert!(
+            shown.contains(&format!(
+                "openmoat init --hosts <id>,… ({}, {})",
+                Host::ClaudeCode.id(),
+                Host::Codex.id()
+            )),
+            "{shown}"
+        );
+        assert!(!shown.contains("protected"), "{shown}");
+        assert!(!hook_file(&sb, Host::ClaudeCode).exists());
+        assert!(!hook_file(&sb, Host::Codex).exists());
+        assert!(!mcp_user_file(&sb, Host::Codex).exists());
+        assert!(!sb.home.join(".moat/policy.yaml").exists(), "{shown}");
+        assert!(!sb.home.join(".moat/policy.lock").exists(), "{shown}");
+    }
+}
+
+/// An agent whose files need no change is not part of the question: a yes
+/// would change nothing. The others are asked about by name.
 #[test]
 fn init_asks_only_about_agents_that_would_change() {
     let sb = Sandbox::bare(&[&dir_of(Host::ClaudeCode), &dir_of(Host::Codex)]);
-    let out = init_answering(&sb, "\nn\n");
+    let out = init_with(&sb, &["--hosts", Host::ClaudeCode.id()], "");
     assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
-    // Claude Code is set up now; Codex was declined.
+    // Claude Code is set up now; Codex is not.
     let out = init_answering(&sb, "n\n");
     assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
     let shown = squash(&stdout(&out));
@@ -100,39 +136,54 @@ fn init_asks_only_about_agents_that_would_change() {
         shown.contains(&format!(" Claude Code ~{main}.claude already set up ✔\n")),
         "{shown}"
     );
-    assert_eq!(shown.matches("Protect? [Y/n/d]").count(), 1, "{shown}");
     assert!(
-        shown.contains(&format!(" Codex ~{main}.codex adds hook")),
+        shown.contains(&format!(
+            "Protect {}? {QUESTION}",
+            Host::Codex.display_name()
+        )),
         "{shown}"
     );
     assert!(!hook_file(&sb, Host::Codex).exists());
-    assert!(shown.contains("✔ 1 agent protected"), "{shown}");
-    // Nothing changed for Claude Code: no restart, no trust step.
+    assert!(shown.contains("Nothing changed."), "{shown}");
+
+    // Every agent set up already: nothing to ask, nothing to restart.
+    let out = init_with(&sb, &["--hosts", Host::Codex.id()], "");
+    assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
+    let out = init_answering(&sb, "");
+    assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
+    let shown = squash(&stdout(&out));
+    assert!(!shown.contains("[Y/n/d]"), "{shown}");
+    assert!(
+        shown.contains(&format!(" Codex ~{main}.codex already set up ✔\n")),
+        "{shown}"
+    );
+    assert!(shown.contains("✔ 2 agents protected"), "{shown}");
     assert!(!shown.contains("Restart your agents"), "{shown}");
 }
 
-/// Before asking about an agent, `init` says in a few words what it would
-/// write there and, with `--verbose`, sums up every file it would change (new
-/// or edited, lines, the settings it sets), not the whole diff.
+/// The question names the agents only; `--verbose` also sums up, before it,
+/// what each agent would get and every file it would change (new or edited,
+/// lines, the settings it sets), not the whole diff.
 #[test]
-fn init_sums_up_each_agents_changes_before_asking() {
+fn init_sums_up_each_agents_changes_before_asking_with_verbose() {
     let sb = Sandbox::bare(&[&dir_of(Host::ClaudeCode), &dir_of(Host::Codex)]);
-    let out = init_answering(&sb, "\nn\n");
+    let out = init_answering(&sb, "n\n");
     let shown = stdout(&out);
+    assert!(!shown.contains("adds hook"), "{shown}");
+    assert!(!shown.contains("settings.json: new file"), "{shown}");
+
     // native Windows has no OS sandbox for Claude Code
     let claude = if cfg!(windows) {
-        "adds hook "
+        "adds hook"
     } else {
         "adds hook + sandbox settings"
     };
-    let first = shown.find("Protect? [Y/n/d]").expect(&shown);
-    assert!(shown[..first].contains(claude), "{shown}");
-    assert!(!shown.contains("settings.json: new file"), "{shown}");
-
     let sb = Sandbox::bare(&[&dir_of(Host::ClaudeCode), &dir_of(Host::Codex)]);
-    let out = init_with(&sb, &["--verbose"], "\nn\n");
+    let out = init_with(&sb, &["--verbose"], "n\n");
     assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
     let shown = stdout(&out);
+    let first = shown.find("[Y/n/d]").expect(&shown);
+    assert!(shown[..first].contains(claude), "{shown}");
     let claude = shown
         .lines()
         .find(|l| l.contains("settings.json: new file, +"))
@@ -144,53 +195,36 @@ fn init_sums_up_each_agents_changes_before_asking() {
     // native Windows has no OS sandbox for Claude Code, so no `sandbox` key there
     assert_eq!(claude.contains("sandbox"), !cfg!(windows), "{shown}");
     assert!(
-        shown.find(claude).unwrap() < shown.find("Protect? [Y/n/d]").unwrap(),
+        shown.find(claude).unwrap() < shown.find("[Y/n/d]").unwrap(),
         "{shown}"
     );
     assert!(shown.contains("hooks.json: new file, +"), "{shown}");
     assert!(shown.contains("config.toml: new file, +"), "{shown}");
     assert!(!shown.contains("(after openmoat init)"), "{shown}");
-    assert!(hook_file(&sb, Host::ClaudeCode).is_file());
+    assert!(!hook_file(&sb, Host::ClaudeCode).exists());
     assert!(!hook_file(&sb, Host::Codex).exists());
 }
 
-/// Answering `d` shows the full diff of every file the agent would get, hooks
-/// and sandbox settings alike, then asks again; a declined agent's files stay
-/// as they were.
+/// Answering `d` shows the full diff of every file every agent would get,
+/// hooks and sandbox settings alike, then asks the one question again; a no
+/// leaves every file as it was.
 #[test]
 fn init_shows_the_full_diff_on_d_and_asks_again() {
     let sb = Sandbox::bare(&[&dir_of(Host::ClaudeCode), &dir_of(Host::Codex)]);
-    let out = init_answering(&sb, "d\n\nd\nn\n");
+    let out = init_answering(&sb, "d\nn\n");
     assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
     let shown = stdout(&out);
-    // Claude Code's question twice, then Codex's twice.
-    let asked: Vec<usize> = shown
-        .match_indices("Protect? [Y/n/d]")
-        .map(|(at, _)| at)
-        .collect();
-    assert_eq!(asked.len(), 4, "{shown}");
-    // The agent a question is about: the first column of its line. A piped
-    // answer is not echoed, so the line may follow the question before it.
-    let agent_before = |at: usize| {
-        let line = shown[..at].rsplit('\n').next().unwrap_or_default();
-        let line = line.rsplit("[Y/n/d] ").next().unwrap_or_default();
-        line.trim_start()
-            .split("  ")
-            .next()
-            .unwrap_or_default()
-            .to_owned()
-    };
-    assert_eq!(agent_before(asked[0]), "Claude Code", "{shown}");
-    assert_eq!(agent_before(asked[2]), "Codex", "{shown}");
+    let asked: Vec<usize> = shown.match_indices("[Y/n/d]").map(|(at, _)| at).collect();
+    assert_eq!(asked.len(), 2, "{shown}");
     let claude = shown
         .find("settings.json (after openmoat init)")
         .expect(&shown);
     let codex = shown
         .find("hooks.json (after openmoat init)")
         .expect(&shown);
-    // each diff comes after the first question and before the question again
+    // both agents' diffs come after the question and before it is asked again
     assert!(asked[0] < claude && claude < asked[1], "{shown}");
-    assert!(asked[2] < codex && codex < asked[3], "{shown}");
+    assert!(asked[0] < codex && codex < asked[1], "{shown}");
     assert!(
         shown.contains("config.toml (after openmoat init)"),
         "{shown}"
@@ -207,8 +241,64 @@ fn init_shows_the_full_diff_on_d_and_asks_again() {
             .any(|l| l.starts_with('+') && l.contains("\"onFailure\": \"block\"")),
         "{shown}"
     );
-    assert!(hook_file(&sb, Host::ClaudeCode).is_file());
+    assert!(!hook_file(&sb, Host::ClaudeCode).exists());
     assert!(!hook_file(&sb, Host::Codex).exists());
+}
+
+/// `--yes` and `--format json` ask nothing, as before the one question:
+/// every agent found is set up.
+#[test]
+fn yes_and_json_ask_nothing_and_set_up_every_agent() {
+    let sb = Sandbox::bare(&[&dir_of(Host::ClaudeCode), &dir_of(Host::Codex)]);
+    let out = init_with(&sb, &["--yes"], "n\n");
+    assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
+    assert!(!stdout(&out).contains("[Y/n/d]"), "{}", text(&out));
+    assert!(hook_file(&sb, Host::ClaudeCode).is_file());
+    assert!(hook_file(&sb, Host::Codex).is_file());
+
+    let sb = Sandbox::bare(&[&dir_of(Host::ClaudeCode), &dir_of(Host::Codex)]);
+    let out = sb.moat(&["init", "--yes", "--format", "json"]);
+    assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
+    let doc = crate::common::json(&out);
+    let said = text(&out);
+    let hosts: Vec<&str> = doc["hosts"]
+        .as_array()
+        .expect(&said)
+        .iter()
+        .filter_map(|h| h["host"].as_str())
+        .collect();
+    assert_eq!(hosts, [Host::ClaudeCode.id(), Host::Codex.id()], "{doc}");
+}
+
+/// `--strict` writes a new policy with `sandbox.strict: true`, and leaves a
+/// policy that is there already as it is, saying how to set it.
+#[test]
+fn strict_turns_strict_mode_on_in_a_new_policy_only() {
+    let sb = Sandbox::bare(&[&dir_of(Host::ClaudeCode)]);
+    let out = sb.moat(&["init", "--yes", "--strict"]);
+    assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
+    assert!(stdout(&out).contains("strict mode"), "{}", text(&out));
+    // The default keeps its checkout's line ending (CRLF on a Windows build),
+    // and the added lines follow it; compare the text, not the line endings.
+    let written = fs::read_to_string(sb.home.join(".moat/policy.yaml")).unwrap();
+    let crlf = written.matches("\r\n").count();
+    assert!(
+        crlf == 0 || crlf == written.matches('\n').count(),
+        "one line ending throughout: {written}"
+    );
+    let policy = written.replace("\r\n", "\n");
+    assert!(policy.contains("\nsandbox:\n"), "{policy}");
+    assert!(policy.contains("\n  strict: true\n"), "{policy}");
+    let lint = sb.moat(&["policy", "lint"]);
+    assert_eq!(lint.status.code(), Some(OK), "{}", text(&lint));
+
+    let kept = Sandbox::bare(&[&dir_of(Host::ClaudeCode)]);
+    assert_eq!(kept.moat(&["init", "--yes"]).status.code(), Some(OK));
+    let out = kept.moat_as_person(&["init", "--yes", "--strict"]);
+    assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
+    assert!(stdout(&out).contains("was kept as it is"), "{}", text(&out));
+    let policy = fs::read_to_string(kept.home.join(".moat/policy.yaml")).unwrap();
+    assert!(!policy.contains("strict: true"), "{policy}");
 }
 
 #[test]

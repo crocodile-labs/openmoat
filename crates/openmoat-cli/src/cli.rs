@@ -9,6 +9,7 @@ mod agent_account;
 mod approvals;
 mod audit;
 mod credential;
+mod init;
 mod mcp;
 mod policy;
 mod provenance;
@@ -28,6 +29,7 @@ pub use audit::{
     WitnessAddArgs, WitnessCommand, WitnessListArgs, WitnessRemoveArgs,
 };
 pub use credential::CredentialCommand;
+pub use init::{InitExtraArgs, InitManagedArgs, InitMcpArgs};
 pub use mcp::{
     McpAcceptArgs, McpCommand, McpLoginArgs, McpProxyArgs, McpRemoteArgs, McpUnwrapArgs,
     McpWrapArgs,
@@ -69,7 +71,8 @@ pub struct Cli {
 #[derive(Debug, Subcommand)]
 pub enum Command {
     /// Set up OpenMoat: the default policy, the audit log and the hooks in each agent it
-    /// finds. At a terminal it shows each change and asks before making it.
+    /// finds. At a terminal it names the agents and asks once before changing them
+    /// (`d` shows the diff).
     Init(InitArgs),
     /// Remove OpenMoat's hooks and sandbox settings from the agents, restoring the
     /// backups `openmoat init` took. Refused unless run from an interactive terminal.
@@ -86,6 +89,9 @@ Agent ids are the ones `openmoat init --hosts` takes; `openmoat status` lists th
 `openmoat status` shows each agent's protection score. An agent `openmoat run` cannot
 start on this machine is named with why. Guide: docs/USAGE.md, \"How each agent is protected\".")]
     Confine(ConfineArgs),
+    /// The tip the `openmoat` home screen shows about what `init` leaves off (decoy
+    /// keys, sandboxed start); `--off` hides it, `--on` shows it again.
+    Tips(TipsArgs),
     /// Decide one hook request from stdin (invoked by host hooks, not by people).
     Guard(GuardArgs),
     /// Show one audit event, a session, or the most recent events.
@@ -311,7 +317,7 @@ pub struct StatusArgs {
 )]
 pub struct InitArgs {
     /// Hosts to install hooks for, without asking. Defaults to every supported host
-    /// that is present, each confirmed at the terminal.
+    /// that is present, confirmed together by one question at the terminal.
     #[arg(long, value_delimiter = ',', value_parser = parse_host())]
     pub hosts: Option<Vec<Host>>,
 
@@ -324,7 +330,7 @@ pub struct InitArgs {
     pub dry_run: bool,
 
     /// Install and pin the agents' hooks only: no agent sandbox, no MCP step
-    /// (pinning or wrapping), no opt-in questions. Over a readable lock the
+    /// (pinning or wrapping), no decoy keys or sandboxed start. Over a readable lock the
     /// other agents' pins stay as they are; without one, every installed hook
     /// is pinned, as a plain `init` does.
     #[arg(long, conflicts_with_all = ["mcp_proxy", "mcp_no_sandbox"])]
@@ -352,47 +358,9 @@ pub struct InitArgs {
 
     #[command(flatten)]
     pub mcp: InitMcpArgs,
-}
 
-/// `init`'s managed hook flag (ADR-098).
-#[derive(Debug, Args)]
-pub struct InitManagedArgs {
-    /// Also write OpenMoat's hook where an administrator's hooks live, for each
-    /// agent set up that has such a place (its managed settings, policy or
-    /// enterprise hooks), so a repository's settings cannot turn it off. A
-    /// person at a terminal only. Where the file needs root, OpenMoat prints
-    /// the command that installs it instead.
-    #[arg(long)]
-    pub managed: bool,
-}
-
-/// `init`'s MCP proxy flags.
-#[derive(Debug, Args)]
-pub struct InitMcpArgs {
-    /// Also run every stdio MCP server in the agents' user configuration through
-    /// `openmoat mcp proxy` (`openmoat mcp wrap`), which starts only an accepted
-    /// definition, pins its tool descriptions and, wherever `openmoat run` can sandbox,
-    /// starts it in that sandbox.
-    #[arg(long)]
-    pub mcp_proxy: bool,
-
-    /// With --mcp-proxy: start the servers without `openmoat run`'s sandbox
-    /// (`openmoat mcp wrap --no-sandbox`).
-    #[arg(long, requires = "mcp_proxy")]
-    pub mcp_no_sandbox: bool,
-
-    /// Do not offer to run the agents' stdio MCP servers through `openmoat mcp
-    /// proxy`, and leave them as they are. At a terminal `init` offers it by default;
-    /// `openmoat mcp wrap` does it later.
-    #[arg(long, conflicts_with = "mcp_proxy")]
-    pub no_mcp_proxy: bool,
-}
-
-impl InitMcpArgs {
-    /// The sandbox choice for `--mcp-proxy`: `None` is the default.
-    pub fn sandbox(&self) -> Option<bool> {
-        self.mcp_no_sandbox.then_some(false)
-    }
+    #[command(flatten)]
+    pub extra: InitExtraArgs,
 }
 
 #[derive(Debug, Args)]
@@ -406,6 +374,16 @@ pub struct ConfineArgs {
     /// Remove the agents' shims instead, so typing their names starts them as before.
     #[arg(long)]
     pub off: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct TipsArgs {
+    /// Stop showing the tip on the home screen.
+    #[arg(long, conflicts_with = "on")]
+    pub off: bool,
+    /// Show the tip on the home screen again.
+    #[arg(long)]
+    pub on: bool,
 }
 
 #[derive(Debug, Args)]

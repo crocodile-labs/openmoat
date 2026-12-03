@@ -65,18 +65,6 @@ fn escape(text: &str) -> String {
     out
 }
 
-/// The diff `d` shows: the lines added at the end of `path`.
-pub fn diff(path: &Path, lines: &str) -> String {
-    let verb = if path.exists() { "" } else { " (new file)" };
-    let mut out = format!("--- {}{verb}\n", path.display());
-    for line in lines.lines() {
-        out.push_str("+ ");
-        out.push_str(line);
-        out.push('\n');
-    }
-    out
-}
-
 /// Add `lines` at the end of `path`, backed up first; `None` when they are
 /// there already.
 pub fn add(home: &Home, path: &Path, lines: &str) -> Result<Option<Written>> {

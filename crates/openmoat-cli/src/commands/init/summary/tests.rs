@@ -1,6 +1,6 @@
 use openmoat_hosts::Host;
 
-use super::super::ask::{INTRO, Widths};
+use super::super::ask::{found_line, question};
 use super::*;
 use crate::protection::Level;
 
@@ -28,31 +28,16 @@ fn rendered(done: &Done<'_>) -> String {
     String::from_utf8(text).unwrap()
 }
 
+/// The whole of a first `init` at a terminal: the agents named, one question,
+/// then a few lines (ADR-151).
 #[test]
-fn init_ends_with_the_agents_protected_and_only_the_steps_left() {
-    let widths = Widths {
-        name: "Claude Code".len(),
-        dir: "~/.openclaw".len(),
-        what: "adds hook + sandbox settings".len(),
-    };
-    let style = Style::new(false, None);
-    let mut shown = format!("{INTRO}\n\n");
-    for (name, dir, what) in [
-        (
-            "Claude Code",
-            "~/.claude",
-            Some("adds hook + sandbox settings"),
-        ),
-        ("Codex", "~/.codex", Some("adds hook + sandbox settings")),
-        ("OpenClaw", "~/.openclaw", None),
-    ] {
-        shown.push_str(&widths.line(name, dir, what, style));
-        shown.push_str(if what.is_some() { "y\n" } else { "\n" });
-    }
+fn init_ends_with_the_count_the_steps_left_and_how_to_undo() {
+    let names = ["Claude Code", "Codex", "Cursor"];
+    let mut shown = format!("{}\n{}y\n", found_line(&names), question(&names, true));
     let agents = [
         agent("claude-code", Level::HookAndOsSandbox),
         agent("codex", Level::HookAndOsSandbox),
-        agent("openclaw", Level::HookOnly),
+        agent("cursor", Level::HookAndOsSandbox),
     ];
     let steps = Steps {
         trust: vec![("Codex", "open Codex and trust OpenMoat's hook in /hooks")],
@@ -67,34 +52,50 @@ fn init_ends_with_the_agents_protected_and_only_the_steps_left() {
     };
     shown.push_str(&rendered(&done));
     println!("{shown}");
-    assert!(
-        shown.contains("  OpenClaw     ~/.openclaw  already set up                ✔\n"),
-        "{shown}"
+    assert_eq!(
+        shown,
+        "  OpenMoat found 3 agents: Claude Code, Codex, Cursor\n\
+         \x20 Protect them? Each file is backed up first.  [Y/n/d] y\n\
+         \n\
+         ✔ 3 agents protected\n\
+         \x20 Codex: open Codex and trust OpenMoat's hook in /hooks\n\
+         \x20 Restart your agents (a new session reads the new settings)\n\
+         \n\
+         Try it: openmoat policy check \"cat ~/.ssh/id_rsa\"\n\
+         Undo any time: openmoat uninstall\n"
     );
     assert!(
-        shown.contains(
-            "  Codex        ~/.codex     adds hook + sandbox settings  Protect? [Y/n/d] y"
-        ),
-        "{shown}"
+        rendered(&done).lines().count() <= 8,
+        "short: {}",
+        rendered(&done)
     );
-    assert!(shown.contains("\n✔ 3 agents protected\n"), "{shown}");
+}
+
+/// `--verbose` adds each agent's protection, and where to look further.
+#[test]
+fn verbose_shows_each_agents_protection_and_the_backups() {
+    let agents = [
+        agent("claude-code", Level::HookAndOsSandbox),
+        agent("openclaw", Level::HookOnly),
+    ];
+    let steps = Steps::default();
+    let done = Done {
+        agents: &agents,
+        steps: &steps,
+        backups: 2,
+        verbose: true,
+    };
+    let shown = rendered(&done);
+    assert!(shown.contains("  Agent        Protection\n"), "{shown}");
     assert!(
         shown.contains("  Claude Code  ✔ hook + OS sandbox\n"),
         "{shown}"
     );
     assert!(shown.contains("  OpenClaw     ✔ hook only\n"), "{shown}");
     assert!(
-        shown.contains("  1. Codex: open Codex and trust OpenMoat's hook in /hooks\n  2. Restart"),
+        shown.ends_with("Backups saved · check any time: openmoat status\n"),
         "{shown}"
     );
-    assert!(
-        shown.contains("  3. Try it: openmoat policy check"),
-        "{shown}"
-    );
-    assert!(shown.ends_with(
-        "Backups saved · undo everything: openmoat uninstall · check any time: openmoat status · \
-         details: openmoat init --verbose\n"
-    ));
 }
 
 #[test]
@@ -105,17 +106,17 @@ fn nothing_changed_needs_no_restart_and_names_no_trust_step() {
         agents: &agents,
         steps: &steps,
         backups: 0,
-        verbose: true,
+        verbose: false,
     };
     let shown = rendered(&done);
     assert!(!shown.contains("Restart"), "{shown}");
     assert!(!shown.contains("Backups saved"), "{shown}");
-    assert!(!shown.contains("--verbose"), "{shown}");
-    assert!(shown.contains("  1. Try it:"), "{shown}");
+    assert!(!shown.contains("Protection"), "no table: {shown}");
+    assert!(shown.contains("\nTry it:"), "{shown}");
 }
 
 #[test]
-fn an_agent_left_unprotected_is_counted_and_marked() {
+fn an_agent_left_unprotected_is_counted_and_named() {
     let mut broken = agent("gemini-cli", Level::NotProtected);
     broken.reason = Some("hook missing".to_owned());
     let agents = [agent("claude-code", Level::HookAndOsSandbox), broken];
@@ -129,7 +130,11 @@ fn an_agent_left_unprotected_is_counted_and_marked() {
     let shown = rendered(&done);
     assert!(shown.contains("! 1 of 2 agents protected"), "{shown}");
     assert!(
-        shown.contains("Gemini CLI   ✗ not protected (hook missing)"),
+        shown.contains("Gemini CLI  ✗ not protected (hook missing)"),
         "{shown}"
+    );
+    assert!(
+        !shown.contains("Claude Code"),
+        "only the one to fix: {shown}"
     );
 }

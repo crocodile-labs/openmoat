@@ -1,9 +1,11 @@
 //! `moat init`: create the state directory, default policy, audit log and host hooks.
 //!
-//! What a person sees: a line per agent found with what it would get and the
-//! question (`ask.rs`), then the agents protected, the steps left and how to
-//! undo (`summary.rs`). Each file written, the backups and the lock are shown
-//! with `--verbose` (and in a dry run). With `--format json` the text is
+//! What a person sees: the agents found and one question for all of them
+//! (`ask.rs`, ADR-151), then how many are protected, the steps left and how to
+//! undo (`summary.rs`). Each agent's protection, each file written, the
+//! backups and the lock are shown with `--verbose` (and in a dry run). Decoy
+//! keys and sandboxed start are never asked about: `--decoys` and
+//! `--sandboxed-start` turn them on (`opt_in.rs`). With `--format json` the text is
 //! replaced by one document (`json.rs`); `--hooks-only` writes and pins the
 //! hooks and nothing else.
 
@@ -43,6 +45,8 @@ pub fn run(args: &InitArgs) -> Result<Code> {
     let dry_run = args.dry_run;
     let json = json::requested(args)?;
     let hooks_only = args.hooks_only;
+    // Decoy keys and sandboxed start: by flag, for a person only (ADR-106).
+    let extras = opt_in::Extras::of(&args.extra)?;
     // A dry run is a list of what would be written: every line of it shows.
     let verbose = (args.verbose || dry_run) && !json;
     if args.managed.managed {
@@ -98,12 +102,32 @@ pub fn run(args: &InitArgs) -> Result<Code> {
         let recorded = crate::install::self_paths::recorded_binary(&home)?;
         unattended::refuse_other_binary(&recorded, &binary)?;
     }
-    // Asked before anything is written, so declining everything changes nothing
-    // but OpenMoat's own state directory.
-    let hosts = choose_hosts(&home, args, &binary, &mut out)?;
+    // Asked before anything is written, so a no changes nothing, unless the
+    // person already agreed to re-pin the lock over drift.
+    let hosts = match choose_hosts(&home, args, &binary, &mut out)? {
+        ask::Answer::Yes(hosts) => hosts,
+        ask::Answer::No { set_up, asked } => {
+            if !repin.committed {
+                writeln!(out, "{}", ask::declined(&asked))?;
+                out.finish()?;
+                return Ok(Code::Ok);
+            }
+            writeln!(out, "· No agent accepted; no agent's files were changed")?;
+            set_up
+        }
+    };
 
     let mut steps = summary::Steps {
-        update: state::write(&home, dry_run, unattended, snapshot.as_ref(), &mut detail)?,
+        update: state::write(
+            &home,
+            &state::Writing {
+                dry_run,
+                unattended,
+                strict: args.extra.strict,
+                snapshot: snapshot.as_ref(),
+            },
+            (&mut out, &mut detail),
+        )?,
         ..summary::Steps::default()
     };
     if !dry_run {
@@ -160,9 +184,9 @@ pub fn run(args: &InitArgs) -> Result<Code> {
             mcp::servers(&home, &binary, wrap, &hosts, unattended, &mut files)?;
             hooks::record(&home, &binary, unattended, &mut files)?;
         }
-        // The opt-in choices (ADR-106), last, for a person only; the lock then
+        // The opt-in extras (ADR-106) the flags asked for, last; the lock then
         // pins what they wrote.
-        if opt_in::asked(args, unattended) && opt_in::ask(&home, &binary, &hosts, files.out)? {
+        if extras.apply(&home, &binary, &hosts, files.out)? {
             integrity::repin(&home, &binary, integrity::HookPins::Adopt)?;
         }
         let backups = if hosts.is_empty() {
@@ -310,17 +334,19 @@ fn backups(home: &Home, hosts: &[Host], out: &mut Deferred) -> Result<usize> {
     Ok(backups.len())
 }
 
-/// The hosts to set up: `--hosts` as given; else every host found, each confirmed
-/// at the terminal (all of them with `--yes` or `--dry-run`, none without a
-/// terminal, so a script never changes an agent's files unasked).
+/// The hosts to set up: `--hosts` as given; else every host found, confirmed
+/// together by one question at the terminal (all of them with `--yes` or
+/// `--dry-run`, none without a terminal, so a script never changes an agent's
+/// files unasked).
 fn choose_hosts(
     home: &Home,
     args: &InitArgs,
     binary: &std::path::Path,
     out: &mut Deferred,
-) -> Result<Vec<Host>> {
+) -> Result<ask::Answer> {
+    let yes = ask::Answer::Yes;
     if let Some(explicit) = &args.hosts {
-        return supported(explicit.iter().copied(), out);
+        return supported(explicit.iter().copied(), out).map(yes);
     }
     let mut found = Vec::new();
     for config in Host::ALL
@@ -350,10 +376,10 @@ fn choose_hosts(
     let names: Vec<&str> = found.iter().map(|c| c.host.display_name()).collect();
     if found.is_empty() {
         writeln!(out, "· No agents found; pass --hosts to set one up")?;
-        return Ok(Vec::new());
+        return Ok(yes(Vec::new()));
     }
     if args.yes || args.dry_run {
-        return Ok(found.iter().map(|c| c.host).collect());
+        return Ok(yes(found.iter().map(|c| c.host).collect()));
     }
     if !crate::terminal::interactive() {
         writeln!(
@@ -362,7 +388,7 @@ fn choose_hosts(
              in a terminal to choose, or `openmoat init --yes` to set up all of them",
             names.join(", ")
         )?;
-        return Ok(Vec::new());
+        return Ok(yes(Vec::new()));
     }
     // The sandbox settings the policy `init` keeps or installs gives each agent.
     let plan = sandbox_plan(home, binary).ok();
@@ -371,11 +397,7 @@ fn choose_hosts(
         verbose: args.verbose,
         every_agent: args.mcp.mcp_proxy,
     };
-    let chosen = ask::ask(home, &found, binary, &asking, out)?;
-    if chosen.is_empty() {
-        writeln!(out, "· No agent accepted; no agent's files were changed")?;
-    }
-    Ok(chosen)
+    ask::ask(home, &found, binary, &asking, out)
 }
 
 /// `hosts` but those whose version on the search path does not take OpenMoat's
