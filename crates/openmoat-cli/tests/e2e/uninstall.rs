@@ -278,7 +278,15 @@ fn strict_turns_strict_mode_on_in_a_new_policy_only() {
     let out = sb.moat(&["init", "--yes", "--strict"]);
     assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
     assert!(stdout(&out).contains("strict mode"), "{}", text(&out));
-    let policy = fs::read_to_string(sb.home.join(".moat/policy.yaml")).unwrap();
+    // The default keeps its checkout's line ending (CRLF on a Windows build),
+    // and the added lines follow it; compare the text, not the line endings.
+    let written = fs::read_to_string(sb.home.join(".moat/policy.yaml")).unwrap();
+    let crlf = written.matches("\r\n").count();
+    assert!(
+        crlf == 0 || crlf == written.matches('\n').count(),
+        "one line ending throughout: {written}"
+    );
+    let policy = written.replace("\r\n", "\n");
     assert!(policy.contains("\nsandbox:\n"), "{policy}");
     assert!(policy.contains("\n  strict: true\n"), "{policy}");
     let lint = sb.moat(&["policy", "lint"]);
