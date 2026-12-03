@@ -13,7 +13,9 @@ fn the_proxy_keys_are_never_readable() {
     for insensitive in [false, true] {
         let profile = generated_on(DEFAULT_POLICY, &session(Some(18080)), insensitive).profile;
         for key in &keys {
-            let key = key.to_string_lossy();
+            // A macOS profile, built on any test host: `/` even where the
+            // test runs on Windows and `join` writes `\`.
+            let key = key.to_string_lossy().replace('\\', "/");
             assert!(rule_matches(&profile, rule, &key), "{key}: {profile}");
             // the temporary files they are written through, and another case
             let tmp = format!("{key}.123.456.tmp");

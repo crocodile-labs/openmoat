@@ -537,10 +537,13 @@ fn the_proxy_keys_are_denied_to_sandboxed_commands() {
         .parent()
         .unwrap()
         .to_string_lossy()
-        .into_owned();
+        .replace('\\', "/");
+    // macOS and Linux settings, built on any test host: `/` even on Windows.
     let session_key = format!(
         "{}*",
-        crate::proxy_session::key_path(&home).to_string_lossy()
+        crate::proxy_session::key_path(&home)
+            .to_string_lossy()
+            .replace('\\', "/")
     );
     for linux in [false, true] {
         let deny = list(
