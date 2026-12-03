@@ -151,11 +151,26 @@ pub(super) fn write(
 /// stays the default's and `openmoat policy upgrade` sees one change of the
 /// person's own.
 pub(super) fn strict_default() -> String {
-    DEFAULT_POLICY.replacen(
-        "\nsandbox:\n",
-        "\nsandbox:\n  # `openmoat init --strict` (docs/POLICY.md §9.7)\n  strict: true\n",
-        1,
-    )
+    // The default keeps the line ending it was checked out with (`\r\n` on
+    // Windows), so the inserted lines use the same one, or nothing matches.
+    let nl = newline_of(DEFAULT_POLICY);
+    let at = format!("{nl}sandbox:{nl}");
+    let strict = DEFAULT_POLICY.replacen(&at, &format!("{at}{}", strict_lines(nl)), 1);
+    debug_assert_ne!(
+        strict, DEFAULT_POLICY,
+        "the default has a `sandbox:` mapping"
+    );
+    strict
+}
+
+/// The lines `--strict` adds at the top of the default's `sandbox:` mapping.
+fn strict_lines(nl: &str) -> String {
+    format!("  # `openmoat init --strict` (docs/POLICY.md §9.7){nl}  strict: true{nl}")
+}
+
+/// `\r\n` when `text` uses it, else `\n`.
+fn newline_of(text: &str) -> &'static str {
+    if text.contains("\r\n") { "\r\n" } else { "\n" }
 }
 
 /// This shell's search path, as `init` records it; `None` when it finds none
@@ -196,11 +211,15 @@ mod tests {
         );
         assert!(!Policy::parse(DEFAULT_POLICY).unwrap().sandbox_strict());
         assert!(Policy::parse(&strict).unwrap().sandbox_strict());
-        let removed = strict.replacen(
-            "  # `openmoat init --strict` (docs/POLICY.md §9.7)\n  strict: true\n",
-            "",
-            1,
-        );
+        let removed = strict.replacen(&strict_lines(newline_of(DEFAULT_POLICY)), "", 1);
         assert_eq!(removed, DEFAULT_POLICY);
+    }
+
+    /// A default checked out with Windows line endings still gets the line.
+    #[test]
+    fn the_strict_lines_follow_the_defaults_line_ending() {
+        assert_eq!(newline_of("a\r\nsandbox:\r\n"), "\r\n");
+        assert_eq!(newline_of("a\nsandbox:\n"), "\n");
+        assert!(strict_lines("\r\n").ends_with("strict: true\r\n"));
     }
 }

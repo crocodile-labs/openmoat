@@ -21,6 +21,26 @@ fn run(program: &'static str) -> RunCommand {
 }
 
 /// An executable named `name` in `dir`.
+/// Runs a program this test just wrote. On Linux, `exec` of a file another
+/// test thread's child still holds open for writing (it inherited the
+/// descriptor while the file was being written) fails with ETXTBSY until that
+/// child execs or exits; try again for a moment rather than fail on the race.
+#[cfg(unix)]
+fn run_fresh_program(path: &Path, args: &[&str]) -> std::process::ExitStatus {
+    let started = std::time::Instant::now();
+    loop {
+        match std::process::Command::new(path).args(args).status() {
+            Err(e)
+                if e.kind() == std::io::ErrorKind::ExecutableFileBusy
+                    && started.elapsed() < std::time::Duration::from_secs(5) =>
+            {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            other => return other.unwrap(),
+        }
+    }
+}
+
 #[cfg(unix)]
 fn program(dir: &Path, name: &str) -> PathBuf {
     fs::create_dir_all(dir).unwrap();
@@ -85,10 +105,7 @@ fn a_serving_hosts_shim_confines_its_server_alone() {
         &["tui"],
         &[],
     ] {
-        let status = std::process::Command::new(&path)
-            .args(args)
-            .status()
-            .unwrap();
+        let status = run_fresh_program(&path, args);
         assert!(status.success(), "{args:?}");
     }
     let real = real.display();
