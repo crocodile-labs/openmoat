@@ -28,6 +28,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      js: ${{ steps.diff.outputs.js }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,13 +39,19 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           code=true
+          js=true
           if [ "$EVENT" = pull_request ] && files=$(git diff --name-only HEAD^1 HEAD) && [ -n "$files" ]; then
             # grep exits 1 only when every file is documentation; any other status keeps true.
             status=0
             printf '%s\n' "$files" | grep -qvE '\.md$|^docs/|^LICENSE|^changelog\.d/' || status=$?
             [ "$status" = 1 ] && code=false
+            # js=false only when no file is a JavaScript package or the workspace's own files.
+            status=0
+            printf '%s\n' "$files" | grep -qE '^packages/|^apps/|^package\.json$|^pnpm-|^turbo\.json$' || status=$?
+            [ "$status" = 1 ] && js=false
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "js=$js" >> "$GITHUB_OUTPUT"
 
   lint:
     needs: changes
@@ -86,9 +93,29 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: cargo test --workspace --all-features --locked
 
+  # The JavaScript packages (pnpm workspace, ADR-151): the locked install and every package's checks.
+  js:
+    needs: changes
+    if: needs.changes.outputs.js == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TURBO_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1; the version comes from packageManager
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -w check
+
   # The one required check: fails when any job failed or was cancelled; skipped is fine.
   required:
-    needs: [changes, lint, test]
+    needs: [changes, lint, test, js]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

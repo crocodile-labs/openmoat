@@ -75,6 +75,7 @@ is pushed to `main` directly.
 | `changes` | `ubuntu-latest` | `code=false` when a pull request changes documentation only (`*.md`, `docs/**`, `LICENSE*`, `changelog.d/**`); `true` on a push, a run by hand and any error |
 | `lint` | `ubuntu-latest` | `cargo fmt --all --check` and `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings` |
 | `test` | `ubuntu-latest`, `macos-15`, `windows-latest` | `cargo test --workspace --all-features --locked`; Linux installs bubblewrap first |
+| `js` | `ubuntu-latest` | `pnpm install --frozen-lockfile` and `pnpm -w check`, when a pull request changes `packages/**`, `apps/**`, the root `package.json`, `pnpm-*` or `turbo.json`; always on a push and a run by hand |
 | `required` | `ubuntu-latest` | fails when any job above failed or was cancelled; a skipped job is fine |
 
 A documentation-only pull request skips `lint` and `test`; every push to `main` runs
