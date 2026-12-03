@@ -1,4 +1,4 @@
-//! The agent tables of `README.md` ("Agents") and `docs/FEATURES.md` ("Each
+//! The agent tables of `README.md` ("Supported agents") and `docs/FEATURES.md` ("Each
 //! agent"), built from the host specs alone, so the page that says which
 //! feature works with which agent cannot claim more than the specs do. The
 //! evidence behind each claim, OS by OS, is `docs/PROTECTION.md`'s.
@@ -12,24 +12,18 @@ use crate::{check, hosts};
 /// What a cell says when the feature does not apply to the agent.
 const NONE: &str = "—";
 
-/// `README.md` "Agents": one short row per agent, its protection, the command
-/// that sets up only it, and where its per-OS facts are.
+/// `README.md` "Supported agents": one short row per agent, its name linked to
+/// its per-OS facts, and its protection. The `--hosts` id that sets up only it
+/// is in `docs/FEATURES.md` ("How each agent is hooked").
 pub fn readme_table() -> Vec<String> {
-    let mut lines = vec![
-        "| Agent | Protection | Set up only this agent | Per OS |".to_owned(),
-        "|---|---|---|---|".to_owned(),
-    ];
+    let mut lines = vec!["| Agent | Protection |".to_owned(), "|---|---|".to_owned()];
     for host in hosts() {
         let spec = host.spec();
-        let setup = match spec.install {
-            Some(_) => format!("`openmoat init --hosts {}`", spec.id),
-            None => "none".to_owned(),
-        };
         lines.push(format!(
-            "| {} | {} | {setup} | [details](docs/PROTECTION.md#{}) |",
+            "| [{}](docs/PROTECTION.md#{}) | {} |",
             spec.display_name,
-            spec.docs.protection,
-            anchor(spec.display_name)
+            anchor(spec.display_name),
+            spec.docs.protection
         ));
     }
     lines
@@ -200,15 +194,17 @@ fn features_lists_each_agent_and_what_applies_to_it() {
     );
 }
 
-/// Every agent the registry knows has a row in both tables, so a new host
-/// cannot be left out of the page that says what works with it.
+/// Every agent the registry knows has a row in each table (in the README's,
+/// its name links to its facts), so a new host cannot be left out of the page
+/// that says what works with it.
 #[test]
 fn every_agent_has_a_row() {
     for table in [readme_table(), hooked_table(), features_table()] {
         for host in Host::EVERY {
             let name = host.display_name();
             assert!(
-                table.iter().any(|l| l.starts_with(&format!("| {name} |"))),
+                table.iter().any(|l| l.starts_with(&format!("| {name} |"))
+                    || l.starts_with(&format!("| [{name}]("))),
                 "{name} has no row"
             );
         }
