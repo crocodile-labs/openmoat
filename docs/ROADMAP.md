@@ -223,14 +223,31 @@ Making what exists solid in daily use, in the order of
   against a real run.
 - Confined runs of more real agents in the weekly job, so `init` can default to yes for
   them too (ADR-136).
-- Teams edition (optional service): a control plane run by Crocodile Labs that a
-  person can enrol a machine in, to see every machine and search delivered decisions in
-  one place and route held calls to a teammate. It receives only what `audit deliver`
-  and `inventory --deliver` already send, can narrow a machine and never widen it, and
-  never decides a call (ADR-148). The client changes it needs ship here, open source,
-  each in its own pull request: metadata-only delivery, `openmoat cloud enrol`, a Slack
-  approvals channel and `openmoat team update --from <url>`. Team mode without a service
-  ([TEAM.md](TEAM.md)) stays complete.
+- A console and an optional service for teams, in this order (ADR-148, ADR-151,
+  ADR-152). Team mode without a service ([TEAM.md](TEAM.md)) stays complete throughout.
+  1. **Foundation.** A pnpm workspace in this repository with shared design and screen
+     packages, and the openmoat.dev site moved in, so a change and its documentation
+     land in one pull request.
+  2. **A simpler `init`, then a local console (0.33.0).** First, `openmoat init` asks one
+     question for every agent it found ("Protect them? [Y/n]", `d` for the diff,
+     `--hosts` to pick) and uses the Standard policy; today it asks per agent, then
+     about decoys and sandboxed start, which become flags, `openmoat policy edit` or
+     later tips. Then `openmoat serve` shows this machine through the new console
+     screens, still on loopback only, free and open source.
+  3. **The client side of Cloud (0.34.0).** The open protocol crate with its schemas,
+     metadata-only delivery, `openmoat cloud enrol <org>` (run on its own, never inside
+     `init`), and `openmoat team update --from
+     <url>`, all usable with any compatible server.
+  4. **Cloud's first version.** A service run by Crocodile Labs that a person can enrol a
+     machine in, to see every enrolled machine and search their decisions in one place.
+     It receives only what the client already sends, can make a machine stricter and
+     never looser, and never decides a call.
+  5. **Teams.** Held calls routed to a teammate through Cloud or Slack, bound to the one
+     call and used once, and team bundles kept in Cloud, still signed by the team's own
+     key.
+  6. **Business.** Two different approvers for a call where the team asks for it, and
+     what design partners ask for next.
+  7. **Enterprise and self-hosting.** Later, when customers ask for them.
 
 ## Later
 

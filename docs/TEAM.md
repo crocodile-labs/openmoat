@@ -18,7 +18,10 @@ This mode is complete without any service and stays that way. An optional servic
 by Crocodile Labs may later receive the same delivery and inventory output from the
 machines a person enrols in it, as one more sink you accept with `openmoat doctor
 --accept`; it can make a machine's rules stricter, never looser, and never decides a
-call ([ADR-148](adr/ADR-148-optional-control-plane.md)).
+call ([ADR-148](adr/ADR-148-optional-control-plane.md)). Every message it would
+exchange with a machine is defined in this repository, metadata only by default, so any
+compatible server works too ([ADR-152](adr/ADR-152-cloud-protocol-v1.md)). Both are
+planned, not built.
 
 ## Try it in two minutes
 
