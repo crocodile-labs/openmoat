@@ -69,7 +69,7 @@ export function ShellPalette({ open, onClose, enrolCommand, sections }: { readon
   const entries = sections.flatMap((s) => s.entries.map((e) => ({ ...e, section: s.name })));
   const actions: PaletteItem[] = [];
   if (enrolCommand !== null) {
-    actions.push({ key: 'enrol', title: p.copyEnrol, detail: enrolCommand, icon: '$', tone: 'code', copy: enrolCommand, onOpen: () => copy(enrolCommand) });
+    actions.push({ key: 'enrol', title: p.copyEnrol, detail: enrolCommand, icon: '$', tone: 'prompt', copy: enrolCommand, onOpen: () => copy(enrolCommand) });
   }
   if (mode === 'cloud' && entries.some((e) => e.id === 'members')) {
     actions.push({ key: 'invite', title: p.invite, detail: p.inviteDetail, icon: '+', tone: 'grey', onOpen: () => go('members') });

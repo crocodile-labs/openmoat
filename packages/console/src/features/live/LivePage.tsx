@@ -38,8 +38,8 @@ export default function LivePage() {
         help={{ topic: m.help, href: 'https://openmoat.dev/docs/' }}
         actions={
           <>
-            <span className={paused ? 'live-badge live-badge-paused' : 'live-badge'} role="status">
-              <span className="live-badge-dot" aria-hidden="true" />
+            <span className={paused ? 'live-badge paused' : 'live-badge'} role="status">
+              <span className="dot" aria-hidden="true" />
               {paused ? m.paused(formatCount(live.missed)) : m.streaming(s ? formatCount(s.perMinute) : common.none)}
             </span>
             <Button variant="secondary" aria-pressed={paused} onClick={() => setPaused((p) => !p)}>
@@ -64,7 +64,7 @@ export default function LivePage() {
             <div className="row">
               <Chips label={m.toolLabel} strong size="small" value={tools} onChange={setTools} choices={(['all', 'shell', 'file', 'fetch', 'mcp'] as const).map((t) => ({ value: t, label: m.tools[t] }))} />
               <span className="toolbar-sep" aria-hidden="true" />
-              <div role="group" aria-label={m.verdictLabel} className="row filters">
+              <div role="group" aria-label={m.verdictLabel} className="chips">
                 {VERDICTS.map((v) => (
                   <button key={v} type="button" className={`pill ${VERDICT_TONE[v]} verdict-chip`} aria-pressed={verdicts.includes(v)} onClick={() => toggleVerdict(v)}>
                     {common.verdict[v]} {s ? formatCount(s.today[v]) : ''}
@@ -84,7 +84,7 @@ export default function LivePage() {
             empty={m.empty}
             rowClassName={(d) => (live.freshIds.has(d.id) ? 'row-fresh' : undefined)}
             columns={[
-              { key: 'time', header: m.cols.time, className: 'mono small muted nowrap', cell: (d) => formatClock(d.at) },
+              { key: 'time', header: m.cols.time, className: 'mono small faint nowrap', cell: (d) => formatClock(d.at) },
               { key: 'verdict', header: m.cols.verdict, cell: (d) => <VerdictPill verdict={d.verdict} fixed /> },
               {
                 key: 'machine',
@@ -92,14 +92,14 @@ export default function LivePage() {
                 className: 'nowrap',
                 cell: (d) => (
                   <>
-                    <span className="mono">{d.machine}</span> <span className="muted">· {d.agent}</span>
+                    <span className="mono">{d.machine}</span> <span className="faint">· {d.agent}</span>
                   </>
                 ),
               },
               { key: 'tool', header: m.cols.tool, className: 'mono small', cell: (d) => toolLabel(d) },
-              { key: 'call', header: m.cols.call, className: 'mono small clip clip-300', cell: (d) => callLabel(d.call, d.toolKind) },
+              { key: 'call', header: m.cols.call, className: 'mono small clip', cell: (d) => callLabel(d.call, d.toolKind) },
               { key: 'rule', header: m.cols.rule, cell: (d) => <RuleTag>{d.rules.join(', ')}</RuleTag> },
-              { key: 'check', header: m.cols.check, className: 'mono small muted', cell: (d) => formatMillis(d.checkMs) },
+              { key: 'check', header: m.cols.check, className: 'mono small faint', cell: (d) => formatMillis(d.checkMs) },
             ]}
           />
         </section>

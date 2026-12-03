@@ -15,7 +15,7 @@ export function TopList({ title, rows, mono = false, note, loading = false, rows
   return (
     <section className="card top-list" aria-label={title}>
       <h2 className="h2">{title}</h2>
-      <ul>
+      <ul className="plain-list">
         {loading
           ? Array.from({ length: rowsWhileLoading }, (_, i) => (
               <li key={i} aria-hidden="true">

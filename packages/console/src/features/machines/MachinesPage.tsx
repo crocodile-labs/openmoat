@@ -56,7 +56,7 @@ export default function MachinesPage() {
             <div className="grid4">
               <KpiTile label={t.reporting} value={c ? formatCount(c.reporting) : common.none} foot={t.reportingFoot} />
               <KpiTile label={t.silent} value={c ? formatCount(c.silent) : common.none} foot={t.silentFoot} tone="info" />
-              <KpiTile label={t.offPolicy} value={c ? formatCount(c.offPolicy) : common.none} foot={<span className="mono-foot">{t.offPolicyFoot}</span>} tone="warn" />
+              <KpiTile label={t.offPolicy} value={c ? formatCount(c.offPolicy) : common.none} foot={<span className="mono">{t.offPolicyFoot}</span>} tone="warn" />
               <KpiTile label={t.revoked} value={c ? formatCount(c.revoked) : common.none} foot={t.revokedFoot} />
             </div>
           )}
@@ -90,7 +90,7 @@ export default function MachinesPage() {
                   cell: (r) => (
                     <Link className="col cell-stack cell-link" to={to(`machines/${encodeURIComponent(r.id)}`)}>
                       <span className="mono strong">{r.name}</span>
-                      <span className="small muted">
+                      <span className="small faint">
                         {r.person} · {r.os}
                       </span>
                     </Link>
@@ -100,7 +100,7 @@ export default function MachinesPage() {
                 { key: 'prot', header: m.cols.protection, cell: (r) => <Pill tone={PROTECTION_TONE[r.protection]}>{common.protection[r.protection]}</Pill> },
                 { key: 'team', header: m.cols.team, cell: (r) => <TeamCell machine={r} /> },
                 { key: 'ver', header: m.cols.version, className: 'mono', cell: (r) => r.version },
-                { key: 'seen', header: m.cols.seen, className: 'muted', cell: (r) => formatAgo(r.lastReportAt, now) },
+                { key: 'seen', header: m.cols.seen, className: 'faint', cell: (r) => formatAgo(r.lastReportAt, now) },
                 { key: 'status', header: m.cols.status, cell: (r) => <Pill tone={STATUS_TONE[r.status]}>{m.status[r.status]}</Pill> },
               ]}
             />

@@ -3,7 +3,7 @@
 // person's initials. Local mode has no workspace switcher and no team-only entries.
 
 import { useIsFetching } from '@tanstack/react-query';
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { Menu } from '../components/Menu';
@@ -101,9 +101,9 @@ export function ConsoleShell({ workspace, workspaces = [], onSwitchWorkspace, us
   return (
     <div className="x app-shell" data-collapsed={collapsed || undefined}>
       <nav aria-label={shell.navLabel} className="side-nav">
-        <div className="row side-brand">
+        <div className="side-brand">
           <Logo />
-          <span className="side-brand-name">{shell.brand}</span>
+          <span>{shell.brand}</span>
           <button type="button" className="icon-btn outline push" aria-label={collapsed ? shell.expand : shell.collapse} aria-pressed={collapsed} onClick={() => setCollapsed((c) => !c)}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
               <rect x="3" y="4" width="18" height="16" rx="2" />
@@ -116,22 +116,22 @@ export function ConsoleShell({ workspace, workspaces = [], onSwitchWorkspace, us
             <circle cx="11" cy="11" r="7" />
             <path d="M20 20l-3.5-3.5" />
           </svg>
-          <span className="find-label">{shell.find}</span>
+          <span>{shell.find}</span>
           <kbd className="kbd">{shell.findKey}</kbd>
         </button>
         {sections.map((s) => (
-          <div key={s.id} className="nav-group">
+          <Fragment key={s.id}>
             <p className="nav-sec">{s.name}</p>
             {s.entries.map((e) => (
               <NavItem key={e.id} entry={e} badge={e.id === 'approvals' ? waiting : 0} />
             ))}
-          </div>
+          </Fragment>
         ))}
       </nav>
       <div className="app-body">
         <header className="top-bar">
           {fetching > 0 && <span className="topbar-progress" role="progressbar" aria-label={shell.loadingData} />}
-          <span className="top-bar-start">{topBarStart}</span>
+          <span className="sm">{topBarStart}</span>
           <button type="button" className="icon-btn push" aria-label={current === 'dark' ? shell.lightTheme : shell.darkTheme} onClick={toggleTheme}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
               <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
@@ -144,7 +144,7 @@ export function ConsoleShell({ workspace, workspaces = [], onSwitchWorkspace, us
               buttonClassName="ws-switch"
               button={
                 <>
-                  <span className={cx('ws-mark', workspace.kind === 'personal' && 'ws-mark-personal')} aria-hidden="true">
+                  <span className={cx('ws-mark', workspace.kind === 'personal' && 'personal')} aria-hidden="true">
                     {workspace.name.slice(0, 1).toUpperCase()}
                   </span>
                   <span className="sr-only">{shell.switchWorkspace(workspace.name)}</span>

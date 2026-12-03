@@ -91,7 +91,7 @@ function TeamBody({ o }: { readonly o: Overview }) {
           />
         </Card>
       </div>
-      <div className="grid4 grid4-wide">
+      <div className="grid4 wide">
         <TopList title={m.top.rules} mono rows={o.top.rules.map((r) => ({ key: r.name, value: common.ruleCount(formatCount(r.count), common.verdictWord[r.verdict]) }))} />
         <TopList title={m.top.agents} rows={o.top.agents.map((r) => ({ key: r.name, value: common.events(formatCount(r.count)) }))} />
         <TopList title={m.top.machines} mono rows={o.top.machines.map((r) => ({ key: r.name, value: common.events(formatCount(r.count)) }))} />
@@ -173,7 +173,7 @@ function EmptyBody() {
             {e.guide}
           </a>
         </div>
-        <p className="sm empty-foot">
+        <p className="sm faint">
           {e.notInstalled} <span className="mono">{e.install}</span>
         </p>
       </section>

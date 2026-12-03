@@ -55,7 +55,7 @@ export default function AnalyticsPage() {
               />
             </Card>
           </div>
-          <div className="grid4 grid4-wide">
+          <div className="grid4 wide">
             <TopList title={m.topAgents} rows={events(a.top.agents)} rowsWhileLoading={5} />
             <TopList title={m.topRules} mono rows={a.top.rules.map((r) => ({ key: r.name, value: common.ruleCount(formatCount(r.count), common.verdictWord[r.verdict]) }))} />
             <TopList title={m.topRepos} mono rows={events(a.top.repositories)} note={m.reposNote(a.fullTextMachines)} />

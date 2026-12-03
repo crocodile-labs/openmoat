@@ -30,7 +30,7 @@ export function RadioCards<V extends string>({ label, options, value, onChange, 
     refs.current[next]?.focus();
   };
   return (
-    <div role="radiogroup" aria-label={label} className={cx('col', 'radio-group', className)}>
+    <div role="radiogroup" aria-label={label} className={cx('col', className)}>
       {options.map((o, i) => {
         const on = o.value === value;
         return (
@@ -48,8 +48,8 @@ export function RadioCards<V extends string>({ label, options, value, onChange, 
             onKeyDown={(e) => onKey(e, i)}
           >
             <span className="dot" aria-hidden="true" />
-            <span className="col radio-text">
-              <span className="radio-label">{o.label}</span>
+            <span className="col">
+              <span className="strong">{o.label}</span>
               {o.detail !== undefined && <span className="sm">{o.detail}</span>}
             </span>
           </button>

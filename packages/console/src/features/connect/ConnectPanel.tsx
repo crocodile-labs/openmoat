@@ -53,7 +53,7 @@ export function ConnectPanel({ home }: { readonly home?: string }) {
               </h1>
               <p className="connect-sub">{m.sub}</p>
             </div>
-            {e ? <CommandBox size="large" copy="primary" label={m.command} lines={[{ command: e.command }]} /> : <span className="skel skel-command" />}
+            {e ? <CommandBox size="large" copy="primary" label={m.command} lines={[{ command: e.command }]} /> : <span className="skel connect-skel" />}
             <div className="grid3 connect-how">
               {m.how.map((h) => (
                 <div key={h.n} className="connect-how-item">
@@ -86,20 +86,20 @@ export function ConnectPanel({ home }: { readonly home?: string }) {
                 <b>{m.firstTitle}</b>
                 <span className="pill ok">{m.streaming}</span>
               </div>
-              <ul aria-label={m.firstCaption}>
+              <ul className="plain-list" aria-label={m.firstCaption}>
                 {(e?.first ?? []).map((d, i) => (
                   <li key={d.id} className={cx('row connect-feed-row', i === 0 && 'row-fresh')}>
-                    <span className="mono small muted feed-time">{formatClock(d.at)}</span>
+                    <span className="mono small faint feed-time">{formatClock(d.at)}</span>
                     <VerdictPill verdict={d.verdict} fixed />
                     <span className="feed-agent">{d.agent}</span>
                     <span className="mono small feed-tool">{toolLabel(d)}</span>
-                    <span className="mono small muted grow">{callLabel(d.call, d.toolKind)}</span>
+                    <span className="mono small faint grow">{callLabel(d.call, d.toolKind)}</span>
                     <RuleTag>{d.rules.join(', ')}</RuleTag>
                   </li>
                 ))}
               </ul>
             </section>
-            <Link className="btn btn-lg" to={home ?? to('')}>
+            <Link className="btn" to={home ?? to('')}>
               {m.goToConsole}
             </Link>
             <span className="sm">{m.inviteLater}</span>

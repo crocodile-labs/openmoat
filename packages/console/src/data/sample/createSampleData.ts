@@ -13,6 +13,7 @@ import type {
   DecisionFilter,
   Enrolment,
   FindingsPage,
+  Machine,
   MachinesPage,
   Overview,
   Range,
@@ -75,6 +76,8 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
   const approvals = empty || personal ? [] : [...fx.approvals];
   const answered = empty ? [] : [...fx.answered];
   const reviewed = new Set<string>();
+  const revoked = new Set<string>();
+  const withRevoked = (m: Machine): Machine => (revoked.has(m.id) ? { ...m, status: 'revoked' } : m);
   const listeners = new Set<(d: Decision) => void>();
 
   /** Waits the sample's delay, then answers or fails. */
@@ -246,7 +249,7 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
 
   function machinesPage(search: string, protection: string): MachinesPage {
     const q = search.trim().toLowerCase();
-    const items = machines.filter(
+    const items = machines.map(withRevoked).filter(
       (m) =>
         (protection === 'all' || m.protection === protection) &&
         (q === '' || m.name.includes(q) || m.person.toLowerCase().includes(q)),
@@ -256,10 +259,10 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
       items,
       counts: {
         total: team ? 18 : machines.length,
-        reporting: team ? 15 : machines.filter((m) => m.status !== 'silent').length,
+        reporting: (team ? 15 : machines.filter((m) => m.status !== 'silent').length) - revoked.size,
         silent: machines.filter((m) => m.status === 'silent').length,
         offPolicy: machines.filter((m) => m.team === null || m.team.behind > 0).length,
-        revoked: team ? 2 : 0,
+        revoked: (team ? 2 : 0) + revoked.size,
       },
     };
   }
@@ -404,18 +407,24 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
       answer(
         'machine',
         () => {
-          const m = machines.find((x) => x.id === id);
-          if (!m) throw new ConsoleDataError('not-found', `machine ${id}`);
+          const found = machines.find((x) => x.id === id);
+          if (!found) throw new ConsoleDataError('not-found', `machine ${id}`);
+          const m = withRevoked(found);
           const silent = m.status === 'silent';
           return {
             machine: m,
             lastEventAt: silent ? dayAt(start, 1, '11:58') : m.lastReportAt,
             lastInventoryAt: silent ? dayAt(start, 1, '09:00') : start - 5 * 60_000,
-            token: { hint: `om_mach_…${m.name.length.toString(16)}f1`, valid: true },
+            token: { hint: `om_mach_…${m.name.length.toString(16)}f1`, valid: !revoked.has(m.id) },
           };
         },
         o,
       ),
+    revokeMachine: (id) =>
+      answer('revokeMachine', () => {
+        if (!machines.some((x) => x.id === id)) throw new ConsoleDataError('not-found', `machine ${id}`);
+        revoked.add(id);
+      }),
     agents: (q, o) => answer('agents', () => agentsPage(q.view), o),
     sessions: (q, o) => answer('sessions', () => sessionsPage(q.view), o),
     session: (id, o) =>

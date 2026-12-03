@@ -13,7 +13,7 @@ export function Pill({ tone, className, children }: { readonly tone: Tone; reado
 /** A verdict with its mark: "✕ deny". `fixed` gives every verdict the same width, as in the timelines. */
 export function VerdictPill({ verdict, fixed = false }: { readonly verdict: Verdict; readonly fixed?: boolean }) {
   return (
-    <Pill tone={VERDICT_TONE[verdict]} className={cx('verdict-pill', fixed && 'verdict-fixed')}>
+    <Pill tone={VERDICT_TONE[verdict]} {...(fixed ? { className: 'fixed' } : {})}>
       {common.verdict[verdict]}
     </Pill>
   );
@@ -21,7 +21,7 @@ export function VerdictPill({ verdict, fixed = false }: { readonly verdict: Verd
 
 /** A rule id in a grey mono tag. */
 export function RuleTag({ children }: { readonly children: ReactNode }) {
-  return <span className="rule-tag mono">{children}</span>;
+  return <span className="rule-tag">{children}</span>;
 }
 
 /** The boards' dashed "to build" tag, for something this console cannot do yet. */

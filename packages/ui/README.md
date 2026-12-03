@@ -769,6 +769,189 @@ Board: Console-Overview.
 </div>
 ```
 
+## Console controls
+
+The parts the console's screens share, so the local console (`@openmoat/console`) and
+OpenMoat Cloud's own pages look and work the same. `@openmoat/console` renders them from
+React; a page written by hand uses the same markup.
+
+### Page frame: `.page` `.page-snug` `.page-tight` `.page-top` `.grid6` `.grid-wide` `.grid-detail` `.grid4.wide`
+
+Boards: every Console-* board.
+
+```html
+<div class="page">
+  <div class="page-top">
+    <div class="col"><h1 class="h1" tabindex="-1">Findings <a class="help-link" href="/docs" aria-label="Learn more">?</a></h1>
+      <p class="sub">Calls your machines denied or held, grouped for review.</p></div>
+    <div class="row push"><button class="btn2" type="button">Export CSV</button></div>
+  </div>
+  <div class="grid6">…six .kpi tiles…</div>
+  <div class="grid-wide"><section class="card">chart</section><section class="card">attention</section></div>
+</div>
+```
+
+`.page` is the column of a screen's sections, 16px apart (`.page-snug` 14px, `.page-tight`
+12px). `.page-top` is the title row: the title and its line at the left, actions pushed
+right. `.grid6` holds six KPI tiles (Console-Overview); `.grid-wide` is the 2.1 : 1 pair of
+Console-Overview and Console-Analytics; `.grid-detail` the 1.5 : 1 pair of
+Console-SessionDetail; `.grid4.wide` four cards 16px apart. Under 1100px the pairs stack.
+`.app-shell[data-collapsed]` is the sidebar collapsed to its icons, and `.ws-mark.personal`
+the switcher's mark of a personal workspace (Console-Overview-Personal).
+
+### Text helpers: `.small` `.strong` `.nowrap` `.clip` `.allow-text` `.deny-text` `.review-text` `.accent-text` `.plain-list` `.link-button`
+
+`.small` is 12px; `.strong` weight 600; `.nowrap` keeps a line whole; `.clip` cuts one
+line with an ellipsis (a cell with it is at most 300px wide). The four `-text` classes
+colour a word in a status colour (Console-Approvals' ✓ and ✕, Console-Policies' "✓
+stricter only"). `.plain-list` is a list with no bullets or indent; `.link-button` a
+button that reads as a quiet link ("Hide when done", "See answered approvals →",
+`.link-button.strong` the green one). For muted text use `.sm` or `.faint`; a `p.sm` has
+no margin.
+
+### Card variants: `.card-head` `.card-flush` `.card-bar` `.card-foot` `.state-card` `.skel-block`
+
+Boards: Console-Findings, Console-Machines, Console-Secrets, Console-SessionDetail,
+Console-States.
+
+```html
+<section class="card card-flush">
+  <div class="card-head"><div><h2 class="h2">Brokered on your machines</h2>
+    <p class="sm">The agent sees a placeholder.</p></div></div>
+  <table class="tbl">…</table>
+  <p class="sm card-foot">Full record on the machine: <span class="mono">openmoat why &lt;id&gt;</span></p>
+</section>
+<section class="card card-flush"><div class="card-bar"><h2 class="h2">Decisions</h2>
+  <span class="mono small push">178 allow</span></div>…</section>
+<div class="card state-card" role="alert">…what happened, what still works, the next step…</div>
+```
+
+`.card-head` is a card's title row (a `.push` element sits at its right). `.card-flush`
+drops the padding so a table runs to the edges; its first column gets the boards' 16px.
+`.card-bar` is a ruled title strip, `.card-foot` a padded line under a table.
+`.state-card` is Console-States' 28px card for an empty or error state; `.skel-block` a
+card of skeleton lines while a section loads. In a `.kv`, each `dt` and `dd` pair may sit
+in its own `div`.
+
+### Table rows: `.tbl.tall` `.tbl.compact` `.cell-stack` `.cell-link` `.cell-check` `.row-fresh`
+
+Boards: Console-Findings, Machines, Sessions (50px rows), Console-Live (44px rows).
+
+```html
+<table class="tbl tall"><tbody>
+  <tr class="row-fresh"><td class="cell-check"><input type="checkbox" aria-label="Select"></td>
+    <td><a class="cell-stack cell-link" href="/machines/maya-mbp"><span class="mono strong">maya-mbp</span>
+      <span class="small faint">Maya R. · macOS 15</span></a></td>
+    <td class="mono small clip">cargo test -p shop-api</td></tr>
+</tbody></table>
+```
+
+`.row-fresh` tints a row that just arrived (Console-Live, Setup-Easy-3-Connected).
+
+### Toolbar and filters: `.toolbar` `.toolbar-wrap` `.toolbar-stack` `.toolbar-sep` `.filter` `.filter-strong` `.filter-sm` `.filter-count` `.select` `.search`
+
+Boards: Console-Findings, Console-Machines, Console-Agents, Console-Sessions, Console-Live.
+
+```html
+<div class="toolbar toolbar-wrap">
+  <div class="chips" role="group" aria-label="Status">
+    <button class="filter filter-strong" type="button" aria-pressed="true">Needs review <span class="filter-count">5</span></button>
+    <button class="filter filter-strong" type="button" aria-pressed="false">All <span class="filter-count">23</span></button>
+  </div>
+  <span class="toolbar-sep" aria-hidden="true"></span>
+  <button class="filter filter-sm" type="button" aria-pressed="true">All types</button>
+  <label class="search"><svg …></svg><span class="sr-only">Search machines</span><input type="search" placeholder="Search machines or people"></label>
+  <button class="select" type="button" aria-haspopup="menu">All protection ⌄</button>
+</div>
+```
+
+`.filter` is the boards' 8px chip: grey, the pressed one light blue, or solid blue with
+`.filter-strong` (the first group on Findings and Sessions); `.filter-sm` the 30px one.
+The website's round `.chip` stays for the site. `.select` is a menu button that looks like
+a select (`.select.wide` the 170px one of Console-Agents); `.search` a search field with
+its icon (`.search.wide` fills the row). `.toolbar-wrap` wraps, `.toolbar-stack` stacks
+its rows.
+
+### Tabs: `.tabs` `.tab`
+
+Boards: Console-Approvals, Console-SessionDetail.
+
+```html
+<div class="tabs" role="tablist" aria-label="Approvals">
+  <button class="tab" type="button" role="tab" aria-selected="true">Waiting <span class="pill warn xs">2</span></button>
+  <button class="tab" type="button" role="tab" aria-selected="false" tabindex="-1">Answered today 6</button>
+</div>
+```
+
+### Tags and badges: `.rule-tag` `.pill.fixed` `.pill.sev-critical` `.live-badge` `.info-badge`
+
+Boards: Console-Live, Console-Findings, Console-SessionDetail, Console-Secrets.
+
+```html
+<span class="rule-tag">secrets-paths</span>
+<span class="pill bad fixed">✕ deny</span>
+<span class="pill sev-critical">Critical</span>
+<span class="live-badge" role="status"><span class="dot" aria-hidden="true"></span>Streaming · 41 calls/min</span>
+<span class="live-badge paused" role="status"><span class="dot" aria-hidden="true"></span>Paused · 3 new</span>
+<span class="info-badge">No secret value ever reaches this console</span>
+```
+
+`.pill.fixed` gives every verdict the same 68px width in a timeline.
+
+### Variants: `.kpi-value.info` `.kpi-value.ok` `.code.compact` `.code-line` `.cp.primary` `.bar-chart.tall` `.bar-labels.tall` `.bar-ok.soft` `.bar-value` `.setup-step.optional`
+
+- `.kpi-value.info` and `.ok` colour a number blue or green (Console-Machines' "Silent",
+  Console-MCP's "Through the gateway").
+- `.code.compact` is the 40px command bar in a title row (Console-Machines);
+  `pre.code-text` holds several commands, one `.code-line` each; `.cp.primary` is the
+  green Copy of Console-Machines and Setup-Easy-2-Connect.
+- `.bar-chart.tall` with `.bar-labels.tall` is Console-Analytics' 250px chart, each bar
+  46px wide under its `.bar-value`; `.bar-ok.soft` is a lighter bar beside the largest.
+- `.setup-step.optional` is a dashed step that is not needed to finish
+  (Console-Overview-Personal).
+- A `button.radio` is a choice card that is a button with `role="radio"`.
+
+### Menu: `.menu` `.menu-list` `.menu-end` `.menu-item` `.menu-item-active` `.menu-check`
+
+Boards: the workspace switcher (Console-Overview), "Mark 1 as reviewed ⌄"
+(Console-Findings), the filter selects (Console-Machines, Agents, Sessions).
+
+```html
+<span class="menu">
+  <button class="select" type="button" aria-haspopup="menu" aria-expanded="true">All protection ⌄</button>
+  <div class="menu-list" role="menu" aria-label="Protection" tabindex="-1">
+    <button class="menu-item menu-item-active" type="button" role="menuitemradio" aria-checked="true">
+      <span class="menu-check" aria-hidden="true">✓</span><span class="col"><span>All protection</span></span></button>
+  </div>
+</span>
+```
+
+`.menu-end` aligns the list to the button's right edge. The keyboard (arrows, Home, End,
+Escape back to the button) is the page's to drive; `@openmoat/console`'s `Menu` does it.
+
+### Find palette: `.palette-backdrop` `.palette` `.palette-input` `.palette-list` `.palette-group` `.palette-item` `.palette-item-active` `.palette-icon` `.palette-foot`
+
+Board: Console-CommandPalette.
+
+```html
+<div class="palette-backdrop" role="presentation">
+  <div class="palette" role="dialog" aria-modal="true" aria-label="Find">
+    <div class="palette-input"><svg …></svg><input role="combobox" aria-label="Find" value="lena"><kbd class="kbd">esc</kbd></div>
+    <div class="palette-list" role="listbox" aria-label="Find">
+      <p class="lbl palette-group">Matches for "lena"</p>
+      <div class="palette-item palette-item-active" role="option" aria-selected="true">
+        <span class="palette-icon info" aria-hidden="true">▣</span>
+        <span class="col"><span>lena-air</span><span class="sm">Machine · Lena W.</span></span>
+        <span class="mono small faint">enter</span></div>
+    </div>
+    <div class="palette-foot"><span>↑↓ move</span><span>enter open</span><span class="push">Type a rule id, machine, person or command</span></div>
+  </div>
+</div>
+```
+
+`.palette-icon` is grey, or `.info`, `.warn`, `.ok`, `.person` (a member's initials) or
+`.prompt` (a command, on the command box's dark).
+
 ## Website parts
 
 These are the website's (Site-DesignSystem), not on the console boards.

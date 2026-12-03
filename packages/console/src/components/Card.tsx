@@ -13,23 +13,22 @@ export interface CardProps {
   readonly children?: ReactNode;
 }
 
-/** A `.card` section, labelled by its title when it has one. */
+/** A `.card` section (`.card-flush` for a table), labelled by its `.card-head` title. */
 export function Card({ title, sub, aside, flush = false, className, children }: CardProps) {
   const id = useId();
-  const head = title !== undefined && (
-    <div className={cx('row', 'card-head', flush && 'card-head-flush')}>
-      <div>
-        <h2 className="h2" id={id}>
-          {title}
-        </h2>
-        {sub !== undefined && <p className="sm card-sub-line">{sub}</p>}
-      </div>
-      {aside !== undefined && <div className="card-aside">{aside}</div>}
-    </div>
-  );
   return (
     <section className={cx('card', flush && 'card-flush', className)} aria-labelledby={title !== undefined ? id : undefined}>
-      {head}
+      {title !== undefined && (
+        <div className="card-head">
+          <div>
+            <h2 className="h2" id={id}>
+              {title}
+            </h2>
+            {sub !== undefined && <p className="sm">{sub}</p>}
+          </div>
+          {aside !== undefined && <div className="push">{aside}</div>}
+        </div>
+      )}
       {children}
     </section>
   );

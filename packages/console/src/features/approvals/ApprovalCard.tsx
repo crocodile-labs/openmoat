@@ -21,7 +21,7 @@ function CallText({ text }: { readonly text: string }) {
   return (
     <pre className="call-text mono">
       {lines.map((line, i) => (
-        <span key={i} className={cx('call-line', line.startsWith('- ') && 'diff-del', line.startsWith('+ ') && 'diff-add')}>
+        <span key={i} className={cx(line.startsWith('- ') && 'diff-del', line.startsWith('+ ') && 'diff-add') || undefined}>
           {line}
           {i < lines.length - 1 ? '\n' : ''}
         </span>
@@ -81,23 +81,23 @@ export function ApprovalCard({ approval, now, onAnswer }: { readonly approval: A
   return (
     <article className="card col approval" aria-label={`${approval.machine}: ${approval.rules.join(', ')}`}>
       <div className="row approval-head">
-        <Pill tone="warn" className="pill-strong">
+        <Pill tone="warn">
           {common.verdict.review}
         </Pill>
         {approval.rules.map((r) => (
           <RuleTag key={r}>{r}</RuleTag>
         ))}
-        <span className="small muted">
+        <span className="small faint">
           <span className="mono ink">{meta.machine}</span>
           {meta.rest}
         </span>
-        <span className={cx('mono small push', expired ? 'muted' : 'review-text')}>{expired ? m.expiredNow : m.expiresIn(formatCountdown(left))}</span>
+        <span className={cx('mono small push', expired ? 'faint' : 'review-text')}>{expired ? m.expiredNow : m.expiresIn(formatCountdown(left))}</span>
       </div>
       {approval.text ? (
         <>
           <CallText text={approval.text.text} />
-          {approval.text.cut && <p className="small muted">{m.textCut}</p>}
-          {approval.text.redacted && <p className="small muted">{m.textRedacted}</p>}
+          {approval.text.cut && <p className="small faint">{m.textCut}</p>}
+          {approval.text.redacted && <p className="small faint">{m.textRedacted}</p>}
         </>
       ) : (
         <div className="bn info">
@@ -144,11 +144,11 @@ export function ApprovalCard({ approval, now, onAnswer }: { readonly approval: A
             </Button>
           </>
         ) : (
-          <span className="small muted">
+          <span className="small faint">
             {m.answerOnMachine} <span className="mono">{m.allowLast}</span>
           </span>
         )}
-        <span className="small muted push">
+        <span className="small faint push">
           {approval.approvers.required <= 1 ? (
             m.oneApprover(approval.machine)
           ) : (

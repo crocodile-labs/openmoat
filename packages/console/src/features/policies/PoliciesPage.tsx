@@ -23,7 +23,7 @@ function RuleCard({ rule }: { readonly rule: PolicyRule }) {
       <span className="sm rule-why">{rule.why}</span>
       <div className="row rule-foot">
         <span className="lbl rule-id">{rule.id}</span>
-        <span className="small muted push">{rule.hits === null ? common.none : m.hits(formatCount(rule.hits))}</span>
+        <span className="small faint push">{rule.hits === null ? common.none : m.hits(formatCount(rule.hits))}</span>
       </div>
     </div>
   );
@@ -34,12 +34,12 @@ function Group({ title, sub, rules }: { readonly title: string; readonly sub: st
     <section className="card col" aria-label={title}>
       <div>
         <h2 className="h2">{title}</h2>
-        <p className="sm card-sub-line">{sub}</p>
+        <p className="sm">{sub}</p>
       </div>
       {rules.length === 0 ? (
         <p className="sm">{m.noRules}</p>
       ) : (
-        <div className="grid3 grid3-tight">
+        <div className="grid3 rule-grid">
           {rules.map((r) => (
             <RuleCard key={r.id} rule={r} />
           ))}
@@ -118,7 +118,7 @@ export default function PoliciesPage() {
                 {m.draftChanges(p.draft.addedDeny, p.draft.addedReview)}
                 <strong className={p.draft.stricterOnly ? 'allow-text' : 'deny-text'}>{p.draft.stricterOnly ? m.stricterOnly : m.widens}</strong>
               </span>
-              <span className="mono small muted">{m.draftCommand}</span>
+              <span className="mono small faint">{m.draftCommand}</span>
               {capabilities.policyDrafts && (
                 <span className="row push">
                   <Button variant="secondary" className="btn-sm" onClick={() => onAction({ type: 'policy-view-diff', serial: p.draft?.serial ?? 0 })}>

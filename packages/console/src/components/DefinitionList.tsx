@@ -13,7 +13,7 @@ export function DefinitionList({ items, layout = 'rows', className }: { readonly
     <dl className={cx(layout === 'rows' ? 'kv' : 'kv-columns', className)}>
       {items.map((d) =>
         layout === 'rows' ? (
-          <div className="kv-pair" key={d.term}>
+          <div key={d.term}>
             <dt>{d.term}</dt>
             <dd className={cx(d.mono && 'mono')}>{d.detail}</dd>
           </div>

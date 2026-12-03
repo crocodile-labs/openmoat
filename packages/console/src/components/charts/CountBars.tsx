@@ -26,7 +26,7 @@ export function CountBars({ items, label, nameHeader, countHeader }: CountBarsPr
   const max = Math.max(0, ...items.map((i) => i.count));
   const top = axisTop(max);
   return (
-    <figure className="chart">
+    <div>
       <div className="bar-chart tall" role="img" aria-label={label}>
         <span className="axis" style={{ top: 18 }}>
           {formatCompact(top)}
@@ -39,7 +39,7 @@ export function CountBars({ items, label, nameHeader, countHeader }: CountBarsPr
         </span>
         {items.map((i) => (
           <div className="bar" key={i.name}>
-            <span className="bar-value mono">{formatCount(i.count)}</span>
+            <span className="bar-value">{formatCount(i.count)}</span>
             <span className={cx('bar-ok', i.count !== max && 'soft')} style={{ height: Math.max(4, Math.round((i.count / top) * HEIGHT)) }} />
           </div>
         ))}
@@ -66,6 +66,6 @@ export function CountBars({ items, label, nameHeader, countHeader }: CountBarsPr
           ))}
         </tbody>
       </table>
-    </figure>
+    </div>
   );
 }

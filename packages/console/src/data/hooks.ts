@@ -91,6 +91,16 @@ export function useMachine(id: string) {
   return useQuery({ queryKey: keys.machine(id), queryFn: ({ signal }) => data.machine(id, { signal }) });
 }
 
+/** Revokes one machine's token, then reloads the machines. */
+export function useRevokeMachine() {
+  const data = useConsoleData();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => data.revokeMachine(id),
+    onSettled: () => client.invalidateQueries({ queryKey: [...keys.all] }),
+  });
+}
+
 export function useAgents(view: AgentView) {
   const data = useConsoleData();
   return useQuery({ queryKey: keys.agents(view), queryFn: ({ signal }) => data.agents({ view }, { signal }) });

@@ -55,6 +55,11 @@ export interface ConsoleData {
   analytics(q: { readonly range: Range }, opts?: RequestOptions): Promise<Analytics>;
   machines(q: { readonly search: string; readonly protection: Protection | 'all' }, opts?: RequestOptions): Promise<MachinesPage>;
   machine(id: string, opts?: RequestOptions): Promise<MachineDetail>;
+  /**
+   * Revokes a machine's token: the service refuses its events from now on. The machine
+   * keeps enforcing its own policy; Cloud only (`capabilities.revokeMachines`).
+   */
+  revokeMachine(id: string): Promise<void>;
   agents(q: { readonly view: AgentView }, opts?: RequestOptions): Promise<AgentsPage>;
   sessions(q: { readonly view: SessionView }, opts?: RequestOptions): Promise<SessionsPage>;
   session(id: string, opts?: RequestOptions): Promise<SessionDetail>;

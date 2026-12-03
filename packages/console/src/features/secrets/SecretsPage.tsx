@@ -64,7 +64,7 @@ export default function SecretsPage() {
                   header: m.cols.secret,
                   cell: (s) => (
                     <>
-                      <span className="mono strong">{s.id}</span> <span className="small muted">{s.env}</span>
+                      <span className="mono strong">{s.id}</span> <span className="small faint">{s.env}</span>
                     </>
                   ),
                 },
@@ -76,7 +76,7 @@ export default function SecretsPage() {
               ]}
             />
           </Card>
-          <CommandBox label={m.commands} lines={m.add} className="code-section" />
+          <CommandBox label={m.commands} lines={m.add} />
         </>
       )}
     </div>

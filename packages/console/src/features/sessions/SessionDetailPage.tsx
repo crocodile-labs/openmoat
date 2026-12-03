@@ -31,21 +31,21 @@ function Timeline({ s }: { readonly s: SessionDetail }) {
   const v = s.verdicts;
   return (
     <div className="grid-detail">
-      <section className="card card-flush col-fill" aria-labelledby="om-tl">
+      <section className="card card-flush" aria-labelledby="om-tl">
         <div className="row card-bar">
           <h2 className="h2" id="om-tl">
             {d.decisions}
           </h2>
-          <span className="mono small muted push">{d.verdictLine(formatCount(v.allow), formatCount(v.defer), formatCount(v.review), formatCount(v.deny))}</span>
+          <span className="mono small faint push">{d.verdictLine(formatCount(v.allow), formatCount(v.defer), formatCount(v.review), formatCount(v.deny))}</span>
         </div>
-        <ul className="event-list" aria-label={d.decisionsCaption}>
+        <ul className="plain-list" aria-label={d.decisionsCaption}>
           {s.events.map((e) => (
             <li key={e.id} className="row event-row">
-              <span className="mono small muted event-time">{formatHm(e.at)}</span>
+              <span className="mono small faint event-time">{formatHm(e.at)}</span>
               <VerdictPill verdict={e.verdict} fixed />
               <span className="mono small event-tool">{toolLabel(e)}</span>
               <span className="mono small clip event-call">{callLabel(e.call, e.toolKind)}</span>
-              <span className="mono small muted">{e.rules.join(', ')}</span>
+              <span className="mono small faint">{e.rules.join(', ')}</span>
             </li>
           ))}
         </ul>
@@ -58,11 +58,11 @@ function Timeline({ s }: { readonly s: SessionDetail }) {
         {s.taint.length === 0 ? (
           <p className="sm">{d.noTaint}</p>
         ) : (
-          <ol className="taint-list">
+          <ol className="plain-list">
             {s.taint.map((t, i) => (
               <li key={i} className={cx('taint-step', `taint-${t.tone}`)}>
                 <span className="taint-dot" aria-hidden="true" />
-                <span className="small muted">{t.at === null ? d.now : formatHm(t.at)}</span>
+                <span className="small faint">{t.at === null ? d.now : formatHm(t.at)}</span>
                 <span className="taint-title">{t.title}</span>
                 <span className="sm">
                   {t.rule !== null && <span className="mono">{t.rule}</span>}
@@ -86,7 +86,7 @@ export default function SessionDetailPage() {
   const [tab, setTab] = useState<Tab>('timeline');
   const [copied, setCopied] = useState(false);
   const back = (
-    <Link className="back-link" to={to('sessions')}>
+    <Link className="back" to={to('sessions')}>
       {d.back}
     </Link>
   );
@@ -146,7 +146,7 @@ export default function SessionDetailPage() {
           {row.denied > 0 && <Pill tone="bad">{d.deniedPill(row.denied)}</Pill>}
           {row.held > 0 && <Pill tone="warn">{d.heldPill(row.held)}</Pill>}
           {row.taint !== 'clean' && <Pill tone={TAINT_TONE[row.taint]}>{d.taintPill(common.taint[row.taint])}</Pill>}
-          <span className="mono small muted">{row.id}</span>
+          <span className="mono small faint">{row.id}</span>
         </div>
         <DefinitionList
           layout="columns"

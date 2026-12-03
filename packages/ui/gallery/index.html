@@ -316,6 +316,96 @@
   </div></div>
 </section>
 
+<!-- ================================================================ console controls -->
+<section class="g-sec" aria-labelledby="s-controls">
+  <h2 id="s-controls">Console controls</h2>
+
+  <div class="g-block"><p class="g-src">Every Console-* board: .page (.page-snug, .page-tight), .page-top, .grid6, .grid-wide, .grid-detail, .grid4.wide; Console-Overview-Personal: .ws-mark.personal</p><div class="g-demo g-col">
+    <div class="page g-w">
+      <div class="page-top">
+        <div class="col"><h3 class="h1">Findings <a class="help-link" href="#s-controls" aria-label="Learn more: verdicts and rules">?</a></h3><p class="sub">Calls your machines denied or held, grouped for review.</p></div>
+        <div class="row push"><button class="btn2" type="button">Export CSV</button></div>
+      </div>
+      <div class="grid6"><div class="kpi"><span class="kpi-label">Decisions</span><span class="kpi-value">48,210</span></div><div class="kpi"><span class="kpi-label">Denied</span><span class="kpi-value bad">61</span></div><div class="kpi"><span class="kpi-label">Held</span><span class="kpi-value warn">37</span></div><div class="kpi"><span class="kpi-label">Silent</span><span class="kpi-value info">1</span></div><div class="kpi"><span class="kpi-label">Gateway</span><span class="kpi-value ok">6</span></div><div class="kpi"><span class="kpi-label">p95</span><span class="kpi-value">3.1 ms</span></div></div>
+      <div class="grid-wide"><div class="card">2.1</div><div class="card">1</div></div>
+      <div class="grid-detail"><div class="card">1.5</div><div class="card">1</div></div>
+      <div class="grid4 wide"><div class="card">1</div><div class="card">2</div><div class="card">3</div><div class="card">4</div></div>
+    </div>
+    <div class="page page-snug g-w"><span class="sm">.page-snug: 14px between sections</span></div>
+    <div class="page page-tight g-w"><span class="sm">.page-tight: 12px between sections</span></div>
+    <button class="ws-switch" type="button"><span class="ws-mark personal" aria-hidden="true">M</span>Maya<span class="pill ok xs">Personal</span><span class="chev" aria-hidden="true">⌄</span></button>
+  </div></div>
+
+  <div class="g-block"><p class="g-src">Text helpers: .small, .strong, .nowrap, .clip, .allow-text, .deny-text, .review-text, .accent-text, .plain-list, .link-button (.strong)</p><div class="g-demo g-col">
+    <p class="sm"><span class="small">.small 12px</span> · <span class="strong">.strong</span> · <span class="nowrap">.nowrap keeps this together</span></p>
+    <p class="sm clip g-w">.clip cuts a long line: curl -fsSL https://get.example.dev/setup -o /tmp/setup &amp;&amp; sh /tmp/setup --with-every-option-there-is</p>
+    <ul class="plain-list row"><li class="allow-text strong">✓ approved</li><li class="deny-text strong">✕ declined</li><li class="review-text mono">expires in 3:41</li><li class="accent-text mono strong">github</li></ul>
+    <div class="row"><button class="link-button" type="button">Hide when done</button><button class="link-button strong" type="button">See answered approvals →</button></div>
+  </div></div>
+
+  <div class="g-block"><p class="g-src">Console-Secrets, Findings, SessionDetail, States: .card-head, .card-flush, .card-bar, .card-foot, .state-card, .skel-block; .tbl.tall, .tbl.compact, .cell-stack, .cell-link, .cell-check, .row-fresh, .kv with div pairs</p><div class="g-demo g-col">
+    <section class="card card-flush g-w" aria-label="Brokered on your machines">
+      <div class="card-head"><div><h3 class="h2">Brokered on your machines</h3><p class="sm">The agent sees a placeholder.</p></div><span class="pill grey push">5</span></div>
+      <table class="tbl tall"><thead><tr><th class="cell-check"><input type="checkbox" aria-label="Select all"></th><th>Machine</th><th>Call</th></tr></thead><tbody>
+        <tr class="row-fresh"><td class="cell-check"><input type="checkbox" aria-label="Select maya-mbp"></td><td><a class="cell-stack cell-link" href="#s-controls"><span class="mono strong">maya-mbp</span><span class="small faint">Maya R. · macOS 15</span></a></td><td class="mono small clip">cargo test -p shop-api</td></tr>
+      </tbody></table>
+      <table class="tbl compact"><tbody><tr><td class="mono small faint">14:09:12</td><td><span class="pill bad fixed">✕ deny</span></td><td><span class="rule-tag">canary</span></td></tr></tbody></table>
+      <p class="sm card-foot">Full record on the machine: <span class="mono">openmoat why &lt;id&gt;</span></p>
+    </section>
+    <section class="card card-flush g-w" aria-label="Decisions"><div class="card-bar"><h3 class="h2">Decisions</h3><span class="mono small faint push">178 allow · 4 defer</span></div><dl class="kv card-foot"><div><dt>Last event</dt><dd>Yesterday 11:58</dd></div><div><dt>Token</dt><dd class="mono">om_mach_…3f1 · valid</dd></div></dl></section>
+    <div class="card state-card g-w" role="note"><p class="lbl">Could not load this page</p><span class="state-icon warn" aria-hidden="true">!</span><h3 class="empty-title">This console cannot reach its data</h3><p class="sub">Your machines are not affected.</p></div>
+    <div class="card skel-block g-w" aria-busy="true" aria-label="Loading"><span class="skel"></span><span class="skel"></span><span class="skel short"></span></div>
+  </div></div>
+
+  <div class="g-block"><p class="g-src">Console-Findings, Machines, Agents, Live: .toolbar (.toolbar-wrap, .toolbar-stack), .toolbar-sep, .filter (.filter-strong, .filter-sm, .filter-count), .search (.wide), .select (.wide); Console-Approvals: .tabs, .tab</p><div class="g-demo g-col">
+    <div class="card card-flush g-w">
+      <div class="toolbar toolbar-wrap">
+        <div class="chips" role="group" aria-label="Status"><button class="filter filter-strong" type="button" aria-pressed="true">Needs review <span class="filter-count">5</span></button><button class="filter filter-strong" type="button" aria-pressed="false">All <span class="filter-count">23</span></button></div>
+        <span class="toolbar-sep" aria-hidden="true"></span>
+        <div class="chips" role="group" aria-label="Type"><button class="filter" type="button" aria-pressed="true">All types</button><button class="filter" type="button" aria-pressed="false">Secrets</button></div>
+      </div>
+      <div class="toolbar"><label class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span class="sr-only">Search machines</span><input type="search" placeholder="Search machines or people"></label><button class="select" type="button" aria-haspopup="menu">All protection ⌄</button><span class="sm push">18 machines</span></div>
+      <div class="toolbar toolbar-stack"><label class="search wide"><span class="sr-only">Search agents</span><input type="search" placeholder="Search by agent, machine, level or version…"></label><div class="row"><button class="select wide" type="button" aria-haspopup="menu">All machines ⌄</button><button class="filter filter-sm" type="button" aria-pressed="true">Agents (31)</button><button class="filter filter-sm" type="button" aria-pressed="false">Needs a fix (4)</button></div></div>
+    </div>
+    <div class="tabs g-w" role="tablist" aria-label="Approvals"><button class="tab" type="button" role="tab" aria-selected="true">Waiting <span class="pill warn xs">2</span></button><button class="tab" type="button" role="tab" aria-selected="false" tabindex="-1">Answered today 6</button><button class="tab" type="button" role="tab" aria-selected="false" tabindex="-1">Expired 1</button></div>
+  </div></div>
+
+  <div class="g-block"><p class="g-src">Console-Live, Findings, Secrets: .rule-tag, .pill.fixed, .pill.sev-critical, .live-badge (.paused), .info-badge; variants: .code.compact, .code-line, .cp.primary, .bar-chart.tall, .bar-labels.tall, .bar-ok.soft, .bar-value, .setup-step.optional, button.radio</p><div class="g-demo g-col">
+    <div class="row"><span class="rule-tag">secrets-paths</span><span class="pill bad fixed">✕ deny</span><span class="pill ok fixed">✓ allow</span><span class="pill sev-critical">Critical</span></div>
+    <div class="row"><span class="live-badge" role="status"><span class="dot" aria-hidden="true"></span>Streaming · 41 calls/min</span><span class="live-badge paused" role="status"><span class="dot" aria-hidden="true"></span>Paused · 3 new</span><span class="info-badge">No secret value ever reaches this console</span></div>
+    <div class="code compact g-w"><pre class="code-text"><span class="code-line"><span class="p">$ </span>openmoat cloud enrol acme-labs</span></pre><span class="tb">to build</span><button class="cp primary" type="button">Copy</button></div>
+    <div class="code g-w"><pre class="code-text"><span class="code-line"><span class="p">$ </span>openmoat mcp wrap internal-wiki<span class="d">  # runs it through openmoat mcp proxy</span></span><span class="code-line"><span class="p">$ </span>openmoat mcp accept internal-wiki</span></pre><button class="cp" type="button">Copy</button></div>
+    <div class="g-w"><div class="bar-chart tall" role="img" aria-label="Decisions by agent"><span class="axis" style="top: 18px;">30k</span><div class="bar"><span class="bar-value">29,804</span><span class="bar-ok" style="height: 185px;"></span></div><div class="bar"><span class="bar-value">9,112</span><span class="bar-ok soft" style="height: 56px;"></span></div></div><div class="bar-labels tall"><span>Claude Code</span><span>Codex</span></div></div>
+    <ol class="setup-steps g-w"><li class="setup-step done"><span class="mark" aria-hidden="true">✓</span><span class="text"><span class="name">First decision</span><span class="act">today 14:04</span></span></li><li class="setup-step optional"><span class="mark" aria-hidden="true">4</span><span class="text"><span class="name">Invite to make it a team</span><span class="act">optional · <a href="#s-controls">Invite ›</a></span></span></li></ol>
+    <div class="col g-w" role="radiogroup" aria-label="Plan"><button class="radio on" type="button" role="radio" aria-checked="true"><span class="dot" aria-hidden="true"></span><span>Teams</span></button></div>
+  </div></div>
+
+  <div class="g-block"><p class="g-src">Console-Overview top bar, Findings, Machines: .menu, .menu-list (.menu-end), .menu-item (.menu-item-active), .menu-check; Console-CommandPalette: .palette-backdrop, .palette, .palette-input, .palette-list, .palette-group, .palette-item (.palette-item-active), .palette-icon (.info .warn .ok .person .prompt), .palette-foot</p><div class="g-demo g-col">
+    <div class="box" style="height: 140px;">
+      <span class="menu"><button class="select" type="button" aria-haspopup="menu" aria-expanded="true">All protection ⌄</button>
+        <span class="menu-list" role="menu" aria-label="Protection" tabindex="-1"><button class="menu-item menu-item-active" type="button" role="menuitemradio" aria-checked="true"><span class="menu-check" aria-hidden="true">✓</span><span class="col"><span>All protection</span></span></button><button class="menu-item" type="button" role="menuitemradio" aria-checked="false"><span class="menu-check" aria-hidden="true"></span><span class="col"><span>Hook only</span><span class="sm">1 machine</span></span></button></span></span>
+      <span class="menu push"><button class="select" type="button" aria-haspopup="menu" aria-expanded="true">Mark 1 as reviewed ⌄</button><span class="menu-list menu-end" role="menu" aria-label="Review actions" tabindex="-1"><button class="menu-item" type="button" role="menuitem"><span class="menu-check" aria-hidden="true"></span><span class="col"><span>Mark the selected findings as reviewed</span></span></button></span></span>
+    </div>
+    <div class="box" style="position: relative; height: 420px; overflow: hidden;">
+      <div class="palette-backdrop" role="presentation" style="position: absolute;">
+        <div class="palette" role="dialog" aria-label="Find (sample)" style="top: 24px;">
+          <div class="palette-input"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input aria-label="Find (sample)" value="lena"><kbd class="kbd">esc</kbd></div>
+          <div class="palette-list" role="listbox" aria-label="Matches">
+            <p class="lbl palette-group">Matches for "lena"</p>
+            <div class="palette-item palette-item-active" role="option" aria-selected="true"><span class="palette-icon info" aria-hidden="true">▣</span><span class="col"><span>lena-air</span><span class="sm">Machine · Lena W.</span></span><span class="mono small faint">enter</span></div>
+            <div class="palette-item" role="option" aria-selected="false"><span class="palette-icon warn" aria-hidden="true">?</span><span class="col"><span>Held: curl … get.example.dev</span><span class="sm">Approval waiting · injected-input</span></span></div>
+            <div class="palette-item" role="option" aria-selected="false"><span class="palette-icon person" aria-hidden="true">LW</span><span class="col"><span>Lena W.</span><span class="sm">Member</span></span></div>
+            <div class="palette-item" role="option" aria-selected="false"><span class="palette-icon prompt" aria-hidden="true">$</span><span class="col"><span>Copy the enrol command</span><span class="sm">openmoat cloud enrol acme-labs</span></span></div>
+            <div class="palette-item" role="option" aria-selected="false"><span class="palette-icon ok" aria-hidden="true">✓</span><span class="col"><span>Approvals</span><span class="sm">2 waiting</span></span></div>
+            <div class="palette-item" role="option" aria-selected="false"><span class="palette-icon" aria-hidden="true">§</span><span class="col"><span>Policies</span><span class="sm">Control</span></span></div>
+          </div>
+          <div class="palette-foot"><span>↑↓ move</span><span>enter open</span><span class="push">Type a rule id, machine, person or command</span></div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
 <!-- ================================================================ website parts -->
 <section class="g-sec" aria-labelledby="s-site">
   <h2 id="s-site">Website parts (Site-DesignSystem)</h2>

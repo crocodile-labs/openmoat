@@ -63,10 +63,11 @@ In Cloud mode, pass the workspace and the host's own pages:
 ```
 
 - `capabilities` turns on what the host's API supports: `answerApprovals`,
-  `markFindings`, `exportData`, `policyDrafts`, `slack`. Local mode starts with all of them
-  off (`openmoat serve` is read-only); Cloud mode with all but Slack on.
+  `markFindings`, `exportData`, `policyDrafts`, `revokeMachines`, `slack`. Local mode
+  starts with all of them off (`openmoat serve` is read-only); Cloud mode with all but
+  Slack on.
 - `onAction` carries out what the console offers but the host does (a CSV download, the
-  policy editor): `ConsoleAction` lists them.
+  policy editor, e-mailing a machine's person): `ConsoleAction` lists them.
 - `@openmoat/console/screens` exports each screen and `ConnectPanel`, for a host that
   composes its own routes.
 

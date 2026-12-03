@@ -24,7 +24,7 @@ const HEIGHT = 150;
 export function DayBars({ days, labels }: DayBarsProps) {
   const peak = Math.max(1, ...days.map((d) => d.allow + d.review + d.deny));
   return (
-    <figure className="chart">
+    <div>
       <div className="bar-chart" role="img" aria-label={labels.chart}>
         <span className="axis" style={{ top: -6 }}>
           {formatCompact(peak)}
@@ -69,6 +69,6 @@ export function DayBars({ days, labels }: DayBarsProps) {
           ))}
         </tbody>
       </table>
-    </figure>
+    </div>
   );
 }

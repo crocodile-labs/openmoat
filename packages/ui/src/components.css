@@ -1840,6 +1840,617 @@ button.avatar {
 }
 
 /* ==================================================================================
+   Console controls: the page frame, filters, toolbars, tabs, menus and the Find
+   palette, and the variants the console's screens share (Console-* boards). The local
+   console and OpenMoat Cloud build their pages from these.
+   ================================================================================== */
+
+/* ---- the collapsed sidebar: icons only ---- */
+.app-shell[data-collapsed] .side-nav {
+  width: 72px;
+}
+.app-shell[data-collapsed] :is(.side-brand > span, .find > span, .find .kbd, .nav-label, .nav-sec, .nav-badge) {
+  display: none;
+}
+.app-shell[data-collapsed] .side-brand {
+  flex-direction: column;
+}
+.ws-mark.personal {
+  background: var(--accent);
+  color: var(--on-button);
+}
+
+/* ---- the page: a column of sections, and its title row ---- */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.page.page-snug {
+  gap: 14px;
+}
+.page.page-tight {
+  gap: var(--space-3);
+}
+.page-top {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-4);
+}
+.page-top > .col {
+  gap: var(--space-1);
+  min-width: 0;
+}
+.page-top > .row {
+  gap: 10px;
+}
+.grid6 {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.grid-wide,
+.grid-detail {
+  display: grid;
+  gap: var(--space-4);
+}
+.grid-wide {
+  grid-template-columns: 2.1fr 1fr;
+}
+.grid-detail {
+  grid-template-columns: 1.5fr 1fr;
+  gap: var(--space-3);
+}
+.grid4.wide {
+  gap: var(--space-4);
+}
+@media (max-width: 1100px) {
+  .grid6 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .grid-wide,
+  .grid-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- text helpers ---- */
+p.sm {
+  margin: 0;
+}
+.small {
+  font-size: var(--text-meta);
+}
+.strong {
+  font-weight: 600;
+}
+.nowrap {
+  white-space: nowrap;
+}
+/* one line, cut with an ellipsis; in a table cell it takes the column's spare width */
+.clip {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+td.clip {
+  max-width: 300px;
+}
+.allow-text {
+  color: var(--allow);
+}
+.deny-text {
+  color: var(--deny);
+}
+.review-text {
+  color: var(--review);
+}
+.accent-text {
+  color: var(--accent);
+}
+.plain-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.link-button {
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: 600 var(--text-small) var(--font);
+  cursor: pointer;
+}
+.link-button.strong {
+  color: var(--accent);
+}
+
+/* ---- cards: a title row, a flush card whose table runs to its edges, a bar ---- */
+.card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin-bottom: 10px;
+}
+.card-head .sm {
+  margin-top: 3px;
+}
+.card-flush {
+  padding: 0;
+  overflow: hidden;
+}
+.card-flush > .card-head {
+  margin: 0;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.card-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.card-foot {
+  padding: 12px 16px;
+}
+.card-flush .tbl th:first-child,
+.card-flush .tbl td:first-child {
+  padding-left: 16px;
+}
+.state-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  max-width: 560px;
+  padding: 28px;
+  border-radius: var(--radius-lg);
+}
+.skel-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.kv > div {
+  display: contents;
+}
+
+/* ---- tables: row heights, stacked cells, the new row's tint ---- */
+.tbl.tall td {
+  height: 50px;
+}
+.tbl.compact td {
+  height: 44px;
+}
+.cell-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.cell-link {
+  color: var(--ink);
+  text-decoration: none;
+}
+.cell-check {
+  width: 36px;
+}
+.tbl input[type='checkbox'] {
+  accent-color: var(--accent);
+}
+.tbl td .skel {
+  width: 70%;
+}
+.row-fresh,
+.row-fresh td {
+  background: var(--accent-wash);
+}
+
+/* ---- toolbar: the strip above a table, with filters, a search and a select ---- */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.toolbar-wrap {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 14px 16px;
+}
+.toolbar-stack {
+  flex-direction: column;
+  align-items: stretch;
+}
+.toolbar-sep {
+  width: 1px;
+  height: 22px;
+  margin: 0 4px;
+  background: var(--line);
+}
+/* the boards' filter chips: 8px corners on grey; the chosen one light or solid blue */
+.filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font: 600 var(--text-sm) var(--font);
+  cursor: pointer;
+}
+.filter-sm {
+  height: 30px;
+  font-size: var(--text-small);
+}
+.filter[aria-pressed='true'] {
+  background: var(--info-bg);
+  color: var(--info);
+}
+.filter-strong[aria-pressed='true'] {
+  background: var(--info);
+  color: var(--on-info);
+}
+.filter-count {
+  font-family: var(--mono);
+}
+/* a menu button that looks like a select ("All protection ⌄") */
+.select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink-2);
+  font: var(--text-sm) var(--font);
+  cursor: pointer;
+}
+.select.wide {
+  min-width: 170px;
+  font-weight: 600;
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1;
+  max-width: 360px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--faint);
+}
+.search.wide {
+  max-width: none;
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: var(--text-body) var(--font);
+  outline: none;
+}
+.search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-halo);
+}
+/* underlined tabs over a page (Console-Approvals, Console-SessionDetail) */
+.tabs {
+  display: flex;
+  gap: var(--space-1);
+  border-bottom: 1px solid var(--line);
+}
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: 500 var(--text-body) var(--font);
+  cursor: pointer;
+}
+.tab[aria-selected='true'] {
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* ---- small tags ---- */
+.pill.sev-critical {
+  background: var(--deny);
+  color: var(--on-deny);
+}
+/* every verdict the same width, as in the timelines */
+.pill.fixed {
+  justify-content: center;
+  min-width: 68px;
+  font-size: var(--text-tiny);
+  font-weight: 700;
+}
+.rule-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font: var(--text-tiny) var(--mono);
+}
+.live-badge,
+.info-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.live-badge {
+  background: var(--allow-bg);
+  color: var(--allow);
+}
+.live-badge .dot {
+  width: 8px;
+  height: 8px;
+  margin: 0;
+  border: 0;
+  background: currentColor;
+  box-shadow: 0 0 0 4px var(--accent-halo);
+}
+.live-badge.paused {
+  background: var(--defer-bg);
+  color: var(--defer);
+}
+.info-badge {
+  background: var(--info-bg);
+  color: var(--info);
+}
+
+/* ---- variants of the board parts ---- */
+.kpi-value.info {
+  color: var(--info);
+}
+.kpi-value.ok {
+  color: var(--allow);
+}
+pre.code-text {
+  margin: 0;
+  font: inherit;
+  white-space: pre-wrap;
+}
+.code-line {
+  display: block;
+}
+/* the 40px command bar in a page's title row (Console-Machines) */
+.code.compact {
+  height: 40px;
+  padding: 0 6px 0 14px;
+  font-size: var(--text-small);
+}
+/* the green Copy of the enrol and connect boards */
+.cp.primary {
+  border: 0;
+  background: var(--button);
+  color: var(--on-button);
+}
+.cp.primary:hover {
+  background: var(--button-hover);
+}
+/* Console-Analytics: a 250px chart, its value above each 46px bar */
+.bar-chart.tall {
+  height: 250px;
+  gap: 28px;
+  padding: 22px 12px 0 44px;
+  background-size: 100% 62px;
+}
+.bar-chart.tall .bar {
+  align-items: center;
+  gap: 4px;
+}
+.bar-chart.tall .bar-ok {
+  width: 46px;
+  border-radius: 5px 5px 0 0;
+}
+.bar-labels.tall {
+  gap: 28px;
+  padding: 0 12px 0 44px;
+}
+.bar-ok.soft {
+  background: var(--chart-2);
+}
+.bar-value {
+  font: 600 var(--text-tiny) var(--mono);
+  color: var(--ink);
+}
+/* a step that is not needed to finish (Console-Overview-Personal) */
+.setup-step.optional {
+  border-style: dashed;
+}
+.setup-step .act a {
+  font-weight: 600;
+  text-decoration: none;
+}
+/* a choice card as a button (role=radio) */
+button.radio {
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* ---- menu: a menu button's list (Console top bar, Findings, Machines) ---- */
+.menu {
+  position: relative;
+  display: inline-flex;
+}
+.menu-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 40;
+  min-width: 220px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+}
+.menu-list.menu-end {
+  left: auto;
+  right: 0;
+}
+.menu-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font: var(--text-body) var(--font);
+  text-align: left;
+  cursor: pointer;
+}
+.menu-item > .col {
+  gap: 0;
+}
+.menu-item-active {
+  background: var(--accent-tint);
+}
+.menu-item[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.menu-check {
+  width: 14px;
+  color: var(--accent);
+}
+
+/* ---- the Find palette (Console-CommandPalette) ---- */
+.palette-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: color-mix(in srgb, var(--ink) 32%, transparent);
+}
+.palette {
+  position: absolute;
+  top: 110px;
+  left: 50%;
+  width: min(680px, calc(100vw - 32px));
+  overflow: hidden;
+  transform: translateX(-50%);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-dialog);
+}
+.palette-input {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 56px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+.palette-input input {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 16px var(--font);
+  outline: none;
+}
+.palette-list {
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: var(--space-2);
+}
+.palette-list > .sm {
+  padding: 10px;
+}
+.palette-group {
+  margin: 8px 10px 4px;
+}
+.palette-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-md);
+  cursor: pointer;
+}
+.palette-item > .col {
+  flex: 1;
+  gap: 0;
+  min-width: 0;
+}
+.palette-item-active {
+  background: var(--accent-tint);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.palette-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: var(--text-meta);
+  font-weight: 700;
+}
+.palette-icon.info {
+  background: var(--info-bg);
+  color: var(--info);
+}
+.palette-icon.warn {
+  background: var(--review-bg);
+  color: var(--review);
+}
+.palette-icon.ok {
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+.palette-icon.person {
+  background: var(--info);
+  color: var(--on-info);
+}
+.palette-icon.prompt {
+  background: var(--code);
+  color: var(--code-prompt);
+}
+.palette-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: 10px 18px;
+  border-top: 1px solid var(--line);
+  background: var(--strip);
+  font-size: var(--text-meta);
+  color: var(--muted);
+}
+
+/* ==================================================================================
    Loading: skeleton lines, rows and tiles, and a thin bar at the top of the page. No
    board draws them; they are built from the boards' tokens. They move only when the
    person has not asked for reduced motion.
@@ -1962,6 +2573,12 @@ a.tile:focus-visible,
 .avatar:focus-visible,
 .icon-btn:focus-visible,
 .help-link:focus-visible,
+.filter:focus-visible,
+.select:focus-visible,
+.tab:focus-visible,
+.menu-item:focus-visible,
+.link-button:focus-visible,
+.cell-link:focus-visible,
 .auth-foot a:focus-visible,
 .field-head a:focus-visible {
   outline: 2px solid var(--focus);
@@ -1974,6 +2591,9 @@ input.dot:focus-visible {
 .btn2:focus:not(:focus-visible),
 .chip:focus:not(:focus-visible),
 .nav-item:focus:not(:focus-visible),
+.filter:focus:not(:focus-visible),
+.tab:focus:not(:focus-visible),
+.menu-item:focus:not(:focus-visible),
 .h1:focus:not(:focus-visible),
 .auth-title:focus:not(:focus-visible),
 .empty-title:focus:not(:focus-visible) {

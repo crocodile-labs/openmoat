@@ -61,7 +61,7 @@ export default function AgentsPage() {
               {page.latestInventoryAt !== null && m.latest(formatDayTime(page.latestInventoryAt))}
             </>
           ) : (
-            <span className="skel skel-text" />
+            <span className="skel short" />
           )
         }
       />
@@ -73,7 +73,7 @@ export default function AgentsPage() {
             <div className="row">
               <Menu
                 label={m.machineFilter}
-                buttonClassName="select select-wide"
+                buttonClassName="select wide"
                 button={
                   <>
                     {machine === 'all' ? m.allMachines : machine} <span aria-hidden="true">⌄</span>
@@ -83,7 +83,7 @@ export default function AgentsPage() {
               />
               <Menu
                 label={m.agentFilter}
-                buttonClassName="select select-wide"
+                buttonClassName="select wide"
                 button={
                   <>
                     {agent === 'all' ? m.allAgents : agent} <span aria-hidden="true">⌄</span>

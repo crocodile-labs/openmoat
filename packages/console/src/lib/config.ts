@@ -16,6 +16,8 @@ export interface ConsoleCapabilities {
   readonly exportData: boolean;
   /** Prepare a team bundle draft to download and sign. */
   readonly policyDrafts: boolean;
+  /** Revoke a machine's token (Cloud only). */
+  readonly revokeMachines: boolean;
   /** Approvals and alerts in Slack. */
   readonly slack: boolean;
 }
@@ -26,6 +28,7 @@ export const LOCAL_CAPABILITIES: ConsoleCapabilities = {
   markFindings: false,
   exportData: false,
   policyDrafts: false,
+  revokeMachines: false,
   slack: false,
 };
 
@@ -34,6 +37,7 @@ export const CLOUD_CAPABILITIES: ConsoleCapabilities = {
   markFindings: true,
   exportData: true,
   policyDrafts: true,
+  revokeMachines: true,
   slack: false,
 };
 
@@ -45,7 +49,8 @@ export type ConsoleAction =
   | { readonly type: 'export'; readonly screen: 'overview' | 'findings' }
   | { readonly type: 'policy-new-rule' }
   | { readonly type: 'policy-view-diff'; readonly serial: number }
-  | { readonly type: 'policy-download'; readonly serial: number };
+  | { readonly type: 'policy-download'; readonly serial: number }
+  | { readonly type: 'email-person'; readonly machine: string; readonly person: string };
 
 export interface ConsoleConfig {
   readonly mode: ConsoleMode;

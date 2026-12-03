@@ -122,7 +122,7 @@ export function Menu({ button, label, items, buttonClassName, align = 'start' }:
               <span className="menu-check" aria-hidden="true">
                 {item.checked ? '✓' : ''}
               </span>
-              <span className="col menu-text">
+              <span className="col">
                 <span>{item.label}</span>
                 {item.detail !== undefined && <span className="sm">{item.detail}</span>}
               </span>

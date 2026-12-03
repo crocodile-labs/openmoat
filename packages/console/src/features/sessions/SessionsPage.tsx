@@ -75,9 +75,9 @@ export default function SessionsPage() {
                   cell: (s) => (
                     <Link className="col cell-stack cell-link" to={to(`sessions/${encodeURIComponent(s.id)}`)}>
                       <span className="strong">
-                        {s.agent} {s.live && <span className="live-word">{common.live}</span>}
+                        {s.agent} {s.live && <span className="allow-text small">{common.live}</span>}
                       </span>
-                      <span className="mono small muted">{shortId(s.id)}</span>
+                      <span className="mono small faint">{shortId(s.id)}</span>
                     </Link>
                   ),
                 },
@@ -86,11 +86,11 @@ export default function SessionsPage() {
                   header: m.cols.machine,
                   cell: (s) => (
                     <>
-                      <span className="mono">{s.machine}</span> <span className="muted">· {s.person}</span>
+                      <span className="mono">{s.machine}</span> <span className="faint">· {s.person}</span>
                     </>
                   ),
                 },
-                { key: 'started', header: m.cols.started, className: 'muted', cell: (s) => m.started(formatWhen(s.startedAt, now), formatDuration(s.lastCallAt - s.startedAt)) },
+                { key: 'started', header: m.cols.started, className: 'faint', cell: (s) => m.started(formatWhen(s.startedAt, now), formatDuration(s.lastCallAt - s.startedAt)) },
                 { key: 'calls', header: m.cols.calls, className: 'mono', cell: (s) => formatCount(s.calls) },
                 {
                   key: 'stopped',

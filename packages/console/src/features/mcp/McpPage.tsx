@@ -59,7 +59,7 @@ export default function McpPage() {
               empty={m.empty}
               columns={[
                 { key: 'name', header: m.cols.server, className: 'mono strong accent-text', cell: (s) => s.name },
-                { key: 'cmd', header: m.cols.command, className: 'mono small clip clip-280', cell: (s) => s.command },
+                { key: 'cmd', header: m.cols.command, className: 'mono small clip', cell: (s) => s.command },
                 { key: 'machines', header: m.cols.machines, className: 'mono', cell: (s) => formatCount(s.machines) },
                 { key: 'gateway', header: m.cols.gateway, cell: (s) => <Pill tone={GATEWAY_TONE[s.gateway]}>{m.gateway[s.gateway]}</Pill> },
                 { key: 'pins', header: m.cols.pinned, cell: (s) => (s.pins ? m.pins(s.pins.tools, s.pins.instructions) : common.none) },

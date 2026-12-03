@@ -19,11 +19,11 @@ function AnsweredRow({ a }: { readonly a: AnsweredApproval }) {
   const approved = a.outcome === 'approved';
   return (
     <li className="row list-row">
-      <span className={cx('mark-strong', approved ? 'allow-text' : 'deny-text')} role="img" aria-label={approved ? m.answered.approvedLabel : m.answered.declinedLabel}>
+      <span className={cx('strong', approved ? 'allow-text' : 'deny-text')} role="img" aria-label={approved ? m.answered.approvedLabel : m.answered.declinedLabel}>
         {approved ? m.answered.approved : m.answered.declined}
       </span>
       <span className="mono small grow clip">{a.text ?? a.toolKind}</span>
-      <span className="small muted">{m.answered.by(a.channel === 'terminal' ? m.answered.terminal : a.by, formatHm(a.at))}</span>
+      <span className="small faint">{m.answered.by(a.channel === 'terminal' ? m.answered.terminal : a.by, formatHm(a.at))}</span>
     </li>
   );
 }
@@ -48,7 +48,7 @@ export default function ApprovalsPage() {
         value={tab}
         onChange={setTab}
         choices={[
-          { value: 'waiting', label: m.waiting, count: page ? <span className="pill warn tab-pill">{formatCount(page.waiting.length)}</span> : undefined },
+          { value: 'waiting', label: m.waiting, count: page ? <span className="pill warn xs">{formatCount(page.waiting.length)}</span> : undefined },
           { value: 'answered', label: m.answeredToday, count: page ? formatCount(page.answeredToday) : undefined },
           { value: 'expired', label: m.expired, count: page ? formatCount(page.expired) : undefined },
         ]}
@@ -105,14 +105,14 @@ export default function ApprovalsPage() {
             )}
           </div>
           <div className="col">
-            <section className="card" aria-labelledby="om-channels">
-              <h2 className="h2 card-title-gap" id="om-channels">
+            <section className="card col side-card" aria-labelledby="om-channels">
+              <h2 className="h2" id="om-channels">
                 {c.title}
               </h2>
               <ul className="plain-list">
                 <li className="row list-row">
                   <span className="grow">{c.terminal}</span>
-                  <span className="mono small muted">{m.allowLast}</span>
+                  <span className="mono small faint">{m.allowLast}</span>
                 </li>
                 <li className="row list-row">
                   <span className="grow">{c.telegram}</span>
@@ -128,8 +128,8 @@ export default function ApprovalsPage() {
                 </li>
               </ul>
             </section>
-            <section className="card" aria-labelledby="om-answered">
-              <h2 className="h2 card-title-gap" id="om-answered">
+            <section className="card col side-card" aria-labelledby="om-answered">
+              <h2 className="h2" id="om-answered">
                 {m.answered.title}
               </h2>
               {page.answered.length === 0 ? (
@@ -142,7 +142,7 @@ export default function ApprovalsPage() {
                 </ul>
               )}
             </section>
-            <p className="sm footnote">{m.footnote}</p>
+            <p className="sm">{m.footnote}</p>
           </div>
         </div>
       )}

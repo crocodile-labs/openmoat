@@ -101,7 +101,7 @@ export default function FindingsPage() {
             <Chips label={m.typeLabel} value={type} onChange={setType} choices={TYPES.map((t) => ({ value: t, label: m.types[t] }))} />
             {page?.lastEventAt != null && (
               <span className="sm push">
-                <span className="live-dot" aria-hidden="true">
+                <span className="allow-text" aria-hidden="true">
                   ●
                 </span>{' '}
                 {m.upToDate(formatAgo(page.lastEventAt, now))}
@@ -126,7 +126,7 @@ export default function FindingsPage() {
                 className: 'cell-check',
                 cell: (f) => (capabilities.markFindings ? <input type="checkbox" aria-label={m.cols.selectRow(f.title)} checked={selected.has(f.id)} onChange={() => toggle(f.id)} /> : null),
               },
-              { key: 'when', header: m.cols.observed, className: 'muted nowrap', cell: (f) => formatWhen(f.decision.at, now) },
+              { key: 'when', header: m.cols.observed, className: 'faint nowrap', cell: (f) => formatWhen(f.decision.at, now) },
               { key: 'sev', header: m.cols.severity, cell: (f) => <span className={`pill ${SEVERITY_CLASS[f.severity]}`}>{m.severity[f.severity]}</span> },
               {
                 key: 'finding',
@@ -134,7 +134,7 @@ export default function FindingsPage() {
                 cell: (f) => (
                   <div className="col cell-stack">
                     <span className="strong">{f.title}</span>
-                    <span className="mono small muted">{callLine(f)}</span>
+                    <span className="mono small faint">{callLine(f)}</span>
                   </div>
                 ),
               },
@@ -154,7 +154,7 @@ export default function FindingsPage() {
                 className: 'nowrap',
                 cell: (f) => (
                   <>
-                    <span className="mono">{f.decision.machine}</span> <span className="muted">· {f.decision.agent}</span>
+                    <span className="mono">{f.decision.machine}</span> <span className="faint">· {f.decision.agent}</span>
                   </>
                 ),
               },

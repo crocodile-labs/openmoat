@@ -5,7 +5,7 @@ export interface Column<T> {
   readonly key: string;
   readonly header: ReactNode;
   readonly cell: (row: T) => ReactNode;
-  /** Classes for this column's cells (`mono`, `muted`, `nowrap`, `clip`). */
+  /** Classes for this column's cells (`mono`, `faint`, `nowrap`, `clip`). */
   readonly className?: string;
 }
 
@@ -79,7 +79,7 @@ export function DataTable<T>({
     });
   })();
   return (
-    <table className={cx('tbl', `tbl-${density}`, className)} aria-busy={loading || undefined}>
+    <table className={cx('tbl', density === 'tall' && 'tall', density === 'compact' && 'compact', className)} aria-busy={loading || undefined}>
       <caption className="sr-only">{caption}</caption>
       {showHeader && (
         <thead>

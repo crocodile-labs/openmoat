@@ -30,7 +30,7 @@ export function Chips<V extends string>({
   readonly size?: 'normal' | 'small';
 }) {
   return (
-    <div role="group" aria-label={label} className="row filters">
+    <div role="group" aria-label={label} className="chips">
       {choices.map((c) => (
         <button
           key={c.value}
@@ -72,13 +72,13 @@ export function Tabs<V extends string>({ label, choices, value, onChange }: { re
     tabs[(i + step + choices.length) % choices.length]?.focus();
   };
   return (
-    <div role="tablist" aria-label={label} className="row tabs">
+    <div role="tablist" aria-label={label} className="tabs">
       {choices.map((c, i) => {
         const on = c.value === value;
         return (
           <button key={c.value} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} className="tab" onClick={() => onChange(c.value)} onKeyDown={(e) => onKey(e, i)}>
             {c.label}
-            {c.count !== undefined && <span className="tab-count">{c.count}</span>}
+            {c.count !== undefined && <span>{c.count}</span>}
           </button>
         );
       })}
@@ -89,7 +89,7 @@ export function Tabs<V extends string>({ label, choices, value, onChange }: { re
 /** The search box of a table toolbar. */
 export function SearchBox({ label, placeholder, value, onChange, wide = false }: { readonly label: string; readonly placeholder: string; readonly value: string; readonly onChange: (v: string) => void; readonly wide?: boolean }) {
   return (
-    <label className={cx('search', wide && 'search-wide')}>
+    <label className={cx('search', wide && 'wide')}>
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
         <circle cx="11" cy="11" r="7" />
         <path d="M20 20l-3.5-3.5" />

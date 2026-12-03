@@ -13,7 +13,8 @@ export interface PaletteItem {
   readonly detail: string;
   /** The short text in the coloured square ("▣", "?", "LW"). */
   readonly icon: string;
-  readonly tone: 'info' | 'warn' | 'ok' | 'grey' | 'person' | 'code';
+  /** `.palette-icon`'s colour; `grey` is its default, `prompt` a command on dark. */
+  readonly tone: 'info' | 'warn' | 'ok' | 'grey' | 'person' | 'prompt';
   readonly onOpen: () => void;
   /** When set, ⌘/Ctrl+Enter copies this command instead of opening. */
   readonly copy?: string;
@@ -87,7 +88,7 @@ export function CommandPalette({ open, onClose, query, onQueryChange, groups, on
   return (
     <div className="palette-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()} role="presentation">
       <div role="dialog" aria-modal="true" aria-label={labels.dialog} className="palette">
-        <div className="palette-input row">
+        <div className="palette-input">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
             <circle cx="11" cy="11" r="7" />
             <path d="M20 20l-3.5-3.5" />
@@ -109,10 +110,10 @@ export function CommandPalette({ open, onClose, query, onQueryChange, groups, on
             autoComplete="off"
             spellCheck={false}
           />
-          <kbd className="palette-kbd">{labels.esc}</kbd>
+          <kbd className="kbd">{labels.esc}</kbd>
         </div>
         <div className="palette-list" id={listId} role="listbox" aria-label={labels.dialog}>
-          {count === 0 && <p className="sm palette-empty">{labels.empty}</p>}
+          {count === 0 && <p className="sm">{labels.empty}</p>}
           {groups.map((g, gi) =>
             g.items.length === 0 ? null : (
               <div role="group" aria-label={g.name} key={g.name}>
@@ -137,14 +138,14 @@ export function CommandPalette({ open, onClose, query, onQueryChange, groups, on
                       }}
                       onKeyDown={onKey}
                     >
-                      <span className={cx('palette-icon', `palette-icon-${item.tone}`)} aria-hidden="true">
+                      <span className={cx('palette-icon', item.tone !== 'grey' && item.tone)} aria-hidden="true">
                         {item.icon}
                       </span>
-                      <span className="col palette-text">
-                        <span className="palette-title">{item.title}</span>
+                      <span className="col">
+                        <span>{item.title}</span>
                         <span className="sm">{item.detail}</span>
                       </span>
-                      <span className="mono palette-hint">{selected ? (item.copy !== undefined ? labels.hintCopyShort : labels.hintEnterShort) : ''}</span>
+                      <span className="mono small faint">{selected ? (item.copy !== undefined ? labels.hintCopyShort : labels.hintEnterShort) : ''}</span>
                     </div>
                   );
                 })}
@@ -152,11 +153,11 @@ export function CommandPalette({ open, onClose, query, onQueryChange, groups, on
             ),
           )}
         </div>
-        <div className="palette-foot row">
+        <div className="palette-foot">
           {labels.footer.map((f, i) => (
             <span key={i}>{f}</span>
           ))}
-          <span className="palette-foot-aside">{labels.footerAside}</span>
+          <span className="push">{labels.footerAside}</span>
         </div>
       </div>
     </div>

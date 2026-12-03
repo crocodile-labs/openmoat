@@ -20,8 +20,8 @@ export function PageHeader({ title, sub, help, actions }: PageHeaderProps) {
     ref.current?.focus({ preventScroll: true });
   }, []);
   return (
-    <div className="row page-top">
-      <div className="col page-titles">
+    <div className="page-top">
+      <div className="col">
         <h1 className="h1" ref={ref} tabIndex={-1}>
           {title}
           {help && (
@@ -32,7 +32,7 @@ export function PageHeader({ title, sub, help, actions }: PageHeaderProps) {
         </h1>
         {sub !== undefined && <p className="sub">{sub}</p>}
       </div>
-      {actions !== undefined && <div className="row push page-actions">{actions}</div>}
+      {actions !== undefined && <div className="row push">{actions}</div>}
     </div>
   );
 }

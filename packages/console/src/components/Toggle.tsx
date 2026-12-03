@@ -12,7 +12,7 @@ export interface ToggleProps {
 export function Toggle({ label, checked, onChange, disabled = false }: ToggleProps) {
   const id = useId();
   return (
-    <span className="row toggle-row">
+    <span className="row">
       <button
         type="button"
         role="switch"
