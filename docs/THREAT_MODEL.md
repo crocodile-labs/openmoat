@@ -1969,3 +1969,23 @@ something OpenMoat claims to stop.
   default and run by hand on Linux (`-- --ignored`).
 - **Planned:** the full MoatBench, which measures attack success with and without OpenMoat across live agents ([ROADMAP.md](ROADMAP.md)). Prompt fatigue is measured
   today only by `openmoat report` (reviews per active hour).
+
+## 7. The JavaScript packages (ADR-151)
+
+The pnpm workspace (`packages/*`, `apps/*`, `sdk/js`) builds the interface code: today
+`@openmoat/ui`. What could go wrong is in how it is built and installed, not in what it
+decides; it decides nothing.
+
+| Threat | What stops it | Proved by |
+|---|---|---|
+| A dependency swapped or added in the install (a typo-squat, a changed tarball for the same version, an unreviewed upgrade) | `@openmoat/ui` has no dependencies at all. The workspace's one dependency, `turbo`, is pinned to an exact version. `pnpm-lock.yaml` is committed with each package's integrity hash, and CI installs with `--frozen-lockfile`, so a lockfile that disagrees with `package.json` fails the run | The `js` job in `ci.yml` |
+| Code that runs at install time | pnpm 10 runs no dependency's lifecycle scripts unless the workspace allows them by name; this workspace allows none | The `js` job installs with pnpm's default |
+| A CI step taken over through an action tag that moved | Every action in the `js` job is pinned to a full commit SHA, with its version in a comment. The job has read-only repository permissions and checks out without keeping the token (`persist-credentials: false`) | `ci.yml` |
+| Data sent out by the build tool | Turborepo's telemetry is off in CI (`TURBO_TELEMETRY_DISABLED`) | `ci.yml` |
+| A colour or token change that makes text unreadable, or a component naming a token that does not exist | `packages/ui/scripts/check.mjs`: WCAG 4.5:1 contrast for every text colour on its surfaces in both themes, both themes naming the same tokens, no direct colours in components | `pnpm -w check`, run by the `js` job |
+
+Open:
+- `@openmoat/ui` is private and unpublished. When it or the console is published to
+  npm, it is to use the same trusted publishing as the SDK, with provenance, before the
+  first release.
+- No automated update check watches the workspace's dependencies yet.
