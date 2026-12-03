@@ -1,7 +1,8 @@
 //! The identifiers messages carry. Each holds only the characters its shape
 //! allows: none takes a path (no `/` or `\`), a command line (no space) or
 //! free text. None is filled from what a call names: a rule id is the
-//! policy's, written by a person or OpenMoat, and the rest are Cloud's,
+//! policy's, written by a person or OpenMoat, [`MachineName`] is the
+//! machine's own computer name (enrolment only), and the rest are Cloud's,
 //! OpenMoat's or the host specs'.
 
 use crate::ProtocolError;
@@ -65,6 +66,24 @@ impl MachineId {
     /// The machine id `id`.
     pub fn new(id: &str) -> Result<Self, ProtocolError> {
         Self::checked(id.to_owned())
+    }
+}
+
+shaped!(
+    /// The machine's own computer name, sent only at enrolment so the person
+    /// can compare it with the one the browser's consent page shows: a
+    /// device code someone else started (phishing) names another machine.
+    /// It is never a host an agent connects to.
+    MachineName,
+    "a computer name: 1 to 63 lowercase letters, digits, `-` or `.`",
+    "^[a-z0-9.-]{1,63}$",
+    |s| chars(s, 1, 63, |c| id_char(c) || c == '.')
+);
+
+impl MachineName {
+    /// The computer name `name`, lower-cased.
+    pub fn new(name: &str) -> Result<Self, ProtocolError> {
+        Self::checked(name.to_ascii_lowercase())
     }
 }
 
@@ -232,6 +251,7 @@ pub(crate) fn checks() -> Vec<crate::shaped::Check> {
         AgentId,
         RuleId,
         MachineId,
+        MachineName,
         OrgSlug,
         EventId,
         RequestId,

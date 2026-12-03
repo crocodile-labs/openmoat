@@ -159,6 +159,47 @@ fn the_machine_token_and_device_code_never_show_in_debug_output() {
 }
 
 #[test]
+fn the_computer_name_is_lower_cased_and_shaped() {
+    use crate::ids::MachineName;
+    assert_eq!(
+        MachineName::new("Build-07.Local").unwrap().as_str(),
+        "build-07.local"
+    );
+    for bad in ["", "my mac", "a/b", "a_b", "é", PATH, &"a".repeat(64)] {
+        let shown = format!("{:?}", MachineName::new(bad));
+        assert!(shown.contains("Err"), "{bad:?} accepted");
+        assert!(
+            bad.len() < 3 || !shown.contains(bad),
+            "the error repeats {bad:?}"
+        );
+    }
+    let start: crate::enrol::EnrolStart = serde_json::from_value(json!({
+        "v": "1.0", "org": "acme", "openmoat_version": "0.32.0", "os": "linux", "arch": "x86_64"
+    }))
+    .unwrap();
+    assert_eq!(start.hostname, None, "the field is optional");
+    let written = serde_json::to_value(&start).unwrap();
+    assert!(written.get("hostname").is_none(), "no name, no field");
+    let upper = json!({
+        "v": "1.0", "org": "acme", "openmoat_version": "0.32.0", "os": "linux",
+        "arch": "x86_64", "hostname": "Build-07"
+    });
+    assert!(
+        serde_json::from_value::<crate::enrol::EnrolStart>(upper).is_err(),
+        "a receiver takes only the lower-cased form"
+    );
+}
+
+#[test]
+fn the_computer_name_is_carried_by_the_enrolment_start_alone() {
+    for (name, schema) in crate::schema::messages() {
+        let text = serde_json::to_string(&schema.to_value()).unwrap();
+        let carries = text.contains("MachineName") || text.contains("\"hostname\"");
+        assert_eq!(carries, name == "enrol-start", "{name}");
+    }
+}
+
+#[test]
 fn full_text_is_masked_and_keeps_the_rest() {
     let json = serde_json::to_string(&samples::full_batch()).unwrap();
     assert!(!json.contains(&secret()), "{json}");

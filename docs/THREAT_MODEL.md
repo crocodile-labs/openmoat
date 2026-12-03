@@ -5,7 +5,7 @@
 > [!NOTE]
 > **Read this when** you need to know what OpenMoat defends, how the hook and the OS layers answer each threat class, and where it stops.
 
-**On this page:** [1. Assets](#1-assets) · [2. Attacker](#2-attacker) · [3. Threat classes](#3-threat-classes) · [4. Out of scope](#4-out-of-scope) · [5. Known limitations](#5-known-limitations) · [6. How the claims are tested](#6-how-the-claims-are-tested) · [7. The Cloud protocol](#7-the-cloud-protocol)
+**On this page:** [1. Assets](#1-assets) · [2. Attacker](#2-attacker) · [3. Threat classes](#3-threat-classes) · [4. Out of scope](#4-out-of-scope) · [5. Known limitations](#5-known-limitations) · [6. How the claims are tested](#6-how-the-claims-are-tested) · [8. The Cloud protocol](#8-the-cloud-protocol)
 
 What OpenMoat defends, against whom, how well the current code does it, and where it
 does not. The hook decides each tool call it sees; the operating system enforces the
@@ -1952,7 +1952,7 @@ something OpenMoat claims to stop.
   parsing, host payloads, `openmoat allow --always` patterns, the proxy's request
   parser, OpenClaw's JSON5 config, repository policy merging, the MCP gateway's
   framing and routing, `check-diff`'s diff parser, and the Cloud protocol's messages
-  (§7), run by hand (CONTRIBUTING "Fuzzing").
+  (§8), run by hand (CONTRIBUTING "Fuzzing").
 - **Differential suite** (`tests/differential/scenarios.yaml`): each scenario runs
   against the hook decision and each host sandbox whose binary is present, and hostile
   project scripts run under `openmoat run`, Claude Code's sandbox and Codex's `openmoat`
@@ -1990,7 +1990,7 @@ Open:
   first release.
 - No automated update check watches the workspace's dependencies yet.
 
-## 7. The Cloud protocol
+## 8. The Cloud protocol
 
 OpenMoat Cloud is the optional control plane of ADR-148. The messages a machine may
 send to it, or read from it, are defined in the `openmoat-protocol` crate (ADR-152,
@@ -2011,6 +2011,7 @@ Assets:
 | C3 | Approvals of held calls: an answer that lets a held call run |
 | C4 | Team bundles: the team's rules, which a machine applies |
 | C5 | The machine's token and the enrolment device code, which authenticate a machine to Cloud |
+| C6 | The machine's own computer name, which enrolment sends |
 
 Attackers:
 
@@ -2033,6 +2034,8 @@ Attackers:
 | A compromised Cloud sends malformed messages | Every message is read through types with fixed-shape strings and closed objects. A value of the wrong shape is refused, and a shaped string's error never repeats the refused text | `a_rejected_value_is_not_echoed_in_the_error`; the `protocol_messages` fuzz target (an approval answer, a team bundle descriptor, the enrolment answers and the witness text must never panic, and must write back to the same value) | — |
 | A downgraded or unknown protocol version | `v` is read before the body (`Version::check_message`). A receiver reads its own minor version and the one before it. Another major version is refused, and so is a sender more than one minor version behind or ahead (`Version::accepts`, `negotiate`) | `src/tests/version.rs` | A downgrade by one minor version is allowed by design, and v1.0 has no older minor version. The version is not signed: its integrity is the transport's |
 | A network attacker reads or changes messages (C1–C5) | None: the crate opens no connection | — | TLS and certificate checks are the transport's. The Cloud sink is to use the same verified `POST` as live delivery (`openmoat-proxy`'s `Poster`, ADR-081), and it is still to be built |
+| Device-code phishing: someone sends the person the code of a sign-in they started for their own machine, so the person enrols the attacker's machine into the organisation (C5) | `EnrolStart` may carry the machine's own computer name (`hostname`, a `MachineName`), for the consent page to show next to the code. A `MachineName` is 1 to 63 lowercase letters, digits, `-` and `.`, lower-cased by the machine; a shaped string's error never repeats the refused text | `the_computer_name_is_lower_cased_and_shaped`; the `enrol-start` example's round trip | The consent page is Cloud's, and still to be built. The name helps only a person who reads it, and an attacker can give their own machine a name like the victim's |
+| The computer name reveals more than it should (C6) | It is the one host name that leaves the machine, and only in `EnrolStart`, never in an event, inventory, approval or bundle message. It names the machine itself, never a host an agent connects to | `the_computer_name_is_carried_by_the_enrolment_start_alone` (only the `enrol-start` schema carries it) | A person's computer name may hold their own name (`alices-macbook`), which Cloud then stores. It is optional in the message, but whether `openmoat cloud enrol` will always send it is that command's decision, still to be built. A rename reaches Cloud only with the next enrolment ([spec: Open items](../spec/protocol/README.md#open-items)) |
 | The machine token or device code leaks into output (C5) | `MachineToken` and `DeviceCode` print no part of their value in `Debug` | `the_machine_token_and_device_code_never_show_in_debug_output` | Storing the token owner-only, out of agents' reach, and revoking it from the console are still to be built (ADR-152 decision 6) |
 
 Witness requests and answers are C2SP `tlog-witness` text, and carry no event of the

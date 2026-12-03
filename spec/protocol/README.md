@@ -132,7 +132,8 @@ trait). The session id stays hashed.
 
 `openmoat inventory --deliver` sends an `InventorySnapshot`, which carries:
 
-- the machine's id, the OpenMoat version, the operating system and the architecture;
+- the machine's id (not its computer name), the OpenMoat version, the operating system
+  and the architecture;
 - each agent: whether it is present, its version, whether OpenMoat's hook is installed,
   its protection tier and score, and whether it meets the level the policy requires;
 - the policy: its digest, whether it loads, local or team, the team bundle's name,
@@ -171,7 +172,8 @@ Device Authorization Grant, RFC 8628), a sign-in for a machine without a browser
 
 1. A person runs `openmoat cloud enrol <org>` at a terminal. It is never part of
    `openmoat init`, and agents are denied it. The machine sends `EnrolStart`: the
-   organisation, the OpenMoat version, the operating system and the architecture.
+   organisation, the OpenMoat version, the operating system, the architecture and,
+   optionally, the machine's own computer name (`hostname`, see below).
 2. Cloud answers `EnrolStarted`: a device code, which the machine keeps and never shows,
    a short user code, the URL to open, how long the codes last, and how often to poll.
 3. The person opens the URL on any device, signs in and enters the user code.
@@ -187,6 +189,26 @@ Device Authorization Grant, RFC 8628), a sign-in for a machine without a browser
 
 The token is the machine's alone and can be revoked from the console. In the protocol
 types, the device code's and the token's `Debug` output shows no part of them.
+
+### The computer name
+
+`EnrolStart.hostname` is the machine's own computer name: 1 to 63 lowercase letters,
+digits, `-` and `.` (a `MachineName`; the machine lower-cases it, and a receiver takes
+only the lower-cased form). The consent page in the browser shows it, so the person
+can check that the sign-in they are approving is their own machine's.
+
+It defends against device-code phishing. In that attack, someone else starts a sign-in
+for their own machine and sends the person the code and link. The person would then
+approve a machine that is not theirs, and the consent page would show its name, not
+theirs.
+
+It is the one host name that leaves the machine, and it leaves only in this message.
+It is never a host an agent connects to: those are only ever hashed into a command
+hash, or sent in full text when the machine opted in. A test checks that no other
+message's schema carries it.
+
+When the computer is renamed, the new name reaches Cloud with the next enrolment. A
+rename message of its own is planned for later.
 
 ## Approvals
 
@@ -246,6 +268,8 @@ These are known gaps and planned changes; each is done in its own change.
   `--deliver`.
 - **A `Mask` over the audit log's masking.** An implementation of `Mask` over
   `openmoat_audit::KnownSecrets` comes with the Cloud sink.
+- **A rename message.** A renamed computer's new name reaches Cloud only with the next
+  enrolment for now.
 - **The commands.** Still to be built: `openmoat cloud enrol`, the Cloud sink, the Cloud
   approval channel, and `openmoat team update --from <url>`. That last command's own ADR
   (ADR-148 §4.4) is still to be written.

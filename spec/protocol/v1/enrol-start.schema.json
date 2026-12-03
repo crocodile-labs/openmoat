@@ -8,6 +8,17 @@
       "description": "The architecture.",
       "$ref": "#/$defs/Platform"
     },
+    "hostname": {
+      "description": "The machine's own computer name, which the consent page shows so the\nperson can tell their machine's sign-in from one someone else\nstarted. The one host name that leaves the machine, and only here; a\nrename is sent again by a later enrolment (a rename message: later).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MachineName"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "openmoat_version": {
       "description": "The `openmoat` release enrolling.",
       "$ref": "#/$defs/ReleaseVersion"
@@ -34,6 +45,11 @@
     "arch"
   ],
   "$defs": {
+    "MachineName": {
+      "description": "a computer name: 1 to 63 lowercase letters, digits, `-` or `.`",
+      "type": "string",
+      "pattern": "^[a-z0-9.-]{1,63}$"
+    },
     "OrgSlug": {
       "description": "an organisation: a lowercase letter or digit, then up to 62 lowercase letters, digits or `-`",
       "type": "string",

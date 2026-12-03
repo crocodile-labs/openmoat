@@ -17,7 +17,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::ids::{MachineId, OrgSlug, Platform, ReleaseVersion};
+use crate::ids::{MachineId, MachineName, OrgSlug, Platform, ReleaseVersion};
 use crate::shaped::{chars, shaped};
 use crate::version::Version;
 
@@ -78,6 +78,12 @@ pub struct EnrolStart {
     pub os: Platform,
     /// The architecture.
     pub arch: Platform,
+    /// The machine's own computer name, which the consent page shows so the
+    /// person can tell their machine's sign-in from one someone else
+    /// started. The one host name that leaves the machine, and only here; a
+    /// rename is sent again by a later enrolment (a rename message: later).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hostname: Option<MachineName>,
 }
 
 /// Cloud's answer to [`EnrolStart`] (RFC 8628 3.2).
