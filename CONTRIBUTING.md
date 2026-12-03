@@ -197,22 +197,26 @@ since its last run.
 | Package | What it is |
 |---|---|
 | `packages/ui` | `@openmoat/ui`, the design system: tokens, class-based components named as on the design canvas's boards, three DOM controls, a gallery page ([its README](packages/ui/README.md)) |
+| `packages/console` | `@openmoat/console`, the console's shell and shared screens for `openmoat serve` and OpenMoat Cloud, on one `ConsoleData` interface. `pnpm --filter @openmoat/console dev` runs it on sample data, in either mode, to compare with the design boards |
 | `sdk/js` | `@openmoat/sdk`, the JavaScript SDK; built and tested by `scripts/ci/sdk-js.sh` and published by `release.yml` with npm, as before the workspace |
 
-You need Node 20 or later and the pnpm version the root `package.json` pins in
+You need Node 22.22 or later (the console's router and test runner need it; CI uses
+Node 24) and the pnpm version the root `package.json` pins in
 `packageManager` (`corepack enable` installs it, or `npm install -g pnpm@<that version>`).
 Then, from the repository root:
 
 ```bash
 pnpm install --frozen-lockfile   # the versions in pnpm-lock.yaml, nothing newer
 pnpm -w check                    # every package's checks, through Turborepo
-pnpm -w build                    # every package's build (none builds anything yet)
+pnpm -w build                    # every package's build (today the console's library build)
 ```
 
 Run `pnpm -w check` before pushing a change under `packages/`, `apps/`, the root
 `package.json`, `pnpm-*` or `turbo.json`. A new dependency is pinned to an exact version
-and goes in `pnpm-lock.yaml` in the same pull request; the packages so far have none at
-run time, and only `turbo` as a development dependency of the root.
+and goes in `pnpm-lock.yaml` in the same pull request, at a version published at least
+two weeks before. The packages so far have no dependency of their own at run time: the
+console's React, React Router and TanStack Query are peer dependencies its host provides,
+and its build, lint and test tools are development dependencies.
 
 ## Testing with real agents
 

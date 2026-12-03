@@ -1973,12 +1973,12 @@ something OpenMoat claims to stop.
 ## 7. The JavaScript packages (ADR-151)
 
 The pnpm workspace (`packages/*`, `apps/*`, `sdk/js`) builds the interface code: today
-`@openmoat/ui`. What could go wrong is in how it is built and installed, not in what it
-decides; it decides nothing.
+`@openmoat/ui` and `@openmoat/console`. What could go wrong is in how it is built and
+installed, and, for the console, in what it shows and relays; neither decides a call.
 
 | Threat | What stops it | Proved by |
 |---|---|---|
-| A dependency swapped or added in the install (a typo-squat, a changed tarball for the same version, an unreviewed upgrade) | `@openmoat/ui` has no dependencies at all. The workspace's one dependency, `turbo`, is pinned to an exact version. `pnpm-lock.yaml` is committed with each package's integrity hash, and CI installs with `--frozen-lockfile`, so a lockfile that disagrees with `package.json` fails the run | The `js` job in `ci.yml` |
+| A dependency swapped or added in the install (a typo-squat, a changed tarball for the same version, an unreviewed upgrade) | `@openmoat/ui` has no dependencies at all. `@openmoat/console` has none of its own at run time: React, React Router and TanStack Query are peer dependencies the host app provides, and its build and test tools are development dependencies. Every one is pinned to an exact version, published at least two weeks before it was added. `pnpm-lock.yaml` is committed with each package's integrity hash, and CI installs with `--frozen-lockfile`, so a lockfile that disagrees with `package.json` fails the run | The `js` job in `ci.yml` |
 | Code that runs at install time | pnpm 10 runs no dependency's lifecycle scripts unless the workspace allows them by name; this workspace allows none | The `js` job installs with pnpm's default |
 | A CI step taken over through an action tag that moved | Every action in the `js` job is pinned to a full commit SHA, with its version in a comment. The job has read-only repository permissions and checks out without keeping the token (`persist-credentials: false`) | `ci.yml` |
 | Data sent out by the build tool | Turborepo's telemetry is off in CI (`TURBO_TELEMETRY_DISABLED`) | `ci.yml` |
@@ -1989,6 +1989,23 @@ Open:
   npm, it is to use the same trusted publishing as the SDK, with provenance, before the
   first release.
 - No automated update check watches the workspace's dependencies yet.
+
+### Console (`@openmoat/console`)
+
+The console shows what machines decided and relays a person's answer to a held call
+(ADR-151, ADR-152 §7). It runs in two hosts: the local console of `openmoat serve`
+(loopback, a token for the run, read-only; ADR-066) and OpenMoat Cloud. It reads
+everything through one `ConsoleData` interface; the host supplies it, and the HTTP
+headers the page is served with. Its assets: the people looking at it, and the held calls
+it can answer.
+
+| Threat | What stops it | Proved by |
+|---|---|---|
+| Script injection from event data: a command line, a file path, a machine or agent name, a rule id or a held call's reason that holds markup, which an agent or a stolen machine token (ADR-152) can choose | Every value from `ConsoleData` is rendered by React as text. No `dangerouslySetInnerHTML`, `innerHTML`, `eval` or `new Function` anywhere in the package; a lint rule (`eslint.config.js`) fails the check on any of them, and on any inline `style` outside the charts' computed geometry. A held call's diff is split into lines and coloured by class, still as text | `test/escaping.test.tsx`: markup in a command, machine, agent, tool, rule, held text and reason shows as characters and makes no element |
+| A command shown that the machine never sent in full | A call's text is shown only when the data carries it (`CallText.shown === 'text'`, which a machine sends only with full text turned on, ADR-152 §5); otherwise the console shows the keyed hash's first six digits, or "path not sent" for a file | `test/escaping.test.tsx` ("a metadata-only call never shows text") |
+| A spoofed or confused approval: an answer for a different call than the one on screen, a stray click, or a page that tricks a person into approving | "Approve once" and "Decline" each need a second click on a separate confirm button that states the machine and the time left. The answer is one `answerApproval` call with exactly the request id and call digest the card was drawn with, and nothing else. The console never decides: the machine checks the approver, the rule, the digest, the expiry and single use, and the console shows the machine's refusal ("Nothing ran") as it came | `test/approvals.test.tsx`: the call carries exactly `{ id, digest, answer }` of the card, once, only after confirming; Cancel sends nothing; a refusal is shown word for word |
+| Clickjacking: the console framed by another site, so a click lands on "Approve" | The host serves the page with `Content-Security-Policy: frame-ancestors 'none'` (and `X-Frame-Options: DENY`); the console cannot set headers itself. The two-click confirmation above also means one hijacked click answers nothing | **Open**: no test here; the headers are the host's (the local console's `openmoat-api`, and Cloud's app), and each host's tests must check them |
+| Stale data: a page left open that shows a held call after it expired or was answered elsewhere | Each query is fresh for 15 seconds and reloads when it is opened again; the approvals page reads the clock every second, marks an expired request "expired" and disables its buttons; the machine refuses an expired or used answer whatever the page shows | `test/approvals.test.tsx` ("an expired request cannot be answered from a stale page"). **Open**: no push from the host yet tells an open page that a request was answered elsewhere; until a host streams those, the page shows it at its next reload |
 
 ## 8. The Cloud protocol
 

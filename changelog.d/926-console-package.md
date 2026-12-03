@@ -1,0 +1,2 @@
+### Added
+- `@openmoat/console`, the console's shell and shared screens (Overview, Findings, Analytics, Machines, Agents, Sessions, Live activity, Approvals, Policies, MCP servers, Secrets, and the "connect your first machine" panel) on one data interface, in a local and a Cloud mode (ADR-151). It runs on sample data for now: `pnpm --filter @openmoat/console dev`. `openmoat serve` does not use it yet ([#926](https://github.com/crocodile-labs/openmoat/pull/926)).
