@@ -1,5 +1,8 @@
 # Golden files are compared byte for byte; keep them LF on every OS.
 tests/fixtures/sandbox/* text eol=lf
+# The Cloud protocol's committed JSON Schemas and examples (the witness text among them)
+# are compared byte for byte with what openmoat-protocol generates and parses.
+spec/protocol/** text eol=lf
 # Shell scripts run under `sh` must stay LF on every OS: a CRLF checkout on
 # Windows breaks the script and the two-line start `init` recognises Cline's
 # hook script by (`host/cline.rs`, `OwnedFile::first_line`).
