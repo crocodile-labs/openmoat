@@ -1,0 +1,28 @@
+export const m = {
+  title: 'Secrets',
+  help: 'keep a token from the agent',
+  sub: 'Tokens your agents use without ever holding them. Values stay on each machine.',
+  noValue: 'No secret value ever reaches this console',
+  tiles: {
+    brokered: 'Brokered secrets',
+    brokeredFoot: 'ids across the team',
+    machines: 'Machines using the broker',
+    machinesFoot: (n: string) => `of ${n}`,
+    placeholder: 'Placeholder sent elsewhere',
+    placeholderRule: 'placeholder-egress · deny',
+    token: 'Token sent to the wrong host',
+    tokenRule: 'token-egress · deny',
+  },
+  table: 'Brokered on your machines',
+  tableSub: 'The agent sees a placeholder; OpenMoat puts the value into one header, for one host.',
+  cols: { secret: 'Secret', sees: 'The agent sees', host: 'Sent only to', scope: 'Requests', machines: 'Machines', value: 'Value' },
+  allRequests: 'all requests',
+  onMachine: 'on the machine only',
+  caption: 'Brokered secrets',
+  empty: 'No brokered secret yet. Add one on a machine with openmoat secret add.',
+  commands: 'Commands to add a brokered secret',
+  add: [
+    { command: 'openmoat secret add gh', comment: 'GITHUB_TOKEN, only to api.github.com' },
+    { command: 'openmoat secret add stripe --host api.stripe.com --env STRIPE_API_KEY' },
+  ],
+} as const;
