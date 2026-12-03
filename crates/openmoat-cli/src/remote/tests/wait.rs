@@ -322,7 +322,16 @@ fn a_forged_answer_during_the_wait_changes_nothing() {
     let other = Key::load_or_create_at(&s.store.dir().join("other.key")).unwrap();
     let (d, _) = std::thread::scope(|scope| {
         scope.spawn(|| {
-            std::thread::sleep(Duration::from_millis(100));
+            // Wait for the held request itself: a fixed sleep lost the race
+            // on a slow Windows runner, before the gate had written it.
+            let started = Instant::now();
+            while s.store.requests().unwrap().is_empty() {
+                assert!(
+                    started.elapsed() < Duration::from_secs(5),
+                    "no request written"
+                );
+                std::thread::sleep(Duration::from_millis(5));
+            }
             let request = only_request(&s);
             let forged = Answer::signed(
                 &other,
