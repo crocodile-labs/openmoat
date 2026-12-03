@@ -1,9 +1,4 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
-    <img src="docs/assets/banner-light.svg" alt="OpenMoat: security for AI coding agents" width="720">
-  </picture>
-</p>
+<h1 align="center">OpenMoat</h1>
 
 <p align="center">
   <b>Checks every tool call your AI coding agents make, before it runs, against one policy on your machine.</b>
