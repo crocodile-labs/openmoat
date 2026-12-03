@@ -19,6 +19,9 @@ use crate::sandbox::Plan;
 pub(super) struct Repin {
     /// A lock existed before this run.
     pub lock_existed: bool,
+    /// The person agreed to re-pin over drift, or passed the gate to make a
+    /// lost lock again: a no to the agents still writes the lock.
+    pub committed: bool,
     /// The changed policy the person accepted over drift; checked again
     /// just before the re-pin.
     pub policy: Option<Accepted>,
@@ -77,7 +80,8 @@ pub(super) fn refuse_repin(
     // Re-pinning over drift accepts every changed file, and a lock gone while
     // the gate is on is one taken away: either asks the gate (ADR-117). A
     // first `init`, and one over an intact lock, ask nothing.
-    if !drift.is_empty() || (!lock_exists && crate::gate::enrolled(home)) {
+    let committed = !drift.is_empty() || (!lock_exists && crate::gate::enrolled(home));
+    if committed {
         let what = if lock_exists {
             "lock re-pinned over drift"
         } else {
@@ -98,6 +102,7 @@ pub(super) fn refuse_repin(
     }
     Ok(Repin {
         lock_existed: lock_exists,
+        committed,
         policy,
     })
 }

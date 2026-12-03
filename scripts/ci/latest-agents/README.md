@@ -229,8 +229,8 @@ outcome is read and compared; only a run of this job shows what an agent does.
 
 ## Under `openmoat run`
 
-The last step starts the real agent the way `openmoat confine` and `openmoat init`'s
-sandboxed-start question start it (ADR-136): with the `openmoat run` command `openmoat
+The last step starts the real agent the way `openmoat confine` and `openmoat init
+--sandboxed-start` start it (ADR-136): with the `openmoat run` command `openmoat
 status --format json` gives it (`os_sandbox.command`, the `--isolate` and `--write` paths
 from the host's spec), each `--write` path made first. The record's `probe_agent` asks the
 agent for one call, `make test`, which the default policy allows (`dev-shell`). The
@@ -265,11 +265,12 @@ What the job changes for it, and nothing more:
 
 `confined_run_checked` comes from the host's spec (`weekly.confined_run_checked`, with the
 run that passed), which a person sets from a passing run's results in a pull request that
-names the run; the job never sets it. Where it names this system's runner and `openmoat
-run` scores 100/100, `openmoat init`'s question defaults to yes. goose and GitHub Copilot
+names the run; the job never sets it. `openmoat confine`, `openmoat init
+--sandboxed-start` and `openmoat status` say, for this system's runner, whether the real
+agent passed. goose and GitHub Copilot
 CLI record `ubuntu-latest` and `macos-15`, Gemini CLI `ubuntu-latest`
 ([run 46683097482](https://github.com/crocodile-labs/openmoat/actions/runs/46683097482));
-every other record has `[]`. Windows has no runner here; its default stays no.
+every other record has `[]`. Windows has no runner here.
 
 `python3 -I scripts/ci/latest-agents/test_check.py` (run by hand) tests each outcome, the
 command read from `status` and the policy's read roots; only a run of this job shows

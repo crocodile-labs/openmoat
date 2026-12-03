@@ -38,12 +38,13 @@ What 0.32.0 has, by group:
   CLI, Qwen Code (preview) and Crush (preview). Claude Code in VS Code and JetBrains uses
   the same hook, and Cursor's Tab is refused secret files (ADR-060, [IDE.md](IDE.md)). The
   Continue CLI adapter waits for a `cn` release that runs hooks.
-- **`openmoat init`** asks per agent and backs up every file; `openmoat uninstall` undoes
-  it; `--managed` writes the hook where an administrator's hooks live (ADR-098). Two
-  opt-in questions: decoy keys (rule `canary`) and sandboxed start (ADR-106). The
-  sandboxed-start question defaults to yes for goose and GitHub Copilot CLI on Linux and
-  macOS, and for Gemini CLI on Linux, where the real agents passed OpenMoat's weekly run
-  under `openmoat run` (ADR-136, ADR-147).
+- **`openmoat init`** asks one question for every agent it finds and backs up every file;
+  `openmoat uninstall` undoes it; `--managed` writes the hook where an administrator's
+  hooks live (ADR-098). Two opt-in extras, never asked about at set-up (ADR-151):
+  `--decoys` (rule `canary`) and `--sandboxed-start` (ADR-106), which the `openmoat`
+  home screen offers with a tip; `--strict` writes a new policy with strict mode on.
+  goose and GitHub Copilot CLI on Linux and macOS, and Gemini CLI on Linux, passed
+  OpenMoat's weekly run under `openmoat run` (ADR-136, ADR-147).
 - **One-line installers,** `scripts/install.sh` (macOS, Linux) and `scripts/install.ps1`
   (Windows): they check the release archive's SHA-256 and, with `gh` installed and signed
   in, its build attestation from the release workflow, and install nothing when either

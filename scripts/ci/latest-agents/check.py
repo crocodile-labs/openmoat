@@ -989,7 +989,7 @@ def cmd_sessions(agent, since_file):
 # ---- the real agent under `openmoat run` (ADR-136) --------------------------
 #
 # The confined step starts the agent with the command `openmoat status` prints
-# for it, which is what `openmoat confine` and init's question write into the
+# for it, which is what `openmoat confine` and `init --sandboxed-start` write into the
 # agent's shim, and asks it for one call the hook allows, `make test`. The
 # Makefile reads a project file into a new project file (the ordinary task)
 # and then reads the decoy key outside the project, which only the operating

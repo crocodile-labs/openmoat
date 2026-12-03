@@ -36,6 +36,7 @@ mod snapshot;
 mod status;
 mod team;
 mod team_mode;
+mod tips;
 mod trust;
 mod uninstall;
 mod watch;
@@ -64,6 +65,7 @@ pub fn run(cli: Cli) -> Result<Code> {
         Command::Init(args) => init::run(&args),
         Command::Uninstall(args) => uninstall::run(&args),
         Command::Confine(args) => confine::run(&args),
+        Command::Tips(args) => tips::run(&args),
         Command::Guard(args) => Ok(guard::run(&args)),
         Command::Show(args) => show::run(&args),
         Command::Watch(args) => watch::run(&args),

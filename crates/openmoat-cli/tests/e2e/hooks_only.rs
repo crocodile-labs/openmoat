@@ -227,8 +227,9 @@ fn json_without_hosts_or_yes_is_refused_before_anything_is_written() {
 }
 
 /// A person at a terminal is asked nothing by `--format json` or
-/// `--hooks-only`: not the opt-in questions (ADR-106), not whether to wrap the
-/// MCP servers. Every answer offered here is a yes that would show.
+/// `--hooks-only`: not whether to wrap the MCP servers, and no decoy keys or
+/// sandboxed start, which `init` never asks about (ADR-151). Every answer
+/// offered here is a yes that would show.
 #[test]
 fn json_and_hooks_only_ask_no_question_of_a_person() {
     for flags in [

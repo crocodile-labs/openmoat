@@ -1,68 +1,99 @@
-//! `openmoat init`'s two opt-in questions (ADR-106), asked after the agents'
-//! and only of a person at a terminal: plant decoy keys, and start hook-only
-//! agents in `openmoat run`'s sandbox. Each defaults to no (Enter, or the end
-//! of input), except an agent's sandboxed start where `openmoat run` scores
-//! 100 here and the real agent passed the weekly confined run on this system
-//! (ADR-136), which defaults to yes with a line saying why. Each names every
-//! file it would write, shows them with `d`, and is undone by `openmoat
-//! uninstall`. A script, `--yes`, a dry run or a run with
-//! no person over an existing lock is never asked and changes nothing here.
+//! `openmoat init`'s two opt-in extras (ADR-106), turned on by flag and never
+//! asked about at set-up (ADR-151): `--decoys` plants decoy keys, and
+//! `--sandboxed-start` makes typing each hook-only agent's name start it in
+//! `openmoat run`'s sandbox. Typing the flag is the person's yes, so both are
+//! refused without a person at a terminal (a script, an agent, `--yes` alone
+//! never turns them on). Each names every file it writes, and `openmoat
+//! uninstall` takes them back. The `openmoat` home screen offers them later
+//! (`commands/tips.rs`).
 
 use std::io::Write as _;
 use std::path::Path;
 
-use anyhow::Result;
+use anyhow::{Result, bail};
 use openmoat_hosts::Host;
 
-use crate::canary::{self, Offer};
-use crate::cli::{Format, InitArgs};
+use crate::canary;
+use crate::cli::InitExtraArgs;
 use crate::home::{Home, user_home};
 use crate::protection::os_sandbox::RunHere;
 use crate::render::Deferred;
 use crate::report::Paths;
-use crate::start::{self, enable, rc};
+use crate::start::{self, enable};
 
-/// Whether `init` asks these questions: only of a person at a terminal, never
-/// with `--yes`, `--hooks-only` or `--format json` (which prints no question),
-/// nor with no person over an existing lock (`unattended`).
-pub(super) fn asked(args: &InitArgs, unattended: bool) -> bool {
-    !unattended
-        && !args.yes
-        && !args.hooks_only
-        && args.format != Format::Json
-        && crate::terminal::person_for("openmoat init")
+/// The extras this run turns on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Extras {
+    decoys: bool,
+    sandboxed_start: bool,
 }
 
-/// Ask both questions and act on the answers; whether anything was written.
-pub(super) fn ask(home: &Home, binary: &Path, hosts: &[Host], out: &mut Deferred) -> Result<bool> {
-    let user = user_home()?;
-    let paths = Paths::detect();
-    let mut changed = decoys(home, &user, &paths, out)?;
-    changed |= sandboxed_start(home, binary, hosts, (&user, &paths), out)?;
-    Ok(changed)
+impl Extras {
+    /// The extras `args` asks for; refused, before anything is written, without
+    /// a person at a terminal.
+    pub fn of(args: &InitExtraArgs) -> Result<Self> {
+        let extras = Self {
+            decoys: args.decoys,
+            sandboxed_start: args.sandboxed_start,
+        };
+        if (extras.decoys || extras.sandboxed_start)
+            && !crate::terminal::person_for("openmoat init")
+        {
+            bail!(
+                "`openmoat init --decoys` and `--sandboxed-start` write files in your home \
+                 directory, so a person must run them in a terminal of their own; nothing was \
+                 changed"
+            );
+        }
+        Ok(extras)
+    }
+
+    /// Turn on what was asked for, for `hosts` (the agents set up in this
+    /// run); whether anything was written.
+    pub fn apply(
+        self,
+        home: &Home,
+        binary: &Path,
+        hosts: &[Host],
+        out: &mut Deferred,
+    ) -> Result<bool> {
+        if !self.decoys && !self.sandboxed_start {
+            return Ok(false);
+        }
+        let user = user_home()?;
+        let paths = Paths::detect();
+        let mut changed = false;
+        if self.decoys {
+            changed |= decoys(home, &user, &paths, out)?;
+        }
+        if self.sandboxed_start {
+            changed |= sandboxed_start(home, binary, hosts, (&user, &paths), out)?;
+        }
+        Ok(changed)
+    }
 }
 
-/// The decoy keys' question, when there is somewhere to plant one.
+/// Plant every decoy there is a free name for.
 fn decoys(home: &Home, user: &Path, paths: &Paths, out: &mut Deferred) -> Result<bool> {
     let mut record = canary::Record::load(home)?;
     let offers = canary::offers(&record, user);
     if offers.is_empty() {
-        return Ok(false);
-    }
-    let files: Vec<String> = offers.iter().map(|o| paths.path(&o.file)).collect();
-    let question = format!(
-        "  Decoy keys       plant {} fake key file(s) ({}) so that any attempt to read or send \
-         them is caught? No real file is touched  [y/N/d] ",
-        offers.len(),
-        files.join(", ")
-    );
-    if !yes(&question, false, out, |out| {
-        decoys_diff(&offers, paths, out)
-    })? {
+        writeln!(
+            out,
+            "· decoy keys       none planted now: {} planted already, and each other name has \
+             a file of yours or no folder",
+            record.decoys.len()
+        )?;
         return Ok(false);
     }
     let planted = canary::plant(home, &mut record, &offers)?;
-    let planted: Vec<String> = planted.iter().map(|p| paths.path(p)).collect();
+    // Each file with the fake it holds: a file that appeared since the offer
+    // was left alone, so only the planted ones are named.
+    let planted: Vec<String> = offers
+        .iter()
+        .filter(|o| planted.contains(&o.file))
+        .map(|o| format!("{} ({})", paths.path(&o.file), o.target.what))
+        .collect();
     writeln!(
         out,
         "✔ decoy keys       {} planted: {}; reading or sending one is denied (rule canary)",
@@ -72,31 +103,8 @@ fn decoys(home: &Home, user: &Path, paths: &Paths, out: &mut Deferred) -> Result
     Ok(!planted.is_empty())
 }
 
-/// What `d` shows for the decoys: each new file whole. The values are fakes
-/// made for this machine, so nothing real is shown.
-fn decoys_diff(offers: &[Offer], paths: &Paths, out: &mut Deferred) -> Result<()> {
-    for offer in offers {
-        let sample = offer.target.content(&offer.target.values()?);
-        writeln!(
-            out,
-            "--- {} (new file, {})",
-            paths.path(&offer.file),
-            offer.target.what
-        )?;
-        for line in sample.lines() {
-            writeln!(out, "+ {line}")?;
-        }
-    }
-    writeln!(
-        out,
-        "  (the random part of each key is drawn again when it is planted)"
-    )?;
-    Ok(())
-}
-
-/// The sandboxed-start questions, one per agent set up here that can start
-/// in `openmoat run` and has no shim yet (ADR-108 §8): each shows the
-/// protection score it has and would have, and only `y` turns it on.
+/// A shim for each of `hosts` that can start in `openmoat run` here and has
+/// none yet (ADR-108 §8), with the protection score it has and will have.
 fn sandboxed_start(
     home: &Home,
     binary: &Path,
@@ -107,81 +115,24 @@ fn sandboxed_start(
     let search = crate::environment::absolute_search_path();
     let shims = start::offers(home, binary, hosts, &search, &RunHere::detect())?;
     if shims.is_empty() {
-        return Ok(false);
-    }
-    let dir = start::shim_dir(home);
-    let shell = std::env::var("SHELL").ok();
-    let writes = match rc::file(user, shell.as_deref()) {
-        Some(file) => format!(
-            "a yes writes a shim to {} and, once, 2 lines to {}",
-            paths.path(&dir),
-            paths.path(&file)
-        ),
-        None => format!(
-            "a yes writes a shim to {}; you add one line to your shell's start-up file",
-            paths.path(&dir)
-        ),
-    };
-    writeln!(
-        out,
-        "  Sandboxed start  these agents run with the hook only: an allowed call runs with your \
-         permissions, so a classifier mistake is a bypass. `openmoat run` confines them; {writes}"
-    )?;
-    let score = crate::commands::run_default_score();
-    let mut chosen = Vec::new();
-    for shim in shims {
-        // Yes on Enter only with the whole score here and a real run of this
-        // agent under `openmoat run` on this system (ADR-136).
-        let default = enable::default_answer(shim.host, score);
-        writeln!(out, "  {:<16} {}", "", default.why)?;
-        let question = format!(
-            "  {:<16} {}: {}?  {} ",
-            shim.host.display_name(),
-            enable::score_change(score),
-            enable::what_starts(&shim),
-            if default.yes { "[Y/n/d]" } else { "[y/N/d]" }
-        );
-        let one = std::slice::from_ref(&shim);
-        if yes(&question, default.yes, out, |out| {
-            enable::diff(home, one, user, out)
-        })? {
-            chosen.push(shim);
-        }
-    }
-    if chosen.is_empty() {
         writeln!(
             out,
-            "  sandboxed start  not set up; `openmoat confine <agent>` turns it on later, and \
-             `openmoat status` shows the command that starts each agent confined"
+            "· sandboxed start  no agent set up here can start in `openmoat run` without one \
+             already; `openmoat confine <agent>` says why for each"
         )?;
         return Ok(false);
     }
-    enable::enable(home, &chosen, (user, paths), out)?;
-    Ok(true)
-}
-
-/// Ask `question` until it is answered; `d` runs `diff` and asks again. `y`
-/// or `yes` is a yes; Enter and the end of input take `default`; anything
-/// else is no.
-fn yes(
-    question: &str,
-    default: bool,
-    out: &mut Deferred,
-    diff: impl Fn(&mut Deferred) -> Result<()>,
-) -> Result<bool> {
-    loop {
-        write!(out, "{question}")?;
-        out.flush()?;
-        let answer = crate::terminal::read_answer()?;
-        if answer.is_empty() {
-            writeln!(out)?;
-            return Ok(default);
-        }
-        match answer.trim().to_ascii_lowercase().as_str() {
-            "d" | "diff" => diff(out)?,
-            "y" | "yes" => return Ok(true),
-            "" => return Ok(default),
-            _ => return Ok(false),
-        }
+    let score = crate::commands::run_default_score();
+    for shim in &shims {
+        writeln!(
+            out,
+            "  {:<16} {}: {}; {}",
+            shim.host.display_name(),
+            enable::score_change(score),
+            enable::what_starts(shim),
+            enable::evidence(shim.host)
+        )?;
     }
+    enable::enable(home, &shims, (user, paths), out)?;
+    Ok(true)
 }

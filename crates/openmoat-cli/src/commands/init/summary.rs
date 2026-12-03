@@ -1,6 +1,7 @@
-//! The end of `openmoat init`: how many agents are protected, each one's
-//! protection, the steps left to the person (only those this run needs), and
-//! how to undo it.
+//! The end of `openmoat init`, a few lines (ADR-151): how many agents are
+//! protected, any left unprotected, the steps left to the person (only those
+//! this run needs), how to try it and how to undo it. `--verbose` adds each
+//! agent's protection.
 
 use std::io::{self, Write as _};
 use std::path::Path;
@@ -26,8 +27,8 @@ pub(super) struct Steps {
 }
 
 impl Steps {
-    /// The numbered steps, in the order to take them.
-    fn lines(&self, protected: usize) -> Vec<String> {
+    /// The steps left to the person, in the order to take them.
+    fn lines(&self) -> Vec<String> {
         let mut lines: Vec<String> = self
             .trust
             .iter()
@@ -41,12 +42,12 @@ impl Steps {
         if self.changed {
             lines.push("Restart your agents (a new session reads the new settings)".to_owned());
         }
-        if protected > 0 {
-            lines.push("Try it: openmoat policy check \"cat ~/.ssh/id_rsa\"".to_owned());
-        }
         lines
     }
 }
+
+/// The line that shows a protected agent at work.
+const TRY_IT: &str = "Try it: openmoat policy check \"cat ~/.ssh/id_rsa\"";
 
 /// The closing part of the output: the count, the table, the next steps and
 /// the footer.
@@ -86,6 +87,9 @@ pub(super) struct Done<'a> {
 }
 
 impl Done<'_> {
+    /// A few lines: the count, any agent left unprotected, the steps left, how
+    /// to try it and how to undo. `verbose` adds each agent's protection and
+    /// where the backups are.
     pub fn render(&self, style: Style, paths: &report::Paths, out: &mut Vec<u8>) -> io::Result<()> {
         let (agents, steps, verbose) = (self.agents, self.steps, self.verbose);
         let protected = agents.iter().filter(|a| a.level.hooked()).count();
@@ -102,50 +106,72 @@ impl Done<'_> {
             };
             writeln!(out, "{} {line}", style.mark(mark))?;
             let table = report::agent_table(agents, &Attention::default(), verbose);
-            write_table(&table, style, paths, out)?;
+            write_rows(&table, verbose, style, paths, out)?;
         }
-        let lines = steps.lines(protected);
-        if !lines.is_empty() {
-            writeln!(out)?;
-            writeln!(out, "{}", style.bold("Next steps"))?;
-            for (n, line) in lines.iter().enumerate() {
-                writeln!(out, "  {}. {}", n + 1, clean(line))?;
-            }
+        for line in steps.lines() {
+            writeln!(out, "  {}", clean(&line))?;
         }
-        let mut footer = Vec::new();
-        if self.backups > 0 {
-            footer.push("Backups saved");
-        }
-        if !agents.is_empty() {
-            footer.push("undo everything: openmoat uninstall");
-        }
-        footer.push("check any time: openmoat status");
-        if !verbose {
-            footer.push("details: openmoat init --verbose");
+        if agents.is_empty() {
+            return Ok(());
         }
         writeln!(out)?;
-        writeln!(out, "{}", style.dim(&footer.join(" · ")))
+        if protected > 0 {
+            writeln!(out, "{TRY_IT}")?;
+        }
+        writeln!(out, "Undo any time: openmoat uninstall")?;
+        if verbose {
+            let mut footer = Vec::new();
+            if self.backups > 0 {
+                footer.push("Backups saved");
+            }
+            footer.push("check any time: openmoat status");
+            writeln!(out, "{}", style.dim(&footer.join(" · ")))?;
+        }
+        Ok(())
     }
 }
 
-/// `Agent  Protection` and a row per agent.
-fn write_table(
+/// A row per agent, under an `Agent  Protection` header, with `verbose`; else
+/// only the rows of agents that need the person (not protected, or below
+/// what is required).
+fn write_rows(
     table: &report::AgentTable,
+    verbose: bool,
     style: Style,
     paths: &report::Paths,
     out: &mut Vec<u8>,
 ) -> io::Result<()> {
-    let width = table
+    let rows: Vec<&report::Row> = table
         .rows
+        .iter()
+        .filter(|r| verbose || r.mark != Mark::Ok)
+        .collect();
+    if rows.is_empty() {
+        return Ok(());
+    }
+    write_table(&rows, verbose, style, paths, out)
+}
+
+/// `rows`, under an `Agent  Protection` header when `header`.
+fn write_table(
+    rows: &[&report::Row],
+    header: bool,
+    style: Style,
+    paths: &report::Paths,
+    out: &mut Vec<u8>,
+) -> io::Result<()> {
+    let width = rows
         .iter()
         .map(|r| r.label.chars().count())
         .max()
         .unwrap_or(0)
-        .max("Agent".len());
-    writeln!(out)?;
-    let header = format!("  {:<width$}  Protection", "Agent");
-    writeln!(out, "{}", style.dim(&header))?;
-    for row in &table.rows {
+        .max(if header { "Agent".len() } else { 0 });
+    if header {
+        writeln!(out)?;
+        let header = format!("  {:<width$}  Protection", "Agent");
+        writeln!(out, "{}", style.dim(&header))?;
+    }
+    for row in rows {
         let text = paths.shorten(&clean(&row.text));
         let text = text.trim_end();
         writeln!(
