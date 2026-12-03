@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EnrolStart",
+  "description": "The machine starts a sign-in for `org`.",
+  "type": "object",
+  "properties": {
+    "arch": {
+      "description": "The architecture.",
+      "$ref": "#/$defs/Platform"
+    },
+    "openmoat_version": {
+      "description": "The `openmoat` release enrolling.",
+      "$ref": "#/$defs/ReleaseVersion"
+    },
+    "org": {
+      "description": "The organisation the person named.",
+      "$ref": "#/$defs/OrgSlug"
+    },
+    "os": {
+      "description": "The operating system.",
+      "$ref": "#/$defs/Platform"
+    },
+    "v": {
+      "description": "The protocol version.",
+      "$ref": "#/$defs/Version"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "org",
+    "openmoat_version",
+    "os",
+    "arch"
+  ],
+  "$defs": {
+    "OrgSlug": {
+      "description": "an organisation: a lowercase letter or digit, then up to 62 lowercase letters, digits or `-`",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+    },
+    "Platform": {
+      "description": "a platform name: 1 to 16 lowercase letters, digits or `_`",
+      "type": "string",
+      "pattern": "^[a-z0-9_]{1,16}$"
+    },
+    "ReleaseVersion": {
+      "description": "a version: a digit, then up to 31 letters, digits, `.`, `-` or `+`",
+      "type": "string",
+      "pattern": "^[0-9][0-9A-Za-z.+-]{0,31}$"
+    },
+    "Version": {
+      "description": "The protocol version, `major.minor` (ADR-152 decision 3).",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    }
+  }
+}

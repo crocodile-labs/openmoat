@@ -1,0 +1,456 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "InventorySnapshot",
+  "description": "One machine's inventory, as Cloud receives it.",
+  "type": "object",
+  "properties": {
+    "agents": {
+      "description": "Every agent OpenMoat knows.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/AgentState"
+      }
+    },
+    "arch": {
+      "description": "The architecture.",
+      "$ref": "#/$defs/Platform"
+    },
+    "audit": {
+      "description": "The audit log.",
+      "$ref": "#/$defs/AuditState"
+    },
+    "foreign_hooks": {
+      "description": "Other programs' hooks.",
+      "$ref": "#/$defs/ForeignHooks"
+    },
+    "generated_ms": {
+      "description": "When it was read, in milliseconds since 1970.",
+      "type": "integer",
+      "format": "int64"
+    },
+    "lock": {
+      "description": "The policy lock.",
+      "$ref": "#/$defs/LockState"
+    },
+    "machine": {
+      "description": "The machine.",
+      "$ref": "#/$defs/MachineId"
+    },
+    "mcp": {
+      "description": "MCP servers.",
+      "$ref": "#/$defs/McpState"
+    },
+    "openmoat_version": {
+      "description": "The `openmoat` release that read it.",
+      "$ref": "#/$defs/ReleaseVersion"
+    },
+    "os": {
+      "description": "The operating system.",
+      "$ref": "#/$defs/Platform"
+    },
+    "policy": {
+      "description": "The policy.",
+      "$ref": "#/$defs/PolicyState"
+    },
+    "v": {
+      "description": "The protocol version.",
+      "$ref": "#/$defs/Version"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "machine",
+    "generated_ms",
+    "openmoat_version",
+    "os",
+    "arch",
+    "agents",
+    "policy",
+    "lock",
+    "audit",
+    "mcp",
+    "foreign_hooks"
+  ],
+  "$defs": {
+    "AgentId": {
+      "description": "an agent id: a lowercase letter, then up to 39 lowercase letters, digits or `-`",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+    },
+    "AgentState": {
+      "description": "One agent OpenMoat knows.",
+      "type": "object",
+      "properties": {
+        "agent": {
+          "description": "The agent.",
+          "$ref": "#/$defs/AgentId"
+        },
+        "hook_installed": {
+          "description": "OpenMoat's hook or plugin is installed for it, and current.",
+          "type": "boolean"
+        },
+        "present": {
+          "description": "Its configuration directory is on the machine.",
+          "type": "boolean"
+        },
+        "required_met": {
+          "description": "Whether it meets the level the policy requires (ADR-064), when the\npolicy requires one.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "score": {
+          "description": "The tier's protection score (ADR-108), when it has one.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "tier": {
+          "description": "The tier its calls pass through.",
+          "$ref": "#/$defs/Tier"
+        },
+        "version": {
+          "description": "The version its program reports.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReleaseVersion"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "agent",
+        "present",
+        "hook_installed",
+        "tier"
+      ]
+    },
+    "AuditState": {
+      "description": "The audit log and its checkpoints (ADR-110).",
+      "type": "object",
+      "properties": {
+        "checkpoint_holds": {
+          "description": "Whether the log still holds what that checkpoint states.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "checkpoint_size": {
+          "description": "The newest checkpoint's tree size, when there is one.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "events": {
+          "description": "Events in the log, when it opens.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "ForeignHooks": {
+      "description": "The foreign-hook ledger, as counts.",
+      "type": "object",
+      "properties": {
+        "holding": {
+          "description": "Of those, the ones that hold the agent's calls.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "mode": {
+          "description": "The mode in force.",
+          "$ref": "#/$defs/ForeignMode"
+        },
+        "recorded": {
+          "description": "Hooks recorded.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "waiting": {
+          "description": "New or changed, waiting for `openmoat hooks accept`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "recorded",
+        "waiting",
+        "holding"
+      ]
+    },
+    "ForeignMode": {
+      "description": "What `hooks.foreign` does with another program's hooks (ADR-109).",
+      "oneOf": [
+        {
+          "description": "A new or changed hook holds the agent's calls.",
+          "type": "string",
+          "const": "hold"
+        },
+        {
+          "description": "It is reported only.",
+          "type": "string",
+          "const": "warn"
+        }
+      ]
+    },
+    "LockState": {
+      "description": "The policy lock (invariant 9).",
+      "type": "object",
+      "properties": {
+        "drifted": {
+          "description": "Pinned files that changed.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "intact": {
+          "description": "Every pinned file matches.",
+          "type": "boolean"
+        },
+        "pinned": {
+          "description": "Files pinned.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "present": {
+          "description": "`policy.lock` exists.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "present",
+        "intact",
+        "pinned",
+        "drifted"
+      ]
+    },
+    "MachineId": {
+      "description": "a machine id: 1 to 64 letters, digits, `-` or `_`",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "McpState": {
+      "description": "MCP servers and the tools `openmoat mcp proxy` pinned, as counts.",
+      "type": "object",
+      "properties": {
+        "held_tools": {
+          "description": "Of those, the ones it holds until a person accepts them.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "pinned": {
+          "description": "Of those, the ones the lock pins (ADR-026).",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "proxied_tools": {
+          "description": "Tools `openmoat mcp proxy` pinned.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "servers": {
+          "description": "Server definitions the agents read.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "servers",
+        "pinned",
+        "proxied_tools",
+        "held_tools"
+      ]
+    },
+    "PackName": {
+      "description": "a team or pack name: 1 to 64 lowercase letters, digits, `-` or `_`",
+      "type": "string",
+      "pattern": "^[a-z0-9_-]{1,64}$"
+    },
+    "Platform": {
+      "description": "a platform name: 1 to 16 lowercase letters, digits or `_`",
+      "type": "string",
+      "pattern": "^[a-z0-9_]{1,16}$"
+    },
+    "PolicySource": {
+      "description": "Where the policy comes from.",
+      "oneOf": [
+        {
+          "description": "The person's own.",
+          "type": "string",
+          "const": "local"
+        },
+        {
+          "description": "A team bundle the machine joined (ADR-119).",
+          "type": "string",
+          "const": "team"
+        }
+      ]
+    },
+    "PolicyState": {
+      "description": "The policy in force.",
+      "type": "object",
+      "properties": {
+        "allow_rules": {
+          "description": "Rules that allow.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "deny_rules": {
+          "description": "Rules that deny.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "loads": {
+          "description": "Whether it loads; every call is denied when it does not.",
+          "type": "boolean"
+        },
+        "packs": {
+          "description": "The packs installed.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PackName"
+          }
+        },
+        "review_rules": {
+          "description": "Rules that hold a call for review.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "sha256": {
+          "description": "SHA-256 of `policy.yaml`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sha256Hex"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "description": "Where it comes from.",
+          "$ref": "#/$defs/PolicySource"
+        },
+        "team": {
+          "description": "The team bundle, when one is joined.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TeamState"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "loads",
+        "source",
+        "packs",
+        "deny_rules",
+        "allow_rules",
+        "review_rules"
+      ]
+    },
+    "ReleaseVersion": {
+      "description": "a version: a digit, then up to 31 letters, digits, `.`, `-` or `+`",
+      "type": "string",
+      "pattern": "^[0-9][0-9A-Za-z.+-]{0,31}$"
+    },
+    "Sha256Hex": {
+      "description": "a SHA-256: 64 lowercase hex digits",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "TeamState": {
+      "description": "The team bundle a machine joined.",
+      "type": "object",
+      "properties": {
+        "manifest_sha256": {
+          "description": "SHA-256 of the bundle's manifest: the whole bundle's identity.",
+          "$ref": "#/$defs/Sha256Hex"
+        },
+        "name": {
+          "description": "The team's name.",
+          "$ref": "#/$defs/PackName"
+        },
+        "serial": {
+          "description": "The bundle's serial.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "serial",
+        "manifest_sha256"
+      ]
+    },
+    "Tier": {
+      "description": "How an agent is protected on the machine (ADR-108): the tier its calls\npass through.",
+      "oneOf": [
+        {
+          "description": "OpenMoat's hook, and the agent's own sandbox enforcing the policy.",
+          "type": "string",
+          "const": "hook-and-os-sandbox"
+        },
+        {
+          "description": "The agent is started through `openmoat run` (ADR-106).",
+          "type": "string",
+          "const": "openmoat-run"
+        },
+        {
+          "description": "OpenMoat's hook alone.",
+          "type": "string",
+          "const": "hook-only"
+        },
+        {
+          "description": "Not protected.",
+          "type": "string",
+          "const": "none"
+        }
+      ]
+    },
+    "Version": {
+      "description": "The protocol version, `major.minor` (ADR-152 decision 3).",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    }
+  }
+}

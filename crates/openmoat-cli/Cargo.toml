@@ -38,6 +38,7 @@ openmoat-core.workspace = true
 openmoat-hosts.workspace = true
 openmoat-audit.workspace = true
 openmoat-proxy.workspace = true
+openmoat-protocol.workspace = true
 clap.workspace = true
 anyhow.workspace = true
 serde.workspace = true

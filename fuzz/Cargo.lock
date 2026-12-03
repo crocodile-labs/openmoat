@@ -424,6 +424,7 @@ dependencies = [
  "libfuzzer-sys",
  "openmoat-core",
  "openmoat-hosts",
+ "openmoat-protocol",
  "openmoat-proxy",
  "serde",
  "serde_json",
@@ -434,6 +435,17 @@ name = "openmoat-hosts"
 version = "0.32.0"
 dependencies = [
  "openmoat-core",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "openmoat-protocol"
+version = "0.32.0"
+dependencies = [
+ "openmoat-core",
+ "ring",
  "serde",
  "serde_json",
  "thiserror",

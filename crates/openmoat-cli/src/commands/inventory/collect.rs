@@ -19,7 +19,7 @@ use crate::integrity::Lock;
 use crate::protection::{self, Level};
 
 /// The document's `format`; a new shape gets a new value.
-pub const FORMAT: &str = "openmoat-inventory-v1";
+pub use openmoat_protocol::formats::INVENTORY_FORMAT as FORMAT;
 
 /// One machine's inventory.
 #[derive(Debug, Serialize)]

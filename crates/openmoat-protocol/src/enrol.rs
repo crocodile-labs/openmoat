@@ -1,0 +1,175 @@
+//! Enrolment (ADR-152 decision 6): `openmoat cloud enrol <org>`, run by a
+//! person at a terminal, signs the machine in with the OAuth 2.0 Device
+//! Authorization Grant (RFC 8628).
+//!
+//! 1. The machine sends [`EnrolStart`]; Cloud answers [`EnrolStarted`]: a
+//!    device code the machine keeps, and a short user code and a URL the
+//!    command prints.
+//! 2. The person opens the URL on any device, signs in and enters the code.
+//! 3. Meanwhile the machine sends [`EnrolPoll`] every `interval` seconds and
+//!    reads an [`EnrolPollResult`]: pending, slow down, denied, expired, or
+//!    enrolled with the machine's id and its token.
+//!
+//! The token is the machine's alone, revocable from the console, and stored
+//! owner-only under `~/.moat/delivery/` where agents can neither read nor
+//! write it. Enrolment adds the Cloud sink to `delivery.yaml`; nothing is sent
+//! until a person accepts it with `openmoat doctor --accept`.
+
+use serde::{Deserialize, Serialize};
+
+use crate::ids::{MachineId, OrgSlug, Platform, ReleaseVersion};
+use crate::shaped::{chars, shaped};
+use crate::version::Version;
+
+fn token_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '~')
+}
+
+shaped!(
+    secret
+    /// The device code (RFC 8628 3.2): the machine's proof, while it polls,
+    /// that it started this sign-in. Never shown; `Debug` hides it.
+    DeviceCode,
+    "a device code: 16 to 256 letters, digits, `-`, `_`, `.` or `~`",
+    "^[A-Za-z0-9._~-]{16,256}$",
+    |s| chars(s, 16, 256, token_char)
+);
+
+shaped!(
+    secret
+    /// The per-machine token Cloud issues at enrolment: it authenticates the
+    /// machine's messages. Never shown; `Debug` hides it.
+    MachineToken,
+    "a machine token: 32 to 512 letters, digits, `-`, `_`, `.` or `~`",
+    "^[A-Za-z0-9._~-]{32,512}$",
+    |s| chars(s, 32, 512, token_char)
+);
+
+shaped!(
+    /// The short code the person enters (RFC 8628 6.1: `WDJB-MJHT`).
+    UserCode,
+    "a user code: 4 to 16 uppercase letters, digits or `-`",
+    "^[A-Z0-9-]{4,16}$",
+    |s| chars(s, 4, 16, |c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '-')
+);
+
+shaped!(
+    /// An `https://` URL the command prints or calls.
+    HttpsUrl,
+    "an https URL: `https://`, then up to 2040 printable ASCII characters other than space, quotes, `<`, `>` and `\\`",
+    "^https://[!#-;=?-\\[\\]-~]{1,2040}$",
+    |s| s.strip_prefix("https://").is_some_and(|rest| {
+        chars(rest, 1, 2040, |c| c.is_ascii_graphic() && !matches!(c, '"' | '<' | '>' | '\\'))
+    })
+);
+
+/// The machine starts a sign-in for `org`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(any(test, feature = "schema"), derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct EnrolStart {
+    /// The protocol version.
+    pub v: Version,
+    /// The organisation the person named.
+    pub org: OrgSlug,
+    /// The `openmoat` release enrolling.
+    pub openmoat_version: ReleaseVersion,
+    /// The operating system.
+    pub os: Platform,
+    /// The architecture.
+    pub arch: Platform,
+}
+
+/// Cloud's answer to [`EnrolStart`] (RFC 8628 3.2).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(any(test, feature = "schema"), derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct EnrolStarted {
+    /// The protocol version.
+    pub v: Version,
+    /// What the machine polls with.
+    pub device_code: DeviceCode,
+    /// What the person enters.
+    pub user_code: UserCode,
+    /// Where the person enters it.
+    pub verification_uri: HttpsUrl,
+    /// Seconds until the codes expire.
+    pub expires_in: u32,
+    /// Seconds to wait between polls.
+    pub interval: u32,
+}
+
+/// The machine asks whether the person finished.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(any(test, feature = "schema"), derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct EnrolPoll {
+    /// The protocol version.
+    pub v: Version,
+    /// From [`EnrolStarted`].
+    pub device_code: DeviceCode,
+}
+
+/// A finished enrolment.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(any(test, feature = "schema"), derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct Enrolled {
+    /// The organisation.
+    pub org: OrgSlug,
+    /// The machine's id from now on.
+    pub machine: MachineId,
+    /// The machine's token.
+    pub token: MachineToken,
+    /// Where the machine sends from now on (api.openmoat.dev).
+    pub api: HttpsUrl,
+}
+
+/// Where a sign-in stands (RFC 8628 3.5).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(any(test, feature = "schema"), derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum EnrolStatus {
+    /// The person has not finished (`authorization_pending`).
+    Pending,
+    /// Poll less often: wait `interval` seconds (`slow_down`).
+    SlowDown {
+        /// The new wait, in seconds.
+        interval: u32,
+    },
+    /// The person refused (`access_denied`).
+    Denied,
+    /// The codes expired (`expired_token`); start again.
+    Expired,
+    /// Done.
+    Enrolled(Enrolled),
+}
+
+/// Cloud's answer to [`EnrolPoll`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(any(test, feature = "schema"), derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct EnrolPollResult {
+    /// The protocol version.
+    pub v: Version,
+    /// Where the sign-in stands.
+    pub status: EnrolStatus,
+}
+
+#[cfg(test)]
+pub(crate) fn checks() -> Vec<crate::shaped::Check> {
+    vec![
+        ("DeviceCode", DeviceCode::PATTERN, |s| {
+            DeviceCode::checked(s.to_owned()).is_ok()
+        }),
+        ("MachineToken", MachineToken::PATTERN, |s| {
+            MachineToken::checked(s.to_owned()).is_ok()
+        }),
+        ("UserCode", UserCode::PATTERN, |s| {
+            UserCode::checked(s.to_owned()).is_ok()
+        }),
+        ("HttpsUrl", HttpsUrl::PATTERN, |s| {
+            HttpsUrl::checked(s.to_owned()).is_ok()
+        }),
+    ]
+}

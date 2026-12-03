@@ -326,9 +326,12 @@ of a fixed probe set, trusted it never allows what a deny rule denies),
 `mcp_relay_framing` (any lines the agent host and an MCP server send `openmoat mcp proxy`,
 through the relay's own line reader: what it passes on is one well-formed message per
 line, and a server's response reaches the host only when it answers a request the host
-is waiting for) and `check_diff_parse` (any unified diff `openmoat policy check-diff`
+is waiting for), `check_diff_parse` (any unified diff `openmoat policy check-diff`
 reads: the paths it reports come from the input, and a diff cut off inside a hunk is an
-error). `openclaw_json5`, `mcp_relay_framing` and `check_diff_parse` compile the CLI's
+error) and `protocol_messages` (any message a machine reads from OpenMoat Cloud, ADR-152:
+an approval answer, a team bundle descriptor, the enrolment answers and the witness
+text, read version first, never panic, and what reads writes back to the same value; a
+metadata-only event built from fuzzed text holds no string but hashes, ids and enums). `openclaw_json5`, `mcp_relay_framing` and `check_diff_parse` compile the CLI's
 own files through `#[path]`, since `moat` is a binary crate; `mcp_relay_framing`
 replaces only the relay's pin store (`mcp/tools.rs`, which reads files) with a small
 stand-in in the target, so it fuzzes framing and routing, not pin storage. Seeds live in
@@ -356,7 +359,7 @@ touch the manifests or the workflow run `dist plan` only. Running the workflow b
 
 1. Dry-run the workflow on `main` if the build changed since the last release.
 2. In a PR (`build: release vX.Y.Z`): bump `version` in `[workspace.package]` and
-   the five `openmoat-*` entries of `[workspace.dependencies]` in `Cargo.toml` and the
+   the six `openmoat-*` entries of `[workspace.dependencies]` in `Cargo.toml` and the
    `version` of `sdk/js/package.json` (the JavaScript SDK, ADR-046), run
    `cargo check` to update `Cargo.lock` (and `fuzz/Cargo.lock`), fold the fragments with
    `python3 scripts/changelog-assemble.py`, move the `[Unreleased]`
@@ -371,9 +374,12 @@ touch the manifests or the workflow run `dist plan` only. Running the workflow b
 3. After the merge, tag the merge commit: `git tag -s vX.Y.Z -m vX.Y.Z`
    and `git push origin vX.Y.Z`.
 4. Check the GitHub release and the tap commit, then approve the `release` environment in
-   the workflow run; `publish-crates` publishes openmoat-core, then openmoat-hosts,
-   openmoat-audit and openmoat-proxy, then openmoat. `cargo publish --workspace` includes
-   openmoat-sdk; its first publish is manual, like the others' was (below).
+   the workflow run; `publish-crates` publishes openmoat-core, then openmoat-protocol,
+   then openmoat-hosts, openmoat-audit and openmoat-proxy, then openmoat. `cargo publish
+   --workspace` includes openmoat-sdk and openmoat-protocol. Each one's first publish is
+   manual, as the others' was (below), because trusted publishing can only be set up for
+   a crate that already exists on crates.io: the first release after openmoat-protocol
+   joined the workspace needs it published by hand before `publish-crates` can succeed.
 5. The JavaScript SDK is published by a maintainer, by hand, from the tagged commit:
    `scripts/ci/sdk-js.sh` (it builds `sdk/js/dist/openmoat.wasm` and runs every test),
    compare the printed SHA-256 with the CI job's, then `npm publish --access public` in
@@ -391,14 +397,15 @@ for a crate that exists. Reject the `release` deployment in the workflow run, th
    git checkout vX.Y.Z
    cargo login                                   # paste the token
    cargo publish --locked --workspace --dry-run
-   cargo publish --locked --workspace            # openmoat-core, then openmoat-hosts,
-                                                 # openmoat-audit, openmoat-proxy and
-                                                 # openmoat-sdk, then openmoat
+   cargo publish --locked --workspace            # openmoat-core, then openmoat-protocol,
+                                                 # then openmoat-hosts, openmoat-audit,
+                                                 # openmoat-proxy and openmoat-sdk,
+                                                 # then openmoat
    ```
 
    If it stops halfway, publish the rest one by one in that order with
    `cargo publish --locked -p <crate>`; a published version cannot be replaced.
-3. For each of the six published crates (`openmoat-wasm` is `publish = false`), open
+3. For each of the seven published crates (`openmoat-wasm` is `publish = false`), open
    Settings → Trusted Publishing on crates.io and add a
    GitHub publisher: owner `crocodile-labs`, repository `openmoat`, workflow `release.yml`,
    environment `release`.
@@ -414,8 +421,9 @@ token with contents write on `crocodile-labs/homebrew-tap` only (the tap needs o
 ## API changes
 
 `openmoat-core`, `openmoat-hosts`, `openmoat-audit` and `openmoat-proxy` are published
-libraries, and `openmoat-sdk` joins them with its first release (ADR-046 is its
-stability contract). While the version is 0.x, a breaking change to their public API needs a minor
+libraries, and `openmoat-sdk` (ADR-046 is its stability contract) and
+`openmoat-protocol` (ADR-152: its messages change only additively within a major
+version) join them with their first release. While the version is 0.x, a breaking change to their public API needs a minor
 bump (0.1.x → 0.2.0) and anything else a patch bump. An intended break is said in the
 PR's **Release note** (what breaks and what to use instead); its changelog fragment goes
 under `### Changed` or `### Removed` and the entry starts with **Breaking** and the crate.

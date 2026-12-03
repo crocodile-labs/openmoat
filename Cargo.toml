@@ -5,6 +5,7 @@ members = [
     "crates/openmoat-hosts",
     "crates/openmoat-audit",
     "crates/openmoat-proxy",
+    "crates/openmoat-protocol",
     "crates/openmoat-cli",
     "crates/openmoat-sdk",
     "crates/openmoat-wasm",
@@ -29,6 +30,7 @@ openmoat-hosts = { path = "crates/openmoat-hosts", version = "0.32.0" }
 openmoat-audit = { path = "crates/openmoat-audit", version = "0.32.0" }
 openmoat-proxy = { path = "crates/openmoat-proxy", version = "0.32.0" }
 openmoat-sdk = { path = "crates/openmoat-sdk", version = "0.32.0" }
+openmoat-protocol = { path = "crates/openmoat-protocol", version = "0.32.0" }
 serde = { version = "1", features = ["derive"] }
 serde-saphyr = { version = "2.0", default-features = false, features = ["deserialize", "serialize"] }
 # `float_roundtrip`: a number OpenMoat reads from a host's config file and
@@ -70,6 +72,11 @@ rcgen = { version = "0.14", default-features = false, features = ["ring", "pem",
 ring = { version = "0.17", default-features = false }
 rustls-native-certs = "0.8"
 similar = { version = "3", default-features = false, features = ["text"] }
+# The Cloud protocol's JSON Schemas are generated from its Rust types
+# (ADR-152 decision 2): openmoat-protocol's tests, and its opt-in `schema`
+# feature for a server. Hand-written schemas would need a second definition
+# kept in step with the types; std and serde cannot describe a type.
+schemars = { version = "1.2", default-features = false, features = ["derive", "std"] }
 # The state directory's access list on Windows (ADR-083): the current
 # account, a folder's owner and DACL, a new DACL. Already in the lock on
 # Windows through rustix, tempfile and errno; the same version.

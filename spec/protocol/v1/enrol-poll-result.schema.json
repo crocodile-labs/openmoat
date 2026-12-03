@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EnrolPollResult",
+  "description": "Cloud's answer to [`EnrolPoll`].",
+  "type": "object",
+  "properties": {
+    "status": {
+      "description": "Where the sign-in stands.",
+      "$ref": "#/$defs/EnrolStatus"
+    },
+    "v": {
+      "description": "The protocol version.",
+      "$ref": "#/$defs/Version"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "status"
+  ],
+  "$defs": {
+    "EnrolStatus": {
+      "description": "Where a sign-in stands (RFC 8628 3.5).",
+      "oneOf": [
+        {
+          "description": "The person has not finished (`authorization_pending`).",
+          "type": "string",
+          "const": "pending"
+        },
+        {
+          "description": "Poll less often: wait `interval` seconds (`slow_down`).",
+          "type": "object",
+          "properties": {
+            "slow_down": {
+              "type": "object",
+              "properties": {
+                "interval": {
+                  "description": "The new wait, in seconds.",
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "interval"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "slow_down"
+          ]
+        },
+        {
+          "description": "The person refused (`access_denied`).",
+          "type": "string",
+          "const": "denied"
+        },
+        {
+          "description": "The codes expired (`expired_token`); start again.",
+          "type": "string",
+          "const": "expired"
+        },
+        {
+          "description": "Done.",
+          "type": "object",
+          "properties": {
+            "enrolled": {
+              "$ref": "#/$defs/Enrolled"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "enrolled"
+          ]
+        }
+      ]
+    },
+    "Enrolled": {
+      "description": "A finished enrolment.",
+      "type": "object",
+      "properties": {
+        "api": {
+          "description": "Where the machine sends from now on (api.openmoat.dev).",
+          "$ref": "#/$defs/HttpsUrl"
+        },
+        "machine": {
+          "description": "The machine's id from now on.",
+          "$ref": "#/$defs/MachineId"
+        },
+        "org": {
+          "description": "The organisation.",
+          "$ref": "#/$defs/OrgSlug"
+        },
+        "token": {
+          "description": "The machine's token.",
+          "$ref": "#/$defs/MachineToken"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "org",
+        "machine",
+        "token",
+        "api"
+      ]
+    },
+    "HttpsUrl": {
+      "description": "an https URL: `https://`, then up to 2040 printable ASCII characters other than space, quotes, `<`, `>` and `\\`",
+      "type": "string",
+      "pattern": "^https://[!#-;=?-\\[\\]-~]{1,2040}$"
+    },
+    "MachineId": {
+      "description": "a machine id: 1 to 64 letters, digits, `-` or `_`",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "MachineToken": {
+      "description": "a machine token: 32 to 512 letters, digits, `-`, `_`, `.` or `~`",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._~-]{32,512}$"
+    },
+    "OrgSlug": {
+      "description": "an organisation: a lowercase letter or digit, then up to 62 lowercase letters, digits or `-`",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+    },
+    "Version": {
+      "description": "The protocol version, `major.minor` (ADR-152 decision 3).",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    }
+  }
+}

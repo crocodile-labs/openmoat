@@ -17,7 +17,7 @@
 use serde_json::{Value, json};
 
 /// The OCSF schema version the events follow.
-pub const OCSF_VERSION: &str = "1.3.0";
+pub use openmoat_protocol::formats::OCSF_VERSION;
 
 const DISCOVERY: u32 = 5;
 const SOFTWARE_INVENTORY_INFO: u32 = 5020;

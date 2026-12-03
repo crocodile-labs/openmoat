@@ -1,0 +1,320 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DecisionBatch",
+  "description": "What one request from `openmoat audit deliver` to Cloud carries.",
+  "type": "object",
+  "properties": {
+    "events": {
+      "description": "The events, in the log's order.",
+      "$ref": "#/$defs/Events"
+    },
+    "gaps": {
+      "description": "Events skipped since the last batch.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Gap"
+      }
+    },
+    "machine": {
+      "description": "The sending machine.",
+      "$ref": "#/$defs/MachineId"
+    },
+    "sent_ms": {
+      "description": "When the batch was sent, in milliseconds since 1970.",
+      "type": "integer",
+      "format": "int64"
+    },
+    "v": {
+      "description": "The protocol version.",
+      "$ref": "#/$defs/Version"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "machine",
+    "sent_ms",
+    "events"
+  ],
+  "$defs": {
+    "AgentId": {
+      "description": "an agent id: a lowercase letter, then up to 39 lowercase letters, digits or `-`",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+    },
+    "CallMetadata": {
+      "description": "What a console may know of one call: who made it and of what kind, keyed\nhashes of its session and its action, and nothing else.",
+      "type": "object",
+      "properties": {
+        "agent": {
+          "description": "The agent that made the call.",
+          "$ref": "#/$defs/AgentId"
+        },
+        "command": {
+          "description": "The keyed hash of the call's action; `null` for an ungoverned tool.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CommandHash"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "session": {
+          "description": "The keyed hash of the agent's session id.",
+          "$ref": "#/$defs/SessionHash"
+        },
+        "tool_kind": {
+          "description": "The kind of tool; `null` for a tool OpenMoat does not govern.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ToolKind"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "agent",
+        "session"
+      ]
+    },
+    "CommandHash": {
+      "description": "HMAC-SHA-256 of the call's action under the organisation's key: 64 lowercase hex digits",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "EventId": {
+      "description": "an audit event id: 1 to 16 lowercase hex digits, no leading zero",
+      "type": "string",
+      "pattern": "^[1-9a-f][0-9a-f]{0,15}$"
+    },
+    "Events": {
+      "description": "A batch's events: all metadata only, or all with their text. One batch\nnever mixes them.",
+      "oneOf": [
+        {
+          "description": "The default (ADR-152 decision 4).",
+          "type": "object",
+          "properties": {
+            "metadata_only": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/MetadataEvent"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "metadata_only"
+          ]
+        },
+        {
+          "description": "Opted in by the machine's accepted `delivery.yaml` (decision 5).",
+          "type": "object",
+          "properties": {
+            "full_text": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/FullEvent"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "full_text"
+          ]
+        }
+      ]
+    },
+    "FullEvent": {
+      "description": "One decided call with its text: what a machine that opted in sends.",
+      "type": "object",
+      "properties": {
+        "metadata": {
+          "description": "The same metadata a metadata-only event carries.",
+          "$ref": "#/$defs/MetadataEvent"
+        },
+        "text": {
+          "description": "The call's masked text.",
+          "$ref": "#/$defs/FullText"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "metadata",
+        "text"
+      ]
+    },
+    "FullText": {
+      "description": "What a full-text event adds to the metadata: the call's text, every\nstring masked by the machine before it is sent (`FullText::masked`).",
+      "type": "object",
+      "properties": {
+        "action": {
+          "description": "The action as OpenMoat records it; `null` for an ungoverned tool."
+        },
+        "cwd": {
+          "description": "The working directory, when the agent sent one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reasons": {
+          "description": "The decision's reasons.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tool": {
+          "description": "The tool's name as the agent spells it.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "tool",
+        "reasons"
+      ]
+    },
+    "Gap": {
+      "description": "Events of the log the receiver will never get, said in the next batch\ninstead of being left out unseen.",
+      "type": "object",
+      "properties": {
+        "count": {
+          "description": "How many events lie between them.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "first": {
+          "description": "First event id skipped.",
+          "$ref": "#/$defs/EventId"
+        },
+        "last": {
+          "description": "Last event id skipped.",
+          "$ref": "#/$defs/EventId"
+        },
+        "reason": {
+          "description": "Why they were skipped.",
+          "$ref": "#/$defs/GapReason"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "first",
+        "last",
+        "count",
+        "reason"
+      ]
+    },
+    "GapReason": {
+      "description": "Why events of the log are missing from what a sink received.\n\nThe webhook and OTLP bodies of live delivery (ADR-081, `openmoat-audit`)\nand Cloud's batches name gaps with this one type.",
+      "oneOf": [
+        {
+          "description": "The sink fell further behind than its `max_backlog`: the oldest events\nbeyond it stay in the local log and in `openmoat audit export`.",
+          "type": "string",
+          "const": "backlog_full"
+        },
+        {
+          "description": "The sink refused the event as too large (HTTP 413) even sent alone and\ntrimmed; it stays in the local log.",
+          "type": "string",
+          "const": "too_large"
+        },
+        {
+          "description": "An OTLP collector accepted the request but rejected this many of its\nlog records, which it says must not be sent again; the gap spans the\nrequest, as the collector does not say which ones.",
+          "type": "string",
+          "const": "rejected"
+        }
+      ]
+    },
+    "MachineId": {
+      "description": "a machine id: 1 to 64 letters, digits, `-` or `_`",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "MetadataEvent": {
+      "description": "One decided call, metadata only: the default event a machine sends.",
+      "type": "object",
+      "properties": {
+        "call": {
+          "description": "The call.",
+          "$ref": "#/$defs/CallMetadata"
+        },
+        "id": {
+          "description": "The event's id in the machine's audit log.",
+          "$ref": "#/$defs/EventId"
+        },
+        "rules": {
+          "description": "The ids of the rules that decided it. The decision's reasons, which\ncan name a path or a host, are not sent.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuleId"
+          }
+        },
+        "ts_ms": {
+          "description": "When it was recorded, in milliseconds since 1970.",
+          "type": "integer",
+          "format": "int64"
+        },
+        "verdict": {
+          "description": "The verdict.",
+          "$ref": "#/$defs/Verdict"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "ts_ms",
+        "call",
+        "verdict",
+        "rules"
+      ]
+    },
+    "RuleId": {
+      "description": "a rule id: lowercase letters, digits, `-`, `_`, `.` and `:`, 1 to 200",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_.:-]{0,199}$"
+    },
+    "SessionHash": {
+      "description": "HMAC-SHA-256 of the session id under the organisation's key: 64 lowercase hex digits",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "ToolKind": {
+      "description": "The kind of tool, as policy files name it.",
+      "type": "string",
+      "enum": [
+        "shell",
+        "fs.read",
+        "fs.write",
+        "net",
+        "fetch",
+        "web.search",
+        "tool.unknown",
+        "env.read",
+        "env.set",
+        "mcp"
+      ]
+    },
+    "Verdict": {
+      "description": "The verdict: `allow`, `defer`, `review` or `deny` (docs/POLICY.md).",
+      "type": "string",
+      "enum": [
+        "allow",
+        "defer",
+        "review",
+        "deny"
+      ]
+    },
+    "Version": {
+      "description": "The protocol version, `major.minor` (ADR-152 decision 3).",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    }
+  }
+}

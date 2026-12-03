@@ -24,12 +24,10 @@ use crate::home::{Home, create_private_dir, write_private};
 use crate::integrity::sha256_hex;
 use crate::signing::{self, Signed};
 
-/// The manifest's `format`; a new manifest shape gets a new value.
-pub const FORMAT: &str = "openmoat-team-bundle-v1";
-/// The manifest's file name in the bundle's folder.
-pub const MANIFEST: &str = "openmoat-team.yaml";
-/// Its signature's file name.
-pub const SIGNATURE: &str = "openmoat-team.yaml.sig";
+/// The manifest's `format`, its file name and its signature's: a bundle is
+/// also what a machine fetches from Cloud, so they are defined with the
+/// protocol's messages.
+pub use openmoat_protocol::team::{FORMAT, MANIFEST, SIGNATURE};
 /// The name the manifest's `policy:` file has among the rule files.
 pub const POLICY_NAME: &str = "policy";
 

@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EnrolStarted",
+  "description": "Cloud's answer to [`EnrolStart`] (RFC 8628 3.2).",
+  "type": "object",
+  "properties": {
+    "device_code": {
+      "description": "What the machine polls with.",
+      "$ref": "#/$defs/DeviceCode"
+    },
+    "expires_in": {
+      "description": "Seconds until the codes expire.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "interval": {
+      "description": "Seconds to wait between polls.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "user_code": {
+      "description": "What the person enters.",
+      "$ref": "#/$defs/UserCode"
+    },
+    "v": {
+      "description": "The protocol version.",
+      "$ref": "#/$defs/Version"
+    },
+    "verification_uri": {
+      "description": "Where the person enters it.",
+      "$ref": "#/$defs/HttpsUrl"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "device_code",
+    "user_code",
+    "verification_uri",
+    "expires_in",
+    "interval"
+  ],
+  "$defs": {
+    "DeviceCode": {
+      "description": "a device code: 16 to 256 letters, digits, `-`, `_`, `.` or `~`",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._~-]{16,256}$"
+    },
+    "HttpsUrl": {
+      "description": "an https URL: `https://`, then up to 2040 printable ASCII characters other than space, quotes, `<`, `>` and `\\`",
+      "type": "string",
+      "pattern": "^https://[!#-;=?-\\[\\]-~]{1,2040}$"
+    },
+    "UserCode": {
+      "description": "a user code: 4 to 16 uppercase letters, digits or `-`",
+      "type": "string",
+      "pattern": "^[A-Z0-9-]{4,16}$"
+    },
+    "Version": {
+      "description": "The protocol version, `major.minor` (ADR-152 decision 3).",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    }
+  }
+}

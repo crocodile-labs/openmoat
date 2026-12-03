@@ -12,6 +12,9 @@ categories.workspace = true
 
 [dependencies]
 openmoat-core.workspace = true
+# The names and limits of what leaves the machine (formats, gap reasons, the
+# witness request's layout) are defined once there (ADR-152).
+openmoat-protocol.workspace = true
 rusqlite.workspace = true
 regex.workspace = true
 # Ed25519 signatures on checkpoints (ADR-110); already in the build through rustls.

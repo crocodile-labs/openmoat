@@ -19,26 +19,14 @@ const TAG_BYTES: usize = 8;
 /// The length of every button's data: verdict, dot, 32-digit id, dot, tag.
 pub const BUTTON_LEN: usize = 1 + 1 + 32 + 1 + TAG_BYTES * 2;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Verdict {
-    Approve,
-    Deny,
-}
+/// The two answers, the same on every channel and in Cloud's approvals.
+pub use openmoat_protocol::approval::Verdict;
 
-impl Verdict {
-    fn letter(self) -> char {
-        match self {
-            Self::Approve => 'a',
-            Self::Deny => 'd',
-        }
-    }
-
-    pub fn word(self) -> &'static str {
-        match self {
-            Self::Approve => "approved",
-            Self::Deny => "denied",
-        }
+/// The letter a button carries for `verdict`.
+fn letter(verdict: Verdict) -> char {
+    match verdict {
+        Verdict::Approve => 'a',
+        Verdict::Deny => 'd',
     }
 }
 
@@ -104,7 +92,7 @@ impl Answer {
 }
 
 fn tag(key: &Key, verdict: Verdict, request: &Request) -> String {
-    let message = format!("{}\n{}\n{}", verdict.letter(), request.id, request.digest);
+    let message = format!("{}\n{}\n{}", letter(verdict), request.id, request.digest);
     hex(&key.mac(BUTTON_DOMAIN, message.as_bytes())[..TAG_BYTES])
 }
 
@@ -113,7 +101,7 @@ fn tag(key: &Key, verdict: Verdict, request: &Request) -> String {
 pub fn button(key: &Key, verdict: Verdict, request: &Request) -> String {
     format!(
         "{}.{}.{}",
-        verdict.letter(),
+        letter(verdict),
         request.id,
         tag(key, verdict, request)
     )

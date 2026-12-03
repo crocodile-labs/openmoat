@@ -7,7 +7,8 @@ from the default policy; proxy_parse from a few request heads and a
 ClientHello; tunnel_exchange from requests and answers inside a decrypted
 tunnel; repo_policy_merge from the conformance fixtures' repository
 policies; check_diff_parse from check-diff's test diffs; mcp_relay_framing
-from host and server message scripts. Run from the repository root:
+from host and server message scripts; protocol_messages from the Cloud
+protocol's examples and conformance commands. Run from the repository root:
 
     python3 fuzz/seed_corpus.py
 """
@@ -206,4 +207,23 @@ for flags, client, upstream in [
     (3, tunnel_get(b"/repos/o/r/../../user"), OK),
 ]:
     write("tunnel_exchange", tunnel(flags, client, upstream))
+
+# protocol_messages: the first byte picks the message a machine reads from
+# Cloud, as the target does; the bodies are the protocol's own examples.
+PROTOCOL_PICKS = {
+    "approval-answer": 0,
+    "team-bundle-descriptor": 1,
+    "enrol-started": 2,
+    "enrol-poll-result": 3,
+    "witness-response": 4,
+    "witness-request": 4,
+}
+EXAMPLES = os.path.join(ROOT, "spec", "protocol", "v1", "examples")
+for path in sorted(glob.glob(os.path.join(EXAMPLES, "*"))):
+    pick = PROTOCOL_PICKS.get(os.path.basename(path).split(".")[0])
+    if pick is not None:
+        with open(path, "rb") as f:
+            write("protocol_messages", bytes([pick]) + f.read())
+for command in commands[:50]:
+    write("protocol_messages", bytes([5]) + command)
 print(f"seeded {len(commands)} commands and {len(repo_policies)} repository policies")

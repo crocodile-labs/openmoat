@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EnrolPoll",
+  "description": "The machine asks whether the person finished.",
+  "type": "object",
+  "properties": {
+    "device_code": {
+      "description": "From [`EnrolStarted`].",
+      "$ref": "#/$defs/DeviceCode"
+    },
+    "v": {
+      "description": "The protocol version.",
+      "$ref": "#/$defs/Version"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "device_code"
+  ],
+  "$defs": {
+    "DeviceCode": {
+      "description": "a device code: 16 to 256 letters, digits, `-`, `_`, `.` or `~`",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._~-]{16,256}$"
+    },
+    "Version": {
+      "description": "The protocol version, `major.minor` (ADR-152 decision 3).",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    }
+  }
+}

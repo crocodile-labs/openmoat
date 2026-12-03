@@ -14,8 +14,9 @@ use super::CheckpointError;
 use super::merkle::{leaf, node};
 
 /// The most proof hashes `tlog-witness` allows in a request: one per level of
-/// a tree of up to 2^63 leaves.
-pub const MAX_PROOF: usize = 63;
+/// a tree of up to 2^63 leaves, as the witness protocol defines it
+/// (`openmoat-protocol`).
+pub use openmoat_protocol::witness::MAX_PROOF;
 
 /// The Merkle tree hash of `leaves` (raw leaf data, RFC 6962 §2.1).
 fn mth(leaves: &[[u8; 32]]) -> [u8; 32] {

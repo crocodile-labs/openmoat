@@ -32,6 +32,7 @@ const SOURCE_ROOTS: &[&str] = &[
     "openmoat-cli/src",
     "openmoat-core/src",
     "openmoat-hosts/src",
+    "openmoat-protocol/src",
     "openmoat-proxy/src",
     "openmoat-sdk/src",
     "openmoat-wasm/src",

@@ -1,0 +1,98 @@
+//! Keyed hashes (ADR-152 decision 4): HMAC-SHA-256 under the organisation's
+//! key, which the machine holds and Cloud never receives. Equal commands hash
+//! equal under one key, so a console can group them without reading them;
+//! without the key nobody can test a guess against a hash.
+//!
+//! [`CommandHash`] and [`SessionHash`] have no constructor that takes a text:
+//! a sender makes one only by hashing under an [`OrgKey`]. A receiver reads
+//! one from JSON, where it must be 64 hex digits, which no text fits.
+
+use openmoat_core::Action;
+use ring::hmac;
+
+use crate::ProtocolError;
+use crate::shaped::{chars, hex, lower_hex, shaped};
+
+/// Put in front of every command hash, so it never equals another use of
+/// the key.
+const COMMAND_DOMAIN: &[u8] = b"openmoat-cloud-command-v1\n";
+/// Put in front of every session hash.
+const SESSION_DOMAIN: &[u8] = b"openmoat-cloud-session-v1\n";
+
+/// The organisation's HMAC key: 32 bytes made on the organisation's side and
+/// installed on each machine by a person at enrolment. Its bytes cannot be
+/// read back, and `Debug` shows none of them.
+pub struct OrgKey(hmac::Key);
+
+impl OrgKey {
+    /// Bytes in a key.
+    pub const LEN: usize = 32;
+
+    /// The key `bytes`.
+    #[must_use]
+    pub fn new(bytes: &[u8; Self::LEN]) -> Self {
+        Self(hmac::Key::new(hmac::HMAC_SHA256, bytes))
+    }
+
+    fn tag(&self, domain: &[u8], message: &[u8]) -> String {
+        let mut context = hmac::Context::with_key(&self.0);
+        context.update(domain);
+        context.update(message);
+        hex(context.sign().as_ref())
+    }
+}
+
+impl std::fmt::Debug for OrgKey {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("OrgKey(..)")
+    }
+}
+
+shaped!(
+    /// The keyed hash of what a call does: HMAC-SHA-256 under the
+    /// organisation's key of the call's action as OpenMoat records it (its
+    /// JSON: a shell action's command line, a file action's path, a fetch's
+    /// URL, an MCP call's name and the paths and hosts it names).
+    CommandHash,
+    "HMAC-SHA-256 of the call's action under the organisation's key: 64 lowercase hex digits",
+    "^[0-9a-f]{64}$",
+    |s| chars(s, 64, 64, lower_hex)
+);
+
+impl CommandHash {
+    /// The hash of `action` under `key`.
+    pub fn of(key: &OrgKey, action: &Action) -> Result<Self, ProtocolError> {
+        let json =
+            serde_json::to_vec(action).map_err(|_| ProtocolError::Encode("the call's action"))?;
+        Self::checked(key.tag(COMMAND_DOMAIN, &json))
+    }
+}
+
+shaped!(
+    /// The keyed hash of the agent's session id: calls of one session group
+    /// together, and the id itself, which the agent's host chose, is never
+    /// sent.
+    SessionHash,
+    "HMAC-SHA-256 of the session id under the organisation's key: 64 lowercase hex digits",
+    "^[0-9a-f]{64}$",
+    |s| chars(s, 64, 64, lower_hex)
+);
+
+impl SessionHash {
+    /// The hash of `session_id` under `key`.
+    pub fn of(key: &OrgKey, session_id: &str) -> Result<Self, ProtocolError> {
+        Self::checked(key.tag(SESSION_DOMAIN, session_id.as_bytes()))
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn checks() -> Vec<crate::shaped::Check> {
+    vec![
+        ("CommandHash", CommandHash::PATTERN, |s| {
+            CommandHash::checked(s.to_owned()).is_ok()
+        }),
+        ("SessionHash", SessionHash::PATTERN, |s| {
+            SessionHash::checked(s.to_owned()).is_ok()
+        }),
+    ]
+}

@@ -24,11 +24,15 @@ pub use otlp::{
     Rejected, inventory as otlp_inventory, logs as otlp_logs, rejected as otlp_rejected,
 };
 
-/// The `format` of a webhook body; a new body shape gets a new value.
-pub const WEBHOOK_FORMAT: &str = "openmoat-delivery-v1";
+/// The `format` of a webhook body (a new body shape gets a new value), and
+/// of a webhook body carrying an inventory (ADR-119): defined with every
+/// other format that leaves the machine, in `openmoat-protocol`.
+pub use openmoat_protocol::formats::{
+    INVENTORY_DELIVERY_FORMAT as INVENTORY_FORMAT, WEBHOOK_FORMAT,
+};
 
-/// The `format` of a webhook body carrying an inventory (ADR-119).
-pub const INVENTORY_FORMAT: &str = "openmoat-inventory-delivery-v1";
+/// Why a [`Gap`] was left: one type for live delivery and Cloud's batches.
+pub use openmoat_protocol::decision::GapReason;
 
 /// The webhook body of one machine's inventory: `{"format", "machine",
 /// "version", "sent_ms", "events"}`, the events its OCSF ones, masked by the
@@ -70,23 +74,6 @@ pub struct Gap {
     pub count: u64,
     /// Why they were skipped.
     pub reason: GapReason,
-}
-
-/// Why a [`Gap`] was left.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-#[non_exhaustive]
-pub enum GapReason {
-    /// The sink fell further behind than its `max_backlog`: the oldest events
-    /// beyond it stay in the local log and in `openmoat audit export`.
-    BacklogFull,
-    /// The sink refused the event as too large (HTTP 413) even sent alone and
-    /// trimmed ([`MAX_EVENT_BYTES`]); it stays in the local log.
-    TooLarge,
-    /// An OTLP collector accepted the request but rejected this many of its
-    /// log records ([`Rejected`]), which it says must not be sent again; the
-    /// gap spans the request, as the collector does not say which ones.
-    Rejected,
 }
 
 impl Gap {

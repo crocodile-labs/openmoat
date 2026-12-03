@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TeamBundleDescriptor",
+  "description": "What Cloud serves for a team's current bundle.",
+  "type": "object",
+  "properties": {
+    "files": {
+      "description": "The rule files the manifest names.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/BundleFile"
+      }
+    },
+    "manifest": {
+      "description": "The manifest ([`MANIFEST`]).",
+      "$ref": "#/$defs/BundleFile"
+    },
+    "serial": {
+      "description": "The manifest's serial: an update to a lower one is refused.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "signature": {
+      "description": "Its signature ([`SIGNATURE`]).",
+      "$ref": "#/$defs/BundleFile"
+    },
+    "team": {
+      "description": "The team's name, as the manifest states it.",
+      "$ref": "#/$defs/PackName"
+    },
+    "v": {
+      "description": "The protocol version.",
+      "$ref": "#/$defs/Version"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "team",
+    "serial",
+    "manifest",
+    "signature",
+    "files"
+  ],
+  "$defs": {
+    "BundleFile": {
+      "description": "One file of a bundle.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "Its path, relative to the descriptor's URL.",
+          "$ref": "#/$defs/BundlePath"
+        },
+        "sha256": {
+          "description": "SHA-256 of its bytes.",
+          "$ref": "#/$defs/Sha256Hex"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256"
+      ]
+    },
+    "BundlePath": {
+      "description": "a path in a bundle: `/`-separated names of lowercase letters, digits, `-` and `_`, ending in `.yaml` or `.sig`",
+      "type": "string",
+      "pattern": "^([a-z0-9_-]{1,64}/)*[a-z0-9_-]{1,64}(\\.[a-z0-9_-]{1,64})*\\.(yaml|sig)$"
+    },
+    "PackName": {
+      "description": "a team or pack name: 1 to 64 lowercase letters, digits, `-` or `_`",
+      "type": "string",
+      "pattern": "^[a-z0-9_-]{1,64}$"
+    },
+    "Sha256Hex": {
+      "description": "a SHA-256: 64 lowercase hex digits",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "Version": {
+      "description": "The protocol version, `major.minor` (ADR-152 decision 3).",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    }
+  }
+}

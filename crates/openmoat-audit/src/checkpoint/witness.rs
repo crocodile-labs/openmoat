@@ -27,19 +27,17 @@ use ring::signature::{ED25519, UnparsedPublicKey};
 use serde::Serialize;
 use sha2::{Digest as _, Sha256};
 
+use openmoat_protocol::witness::{MAX_PROOF, SIGNATURE_START, WitnessRequest};
+
 use super::CheckpointError;
 use super::encoding::{base64, hex, unbase64, unhex};
-use super::proof::MAX_PROOF;
+
+/// The most cosignature lines read from one answer, as the witness protocol
+/// defines it (`openmoat-protocol`).
+pub use openmoat_protocol::witness::MAX_COSIGNATURES;
 
 /// The signed-note signature type of a timestamped Ed25519 cosignature.
 const COSIGNATURE_TYPE: u8 = 0x04;
-
-/// The most cosignature lines read from one answer: `signed-note` asks every
-/// verifier to take at least 16 signatures on a note.
-pub const MAX_COSIGNATURES: usize = 16;
-
-/// What begins each signature line: an em dash and a space.
-const SIGNATURE_START: &str = "\u{2014} ";
 
 /// A witness's public key, as the person configured it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -218,7 +216,8 @@ pub fn cosignatures(note: &str, keys: &[WitnessKey]) -> Result<Vec<Cosignature>,
 
 /// The body of a `tlog-witness` `add-checkpoint` request: `old <size>`, the
 /// consistency proof's hashes in base64 one per line, a blank line, and the
-/// signed note. This is every byte the request carries besides its head.
+/// signed note ([`WitnessRequest::body`]). This is every byte the request
+/// carries besides its head.
 pub fn add_checkpoint_request(
     old: u64,
     proof: &[[u8; 32]],
@@ -229,14 +228,12 @@ pub fn add_checkpoint_request(
             "the consistency proof is longer than a witness takes".to_owned(),
         ));
     }
-    let mut body = format!("old {old}\n");
-    for hash in proof {
-        body.push_str(&base64(hash));
-        body.push('\n');
-    }
-    body.push('\n');
-    body.push_str(note);
-    Ok(body)
+    let request = WitnessRequest {
+        old_size: old,
+        proof: proof.iter().map(|hash| base64(hash)).collect(),
+        note: note.to_owned(),
+    };
+    Ok(request.body())
 }
 
 /// The cosignature lines of a witness's `200` answer: every non-empty line

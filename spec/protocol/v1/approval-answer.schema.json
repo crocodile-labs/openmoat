@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ApprovalAnswer",
+  "description": "An approver's answer, relayed by Cloud to the machine.",
+  "type": "object",
+  "properties": {
+    "answered_ms": {
+      "description": "When, in milliseconds since 1970.",
+      "type": "integer",
+      "format": "int64"
+    },
+    "approver": {
+      "description": "Who answered.",
+      "$ref": "#/$defs/ApproverId"
+    },
+    "digest": {
+      "description": "The digest of the call answered.",
+      "$ref": "#/$defs/CallDigest"
+    },
+    "id": {
+      "description": "The request answered.",
+      "$ref": "#/$defs/RequestId"
+    },
+    "v": {
+      "description": "The protocol version.",
+      "$ref": "#/$defs/Version"
+    },
+    "verdict": {
+      "description": "The answer.",
+      "$ref": "#/$defs/Verdict"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "id",
+    "digest",
+    "verdict",
+    "approver",
+    "answered_ms"
+  ],
+  "$defs": {
+    "ApproverId": {
+      "description": "an approver: a channel of lowercase letters, digits or `-`, `:`, then 1 to 128 letters, digits, `-` or `_`",
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,32}:[A-Za-z0-9_-]{1,128}$"
+    },
+    "CallDigest": {
+      "description": "a call digest: 64 lowercase hex digits",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "RequestId": {
+      "description": "a request id: 32 lowercase hex digits",
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "Verdict": {
+      "description": "A person's answer to a held call. The same two answers on every channel:\nthe machine's signed record of an answer (`openmoat approvals listen`)\nuses this type too.",
+      "oneOf": [
+        {
+          "description": "Let the call run, once.",
+          "type": "string",
+          "const": "approve"
+        },
+        {
+          "description": "Block it until the request expires.",
+          "type": "string",
+          "const": "deny"
+        }
+      ]
+    },
+    "Version": {
+      "description": "The protocol version, `major.minor` (ADR-152 decision 3).",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    }
+  }
+}

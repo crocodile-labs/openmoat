@@ -1,0 +1,11 @@
+{
+  "v": "1.0",
+  "status": {
+    "enrolled": {
+      "org": "acme",
+      "machine": "m_01hx3k9q",
+      "token": "example-machine-token-0000000000000000",
+      "api": "https://api.openmoat.dev"
+    }
+  }
+}

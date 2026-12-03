@@ -5,7 +5,7 @@
 > [!NOTE]
 > **Read this when** you need to know what OpenMoat defends, how the hook and the OS layers answer each threat class, and where it stops.
 
-**On this page:** [1. Assets](#1-assets) · [2. Attacker](#2-attacker) · [3. Threat classes](#3-threat-classes) · [4. Out of scope](#4-out-of-scope) · [5. Known limitations](#5-known-limitations) · [6. How the claims are tested](#6-how-the-claims-are-tested)
+**On this page:** [1. Assets](#1-assets) · [2. Attacker](#2-attacker) · [3. Threat classes](#3-threat-classes) · [4. Out of scope](#4-out-of-scope) · [5. Known limitations](#5-known-limitations) · [6. How the claims are tested](#6-how-the-claims-are-tested) · [7. The Cloud protocol](#7-the-cloud-protocol)
 
 What OpenMoat defends, against whom, how well the current code does it, and where it
 does not. The hook decides each tool call it sees; the operating system enforces the
@@ -1951,8 +1951,8 @@ something OpenMoat claims to stop.
 - **Fuzzing.** `cargo fuzz` targets for the shell path through the engine, policy
   parsing, host payloads, `openmoat allow --always` patterns, the proxy's request
   parser, OpenClaw's JSON5 config, repository policy merging, the MCP gateway's
-  framing and routing, and `check-diff`'s diff parser, run by hand (CONTRIBUTING
-  "Fuzzing").
+  framing and routing, `check-diff`'s diff parser, and the Cloud protocol's messages
+  (§7), run by hand (CONTRIBUTING "Fuzzing").
 - **Differential suite** (`tests/differential/scenarios.yaml`): each scenario runs
   against the hook decision and each host sandbox whose binary is present, and hostile
   project scripts run under `openmoat run`, Claude Code's sandbox and Codex's `openmoat`
@@ -1989,3 +1989,52 @@ Open:
   npm, it is to use the same trusted publishing as the SDK, with provenance, before the
   first release.
 - No automated update check watches the workspace's dependencies yet.
+
+## 7. The Cloud protocol
+
+OpenMoat Cloud is the optional control plane of ADR-148. The messages a machine may
+send to it, or read from it, are defined in the `openmoat-protocol` crate (ADR-152,
+[spec/protocol/README.md](../spec/protocol/README.md)).
+
+**Status:** the messages, their checks and their tests exist. No command sends or reads
+them yet: `openmoat cloud enrol`, the Cloud sink of `openmoat audit deliver`, the Cloud
+approval channel and `openmoat team update --from <url>` are still to be built. This
+section says what the crate itself enforces today, and what each of those commands must
+still bring. Nothing below protects a machine until those commands exist.
+
+Assets:
+
+| # | Asset |
+|---|---|
+| C1 | What agents did on a machine: command lines, paths, hosts, file contents and secrets, which the local audit log keeps and Cloud should not see by default |
+| C2 | The organisation key: the HMAC-SHA-256 key under which commands and sessions are hashed; with it, a guess can be tested against a hash |
+| C3 | Approvals of held calls: an answer that lets a held call run |
+| C4 | Team bundles: the team's rules, which a machine applies |
+| C5 | The machine's token and the enrolment device code, which authenticate a machine to Cloud |
+
+Attackers:
+
+- **A compromised Cloud:** it reads everything machines send, and sends any message to
+  them.
+- **A network attacker** between a machine and Cloud.
+- **A malicious administrator of the organisation:** they hold the organisation key and
+  the team's signing key, and may be an allowed approver.
+- **A replayer:** someone who sends a real approval answer again, or for another call.
+- **A downgrader:** someone who sends or asks for an older or unknown protocol version.
+
+| Attack | What the crate enforces | Proved by | Still open |
+|---|---|---|---|
+| A compromised Cloud reads what agents did (C1) | A metadata-only event holds no text. The command and the session are a `CommandHash` and a `SessionHash`, which a sender can make only by HMAC under the organisation key. The agent is an `AgentId`, built only from a `&'static str` (the host specs' ids). The rest are enums, numbers and rule ids. Every object refuses unknown fields (`deny_unknown_fields`). Full text is built only through a `Mask` | `src/tests/metadata.rs`: `a_metadata_only_batch_carries_no_text_of_any_call` (ten action shapes carrying a token, a path and a host), `a_metadata_event_with_a_text_field_is_refused`, `text_does_not_fit_any_metadata_value`; `src/tests/shapes.rs`; the `protocol_messages` fuzz target's metadata check | Rule ids come from the policy, so a rule a person or team named after a host or path sends that name. Equal commands hash equal, so Cloud learns that two machines ran the same command. Full text is opt-in per machine, through a pinned `delivery.yaml` and `doctor --accept`: that setting and the `Mask` over the audit log's masking are still to be built ([spec: Open items](../spec/protocol/README.md#open-items)) |
+| A compromised Cloud tests guesses against the hashes (C2) | The hashes are HMAC-SHA-256 under an `OrgKey`. `OrgKey` never shows its bytes: there is no accessor, and its `Debug` prints `OrgKey(..)`. Commands and sessions are hashed under separate domain prefixes | `keyed_hashes_group_equal_calls_and_need_the_key` | Anyone holding the key can test guesses, and every enrolled machine holds it. Storing it owner-only under `~/.moat/delivery/`, where `kernel-self` keeps agents from reading it, is still to be built. Rotating the key makes old and new hashes incomparable |
+| A compromised Cloud forges or redirects an approval (C3) | An answer names the request id and the call digest, and `ApprovalAnswer::answers` / `for_request` accept it only for the request with both. A request carries no verdict, so a `deny` is never sent for approval | `an_answer_is_bound_to_the_request_and_its_digest` | The approver allowlist, the rule check, the signed record under the machine's approval key, the expiry and use-once are ADR-078's checks on the machine. They exist for the Telegram channel; the Cloud channel that would apply them to Cloud's answers is still to be built |
+| A replayed approval (C3) | An answer for another request id, or for another call under the same id, does not answer the request | `an_answer_is_bound_to_the_request_and_its_digest` | Use-once and expiry are the machine's replay store and the guard's checks (ADR-078), not this crate's; the Cloud channel must apply them as the Telegram channel does |
+| A compromised Cloud widens a machine through a team bundle (C4) | The descriptor names only files inside the bundle: a `BundlePath` is relative, with no `..`, no leading `/` and no `\`, and ends in `.yaml` or `.sig`. The descriptor is not trusted: the manifest's signature and digests decide | `every_check_accepts_what_its_pattern_matches` and `no_identifier_takes_a_path_a_host_name_or_a_command` (`src/tests/shapes.rs`); the fuzz target's round trip of `TeamBundleDescriptor` | Signature, digests, serial and never-widen are `openmoat team update`'s checks (ADR-119); the `--from <url>` fetch and its ADR (ADR-148 §4.4) are still to be written |
+| A malicious organisation administrator | None beyond the above: the administrator is inside the organisation's trust | — | They can test guesses against their own machines' hashes, sign a bundle (which still only narrows, ADR-119), and approve as an allowed approver. They cannot turn on full text or enrol a machine: both need a person at that machine (ADR-152 decisions 5 and 6), once those commands exist |
+| A compromised Cloud sends malformed messages | Every message is read through types with fixed-shape strings and closed objects. A value of the wrong shape is refused, and a shaped string's error never repeats the refused text | `a_rejected_value_is_not_echoed_in_the_error`; the `protocol_messages` fuzz target (an approval answer, a team bundle descriptor, the enrolment answers and the witness text must never panic, and must write back to the same value) | — |
+| A downgraded or unknown protocol version | `v` is read before the body (`Version::check_message`). A receiver reads its own minor version and the one before it. Another major version is refused, and so is a sender more than one minor version behind or ahead (`Version::accepts`, `negotiate`) | `src/tests/version.rs` | A downgrade by one minor version is allowed by design, and v1.0 has no older minor version. The version is not signed: its integrity is the transport's |
+| A network attacker reads or changes messages (C1–C5) | None: the crate opens no connection | — | TLS and certificate checks are the transport's. The Cloud sink is to use the same verified `POST` as live delivery (`openmoat-proxy`'s `Poster`, ADR-081), and it is still to be built |
+| The machine token or device code leaks into output (C5) | `MachineToken` and `DeviceCode` print no part of their value in `Debug` | `the_machine_token_and_device_code_never_show_in_debug_output` | Storing the token owner-only, out of agents' reach, and revoking it from the console are still to be built (ADR-152 decision 6) |
+
+Witness requests and answers are C2SP `tlog-witness` text, and carry no event of the
+log: only sizes, proof hashes and the signed checkpoint (ADR-142). A forged or rewritten
+log is caught against the machine's own checkpoints, as for any witness.

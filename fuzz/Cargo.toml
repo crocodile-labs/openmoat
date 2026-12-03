@@ -42,6 +42,7 @@ libfuzzer-sys = "0.4"
 openmoat-core = { path = "../crates/openmoat-core" }
 openmoat-hosts = { path = "../crates/openmoat-hosts" }
 openmoat-proxy = { path = "../crates/openmoat-proxy" }
+openmoat-protocol = { path = "../crates/openmoat-protocol" }
 
 [[bin]]
 name = "decide_shell"
@@ -102,6 +103,13 @@ bench = false
 [[bin]]
 name = "mcp_relay_framing"
 path = "fuzz_targets/mcp_relay_framing.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "protocol_messages"
+path = "fuzz_targets/protocol_messages.rs"
 test = false
 doc = false
 bench = false

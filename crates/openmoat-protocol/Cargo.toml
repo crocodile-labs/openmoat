@@ -1,0 +1,38 @@
+[package]
+name = "openmoat-protocol"
+description = "The messages an OpenMoat machine may send to or read from OpenMoat Cloud (ADR-152): decision events, inventory, checkpoints, enrolment, approvals and team bundles, with their JSON Schemas."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+# Only what the messages need: the core's verdicts, kinds and actions; serde;
+# HMAC-SHA-256 for the keyed hashes, from `ring`, already in the build through
+# rustls and the audit log's checkpoints. Never openmoat-cli, openmoat-audit or
+# anything with I/O (tests/architecture.rs).
+[dependencies]
+openmoat-core.workspace = true
+ring.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+schemars = { workspace = true, optional = true }
+
+[features]
+# `JsonSchema` on every message, for a server that builds its own schemas.
+schema = ["dep:schemars"]
+
+[dev-dependencies]
+schemars.workspace = true
+# The agent ids the tests use come from the host list, not a literal.
+openmoat-hosts.workspace = true
+# The schemas' `pattern`s, checked against each shape's own check and the
+# examples; already in the build through openmoat-audit.
+regex.workspace = true
+
+[lints]
+workspace = true

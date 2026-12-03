@@ -1,0 +1,190 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ApprovalRequest",
+  "description": "A call held for review, sent for a remote answer.",
+  "type": "object",
+  "properties": {
+    "call": {
+      "description": "The call's metadata.",
+      "$ref": "#/$defs/CallMetadata"
+    },
+    "created_ms": {
+      "description": "When the call was held, in milliseconds since 1970.",
+      "type": "integer",
+      "format": "int64"
+    },
+    "digest": {
+      "description": "The call's digest: an answer answers this call and no other.",
+      "$ref": "#/$defs/CallDigest"
+    },
+    "expires_ms": {
+      "description": "When the request expires; no answer counts after it.",
+      "type": "integer",
+      "format": "int64"
+    },
+    "id": {
+      "description": "The request's id: an answer is used under it once.",
+      "$ref": "#/$defs/RequestId"
+    },
+    "machine": {
+      "description": "The machine that holds the call.",
+      "$ref": "#/$defs/MachineId"
+    },
+    "rules": {
+      "description": "The rules that held the call.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/RuleId"
+      }
+    },
+    "text": {
+      "description": "The call's masked text, when the machine sends full text.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ShownText"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "v": {
+      "description": "The protocol version.",
+      "$ref": "#/$defs/Version"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "machine",
+    "id",
+    "digest",
+    "created_ms",
+    "expires_ms",
+    "rules",
+    "call"
+  ],
+  "$defs": {
+    "AgentId": {
+      "description": "an agent id: a lowercase letter, then up to 39 lowercase letters, digits or `-`",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+    },
+    "CallDigest": {
+      "description": "a call digest: 64 lowercase hex digits",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "CallMetadata": {
+      "description": "What a console may know of one call: who made it and of what kind, keyed\nhashes of its session and its action, and nothing else.",
+      "type": "object",
+      "properties": {
+        "agent": {
+          "description": "The agent that made the call.",
+          "$ref": "#/$defs/AgentId"
+        },
+        "command": {
+          "description": "The keyed hash of the call's action; `null` for an ungoverned tool.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CommandHash"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "session": {
+          "description": "The keyed hash of the agent's session id.",
+          "$ref": "#/$defs/SessionHash"
+        },
+        "tool_kind": {
+          "description": "The kind of tool; `null` for a tool OpenMoat does not govern.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ToolKind"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "agent",
+        "session"
+      ]
+    },
+    "CommandHash": {
+      "description": "HMAC-SHA-256 of the call's action under the organisation's key: 64 lowercase hex digits",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "MachineId": {
+      "description": "a machine id: 1 to 64 letters, digits, `-` or `_`",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "RequestId": {
+      "description": "a request id: 32 lowercase hex digits",
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "RuleId": {
+      "description": "a rule id: lowercase letters, digits, `-`, `_`, `.` and `:`, 1 to 200",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_.:-]{0,199}$"
+    },
+    "SessionHash": {
+      "description": "HMAC-SHA-256 of the session id under the organisation's key: 64 lowercase hex digits",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "ShownText": {
+      "description": "What an approver is shown of a held call when the machine sends full\ntext: masked by the machine before it is sent (`ShownText::masked`), and\nwhether part of it is hidden.",
+      "type": "object",
+      "properties": {
+        "cut": {
+          "description": "The text was longer than the machine shows and is cut.",
+          "type": "boolean"
+        },
+        "redacted": {
+          "description": "Masking changed the text: part of the call is hidden.",
+          "type": "boolean"
+        },
+        "text": {
+          "description": "The call as the approver reads it.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "text",
+        "cut",
+        "redacted"
+      ]
+    },
+    "ToolKind": {
+      "description": "The kind of tool, as policy files name it.",
+      "type": "string",
+      "enum": [
+        "shell",
+        "fs.read",
+        "fs.write",
+        "net",
+        "fetch",
+        "web.search",
+        "tool.unknown",
+        "env.read",
+        "env.set",
+        "mcp"
+      ]
+    },
+    "Version": {
+      "description": "The protocol version, `major.minor` (ADR-152 decision 3).",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    }
+  }
+}
