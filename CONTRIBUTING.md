@@ -196,7 +196,7 @@ since its last run.
 
 | Package | What it is |
 |---|---|
-| `packages/ui` | `@openmoat/ui`, the design system: tokens, class-based components, two DOM controls ([its README](packages/ui/README.md)) |
+| `packages/ui` | `@openmoat/ui`, the design system: tokens, class-based components named as on the design canvas's boards, three DOM controls, a gallery page ([its README](packages/ui/README.md)) |
 | `sdk/js` | `@openmoat/sdk`, the JavaScript SDK; built and tested by `scripts/ci/sdk-js.sh` and published by `release.yml` with npm, as before the workspace |
 
 You need Node 20 or later and the pnpm version the root `package.json` pins in

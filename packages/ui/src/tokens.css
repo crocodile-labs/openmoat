@@ -2,29 +2,44 @@
    shadows and motion, as CSS custom properties. Only custom properties live here.
 
    Three blocks:
-   1. `:root` holds what is the same in both themes: type, space, shape, motion, layout.
+   1. `:root` holds what is the same in both themes: type, space, shape, sizes, motion,
+      layout.
    2. `:root, :root[data-theme='light']` holds the colours and shadows of the light theme,
-      the default.
+      the default. Its values are the design canvas's boards.
    3. `:root[data-theme='dark']` holds the same names with the dark theme's values.
 
    The page picks the theme by setting `data-theme="light"` or `data-theme="dark"` on
    <html>, before it paints; without the attribute it is light. Blocks 2 and 3 name
-   exactly the same tokens, and every text colour meets 4.5:1 on the surfaces it sits on
-   in both themes: `pnpm --filter @openmoat/ui check` (scripts/check.mjs) holds both. */
+   exactly the same tokens, no token is defined twice, and every text colour meets 4.5:1
+   on the surfaces it sits on in both themes: `pnpm --filter @openmoat/ui check`
+   (scripts/check.mjs) holds all three. */
 
 /* 1. Theme-independent */
 :root {
-  /* type */
+  /* type: the website's families, and the app's (console, sign-in, Cloud) */
   --font: 'Geist Sans', Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-app: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono-app: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --text-xs: 11px;
+  --text-tiny: 11.5px;
+  --text-meta: 12px;
+  --text-small: 12.5px;
   --text-sm: 13px;
+  --text-body: 13.5px;
   --text-md: 14px;
   --text-lg: 16px;
+  --text-auth-title: 20px;
+  --text-kpi: 26px;
   --h1: clamp(2.4rem, 1.6rem + 3.2vw, 3.75rem);
   --h1-page: clamp(1.75rem, 1.4rem + 1.2vw, 2.1rem);
+  --h1-app: 28px;
   --h2: clamp(1.75rem, 1.3rem + 1.6vw, 2.4rem);
+  --h2-app: 15px;
   --track-tight: -0.03em;
+  --track-title: -0.02em;
+  --track-label: 0.08em;
+  --track-eyebrow: 0.1em;
   /* space: a 4px base */
   --space-1: 4px;
   --space-2: 8px;
@@ -36,14 +51,26 @@
   --space-8: 64px;
   --space-9: 96px;
   /* shape */
+  --radius-xs: 6px;
   --radius-sm: 8px;
+  --radius-md: 10px;
   --radius: 12px;
   --radius-lg: 14px;
   --radius-pill: 999px;
+  /* sizes of the app's parts, from the boards */
+  --control-h: 40px;
+  --control-h-md: 38px;
+  --row-h: 46px;
+  --head-row-h: 40px;
+  --nav-w: 272px;
+  --nav-item-h: 34px;
+  --top-bar-h: 60px;
+  --auth-w: 400px;
   /* motion: every animation and transition is off under prefers-reduced-motion */
   --dur-1: 150ms;
   --dur-2: 300ms;
   --dur-3: 600ms;
+  --dur-loop: 1.4s;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   /* layout */
   --page-max: 1200px;
@@ -58,42 +85,74 @@
   --bg-2: #f7f8fa;
   --surface: #ffffff;
   --surface-2: #f3f4f6;
+  --strip: #f9fafb;
+  --row-selected: #eef7f2;
   --line: #e5e7eb;
   --line-2: #d1d5db;
+  --line-soft: #f0f1f3;
   /* text */
   --ink: #111827;
   --ink-2: #374151;
   --muted: #5f6673;
-  --faint: #5f6673;
+  --faint: #6b7280;
   /* brand and actions */
   --accent: #1f7a4f;
   --accent-strong: #165c3b;
-  --accent-soft: #e8f5ee;
+  --accent-soft: #e7f5ee;
+  --accent-tint: #ecf6f0;
+  --accent-wash: #f6fbf8;
+  --accent-wash-line: #d7ecdf;
   --accent-line: #b7dfc9;
+  --accent-halo: rgba(31, 122, 79, 0.1);
+  --glow: rgba(31, 122, 79, 0.13);
   --button: #1f7a4f;
   --button-hover: #165c3b;
   --on-button: #ffffff;
   --focus: #0f6e8c;
+  /* the logo's two colours */
+  --logo-green: #2f9a62;
+  --logo-blue: #2b7fb8;
+  --logo-eye: #ffffff;
+  --logo-pupil: #111827;
+  --knob: #ffffff;
   /* charts */
   --chart: #0f6e8c;
   --chart-2: #5aa7c2;
   --chart-3: #b9dbe7;
-  /* status and verdicts: the text colour on its own tint */
+  /* status and verdicts: the text colour, the tint it sits on and that tint's border */
   --allow: #1f7a4f;
-  --allow-bg: #e8f5ee;
+  --allow-bg: #e7f5ee;
+  --allow-line: #b7dfc9;
   --review: #b45309;
   --review-bg: #fdf3e1;
+  --review-line: #f6d8a8;
   --deny: #be123c;
   --deny-bg: #fde8ec;
+  --deny-line: #f3c6cf;
+  --deny-strong: #9f1239;
+  --on-deny: #ffffff;
   --defer: #4b5563;
-  --defer-bg: #f3f4f6;
+  --defer-bg: #f1f2f4;
+  --draft-line: #cbd5e1;
   --info: #0f6e8c;
   --info-bg: #e6f2f8;
+  --info-line: #bfe0ee;
+  --on-info: #ffffff;
   /* chart segments for verdicts (each always has a label and its number beside it) */
   --seg-deny: #e11d48;
   --seg-review: #f59e0b;
   --seg-sandbox: #0f6e8c;
   --seg-defer: #9ca3af;
+  /* loading placeholders */
+  --skeleton: #eef0f3;
+  --skeleton-hi: #f7f8fa;
+  /* the app's command box: dark in both themes */
+  --code: #111827;
+  --code-raise: #1f2937;
+  --code-line: #374151;
+  --code-fg: #e5e7eb;
+  --code-dim: #9ca3af;
+  --code-prompt: #34d399;
   /* terminal windows: dark in both themes */
   --term: #0f1419;
   --term-2: #0a0e12;
@@ -113,9 +172,14 @@
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.05);
   --shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.08), 0 2px 6px rgba(16, 24, 40, 0.04);
   --shadow-term: 0 12px 32px rgba(16, 24, 40, 0.14);
+  --shadow-card: 0 1px 2px rgba(17, 24, 39, 0.03);
+  --shadow-raised: 0 12px 32px rgba(17, 24, 39, 0.08);
+  --shadow-modal: 0 20px 50px rgba(17, 24, 39, 0.1);
+  --shadow-dialog: 0 30px 70px rgba(17, 24, 39, 0.3);
 }
 
-/* 3. Dark theme */
+/* 3. Dark theme: the site's dark values (Site-DesignSystem), and for the app's new
+   surfaces values derived from them */
 :root[data-theme='dark'] {
   color-scheme: dark;
   /* surfaces */
@@ -123,8 +187,11 @@
   --bg-2: #13161b;
   --surface: #171a20;
   --surface-2: #1e222a;
+  --strip: #13161b;
+  --row-selected: #132a1f;
   --line: #2a2f37;
   --line-2: #3a404a;
+  --line-soft: #23272e;
   /* text */
   --ink: #f3f4f6;
   --ink-2: #d1d5db;
@@ -134,11 +201,22 @@
   --accent: #5fd39a;
   --accent-strong: #a7f0c9;
   --accent-soft: #0f2e1f;
+  --accent-tint: #123323;
+  --accent-wash: #0f241a;
+  --accent-wash-line: #1d4a33;
   --accent-line: #22553b;
+  --accent-halo: rgba(95, 211, 154, 0.18);
+  --glow: rgba(95, 211, 154, 0.1);
   --button: #5fd39a;
   --button-hover: #a7f0c9;
   --on-button: #052e16;
   --focus: #7dd3fc;
+  /* the logo's two colours */
+  --logo-green: #2f9a62;
+  --logo-blue: #2b7fb8;
+  --logo-eye: #ffffff;
+  --logo-pupil: #111827;
+  --knob: #f3f4f6;
   /* charts */
   --chart: #4cb8d8;
   --chart-2: #2b7f99;
@@ -146,19 +224,37 @@
   /* status and verdicts */
   --allow: #86efac;
   --allow-bg: #0f2e1f;
+  --allow-line: #22553b;
   --review: #fcd34d;
   --review-bg: #33270d;
+  --review-line: #5c4415;
   --deny: #fda4af;
   --deny-bg: #3b1220;
+  --deny-line: #6b2236;
+  --deny-strong: #fecdd3;
+  --on-deny: #1a0a0f;
   --defer: #d1d5db;
   --defer-bg: #23272e;
+  --draft-line: #4b5563;
   --info: #7dd3fc;
   --info-bg: #0e2a36;
+  --info-line: #1d4b5e;
+  --on-info: #0f1115;
   /* chart segments */
   --seg-deny: #fb7185;
   --seg-review: #fbbf24;
   --seg-sandbox: #4cb8d8;
   --seg-defer: #6b7280;
+  /* loading placeholders */
+  --skeleton: #23272e;
+  --skeleton-hi: #2c313a;
+  /* the app's command box */
+  --code: #0b0f14;
+  --code-raise: #1a1f27;
+  --code-line: #2f3541;
+  --code-fg: #e5e7eb;
+  --code-dim: #9ca3af;
+  --code-prompt: #34d399;
   /* terminal windows */
   --term: #0a0d10;
   --term-2: #070a0c;
@@ -178,4 +274,8 @@
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 3px rgba(0, 0, 0, 0.25);
   --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.4);
   --shadow-term: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-raised: 0 12px 32px rgba(0, 0, 0, 0.4);
+  --shadow-modal: 0 20px 50px rgba(0, 0, 0, 0.5);
+  --shadow-dialog: 0 30px 70px rgba(0, 0, 0, 0.6);
 }

@@ -5,10 +5,14 @@
 //    tokens, and neither repeats a theme-independent one.
 // 2. Every text colour meets WCAG's 4.5:1 contrast on the surfaces it sits on, in both
 //    themes (the pairs are listed below).
-// 3. components.css and base.css write no colour directly and name no token that
-//    tokens.css lacks.
+// 3. components.css and base.css write no colour directly, name no token that tokens.css
+//    lacks, define no token again (bar the font tokens the app's surfaces point to Inter
+//    and JetBrains Mono), use no ID selector, and use `!important` only to switch motion
+//    off and to hide a tab panel.
 // 4. The README documents every token and every component class.
-// 5. controls.js loads and exports its functions.
+// 5. gallery/index.html shows every token and every component class, fetches nothing
+//    from the network, and writes no colour directly.
+// 6. controls.js loads and exports its functions.
 //
 // Exits 1 with one line per problem.
 import { readFileSync } from 'node:fs';
@@ -87,23 +91,39 @@ function contrast(fg, bg) {
 if (Math.abs(contrast('#000000', '#ffffff') - 21) > 1e-9) problems.push('contrast: black on white is not 21:1');
 if (Math.abs(contrast('#777777', '#ffffff') - 4.48) > 0.01) problems.push('contrast: #777 on white is not 4.48:1');
 
-const surfaces = ['--bg', '--bg-2', '--surface', '--surface-2'];
+const surfaces = ['--bg', '--bg-2', '--surface', '--surface-2', '--strip'];
 const PAIRS = [
   // body text, links and labels on every surface
-  ...['--ink', '--ink-2', '--muted', '--faint', '--accent'].flatMap((fg) => surfaces.map((bg) => [fg, bg])),
+  ...['--ink', '--ink-2', '--muted', '--accent'].flatMap((fg) => surfaces.map((bg) => [fg, bg])),
+  // the faintest text: on the page, cards and strips, never on --surface-2
+  ...['--bg', '--bg-2', '--surface', '--strip', '--accent-wash'].map((bg) => ['--faint', bg]),
   ['--accent-strong', '--bg'],
   ['--accent-strong', '--surface'],
-  // a chosen chip
+  // a chosen chip, the current nav item, a chosen radio card, a done set-up step
   ['--accent', '--accent-soft'],
-  // buttons
+  ['--accent', '--accent-tint'],
+  ['--ink', '--accent-wash'],
+  ['--muted', '--accent-wash'],
+  // a selected table row
+  ['--ink', '--row-selected'],
+  ['--ink-2', '--row-selected'],
+  // buttons, the step pill, the workspace initial
   ['--on-button', '--button'],
   ['--on-button', '--button-hover'],
-  // pills and tiles: each status on its own tint
+  ['--on-deny', '--deny'],
+  ['--on-deny', '--deny-strong'],
+  ['--on-info', '--info'],
+  ['--bg', '--ink'],
+  // pills, tiles, notices and state icons: each status on its own tint
   ['--allow', '--allow-bg'],
   ['--review', '--review-bg'],
   ['--deny', '--deny-bg'],
   ['--defer', '--defer-bg'],
   ['--info', '--info-bg'],
+  // a status as text on a card: KPI numbers, the danger-outline button, the consent lists
+  ...['--allow', '--review', '--deny', '--info'].map((fg) => [fg, '--surface']),
+  // the command box and its copy button
+  ...['--code-fg', '--code-dim', '--code-prompt'].flatMap((fg) => ['--code', '--code-raise'].map((bg) => [fg, bg])),
   // terminal text
   ...['--term-fg', '--term-dim', '--t-hi', '--t-allow', '--t-deny', '--t-review', '--t-defer'].flatMap((fg) =>
     ['--term', '--term-2'].map((bg) => [fg, bg]),
@@ -123,15 +143,36 @@ for (const name of ['light', 'dark']) {
 
 // ---- 3. the parts use tokens only ----
 const componentFiles = ['src/base.css', 'src/components.css'];
+// Tokens a part may point elsewhere inside it: the app's surfaces point the font tokens
+// to Inter and JetBrains Mono. Any other token set outside tokens.css is a second
+// definition of it.
+const REBOUND = new Set(['--font', '--mono']);
+// The only places `!important` may stand: the reduced-motion switch-off (it has to beat
+// every part's own animation) and the hidden tab panel (it has to beat a part's display).
+const IMPORTANT_OK = [
+  /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^{}]*\{[^{}]*\}\s*\}/g,
+  /\[role='tabpanel'\]\[hidden\]\s*\{[^{}]*\}/g,
+];
+const RAW_COLOUR = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|lab|lch)\(/gi;
 const classes = new Set();
 for (const file of componentFiles) {
   const css = stripComments(read(file));
   const local = new Set([...css.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));
+  for (const t of local) {
+    if (allTokens.has(t) && !REBOUND.has(t)) problems.push(`${file}: ${t} is a token, defined again here`);
+  }
   for (const m of css.matchAll(/var\(\s*(--[\w-]+)/g)) {
     if (!allTokens.has(m[1]) && !local.has(m[1])) problems.push(`${file}: var(${m[1]}) names no token`);
   }
-  for (const m of css.matchAll(/#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|lab|lch)\(/gi)) {
+  for (const m of css.matchAll(RAW_COLOUR)) {
     problems.push(`${file}: the colour ${m[0]} is written directly; use a token`);
+  }
+  let rest = css;
+  for (const re of IMPORTANT_OK) rest = rest.replace(re, '');
+  if (rest.includes('!important')) problems.push(`${file}: !important outside the reduced-motion and hidden-panel rules`);
+  const selectorsOnly = css.replace(/\{[^{}]*\}/g, '{}');
+  for (const m of selectorsOnly.matchAll(/(?:^|[\s,>+~}])#[\w-]+/g)) {
+    problems.push(`${file}: the ID selector ${m[0].trim()}; use a class`);
   }
   if (file === 'src/components.css') {
     // class names in selectors only: drop the declarations first
@@ -151,9 +192,33 @@ for (const c of classes) {
   }
 }
 
-// ---- 5. controls.js ----
+// ---- 5. the gallery shows every token and class, offline ----
+const gallery = read('gallery/index.html');
+const shown = new Set(
+  [...gallery.matchAll(/\bclass="([^"]*)"/g)].flatMap((m) => m[1].split(/\s+/).filter(Boolean)),
+);
+for (const c of classes) {
+  if (!shown.has(c)) problems.push(`gallery/index.html: the class .${c} is not shown`);
+}
+for (const t of allTokens) {
+  if (!gallery.includes(t)) problems.push(`gallery/index.html: the token ${t} is not shown`);
+}
+// it opens from file:// with no network: nothing is fetched from another host
+for (const m of gallery.matchAll(/\b(?:src|href)="(?:https?:)?\/\/[^"]*"|@import\s+url\(\s*['"]?https?:/g)) {
+  problems.push(`gallery/index.html: ${m[0]} fetches from the network`);
+}
+// its own layout styles take colours from the tokens too
+const galleryStyles = [
+  ...[...gallery.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1]),
+  ...[...gallery.matchAll(/\bstyle="([^"]*)"/g)].map((m) => m[1]),
+].join('\n');
+for (const m of stripComments(galleryStyles).matchAll(RAW_COLOUR)) {
+  problems.push(`gallery/index.html: the colour ${m[0]} is written directly; use a token`);
+}
+
+// ---- 6. controls.js ----
 const controls = await import(pathToFileURL(join(pkg, 'src/controls.js')).href);
-for (const f of ['tabs', 'copy']) {
+for (const f of ['tabs', 'copy', 'theme']) {
   if (typeof controls[f] !== 'function') problems.push(`controls.js: no ${f}() export`);
 }
 
@@ -162,5 +227,5 @@ if (problems.length) {
   process.exit(1);
 }
 console.log(
-  `✔ @openmoat/ui: ${allTokens.size} tokens, light and dark alike; ${PAIRS.length} text pairs at ${MIN}:1 or more in both themes; ${classes.size} classes documented`,
+  `✔ @openmoat/ui: ${allTokens.size} tokens, light and dark alike, each defined once; ${PAIRS.length} text pairs at ${MIN}:1 or more in both themes; ${classes.size} classes documented and shown in the gallery`,
 );

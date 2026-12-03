@@ -31,6 +31,11 @@ a:hover {
   outline-offset: 2px;
   border-radius: 6px;
 }
+/* focus moved by a script (a heading after navigation, a dialog's title) shows no ring;
+   the keyboard's focus always does */
+:focus:not(:focus-visible) {
+  outline: none;
+}
 code,
 kbd,
 pre {
