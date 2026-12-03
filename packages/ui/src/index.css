@@ -1,0 +1,4 @@
+/* @openmoat/ui, whole: tokens, base and components, in that order. */
+@import './tokens.css';
+@import './base.css';
+@import './components.css';

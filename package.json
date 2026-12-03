@@ -1,0 +1,17 @@
+{
+  "name": "openmoat-monorepo",
+  "private": true,
+  "description": "The JavaScript packages of the OpenMoat repository, as one pnpm workspace run with Turborepo (ADR-151). The Rust crates are the Cargo workspace beside it.",
+  "license": "MIT OR Apache-2.0",
+  "packageManager": "pnpm@10.33.4",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "check": "turbo run check"
+  },
+  "devDependencies": {
+    "turbo": "2.11.13"
+  }
+}

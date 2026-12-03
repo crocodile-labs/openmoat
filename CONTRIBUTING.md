@@ -24,7 +24,8 @@ git config core.hooksPath .githooks        # runs the quality gate before every 
 scripts/ci/quality-gate.sh                 # fmt, clippy -D warnings, tests: what CI runs
 ```
 
-Rust 1.99 (pinned in `rust-toolchain.toml`). No other tooling is required.
+Rust 1.99 (pinned in `rust-toolchain.toml`). No other tooling is required for the Rust
+crates; the JavaScript packages need Node and pnpm ("JavaScript packages" below).
 
 ## Toolchain and MSRV
 
@@ -183,6 +184,34 @@ for its host and for `openmoat guard` (`tests/js_plugins/`). It is part of the t
 skips, saying so, when `node` is not on `PATH`. The plugins start with `// @ts-check`
 (`crates/openmoat-hosts/jsconfig.json`); describe a host's objects with JSDoc types
 rather than `any`, and keep the plugins free of dependencies.
+
+## JavaScript packages
+
+The JavaScript packages are one [pnpm](https://pnpm.io) workspace beside the Cargo
+workspace (ADR-151): `pnpm-workspace.yaml` lists `packages/*`, `apps/*` and `sdk/js`,
+and [Turborepo](https://turborepo.com) (`turbo.json`) runs each package's `build` and
+`check` scripts in dependency order, skipping a package whose files have not changed
+since its last run.
+
+| Package | What it is |
+|---|---|
+| `packages/ui` | `@openmoat/ui`, the design system: tokens, class-based components, two DOM controls ([its README](packages/ui/README.md)) |
+| `sdk/js` | `@openmoat/sdk`, the JavaScript SDK; built and tested by `scripts/ci/sdk-js.sh` and published by `release.yml` with npm, as before the workspace |
+
+You need Node 20 or later and the pnpm version the root `package.json` pins in
+`packageManager` (`corepack enable` installs it, or `npm install -g pnpm@<that version>`).
+Then, from the repository root:
+
+```bash
+pnpm install --frozen-lockfile   # the versions in pnpm-lock.yaml, nothing newer
+pnpm -w check                    # every package's checks, through Turborepo
+pnpm -w build                    # every package's build (none builds anything yet)
+```
+
+Run `pnpm -w check` before pushing a change under `packages/`, `apps/`, the root
+`package.json`, `pnpm-*` or `turbo.json`. A new dependency is pinned to an exact version
+and goes in `pnpm-lock.yaml` in the same pull request; the packages so far have none at
+run time, and only `turbo` as a development dependency of the root.
 
 ## Testing with real agents
 

@@ -1,0 +1,594 @@
+/* @openmoat/ui components: class-based parts built on tokens.css. Every colour, size and
+   duration comes from a token, so a theme change reaches every part; scripts/check.mjs
+   refuses a colour written here directly or a var() that names no token.
+   The README shows each part's markup. Parts: page header, buttons, cards and link
+   cards, panels, tables, status tiles, stat cards, verdict pills, labels, chips,
+   segmented tabs, command lines, tick lists, terminal blocks, copy buttons, motion. */
+
+/* ---- page header: title, one line and actions ---- */
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-5);
+  margin-bottom: 28px;
+}
+.page-head .titles {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 760px;
+  min-width: 0;
+}
+.page-head h1 {
+  margin: 0;
+  font-size: var(--h1-page);
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.page-head .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.back {
+  display: inline-block;
+  margin-bottom: 14px;
+  font-size: var(--text-sm);
+  color: var(--muted);
+  text-decoration: none;
+}
+.back:hover {
+  color: var(--ink);
+}
+.eyebrow,
+.label {
+  margin: 0;
+  font: 600 var(--text-xs) / 1.4 var(--font);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.sub {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+.sub code {
+  font-size: 0.9em;
+}
+.h2 {
+  margin: 0;
+  font-size: var(--h2);
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: var(--track-tight);
+  text-wrap: balance;
+}
+.h3 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* ---- buttons ---- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: 9px var(--space-4);
+  border-radius: var(--radius-sm);
+  font: 600 var(--text-md) / 1.2 var(--font);
+  text-decoration: none;
+  border: 1px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease),
+    transform var(--dur-1) var(--ease);
+}
+.btn-primary {
+  background: var(--button);
+  color: var(--on-button);
+}
+.btn-primary:hover {
+  background: var(--button-hover);
+  color: var(--on-button);
+}
+.btn-ghost {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line-2);
+}
+.btn-ghost:hover {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+.btn-sm {
+  min-height: 32px;
+  padding: 6px var(--space-3);
+  font-size: var(--text-sm);
+}
+.btn:disabled,
+.btn[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ---- cards ---- */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+a.card {
+  color: var(--ink);
+  text-decoration: none;
+  transition:
+    transform var(--dur-2) var(--ease),
+    box-shadow var(--dur-2) var(--ease),
+    border-color var(--dur-2) var(--ease);
+}
+a.card:hover {
+  border-color: var(--line-2);
+  color: var(--ink);
+  box-shadow: var(--shadow-lg);
+  transform: translateY(-2px);
+}
+.card-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.card-sub {
+  margin: 2px 0 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+/* a grid of linked cards, each a bold name and one line */
+.link-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-3);
+}
+.link-cards > * {
+  padding: var(--space-4) 18px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.link-cards b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.link-cards span {
+  font-size: var(--text-sm);
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+/* ---- panel: a card with a title bar and a body ---- */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  min-width: 0;
+}
+.panel-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+.panel-bar .card-title {
+  font-size: var(--text-md);
+}
+.panel-bar .meta {
+  margin-left: auto;
+  font: 12px / 1.4 var(--mono);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.panel-body {
+  padding: var(--space-4);
+}
+.caption {
+  margin: 10px 2px 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* ---- tables: a grey header band with small uppercase labels, thin row dividers ---- */
+.tbl-wrap {
+  overflow-x: auto;
+}
+.tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+.tbl th {
+  background: var(--bg-2);
+  color: var(--muted);
+  font: 600 var(--text-xs) / 1.4 var(--font);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.tbl td {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-2);
+  vertical-align: middle;
+}
+.tbl tr:last-child td {
+  border-bottom: 0;
+}
+.tbl code {
+  font-size: 12.5px;
+  color: var(--ink);
+}
+.tbl .num {
+  font-family: var(--mono);
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* ---- status tiles: a soft tint, the label left and a big number right ---- */
+.tiles {
+  display: grid;
+  gap: 10px;
+}
+.tile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 14px var(--space-4);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.tile b {
+  font: 700 20px / 1 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+.tile.allow {
+  background: var(--allow-bg);
+  color: var(--allow);
+}
+.tile.review {
+  background: var(--review-bg);
+  color: var(--review);
+}
+.tile.deny {
+  background: var(--deny-bg);
+  color: var(--deny);
+}
+.tile.info {
+  background: var(--info-bg);
+  color: var(--info);
+}
+.tile.defer {
+  background: var(--defer-bg);
+  color: var(--defer);
+}
+
+/* ---- stat card: label, big number, small line (on a .card) ---- */
+.stat {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.stat .l {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.stat .v {
+  font: 700 30px / 1.05 var(--font);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.stat .s {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* ---- verdict pills ---- */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: var(--radius-pill);
+  padding: 2px 9px;
+  font: 600 12px / 1.6 var(--font);
+  white-space: nowrap;
+}
+.pill.allow {
+  background: var(--allow-bg);
+  color: var(--allow);
+}
+.pill.review {
+  background: var(--review-bg);
+  color: var(--review);
+}
+.pill.deny {
+  background: var(--deny-bg);
+  color: var(--deny);
+}
+.pill.defer,
+.pill.neutral {
+  background: var(--defer-bg);
+  color: var(--defer);
+}
+.pill.info {
+  background: var(--info-bg);
+  color: var(--info);
+}
+.pill .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* ---- chips: filters and choices; the chosen one carries aria-pressed or aria-selected ---- */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 13px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-2);
+  font: 500 var(--text-sm) / 1.2 var(--font);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease),
+    transform var(--dur-1) var(--ease);
+}
+.chip:hover {
+  border-color: var(--line-2);
+  color: var(--ink);
+}
+.chip[aria-selected='true'],
+.chip[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent-line);
+  font-weight: 600;
+}
+.chip .count {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+/* ---- segmented tabs: a role=tablist of role=tab buttons; controls.js drives them ---- */
+.seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.seg > * {
+  font: 600 var(--text-sm) / 1.2 var(--font);
+  min-height: 32px;
+  padding: 6px var(--space-3);
+  border-radius: 7px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  text-decoration: none;
+}
+.seg > *:hover {
+  color: var(--ink);
+}
+.seg > [aria-selected='true'],
+.seg > [aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+[role='tabpanel'][hidden] {
+  display: none !important;
+}
+
+/* ---- a command line on a light surface ---- */
+.cmd {
+  display: block;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  overflow-wrap: anywhere;
+}
+
+/* ---- a list with a tick before each item ---- */
+.ticks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.ticks li {
+  position: relative;
+  padding-left: 26px;
+  font-size: 15px;
+  color: var(--ink-2);
+}
+.ticks li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+}
+.ticks li::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 7px;
+  width: 4px;
+  height: 8px;
+  border: solid var(--accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+/* ---- terminal block: dark in both themes ---- */
+.term {
+  background: var(--term);
+  color: var(--term-fg);
+  border: 1px solid var(--term-line);
+  border-radius: var(--radius);
+  padding: 14px var(--space-4);
+  font: var(--text-sm) / 1.7 var(--mono);
+  overflow-wrap: anywhere;
+}
+.term .p {
+  color: var(--t-allow);
+  user-select: none;
+}
+.term .dim {
+  color: var(--term-dim);
+}
+.term .hi {
+  color: var(--t-hi);
+}
+.term .ok {
+  color: var(--t-allow);
+}
+.term .deny {
+  color: var(--t-deny);
+  font-weight: 600;
+}
+.term .review {
+  color: var(--t-review);
+  font-weight: 600;
+}
+.term .defer {
+  color: var(--t-defer);
+}
+.term .pre {
+  white-space: pre-wrap;
+}
+.term :focus-visible {
+  outline-color: var(--term-focus);
+}
+
+/* ---- copy button, on a terminal; controls.js copies its data-copy text ---- */
+.copy {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 6px 11px;
+  border-radius: 7px;
+  border: 1px solid var(--term-line);
+  background: var(--term-raise);
+  color: var(--term-fg);
+  font: 600 12.5px / 1 var(--font);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease),
+    transform var(--dur-1) var(--ease);
+}
+.copy:hover {
+  background: var(--term-raise-2);
+}
+.copy[data-done] {
+  color: var(--t-allow);
+}
+.copy:focus-visible {
+  outline-color: var(--term-focus);
+}
+.copy[data-done] .copy-text::after {
+  content: ' ✓';
+  display: inline-block;
+  animation: om-pop var(--dur-2) var(--ease);
+}
+
+/* ---- motion: transform and opacity only, all of it off under reduced motion ---- */
+.btn:active,
+.chip:active,
+.copy:active {
+  transform: scale(0.97);
+}
+@keyframes om-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes om-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+@keyframes om-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes om-slide-right {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

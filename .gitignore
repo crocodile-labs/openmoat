@@ -6,5 +6,8 @@
 # Claude Code agent worktrees: full checkouts of this repository
 /.claude/worktrees/
 /sdk/js/dist/
+# The pnpm workspace's installed packages and Turborepo's local cache
+node_modules/
+.turbo/
 # Python bytecode the CI scripts leave when run
 __pycache__/

@@ -1,0 +1,8 @@
+# The JavaScript packages of this repository (ADR-151). `pnpm install` at the root links
+# them; `pnpm -w check` and `pnpm -w build` run each package's script through Turborepo
+# (turbo.json). sdk/js is a member so the other packages can depend on it, but its tests
+# and its npm release stay as they were: scripts/ci/sdk-js.sh and release.yml.
+packages:
+  - packages/*
+  - apps/*
+  - sdk/js

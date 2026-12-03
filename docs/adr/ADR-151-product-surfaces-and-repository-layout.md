@@ -1,6 +1,7 @@
 # ADR-151: Product surfaces and repository layout
 
-Status: accepted, planned (nothing below is built yet) · Date: 2026-12-02 · Decided by
+Status: accepted, in progress (migration step 1, the pnpm workspace and `packages/ui`,
+is built; the rest is planned) · Date: 2026-12-02 · Decided by
 the maintainer · Builds on ADR-066 (`openmoat serve`), ADR-148 (the optional control
 plane) · Followed by ADR-152 (Cloud protocol v1)
 
