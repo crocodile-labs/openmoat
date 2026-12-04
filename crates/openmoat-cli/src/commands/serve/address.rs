@@ -17,15 +17,3 @@ pub fn check(addr: SocketAddr) -> Result<SocketAddr> {
     );
     Ok(addr)
 }
-
-/// The `Host` header values a browser sends for this server: the loopback
-/// names with `port`, and without it on port 80, where browsers leave it out.
-/// Anything else is another name that resolves here (DNS rebinding).
-pub fn host_names(port: u16) -> Vec<String> {
-    let names = ["127.0.0.1", "localhost", "[::1]"];
-    let mut out: Vec<String> = names.iter().map(|n| format!("{n}:{port}")).collect();
-    if port == 80 {
-        out.extend(names.iter().map(|n| (*n).to_owned()));
-    }
-    out
-}

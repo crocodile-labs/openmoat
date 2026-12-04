@@ -19,9 +19,9 @@ pub fn run(args: &ShowArgs) -> Result<Code> {
     Ok(Code::Ok)
 }
 
-/// The events `args` names: what `--format json` prints and `openmoat serve`
-/// sends. With an id, exactly one event or an error.
-pub(super) fn events(args: &ShowArgs) -> Result<Vec<Event>> {
+/// The events `args` names: what `--format json` prints. With an id,
+/// exactly one event or an error.
+fn events(args: &ShowArgs) -> Result<Vec<Event>> {
     let store = Home::locate()?.open_audit()?;
     Ok(if let Some(id) = &args.id {
         let id: EventId = id.parse()?;

@@ -20,6 +20,7 @@ mod gate;
 pub(crate) mod https;
 pub mod listen;
 pub mod live;
+pub mod pending;
 mod prompt;
 mod refused;
 mod request;

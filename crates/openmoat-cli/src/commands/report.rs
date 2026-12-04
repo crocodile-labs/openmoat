@@ -66,16 +66,6 @@ fn build(args: &ReportArgs) -> Result<(Summary, StagingCounts, u64)> {
     Ok((summary, staging, touched))
 }
 
-/// The report `--format json` prints, which `openmoat serve` sends too.
-pub(super) fn json(args: &ReportArgs) -> Result<serde_json::Value> {
-    let (summary, staging, touched) = build(args)?;
-    Ok(serde_json::to_value(Report {
-        summary: &summary,
-        staging: &staging,
-        decoys_touched: touched,
-    })?)
-}
-
 /// The summary, with the staging counts beside it.
 #[derive(Serialize)]
 struct Report<'a> {

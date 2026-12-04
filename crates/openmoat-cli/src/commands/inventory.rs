@@ -14,7 +14,8 @@ use crate::home::Home;
 use crate::render::{self, Deferred};
 
 mod check;
-mod collect;
+/// Also what the local console reads (`commands/serve/source.rs`).
+pub(super) mod collect;
 mod deliver;
 mod ocsf;
 #[cfg(test)]

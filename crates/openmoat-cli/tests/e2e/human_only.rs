@@ -55,6 +55,7 @@ fn a_human_only_command_started_by_an_agent_is_refused() {
         &["policy", "remove", "team"],
         &["proxy", "ca", "init"],
         &["serve"],
+        &["serve", "--full-text", "--no-open"],
         &["restore"],
         &["snapshot"],
         &["snapshot", "--list"],

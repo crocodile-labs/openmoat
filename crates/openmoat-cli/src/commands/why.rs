@@ -45,11 +45,6 @@ pub fn run(args: &WhyArgs) -> Result<Code> {
     Ok(Code::Ok)
 }
 
-/// What `--format json` prints for `which`, which `openmoat serve` sends too.
-pub(super) fn json(which: Option<&str>) -> Result<serde_json::Value> {
-    Ok(serde_json::to_value(explanation(which)?)?)
-}
-
 /// The explanation of the event `which` names ([`pick`]), from the audit log
 /// and the policy files, read only.
 fn explanation(which: Option<&str>) -> Result<Explanation> {

@@ -1,20 +1,21 @@
-//! `openmoat serve` (ADR-066): what `status`, `show`, `report` and `why` show,
-//! in a browser on this machine.
+//! `openmoat serve` (ADR-066, ADR-157): the local console, this machine's
+//! decisions, sessions, agents, approvals and policy, in a browser on this
+//! machine.
 //!
 //! It listens on 127.0.0.1 or `::1` only ([`address`]), makes a token for the
-//! run and prints it once in the link ([`token`]), and answers a request only
-//! when the request names this server by a loopback name, comes from no other
-//! site, is a `GET` and carries the token ([`request`]). Every view is built by
-//! the command that prints it ([`routes`]), from the audit log opened read-only
-//! and the policy files; no path changes anything. A person starts it at a
-//! terminal: an agent is refused here, as for the other person-only commands,
-//! and denied by the policy before it runs (`kernel-self`).
+//! run ([`token`]) and opens the console with it ([`open`]). Each request is
+//! answered by `openmoat-api`: the console's files, embedded in the binary,
+//! need no token; every API path needs it, after the `Host`, `Origin` and
+//! `Sec-Fetch-Site` checks. The data is read from this machine ([`source`]):
+//! the audit log opened read-only, and the readers `openmoat inventory`
+//! uses. Metadata only unless the person passes `--full-text`; no path
+//! changes anything. A person starts it at a terminal: an agent is refused
+//! here, as for the other person-only commands, and denied by the policy
+//! before it runs (`kernel-self`).
 
 mod address;
-mod page;
-mod request;
-mod response;
-mod routes;
+mod open;
+mod source;
 mod token;
 
 #[cfg(test)]
@@ -27,9 +28,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use anyhow::{Context as _, Result, bail};
+use openmoat_api::{Api, MAX_HEAD, Response};
+use openmoat_protocol::OrgKey;
 
-use self::request::MAX_HEAD;
-use self::response::Response;
+use self::source::LocalSource;
 use self::token::Token;
 use crate::cli::ServeArgs;
 use crate::exit::Code;
@@ -46,6 +48,8 @@ struct Server {
     token: Token,
     port: u16,
     open: AtomicUsize,
+    api: Api,
+    source: LocalSource,
 }
 
 pub fn run(args: &ServeArgs) -> Result<Code> {
@@ -57,25 +61,54 @@ pub fn run(args: &ServeArgs) -> Result<Code> {
         );
     }
     let listen = address::check(args.listen)?;
+    let home = Home::locate()?;
     // Refuse to start where there is nothing to show.
-    Home::locate()?.open_audit()?;
+    home.open_audit()?;
+    let binary = crate::install::hook_binary()?;
     let token = Token::generate()?;
+    let api = Api::new(run_key()?, args.full_text);
     let listener = TcpListener::bind(listen).with_context(|| format!("listening on {listen}"))?;
     let addr = listener
         .local_addr()
         .context("reading the listening address")?;
+    open::sweep(&home);
+    let link = link(addr, &token);
+    // The redirect file's name is on the opener's command line, which every
+    // user can read: its own random name, nothing of the token.
+    let opened = !args.no_open && open::open(&home, &link, Token::generate()?.as_str());
     let server = Arc::new(Server {
         token,
         port: addr.port(),
         open: AtomicUsize::new(0),
+        api,
+        source: LocalSource::new(home, binary),
     });
     let mut stdout = io::stdout().lock();
     writeln!(
         stdout,
-        "openmoat serve: read-only, on this machine only. Open\n  {}\n\
-         The link works until this stops (Ctrl-C). Anyone holding it can read what \
-         `openmoat status`, `show`, `report` and `why` show; do not share it.",
-        link(addr, &server.token)
+        "openmoat serve: the local console, on this machine only{}. {}\n  {link}\n\
+         The link works until this stops (Ctrl-C). Anyone holding it can read this \
+         machine's decisions{}; do not share it.{}",
+        if args.full_text {
+            ", with each call's text"
+        } else {
+            ", metadata only"
+        },
+        if opened {
+            "Opened in your browser:"
+        } else {
+            "Open"
+        },
+        if args.full_text {
+            " and what each call did"
+        } else {
+            ""
+        },
+        if openmoat_api::assets::embedded() {
+            ""
+        } else {
+            "\nThis build has no console files; the link shows how to build them."
+        },
     )?;
     stdout.flush()?;
     drop(stdout);
@@ -88,9 +121,20 @@ pub fn run(args: &ServeArgs) -> Result<Code> {
     Ok(Code::Ok)
 }
 
-/// The link printed at start: the only place the token is shown.
+/// The key this run's keyed hashes are made under: random, held only in
+/// memory, so a hash the console shows means nothing after the run.
+fn run_key() -> Result<OrgKey> {
+    let mut raw = zeroize::Zeroizing::new([0u8; OrgKey::LEN]);
+    getrandom::fill(raw.as_mut_slice())
+        .map_err(|e| anyhow::Error::msg(e.to_string()))
+        .context("reading random bytes for the console's hash key")?;
+    Ok(OrgKey::new(&raw))
+}
+
+/// The link printed at start: the token in the fragment, which the browser
+/// keeps to itself.
 fn link(addr: SocketAddr, token: &Token) -> String {
-    format!("http://{addr}/?token={}", token.as_str())
+    format!("http://{addr}/#token={}", token.as_str())
 }
 
 /// Answer `stream` on a thread of its own, unless [`MAX_CONNECTIONS`] are
@@ -129,7 +173,7 @@ impl Server {
                         io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
                     ) =>
                 {
-                    break Response::text(408, "the request took too long");
+                    break Response::error(408, "bad-request", "the request took too long");
                 }
                 Err(e) => return Err(e).context("reading a request"),
             };
@@ -138,7 +182,7 @@ impl Server {
                 break response;
             }
             if head.len() >= MAX_HEAD {
-                break Response::text(431, "the request head is too long");
+                break Response::error(431, "bad-request", "the request head is too long");
             }
         };
         if matches!(response.status, 401 | 403) {
@@ -152,20 +196,9 @@ impl Server {
     }
 
     /// The answer to the request head in `head`; `None` while it is
-    /// incomplete. Nothing is read for a request before it passes
-    /// [`request::check`].
+    /// incomplete.
     fn answer(&self, head: &[u8]) -> Option<Response> {
-        let req = match request::parse(head) {
-            Ok(Some(req)) => req,
-            Ok(None) => return None,
-            Err(response) => return Some(response),
-        };
-        if let Err(response) = request::check(&req, self.port, &self.token) {
-            return Some(response);
-        }
-        Some(match routes::route(&req) {
-            Ok(target) => routes::answer(&target, &req, &self.token),
-            Err(response) => response,
-        })
+        let token_ok = |given: &str| self.token.matches(given);
+        openmoat_api::answer(head, self.port, &token_ok, &self.api, &self.source)
     }
 }

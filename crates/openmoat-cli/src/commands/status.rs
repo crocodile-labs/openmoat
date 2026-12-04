@@ -146,14 +146,6 @@ pub fn run(args: &StatusArgs) -> Result<Code> {
     Ok(if healthy { Code::Ok } else { Code::Usage })
 }
 
-/// What `status --format json` prints, which `openmoat serve` sends too.
-pub(super) fn json() -> Result<serde_json::Value> {
-    let home = Home::locate()?;
-    let binary = crate::install::hook_binary()?;
-    let update = crate::upgrade::available(&home);
-    report(&home, &binary, update.as_ref())
-}
-
 /// The status document: each agent's protection level, the plugins, the
 /// warnings, and what waits for a person. Reads files only.
 fn report(home: &Home, binary: &Path, update: Option<&String>) -> Result<serde_json::Value> {
