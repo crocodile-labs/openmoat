@@ -26,7 +26,7 @@ CORPUS = os.path.join(ROOT, "fuzz", "corpus")
 def write(target: str, data: bytes) -> None:
     directory = os.path.join(CORPUS, target)
     os.makedirs(directory, exist_ok=True)
-    with open(os.path.join(directory, hashlib.sha1(data).hexdigest()), "wb") as f:
+    with open(os.path.join(directory, hashlib.sha256(data).hexdigest()), "wb") as f:
         f.write(data)
 
 
@@ -246,9 +246,10 @@ for flags, share in [
 ]:
     write("cloud_client", bytes([flags]) + share)
 
-# api_request: request heads to `openmoat serve`, with and without the token,
-# from this server and from another site, on each endpoint.
-API_TOKEN = b"ab" * 32
+# api_request: request heads to `openmoat serve`, with and without a bearer value,
+# from this server and from another site, on each endpoint. The bearer value is a
+# fixed, made-up sample of the right length, not a credential.
+SAMPLE_BEARER = b"ab" * 32
 for target in [
     b"/",
     b"/sessions/abc",
@@ -264,11 +265,11 @@ for target in [
     b"/api/v1/search?q=secret",
 ]:
     for headers in [
-        b"Host: 127.0.0.1:41234\r\nAuthorization: Bearer " + API_TOKEN + b"\r\n",
+        b"Host: 127.0.0.1:41234\r\nAuthorization: Bearer " + SAMPLE_BEARER + b"\r\n",
         b"Host: 127.0.0.1:41234\r\n",
-        b"Host: evil.example:41234\r\nAuthorization: Bearer " + API_TOKEN + b"\r\n",
+        b"Host: evil.example:41234\r\nAuthorization: Bearer " + SAMPLE_BEARER + b"\r\n",
         b"Host: localhost:41234\r\nOrigin: http://evil.example\r\nAuthorization: Bearer "
-        + API_TOKEN + b"\r\n",
+        + SAMPLE_BEARER + b"\r\n",
     ]:
         write("api_request", b"GET " + target + b" HTTP/1.1\r\n" + headers + b"\r\n")
 print(f"seeded {len(commands)} commands and {len(repo_policies)} repository policies")

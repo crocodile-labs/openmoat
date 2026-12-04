@@ -9,3 +9,6 @@ spec/protocol/** text eol=lf
 *.sh text eol=lf
 # The default a pre-upgrade policy is compared with; pinned by a checksum test.
 crates/openmoat-cli/src/upgrade/*.yaml text eol=lf
+# openmoat-api's committed OpenAPI document is compared byte for byte with the one
+# generated from its types (crates/openmoat-api/src/openapi.rs).
+crates/openmoat-api/openapi.json text eol=lf
