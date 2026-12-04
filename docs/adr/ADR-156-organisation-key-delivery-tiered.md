@@ -63,8 +63,10 @@ Terms used below:
 
 4. **What the machine does with it is the same in both modes.** The key is checked (64
    hex digits) and kept owner-only at `~/.moat/delivery/cloud-org.key`, which
-   `kernel-self` keeps agents from reading; the system paths above are added to
-   `kernel-self`'s reads too. `--org-key` overrides either mode. The privacy screen
+   `kernel-self` keeps agents from reading; the macOS and Linux system paths above are
+   added to `kernel-self`'s reads too. Windows' path is not: `kernel-self`'s reads also
+   become the agents' OS sandbox rules, which take Unix paths only, so there it is the
+   folder's access list that keeps it. `--org-key` overrides either mode. The privacy screen
    names the mode in one line: "Command hashes use your organisation's key (held by
    OpenMoat Cloud, encrypted, never used)" or "(held by your company; Cloud never has
    it)".

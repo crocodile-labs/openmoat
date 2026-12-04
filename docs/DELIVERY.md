@@ -154,14 +154,15 @@ OpenMoat Cloud is your organisation's console for the machines that use OpenMoat
 (ADR-148). A machine joins it with one command, and sends it **metadata only** unless
 you turn more on: which agent made a call, the kind of tool, the verdict, the rule ids,
 the time, and keyed hashes of the session and of the action. A keyed hash is an
-HMAC-SHA-256 under your organisation's key, which your machines hold and Cloud never
-receives, so Cloud can count equal commands without reading them. The messages are
-defined in [spec/protocol/README.md](../spec/protocol/README.md) (ADR-152, ADR-153).
+HMAC-SHA-256 under your organisation's key, so Cloud can count equal commands without
+reading them. Who holds that key depends on your edition ([below](#the-organisation-key),
+ADR-156). The messages are defined in [spec/protocol/README.md](../spec/protocol/README.md)
+(ADR-152, ADR-153).
 
 ### Join
 
 ```bash
-openmoat cloud enrol acme-labs --org-key ~/Downloads/acme-labs.key
+openmoat cloud enrol acme-labs
 ```
 
 1. Your browser opens the sign-in page; the terminal shows a code and this computer's
@@ -173,9 +174,25 @@ openmoat cloud enrol acme-labs --org-key ~/Downloads/acme-labs.key
    `~/.moat/delivery/cloud-org.key`, both readable by you only; agents can read neither.
    A Cloud sink is added to `delivery.yaml`.
 
-The organisation key is 64 hex digits your console gives you; without `--org-key` the
-command asks for it, without showing what you type. `--api <url>` names another Cloud
-(https only); `--no-browser` prints the page's address instead of opening it.
+`--api <url>` names another Cloud (https only); `--no-browser` prints the page's address
+instead of opening it; `--org-key <file>` uses the key in that file (64 hex digits)
+instead of the one below.
+
+### The organisation key
+
+| Edition | Who holds the key | What you do |
+|---|---|---|
+| Personal, Teams (`cloud_held`) | OpenMoat Cloud makes it when the organisation is created, keeps it encrypted under a cloud key-management key, never uses it, and sends it to each machine when it signs in | nothing |
+| Business, Enterprise (`customer_held`) | your company; Cloud never has it | your admin installs it, owner-only for your account, at `/Library/Application Support/OpenMoat/org.key` (macOS), `/etc/openmoat/org.key` (Linux) or `C:\ProgramData\OpenMoat\org.key` (Windows), usually through device management |
+
+With `cloud_held`, OpenMoat Cloud could in principle use the key to test guesses against
+your command hashes (hash a guessed command and compare). It is encrypted at rest and no
+service of Cloud uses it; an organisation that must rule this out uses `customer_held`.
+The privacy screen says which one applies. For `customer_held`, a sign-in without the key
+on the machine stops, revokes the token it got, and says: "Ask your admin to install the
+organisation key, or run with --org-key <file>." Agents can read none of these files
+(`kernel-self`), except `C:\ProgramData\OpenMoat\org.key` on Windows, which the policy does not
+cover yet: its folder's access list is your administrator's.
 
 Nothing is sent yet: the changed `delivery.yaml` stops every agent call until you run
 

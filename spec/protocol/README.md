@@ -21,8 +21,10 @@ Terms used below:
 - **Keyed hash:** HMAC-SHA-256 of a value under a secret key. The same value gives the
   same hash under the same key, so a console can group equal commands. Without the key,
   nobody can test a guess against a hash.
-- **Organisation key:** the 32-byte HMAC key an organisation makes on its own side. A
-  person installs it on each machine at enrolment. Cloud never receives it.
+- **Organisation key:** the 32-byte HMAC key the keyed hashes are made under. For
+  Personal and Teams (`cloud_held`), Cloud makes it, keeps it encrypted and never uses
+  it, and sends it to each machine at enrolment; for Business and Enterprise
+  (`customer_held`), the organisation makes it and Cloud never has it (ADR-156).
 
 ## Where the definition is
 
@@ -185,9 +187,16 @@ Device Authorization Grant, RFC 8628), a sign-in for a machine without a browser
    - `pending`: wait and poll again;
    - `slow_down`: wait the new interval it gives;
    - `denied` or `expired`: stop;
-   - `enrolled`: the machine's id, its token and the API URL.
-5. The machine stores the token owner-only under `~/.moat/delivery/`, where agents can
-   neither read nor write it, and adds the Cloud sink to `delivery.yaml`. Every agent
+   - `enrolled`: the machine's id, its token and the API URL; in v1.1 also `key_mode`
+     (`cloud_held` or `customer_held`; absent means `customer_held`), `org_key` (64 hex
+     digits, `cloud_held` only, never shown in `Debug`), and `account_email` and
+     `org_name` for the terminal to show. Example:
+     [`enrol-poll-result.cloud-held.json`](v1/examples/enrol-poll-result.cloud-held.json).
+5. The machine takes the organisation key from `--org-key`, from the system file an
+   administrator installed, or, for `cloud_held`, from the answer; a `customer_held`
+   answer with no key on the machine stops the enrolment. It stores the token and the
+   key owner-only under `~/.moat/delivery/`, where agents can neither read nor write
+   them, and adds the Cloud sink to `delivery.yaml`. Every agent
    call is denied until a person accepts the new sink with `openmoat doctor --accept`.
 
 The token is the machine's alone and can be revoked from the console. In the protocol
