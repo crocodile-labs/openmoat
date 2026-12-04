@@ -244,7 +244,7 @@ impl View<'_> {
     /// A machine is not enrolled from its own console; this says how.
     pub fn enrolment(&self) -> Enrolment {
         Enrolment {
-            command: "openmoat cloud enrol <organisation>".to_owned(),
+            command: "openmoat cloud enrol <organisation>\nopenmoat doctor --accept".to_owned(),
             waiting_for: None,
             connected: None,
             first: Vec::new(),

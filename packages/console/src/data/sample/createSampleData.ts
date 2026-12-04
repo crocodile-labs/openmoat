@@ -547,7 +547,7 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
         }))
       : [];
     return {
-      command: 'openmoat cloud enrol acme-labs && openmoat doctor --accept',
+      command: 'openmoat cloud enrol acme-labs\nopenmoat doctor --accept',
       waitingFor: 'maya-mbp',
       connected: connected ? { machine: 'maya-mbp', agents: ['Claude Code', 'Codex', 'Cursor'] } : null,
       first,

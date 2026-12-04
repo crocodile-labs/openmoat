@@ -622,6 +622,7 @@
       "Enrolment": {
         "properties": {
           "command": {
+            "description": "The commands a person runs, one per line and never chained with `&&`:\n`openmoat cloud enrol` exits 0 after a \"no\", so a chained `openmoat\ndoctor --accept` would re-pin other pending changes unread.",
             "type": "string"
           },
           "connected": true,

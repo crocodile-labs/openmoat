@@ -1,5 +1,5 @@
-// "Connect your first machine" (Setup-Easy-2-Connect) and "… is connected"
-// (Setup-Easy-3-Connected): the enrol command, then the first decisions as they arrive.
+// "Connect your first machine" (F-3-1) and "… is connected" (F-4-15): the enrol
+// command, then the first decisions as they arrive.
 // The panel asks ConsoleData.enrolment() again every two seconds until a machine is
 // connected. Cloud's setup flow shows it on its own page; the console has it at /connect.
 
@@ -13,6 +13,18 @@ import { usePath } from '../../lib/config';
 import { cx } from '../../lib/cx';
 import { formatClock } from '../../lib/format';
 import { m } from './messages';
+
+/**
+ * The enrol command, one command per line. A `&&` chain is split too: `openmoat cloud
+ * enrol` exits 0 after a "no" at its privacy screen, so a chained `openmoat doctor
+ * --accept` would then re-pin any other pending change without the person reading it.
+ */
+function commandLines(command: string): string[] {
+  return command
+    .split(/\n|\s&&\s/)
+    .map((line) => line.trim())
+    .filter((line) => line !== '');
+}
 
 function Steps({ connected }: { readonly connected: boolean }) {
   const step = (label: string, state: 'done' | 'current' | 'todo', n: number) => (
@@ -53,7 +65,7 @@ export function ConnectPanel({ home }: { readonly home?: string }) {
               </h1>
               <p className="connect-sub">{m.sub}</p>
             </div>
-            {e ? <CommandBox size="large" copy="primary" label={m.command} lines={[{ command: e.command }]} /> : <span className="skel connect-skel" />}
+            {e ? <CommandBox size="large" copy="primary" label={m.command} lines={commandLines(e.command).map((command) => ({ command }))} /> : <span className="skel connect-skel" />}
             <div className="grid3 connect-how">
               {m.how.map((h) => (
                 <div key={h.n} className="connect-how-item">

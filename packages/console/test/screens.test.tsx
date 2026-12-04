@@ -89,8 +89,19 @@ describe('detail screens', () => {
   it('the connect panel waits, then shows the first decisions', async () => {
     renderConsole({ route: '/connect', data: sample({ scenario: 'empty', connectAfter: 1e12 }) });
     expect(await screen.findByText('Connect your first machine')).toBeTruthy();
-    expect((await screen.findByRole('group', { name: 'The command that connects a machine' })).textContent).toContain('$ openmoat cloud enrol acme-labs && openmoat doctor --accept');
+    const box = await screen.findByRole('group', { name: 'The command that connects a machine' });
+    // Two lines, never `&&`: enrol exits 0 after a "no", so a chain would still re-pin.
+    expect([...box.querySelectorAll('.code-line')].map((l) => l.textContent)).toEqual(['$ openmoat cloud enrol acme-labs', '$ openmoat doctor --accept']);
+    expect(box.textContent).not.toContain('&&');
     expect(screen.getByText('Waiting for maya-mbp…')).toBeTruthy();
+  });
+
+  it('the connect panel splits a chained command into two lines', async () => {
+    const data = sample({ scenario: 'empty', connectAfter: 1e12 });
+    const chained = { ...data, enrolment: async () => ({ ...(await data.enrolment()), command: 'openmoat cloud enrol sam && openmoat doctor --accept' }) };
+    renderConsole({ route: '/connect', data: chained });
+    const box = await screen.findByRole('group', { name: 'The command that connects a machine' });
+    expect([...box.querySelectorAll('.code-line')].map((l) => l.textContent)).toEqual(['$ openmoat cloud enrol sam', '$ openmoat doctor --accept']);
   });
 
   it('the connect panel once the machine is connected', async () => {

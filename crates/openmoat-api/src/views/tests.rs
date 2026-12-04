@@ -496,3 +496,15 @@ fn hashes_are_keyed_by_the_run() {
     assert_ne!(page(1), page(2));
     assert_eq!(page(1), page(1));
 }
+
+/// The local console says how to enrol in two commands, one per line: never
+/// an `&&` chain, which would run `doctor --accept` after a "no" at enrol.
+#[test]
+fn the_enrolment_command_is_two_lines_never_a_chain() {
+    let enrolment = get(&Endpoint::Enrolment, false);
+    let lines: Vec<&str> = enrolment["command"].as_str().unwrap().lines().collect();
+    assert_eq!(
+        lines,
+        ["openmoat cloud enrol <organisation>", "openmoat doctor --accept"]
+    );
+}

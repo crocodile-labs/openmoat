@@ -218,6 +218,9 @@ pub struct ShellInfo {
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct Enrolment {
+    /// The commands a person runs, one per line and never chained with `&&`:
+    /// `openmoat cloud enrol` exits 0 after a "no", so a chained `openmoat
+    /// doctor --accept` would re-pin other pending changes unread.
     pub command: String,
     pub waiting_for: Option<String>,
     pub connected: Option<serde_json::Value>,

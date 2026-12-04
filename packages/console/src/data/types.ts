@@ -717,6 +717,7 @@ export interface ShellInfo {
 
 /** The "Connect your first machine" panel. */
 export interface Enrolment {
+  /** The commands to run, one per line, never chained with `&&`: `openmoat cloud enrol <slug>`, then `openmoat doctor --accept`. */
   readonly command: string;
   /** The machine the panel waits for, once its sign-in started. */
   readonly waitingFor: string | null;
