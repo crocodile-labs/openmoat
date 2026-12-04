@@ -53,7 +53,7 @@ pub(super) fn answer(args: &GuardArgs) -> Option<Code> {
     }
     if let Some(why) = moved_state_dir() {
         if heartbeat {
-            eprintln!("moat: {why}");
+            eprintln!("openmoat: {why}");
             return Some(Code::Deny);
         }
         let error = anyhow::Error::msg(why);
@@ -71,7 +71,7 @@ pub(super) fn answer(args: &GuardArgs) -> Option<Code> {
         && let Err(error) = crate::plugin_record::note(home, host, crate::time::now_ms(), aside)
     {
         // A note for `doctor` only: the call is decided all the same.
-        eprintln!("moat: could not record that the {host} plugin ran: {error:#}");
+        eprintln!("openmoat: could not record that the {host} plugin ran: {error:#}");
     }
     if heartbeat {
         return Some(Code::Ok);

@@ -264,7 +264,7 @@ fn run(home: &Home, store: &Store, service: bool, interrupted: &Arc<AtomicBool>)
 fn deny_inspection() {
     use rustix::process::{DumpableBehavior, set_dumpable_behavior};
     if let Err(error) = set_dumpable_behavior(DumpableBehavior::NotDumpable) {
-        eprintln!("moat: could not make the listener non-dumpable: {error}");
+        eprintln!("openmoat: could not make the listener non-dumpable: {error}");
     }
 }
 

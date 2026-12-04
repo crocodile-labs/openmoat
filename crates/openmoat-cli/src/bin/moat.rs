@@ -25,14 +25,14 @@ fn main() -> ExitCode {
     };
     let Some(openmoat) = beside() else {
         eprintln!(
-            "moat: cannot find openmoat next to this moat; reinstall OpenMoat, which installs both"
+            "openmoat: cannot find openmoat next to this moat; reinstall OpenMoat, which installs both"
         );
         return ExitCode::from(failed);
     };
     let mut command = Command::new(&openmoat);
     command.args(&args);
     let error = run(command, failed);
-    eprintln!("moat: cannot run {}: {error}", openmoat.display());
+    eprintln!("openmoat: cannot run {}: {error}", openmoat.display());
     ExitCode::from(failed)
 }
 

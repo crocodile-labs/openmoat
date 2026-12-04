@@ -20,7 +20,7 @@ pub(super) fn report(host: Host) -> Code {
     match Home::locate().and_then(|home| crate::heartbeat::report(&home, host, time::now_ms())) {
         Ok(()) => Code::Ok,
         Err(error) => {
-            eprintln!("moat: could not record that {host} loaded the plugin: {error:#}");
+            eprintln!("openmoat: could not record that {host} loaded the plugin: {error:#}");
             Code::Deny
         }
     }

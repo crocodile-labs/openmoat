@@ -30,7 +30,7 @@ fn assumed() -> bool {
     #[cfg(debug_assertions)]
     if std::env::var_os(ASSUME_TTY).is_some_and(|v| v == "1") {
         static NOTED: std::sync::Once = std::sync::Once::new();
-        NOTED.call_once(|| eprintln!("moat: {ASSUME_TTY}=1 honoured (debug build only)"));
+        NOTED.call_once(|| eprintln!("openmoat: {ASSUME_TTY}=1 honoured (debug build only)"));
         return true;
     }
     false
@@ -99,7 +99,7 @@ pub fn read_answer() -> io::Result<String> {
         Ok(tty) => {
             io::BufReader::new(tty).read_line(&mut line)?;
         }
-        Err(error) => eprintln!("moat: no controlling terminal to read the answer from: {error}"),
+        Err(error) => eprintln!("openmoat: no controlling terminal to read the answer from: {error}"),
     }
     Ok(line)
 }

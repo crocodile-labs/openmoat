@@ -79,7 +79,7 @@ pub fn run(args: &GuardArgs) -> Code {
     {
         let error = error.context("the hook's state directory");
         if args.heartbeat {
-            eprintln!("moat: {error:#}");
+            eprintln!("openmoat: {error:#}");
             return Code::Deny;
         }
         return respond(host, &HookEvent::default(), &kernel_error(&error));
@@ -213,7 +213,7 @@ fn write_answer(host: Host, answer: &Answer<'_>, decision: &Decision) -> Code {
     if let Err(error) = written.and_then(|()| stdout.flush()) {
         // Without a response the host falls back to its own default, which
         // may be to proceed; exit 2 is the one signal every host honours.
-        eprintln!("moat: could not write the hook response: {error}");
+        eprintln!("openmoat: could not write the hook response: {error}");
         return Code::Deny;
     }
     match decision.verdict {

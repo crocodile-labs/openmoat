@@ -122,7 +122,7 @@ fn main() -> ExitCode {
         // Never for `guard`: a hook that cannot answer must not exit 0 (ADR-015).
         Err(error) if !invoked_as_hook() && broken_pipe(&error) => exit::Code::Ok.into(),
         Err(error) => {
-            eprintln!("moat: {error:#}");
+            eprintln!("openmoat: {error:#}");
             failed.into()
         }
     }

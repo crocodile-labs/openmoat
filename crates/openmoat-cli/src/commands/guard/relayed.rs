@@ -59,7 +59,7 @@ fn write_reply(reply: &guard_relay::Reply) -> Code {
         .and_then(|()| stdout.flush());
     let _ = io::stderr().lock().write_all(&reply.stderr);
     if let Err(error) = written {
-        eprintln!("moat: could not write the hook response: {error}");
+        eprintln!("openmoat: could not write the hook response: {error}");
         return Code::Deny;
     }
     if reply.code == 0 {

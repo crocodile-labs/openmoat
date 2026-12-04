@@ -370,7 +370,30 @@ fn enrol_accept_send_and_leave() {
     check_kept(&sb);
     accept(&sb);
     send(&sb, &cloud);
+    sent_status(&sb);
     leave(&sb, &cloud);
+}
+
+/// After a send, `cloud status` gives the time and its age, and says the
+/// machine keeps protecting whatever happens to a browser session.
+fn sent_status(sb: &Sandbox) {
+    let out = sb.moat(&["cloud", "status"]);
+    let shown = stdout(&out);
+    assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
+    assert!(shown.contains("is enrolled in acme-labs"), "{shown}");
+    assert!(shown.contains("  Accepted        yes"), "{shown}");
+    let last = shown
+        .lines()
+        .find(|l| l.starts_with("  Last sent       "))
+        .unwrap_or_else(|| panic!("no Last sent line: {shown}"));
+    assert!(
+        last.contains(" UTC · ") && (last.ends_with(" ago") || last.ends_with("just now")),
+        "{last}"
+    );
+    assert!(
+        shown.contains("it keeps checking every call and keeps reporting"),
+        "{shown}"
+    );
 }
 
 #[test]
@@ -432,6 +455,10 @@ fn enrol_and_leave_refuse_without_a_terminal() {
             "{}",
             text(&out)
         );
+        // Errors name the command people type, as every other line does.
+        let error = String::from_utf8_lossy(&out.stderr);
+        let command = format!("openmoat: `openmoat {} {}`", args[0], args[1]);
+        assert!(error.starts_with(&command), "{error}");
     }
 }
 
