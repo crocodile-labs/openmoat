@@ -1,0 +1,13 @@
+{
+  "v": "1.1",
+  "repository": "eac09ff29904bf218eebaaca24b24ba59b3b7cfc7967eda902bdb27c11a9eac1",
+  "ts_ms": 1764633600000,
+  "policy_sha256": "3f2a9c0b1d4e5f60718293a4b5c6d7e8f9011223344556677889900aabbccdde",
+  "deny": 1,
+  "review": 2,
+  "widens": 0,
+  "rules": [
+    { "rule": "secrets-paths", "count": 1 },
+    { "rule": "network-review", "count": 2 }
+  ]
+}

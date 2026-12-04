@@ -22,8 +22,15 @@ pub struct Version {
     pub minor: u16,
 }
 
-/// The version this build writes and reads: v1.0.
-pub const CURRENT: Version = Version::new(1, 0);
+/// v1.0 (ADR-152).
+pub const V1_0: Version = Version::new(1, 0);
+
+/// v1.1 (ADR-153): opt-in additions, each off until a group of the Cloud
+/// sink's `share:` turns it on.
+pub const V1_1: Version = Version::new(1, 1);
+
+/// The version this build writes and reads: v1.1, reading 1.0 too.
+pub const CURRENT: Version = V1_1;
 
 /// Why a message's version is not read, or why two sides share none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]

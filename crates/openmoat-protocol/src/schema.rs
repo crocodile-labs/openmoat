@@ -10,6 +10,7 @@ use crate::approval::{ApprovalAnswer, ApprovalRequest};
 use crate::decision::DecisionBatch;
 use crate::enrol::{EnrolPoll, EnrolPollResult, EnrolStart, EnrolStarted};
 use crate::inventory::InventorySnapshot;
+use crate::report::{CheckDiffReport, MachineLeave, TeamApplyReport};
 use crate::team::TeamBundleDescriptor;
 
 /// Every JSON message: its name (the schema's file name without
@@ -26,6 +27,9 @@ pub fn messages() -> Vec<(&'static str, Schema)> {
         ("approval-request", of::<ApprovalRequest>()),
         ("approval-answer", of::<ApprovalAnswer>()),
         ("team-bundle-descriptor", of::<TeamBundleDescriptor>()),
+        ("team-apply-report", of::<TeamApplyReport>()),
+        ("check-diff-report", of::<CheckDiffReport>()),
+        ("machine-leave", of::<MachineLeave>()),
     ]
 }
 

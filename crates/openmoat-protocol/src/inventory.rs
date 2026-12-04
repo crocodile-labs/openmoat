@@ -9,6 +9,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::ids::{AgentId, MachineId, PackName, Platform, ReleaseVersion, Sha256Hex};
+use crate::keyed::McpServerHash;
 use crate::version::Version;
 
 /// How an agent is protected on the machine (ADR-108): the tier its calls
@@ -71,6 +72,10 @@ pub struct TeamState {
     pub serial: u64,
     /// SHA-256 of the bundle's manifest: the whole bundle's identity.
     pub manifest_sha256: Sha256Hex,
+    /// v1.1, group `team`: a verified newer serial waiting for a person's
+    /// `team update`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pending_serial: Option<u64>,
 }
 
 /// The policy in force.
@@ -137,6 +142,40 @@ pub struct McpState {
     pub proxied_tools: u32,
     /// Of those, the ones it holds until a person accepts them.
     pub held_tools: u32,
+    /// v1.1, group `identities`: the keyed hash of each server's name.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub servers_hashed: Vec<McpServerHash>,
+}
+
+/// How much a person loosened their own machine, as counts (v1.1, group
+/// `local_state`, ADR-153 decision 8). No repository, rule text or name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(any(test, feature = "schema"), derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct Grants {
+    /// Repository policies pinned by `openmoat trust`.
+    pub trusted_repositories: u32,
+    /// Rules in the `policy.d/approved.yaml` overlay.
+    pub allow_rules: u32,
+    /// Live entries of `approvals.json`.
+    pub session_grants: u32,
+    /// Whether the possession gate is enrolled (ADR-117).
+    pub gate: bool,
+    /// Decoy keys planted (ADR-106).
+    pub decoys: u32,
+    /// Whether `sandbox.strict` is in force (ADR-149).
+    pub strict: bool,
+}
+
+/// The secret broker, as counts (v1.1, group `local_state`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(any(test, feature = "schema"), derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct Broker {
+    /// Entries of the policy's `secrets:`.
+    pub brokered_secrets: u32,
+    /// Minted credentials not yet expired.
+    pub minted_active: u32,
 }
 
 /// What `hooks.foreign` does with another program's hooks (ADR-109).
@@ -194,4 +233,10 @@ pub struct InventorySnapshot {
     pub mcp: McpState,
     /// Other programs' hooks.
     pub foreign_hooks: ForeignHooks,
+    /// v1.1, group `local_state`: local grants, as counts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grants: Option<Grants>,
+    /// v1.1, group `local_state`: the secret broker, as counts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub broker: Option<Broker>,
 }

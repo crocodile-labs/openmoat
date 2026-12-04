@@ -94,6 +94,50 @@
             }
           ]
         },
+        "mcp_server": {
+          "description": "v1.1, group `identities`: the keyed hash of the MCP server called.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/McpServerHash"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "names": {
+          "description": "v1.1, `share_names: true` only: the repository's and server's\ndisplay names.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Names"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "repository": {
+          "description": "v1.1, group `identities`: the keyed hash of the repository the call\nran in (its `origin` remote), never of its path.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RepositoryHash"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "repository_previous": {
+          "description": "v1.1, group `identities`: the same repository under the previous\nsalt, during a rotation's overlap.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RepositoryHash"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "session": {
           "description": "The keyed hash of the agent's session id.",
           "$ref": "#/$defs/SessionHash"
@@ -121,10 +165,55 @@
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
     },
+    "DisplayName": {
+      "description": "A repository's or MCP server's readable name, sent only under `share_names: true`: 1 to 100 characters, words of letters, digits, `_`, `@`, `+`, `~` and `-` joined by single `.`, `/` or `:`.",
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9_@+~-]+([./:][A-Za-z0-9_@+~-]+)*$"
+    },
     "MachineId": {
       "description": "a machine id: 1 to 64 letters, digits, `-` or `_`",
       "type": "string",
       "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "McpServerHash": {
+      "description": "HMAC-SHA-256 of an MCP server's name under the organisation's key: 64 lowercase hex digits",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "Names": {
+      "description": "The display names beside a call's hashes.",
+      "type": "object",
+      "properties": {
+        "mcp_server": {
+          "description": "The MCP server's configured name.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DisplayName"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "repository": {
+          "description": "The repository's path on its host (`acme/api`).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DisplayName"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "RepositoryHash": {
+      "description": "HMAC-SHA-256 of the repository's remote host and path under the repository key: 64 lowercase hex digits",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
     },
     "RequestId": {
       "description": "a request id: 32 lowercase hex digits",

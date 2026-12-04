@@ -106,7 +106,9 @@ fn every_check_accepts_what_its_pattern_matches() {
 fn no_identifier_takes_a_path_a_host_name_or_a_command() {
     let command = format!("curl {HOST}");
     for (name, _, check) in crate::ids::checks() {
-        if matches!(name, "HttpsUrl" | "BundlePath") {
+        // A URL and a bundle path are paths by design; a model name is the
+        // one shaped text a host chooses (ADR-153 decision 5).
+        if matches!(name, "HttpsUrl" | "BundlePath" | "ModelName") {
             continue;
         }
         for text in [

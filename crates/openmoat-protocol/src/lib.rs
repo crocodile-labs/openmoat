@@ -13,6 +13,12 @@
 //! - [`approval`]: a held call's approval request and the answer bound to its
 //!   call digest.
 //! - [`team`]: the descriptor of a team bundle a machine fetches.
+//! - v1.1 (ADR-153): [`session`] (taint steps, shadow matches, session
+//!   start and end, model and token usage), [`repository`] (repository
+//!   hashes under the HKDF-derived repository key), [`names`] (display
+//!   names), [`report`] (`team-apply-report`, `check-diff-report`,
+//!   `machine-leave`), and [`share`], the groups a sink's `share:` turns on
+//!   and the limit that takes out the rest.
 //!
 //! Every JSON message carries `v`, the protocol version ([`version`]). The
 //! Rust types are the definition: the JSON Schemas under
@@ -25,7 +31,10 @@
 //! by HMAC-SHA-256 under the organisation's key, the agent is a static id, the
 //! rules are rule ids, the rest enums, numbers and times. Text leaves only
 //! through [`decision::FullText`] and [`approval::ShownText`], which are built
-//! only through a [`Mask`].
+//! only through a [`Mask`]. Two shaped exceptions carry a host's or a
+//! person's text, each short and of a closed alphabet: [`ids::ModelName`]
+//! (group `usage`) and [`names::DisplayName`] (built only under
+//! `share_names: true`, through a [`Mask`]).
 //!
 //! This crate opens no connection, reads no file and prints nothing.
 
@@ -40,15 +49,21 @@ pub mod formats;
 pub mod ids;
 pub mod inventory;
 pub mod keyed;
+pub mod names;
+pub mod report;
+pub mod repository;
 #[cfg(any(test, feature = "schema"))]
 pub mod schema;
+pub mod session;
 mod shaped;
+pub mod share;
 pub mod team;
 pub mod version;
 pub mod witness;
 
-pub use keyed::{CommandHash, OrgKey, SessionHash};
-pub use version::{CURRENT, Refusal, Version};
+pub use keyed::{CommandHash, McpServerHash, OrgKey, SessionHash};
+pub use share::{Group, Limit, Message, Share};
+pub use version::{CURRENT, Refusal, V1_0, V1_1, Version};
 
 /// Masks the secrets in a text before it may leave the machine: the audit
 /// log's redaction and the values the machine knows are secret. The CLI
@@ -88,6 +103,17 @@ pub enum ProtocolError {
     /// A C2SP text message is malformed.
     #[error("malformed witness message: {0}")]
     Witness(&'static str),
+}
+
+/// A JSON message a machine receives, read: its `v` first, refused unless
+/// [`CURRENT`] reads it, then its body as `T`. The error never repeats the
+/// body.
+pub fn read_message<T: serde::de::DeserializeOwned>(json: &[u8]) -> Result<T, ProtocolError> {
+    Version::check_message(json)?;
+    serde_json::from_slice(json).map_err(|_| ProtocolError::Invalid {
+        what: "message",
+        why: "a message of the type expected, with only the fields it defines",
+    })
 }
 
 #[cfg(test)]

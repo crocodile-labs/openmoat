@@ -19,6 +19,17 @@
       "description": "The audit log.",
       "$ref": "#/$defs/AuditState"
     },
+    "broker": {
+      "description": "v1.1, group `local_state`: the secret broker, as counts.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Broker"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "foreign_hooks": {
       "description": "Other programs' hooks.",
       "$ref": "#/$defs/ForeignHooks"
@@ -27,6 +38,17 @@
       "description": "When it was read, in milliseconds since 1970.",
       "type": "integer",
       "format": "int64"
+    },
+    "grants": {
+      "description": "v1.1, group `local_state`: local grants, as counts.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Grants"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "lock": {
       "description": "The policy lock.",
@@ -166,6 +188,29 @@
       },
       "additionalProperties": false
     },
+    "Broker": {
+      "description": "The secret broker, as counts (v1.1, group `local_state`).",
+      "type": "object",
+      "properties": {
+        "brokered_secrets": {
+          "description": "Entries of the policy's `secrets:`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "minted_active": {
+          "description": "Minted credentials not yet expired.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "brokered_secrets",
+        "minted_active"
+      ]
+    },
     "ForeignHooks": {
       "description": "The foreign-hook ledger, as counts.",
       "type": "object",
@@ -216,6 +261,53 @@
         }
       ]
     },
+    "Grants": {
+      "description": "How much a person loosened their own machine, as counts (v1.1, group\n`local_state`, ADR-153 decision 8). No repository, rule text or name.",
+      "type": "object",
+      "properties": {
+        "allow_rules": {
+          "description": "Rules in the `policy.d/approved.yaml` overlay.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "decoys": {
+          "description": "Decoy keys planted (ADR-106).",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "gate": {
+          "description": "Whether the possession gate is enrolled (ADR-117).",
+          "type": "boolean"
+        },
+        "session_grants": {
+          "description": "Live entries of `approvals.json`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "strict": {
+          "description": "Whether `sandbox.strict` is in force (ADR-149).",
+          "type": "boolean"
+        },
+        "trusted_repositories": {
+          "description": "Repository policies pinned by `openmoat trust`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "trusted_repositories",
+        "allow_rules",
+        "session_grants",
+        "gate",
+        "decoys",
+        "strict"
+      ]
+    },
     "LockState": {
       "description": "The policy lock (invariant 9).",
       "type": "object",
@@ -254,6 +346,11 @@
       "type": "string",
       "pattern": "^[A-Za-z0-9_-]{1,64}$"
     },
+    "McpServerHash": {
+      "description": "HMAC-SHA-256 of an MCP server's name under the organisation's key: 64 lowercase hex digits",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
     "McpState": {
       "description": "MCP servers and the tools `openmoat mcp proxy` pinned, as counts.",
       "type": "object",
@@ -281,6 +378,13 @@
           "type": "integer",
           "format": "uint32",
           "minimum": 0
+        },
+        "servers_hashed": {
+          "description": "v1.1, group `identities`: the keyed hash of each server's name.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/McpServerHash"
+          }
         }
       },
       "additionalProperties": false,
@@ -407,6 +511,15 @@
         "name": {
           "description": "The team's name.",
           "$ref": "#/$defs/PackName"
+        },
+        "pending_serial": {
+          "description": "v1.1, group `team`: a verified newer serial waiting for a person's\n`team update`.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
         },
         "serial": {
           "description": "The bundle's serial.",

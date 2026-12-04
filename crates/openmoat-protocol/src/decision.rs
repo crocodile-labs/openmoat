@@ -17,7 +17,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::ids::{AgentId, EventId, MachineId, RuleId};
-use crate::keyed::{CommandHash, OrgKey, SessionHash};
+use crate::keyed::{CommandHash, McpServerHash, OrgKey, SessionHash};
+use crate::names::Names;
+use crate::repository::RepositoryHash;
+use crate::session::{SessionEvent, SessionUsage, ShadowMatch, TaintStep};
 use crate::version::{CURRENT, Version};
 use crate::{Mask, ProtocolError};
 
@@ -81,6 +84,21 @@ pub struct CallMetadata {
     pub session: SessionHash,
     /// The keyed hash of the call's action; `null` for an ungoverned tool.
     pub command: Option<CommandHash>,
+    /// v1.1, group `identities`: the keyed hash of the repository the call
+    /// ran in (its `origin` remote), never of its path.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repository: Option<RepositoryHash>,
+    /// v1.1, group `identities`: the same repository under the previous
+    /// salt, during a rotation's overlap.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repository_previous: Option<RepositoryHash>,
+    /// v1.1, group `identities`: the keyed hash of the MCP server called.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mcp_server: Option<McpServerHash>,
+    /// v1.1, `share_names: true` only: the repository's and server's
+    /// display names.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub names: Option<Names>,
 }
 
 impl CallMetadata {
@@ -98,6 +116,10 @@ impl CallMetadata {
             tool_kind: action.map(|a| ToolKind(a.kind())),
             session: SessionHash::of(key, session_id)?,
             command: action.map(|a| CommandHash::of(key, a)).transpose()?,
+            repository: None,
+            repository_previous: None,
+            mcp_server: None,
+            names: None,
         })
     }
 }
@@ -119,6 +141,12 @@ pub struct MetadataEvent {
     /// The ids of the rules that decided it. The decision's reasons, which
     /// can name a path or a host, are not sent.
     pub rules: Vec<RuleId>,
+    /// v1.1, group `taint`: how this call made its session stricter.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub taint: Vec<TaintStep>,
+    /// v1.1, group `team`: the team bundle's shadow rules that matched.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shadow: Vec<ShadowMatch>,
 }
 
 impl MetadataEvent {
@@ -139,6 +167,8 @@ impl MetadataEvent {
                 .iter()
                 .map(|r| RuleId::new(r))
                 .collect::<Result<_, _>>()?,
+            taint: Vec::new(),
+            shadow: Vec::new(),
         })
     }
 }
@@ -298,6 +328,12 @@ pub struct DecisionBatch {
     /// Events skipped since the last batch.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub gaps: Vec<Gap>,
+    /// v1.1, group `sessions`: sessions started or ended.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sessions: Vec<SessionEvent>,
+    /// v1.1, group `usage`: models and token counts.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub usage: Vec<SessionUsage>,
 }
 
 impl DecisionBatch {
@@ -310,6 +346,8 @@ impl DecisionBatch {
             sent_ms,
             events,
             gaps,
+            sessions: Vec::new(),
+            usage: Vec::new(),
         }
     }
 }

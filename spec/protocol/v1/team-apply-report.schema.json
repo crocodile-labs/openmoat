@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TeamApplyReport",
+  "description": "A machine's report on a team bundle (group `team`).",
+  "type": "object",
+  "properties": {
+    "machine": {
+      "description": "The machine.",
+      "$ref": "#/$defs/MachineId"
+    },
+    "manifest_sha256": {
+      "description": "SHA-256 of that bundle's manifest.",
+      "$ref": "#/$defs/Sha256Hex"
+    },
+    "outcome": {
+      "description": "What became of it.",
+      "$ref": "#/$defs/ApplyOutcome"
+    },
+    "serial": {
+      "description": "The serial reported about.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "team": {
+      "description": "The team's name.",
+      "$ref": "#/$defs/PackName"
+    },
+    "ts_ms": {
+      "description": "When, in milliseconds since 1970.",
+      "type": "integer",
+      "format": "int64"
+    },
+    "v": {
+      "description": "The protocol version.",
+      "$ref": "#/$defs/Version"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "machine",
+    "ts_ms",
+    "team",
+    "serial",
+    "manifest_sha256",
+    "outcome"
+  ],
+  "$defs": {
+    "ApplyFailure": {
+      "description": "Why a team bundle was not applied: a code, never the error's text, which\ncould name a path.",
+      "oneOf": [
+        {
+          "description": "The bundle could not be downloaded.",
+          "type": "string",
+          "const": "fetch_failed"
+        },
+        {
+          "description": "It has no signature.",
+          "type": "string",
+          "const": "unsigned"
+        },
+        {
+          "description": "Its signature is not the team's key's.",
+          "type": "string",
+          "const": "wrong_signer"
+        },
+        {
+          "description": "A file's digest is not the one the manifest states.",
+          "type": "string",
+          "const": "digest_mismatch"
+        },
+        {
+          "description": "Its serial is not higher than the installed one.",
+          "type": "string",
+          "const": "serial_not_newer"
+        },
+        {
+          "description": "It is another team's bundle.",
+          "type": "string",
+          "const": "other_team"
+        },
+        {
+          "description": "It does not parse.",
+          "type": "string",
+          "const": "does_not_parse"
+        },
+        {
+          "description": "It is larger than a bundle may be.",
+          "type": "string",
+          "const": "too_large"
+        },
+        {
+          "description": "A person declined it.",
+          "type": "string",
+          "const": "refused_by_person"
+        },
+        {
+          "description": "The policy lock had drifted.",
+          "type": "string",
+          "const": "lock_drift"
+        }
+      ]
+    },
+    "ApplyOutcome": {
+      "description": "What became of a team bundle on the machine.",
+      "oneOf": [
+        {
+          "description": "`team update --from <url>` downloaded and verified a newer serial.",
+          "type": "string",
+          "const": "fetched"
+        },
+        {
+          "description": "A verified newer serial waits for a person's `team update`.",
+          "type": "string",
+          "const": "pending_acceptance"
+        },
+        {
+          "description": "A person installed it.",
+          "type": "string",
+          "const": "accepted"
+        },
+        {
+          "description": "It was not applied.",
+          "type": "object",
+          "properties": {
+            "failed": {
+              "type": "object",
+              "properties": {
+                "reason": {
+                  "description": "Why.",
+                  "$ref": "#/$defs/ApplyFailure"
+                }
+              },
+              "required": [
+                "reason"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "failed"
+          ]
+        },
+        {
+          "description": "The installed bundle's files no longer match the lock or the record.",
+          "type": "string",
+          "const": "drifted"
+        }
+      ]
+    },
+    "MachineId": {
+      "description": "a machine id: 1 to 64 letters, digits, `-` or `_`",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "PackName": {
+      "description": "a team or pack name: 1 to 64 lowercase letters, digits, `-` or `_`",
+      "type": "string",
+      "pattern": "^[a-z0-9_-]{1,64}$"
+    },
+    "Sha256Hex": {
+      "description": "a SHA-256: 64 lowercase hex digits",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "Version": {
+      "description": "The protocol version, `major.minor` (ADR-152 decision 3).",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MachineLeave",
+  "description": "A machine leaves its organisation (`openmoat cloud leave`): Cloud revokes\nthe token it came with.",
+  "type": "object",
+  "properties": {
+    "machine": {
+      "description": "The machine.",
+      "$ref": "#/$defs/MachineId"
+    },
+    "ts_ms": {
+      "description": "When, in milliseconds since 1970.",
+      "type": "integer",
+      "format": "int64"
+    },
+    "v": {
+      "description": "The protocol version.",
+      "$ref": "#/$defs/Version"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "machine",
+    "ts_ms"
+  ],
+  "$defs": {
+    "MachineId": {
+      "description": "a machine id: 1 to 64 letters, digits, `-` or `_`",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "Version": {
+      "description": "The protocol version, `major.minor` (ADR-152 decision 3).",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    }
+  }
+}

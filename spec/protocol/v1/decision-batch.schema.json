@@ -24,6 +24,20 @@
       "type": "integer",
       "format": "int64"
     },
+    "sessions": {
+      "description": "v1.1, group `sessions`: sessions started or ended.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/SessionEvent"
+      }
+    },
+    "usage": {
+      "description": "v1.1, group `usage`: models and token counts.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/SessionUsage"
+      }
+    },
     "v": {
       "description": "The protocol version.",
       "$ref": "#/$defs/Version"
@@ -61,6 +75,50 @@
             }
           ]
         },
+        "mcp_server": {
+          "description": "v1.1, group `identities`: the keyed hash of the MCP server called.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/McpServerHash"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "names": {
+          "description": "v1.1, `share_names: true` only: the repository's and server's\ndisplay names.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Names"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "repository": {
+          "description": "v1.1, group `identities`: the keyed hash of the repository the call\nran in (its `origin` remote), never of its path.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RepositoryHash"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "repository_previous": {
+          "description": "v1.1, group `identities`: the same repository under the previous\nsalt, during a rotation's overlap.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RepositoryHash"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "session": {
           "description": "The keyed hash of the agent's session id.",
           "$ref": "#/$defs/SessionHash"
@@ -87,6 +145,12 @@
       "description": "HMAC-SHA-256 of the call's action under the organisation's key: 64 lowercase hex digits",
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
+    },
+    "DisplayName": {
+      "description": "A repository's or MCP server's readable name, sent only under `share_names: true`: 1 to 100 characters, words of letters, digits, `_`, `@`, `+`, `~` and `-` joined by single `.`, `/` or `:`.",
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9_@+~-]+([./:][A-Za-z0-9_@+~-]+)*$"
     },
     "EventId": {
       "description": "an audit event id: 1 to 16 lowercase hex digits, no leading zero",
@@ -237,6 +301,11 @@
       "type": "string",
       "pattern": "^[A-Za-z0-9_-]{1,64}$"
     },
+    "McpServerHash": {
+      "description": "HMAC-SHA-256 of an MCP server's name under the organisation's key: 64 lowercase hex digits",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
     "MetadataEvent": {
       "description": "One decided call, metadata only: the default event a machine sends.",
       "type": "object",
@@ -254,6 +323,20 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/RuleId"
+          }
+        },
+        "shadow": {
+          "description": "v1.1, group `team`: the team bundle's shadow rules that matched.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ShadowMatch"
+          }
+        },
+        "taint": {
+          "description": "v1.1, group `taint`: how this call made its session stricter.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TaintStep"
           }
         },
         "ts_ms": {
@@ -275,15 +358,289 @@
         "rules"
       ]
     },
+    "ModelName": {
+      "description": "a model name: 1 to 64 lowercase letters, digits, `.`, `_`, `:`, `/` or `-`",
+      "type": "string",
+      "pattern": "^[a-z0-9._:/-]{1,64}$"
+    },
+    "Names": {
+      "description": "The display names beside a call's hashes.",
+      "type": "object",
+      "properties": {
+        "mcp_server": {
+          "description": "The MCP server's configured name.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DisplayName"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "repository": {
+          "description": "The repository's path on its host (`acme/api`).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DisplayName"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "RepositoryHash": {
+      "description": "HMAC-SHA-256 of the repository's remote host and path under the repository key: 64 lowercase hex digits",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
     "RuleId": {
       "description": "a rule id: lowercase letters, digits, `-`, `_`, `.` and `:`, 1 to 200",
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9_.:-]{0,199}$"
     },
+    "SessionCause": {
+      "description": "Why a session started or ended: the host's own reason mapped to this\nclosed list; an unknown one is `other`, never passed through.",
+      "oneOf": [
+        {
+          "description": "Start: the agent started.",
+          "type": "string",
+          "const": "startup"
+        },
+        {
+          "description": "Start: a session was resumed.",
+          "type": "string",
+          "const": "resume"
+        },
+        {
+          "description": "Start or end: the conversation was cleared.",
+          "type": "string",
+          "const": "clear"
+        },
+        {
+          "description": "Start: the conversation was compacted.",
+          "type": "string",
+          "const": "compact"
+        },
+        {
+          "description": "Start: the host sends no session event; the first call seen.",
+          "type": "string",
+          "const": "first_call"
+        },
+        {
+          "description": "End: the person logged out.",
+          "type": "string",
+          "const": "logout"
+        },
+        {
+          "description": "End: the agent exited.",
+          "type": "string",
+          "const": "exit"
+        },
+        {
+          "description": "End: any other reason.",
+          "type": "string",
+          "const": "other"
+        }
+      ]
+    },
+    "SessionEdge": {
+      "description": "A session's start or its end.",
+      "oneOf": [
+        {
+          "description": "It started.",
+          "type": "string",
+          "const": "start"
+        },
+        {
+          "description": "It ended.",
+          "type": "string",
+          "const": "end"
+        }
+      ]
+    },
+    "SessionEvent": {
+      "description": "A session started or ended (group `sessions`).",
+      "type": "object",
+      "properties": {
+        "agent": {
+          "description": "The agent.",
+          "$ref": "#/$defs/AgentId"
+        },
+        "cause": {
+          "description": "Why.",
+          "$ref": "#/$defs/SessionCause"
+        },
+        "edge": {
+          "description": "Start or end.",
+          "$ref": "#/$defs/SessionEdge"
+        },
+        "session": {
+          "description": "The session's keyed hash, as on its calls.",
+          "$ref": "#/$defs/SessionHash"
+        },
+        "strict": {
+          "description": "Whether `sandbox.strict` is in force (ADR-149).",
+          "type": "boolean"
+        },
+        "ts_ms": {
+          "description": "When, in milliseconds since 1970.",
+          "type": "integer",
+          "format": "int64"
+        },
+        "under_run": {
+          "description": "Whether the session's calls come through `openmoat run` (ADR-028).",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "session",
+        "agent",
+        "ts_ms",
+        "edge",
+        "cause",
+        "under_run",
+        "strict"
+      ]
+    },
     "SessionHash": {
       "description": "HMAC-SHA-256 of the session id under the organisation's key: 64 lowercase hex digits",
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
+    },
+    "SessionUsage": {
+      "description": "The model and the tokens a session used since its last report (group\n`usage`). A count the host does not report is absent, never zero.",
+      "type": "object",
+      "properties": {
+        "agent": {
+          "description": "The agent.",
+          "$ref": "#/$defs/AgentId"
+        },
+        "cached": {
+          "description": "Tokens read from a cache.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "input": {
+          "description": "Input tokens.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "model": {
+          "description": "The model, when the host names one that fits the shape.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelName"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "output": {
+          "description": "Output tokens.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "reasoning": {
+          "description": "Reasoning tokens.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "session": {
+          "description": "The session's keyed hash.",
+          "$ref": "#/$defs/SessionHash"
+        },
+        "ts_ms": {
+          "description": "When, in milliseconds since 1970.",
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "session",
+        "agent",
+        "ts_ms"
+      ]
+    },
+    "ShadowMatch": {
+      "description": "A team bundle's shadow rule that matched a call, and what it would have\ndecided (ADR-155 decision 6).",
+      "type": "object",
+      "properties": {
+        "rule": {
+          "description": "The shadow rule's id.",
+          "$ref": "#/$defs/RuleId"
+        },
+        "would": {
+          "description": "The verdict it would have given.",
+          "$ref": "#/$defs/Verdict"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "rule",
+        "would"
+      ]
+    },
+    "TaintKind": {
+      "description": "How a call tainted its session.",
+      "oneOf": [
+        {
+          "description": "It read secret material.",
+          "type": "string",
+          "const": "secret_read"
+        },
+        {
+          "description": "It read untrusted content: a fetch, an MCP call, a search.",
+          "type": "string",
+          "const": "untrusted_content"
+        },
+        {
+          "description": "It brought in text a later call repeats (ADR-057).",
+          "type": "string",
+          "const": "injected_input"
+        }
+      ]
+    },
+    "TaintStep": {
+      "description": "A call that made its session stricter for later calls.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "What it did.",
+          "$ref": "#/$defs/TaintKind"
+        },
+        "rule": {
+          "description": "The rule that named the source (`secrets-paths`, the rule that\ndecided the fetch). Never the path, URL or text itself.",
+          "$ref": "#/$defs/RuleId"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "rule"
+      ]
     },
     "ToolKind": {
       "description": "The kind of tool, as policy files name it.",

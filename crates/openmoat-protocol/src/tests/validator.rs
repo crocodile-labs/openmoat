@@ -21,6 +21,7 @@ const IMPLEMENTED: &[&str] = &[
     "minimum",
     "maximum",
     "pattern",
+    "maxLength",
     "anyOf",
     "oneOf",
 ];
@@ -104,6 +105,12 @@ impl<'a> Validator<'a> {
             && !Regex::new(p).unwrap().is_match(text)
         {
             out.push(format!("{at}: `{text}` does not match {p}"));
+        }
+        if let (Some(max), Some(text)) =
+            (schema.get("maxLength").and_then(Value::as_u64), v.as_str())
+            && text.chars().count() as u64 > max
+        {
+            out.push(format!("{at}: `{text}` is longer than {max}"));
         }
         if let Some(object) = v.as_object() {
             let properties = schema.get("properties").and_then(Value::as_object);

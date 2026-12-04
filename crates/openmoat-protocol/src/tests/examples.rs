@@ -15,6 +15,7 @@ use crate::approval::{ApprovalAnswer, ApprovalRequest};
 use crate::decision::DecisionBatch;
 use crate::enrol::{EnrolPoll, EnrolPollResult, EnrolStart, EnrolStarted};
 use crate::inventory::InventorySnapshot;
+use crate::report::{CheckDiffReport, MachineLeave, TeamApplyReport};
 use crate::schema::messages;
 use crate::team::TeamBundleDescriptor;
 use crate::version::Version;
@@ -36,6 +37,9 @@ fn through_type(name: &str, value: &Value) -> Result<Value, String> {
         "approval-request" => round_trip::<ApprovalRequest>(value),
         "approval-answer" => round_trip::<ApprovalAnswer>(value),
         "team-bundle-descriptor" => round_trip::<TeamBundleDescriptor>(value),
+        "team-apply-report" => round_trip::<TeamApplyReport>(value),
+        "check-diff-report" => round_trip::<CheckDiffReport>(value),
+        "machine-leave" => round_trip::<MachineLeave>(value),
         other => Err(format!("no message is named `{other}`")),
     }
 }

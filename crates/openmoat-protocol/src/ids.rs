@@ -235,6 +235,25 @@ impl PackName {
     }
 }
 
+shaped!(
+    /// The model an agent used, as its host names it (ADR-153 decision 5),
+    /// lower-cased by the machine. The one text a host chooses that the
+    /// `usage` group sends, so it is shaped and short: a name with any other
+    /// character is left out, never cut or escaped.
+    ModelName,
+    "a model name: 1 to 64 lowercase letters, digits, `.`, `_`, `:`, `/` or `-`",
+    "^[a-z0-9._:/-]{1,64}$",
+    |s| chars(s, 1, 64, |c| id_char(c) || matches!(c, '.' | '_' | ':' | '/'))
+);
+
+impl ModelName {
+    /// The model `name`, lower-cased; refused when it has another character
+    /// or more than 64.
+    pub fn new(name: &str) -> Result<Self, ProtocolError> {
+        Self::checked(name.to_ascii_lowercase())
+    }
+}
+
 /// Every shaped type's check, for the tests that hold each to its pattern.
 #[cfg(test)]
 pub(crate) fn checks() -> Vec<crate::shaped::Check> {
@@ -260,10 +279,12 @@ pub(crate) fn checks() -> Vec<crate::shaped::Check> {
         ApproverId,
         ReleaseVersion,
         Platform,
-        PackName
+        PackName,
+        ModelName
     );
     all.extend(crate::enrol::checks());
     all.extend(crate::keyed::checks());
+    all.extend(crate::repository::checks());
     all.extend(crate::team::checks());
     all
 }

@@ -7,6 +7,7 @@ mod metadata;
 mod samples;
 mod schemas;
 mod shapes;
+mod v1_1;
 mod validator;
 mod version;
 mod witness;

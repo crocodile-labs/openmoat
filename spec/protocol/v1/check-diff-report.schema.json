@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CheckDiffReport",
+  "description": "The merge check's result in CI (group `check_diff`): counts and rule ids,\nno file name, line or reason.",
+  "type": "object",
+  "properties": {
+    "deny": {
+      "description": "Findings denied.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "policy_sha256": {
+      "description": "SHA-256 of the policy the check ran under.",
+      "$ref": "#/$defs/Sha256Hex"
+    },
+    "repository": {
+      "description": "The repository, under the repository key CI holds.",
+      "$ref": "#/$defs/RepositoryHash"
+    },
+    "review": {
+      "description": "Findings held for review.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "rules": {
+      "description": "The rules that fired, and how often.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/RuleCount"
+      }
+    },
+    "ts_ms": {
+      "description": "When, in milliseconds since 1970.",
+      "type": "integer",
+      "format": "int64"
+    },
+    "v": {
+      "description": "The protocol version.",
+      "$ref": "#/$defs/Version"
+    },
+    "widens": {
+      "description": "Changes that widen a policy (`diff-widens`).",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "repository",
+    "ts_ms",
+    "policy_sha256",
+    "deny",
+    "review",
+    "widens",
+    "rules"
+  ],
+  "$defs": {
+    "RepositoryHash": {
+      "description": "HMAC-SHA-256 of the repository's remote host and path under the repository key: 64 lowercase hex digits",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "RuleCount": {
+      "description": "How often one rule fired.",
+      "type": "object",
+      "properties": {
+        "count": {
+          "description": "How many findings it gave.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "rule": {
+          "description": "The rule.",
+          "$ref": "#/$defs/RuleId"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "rule",
+        "count"
+      ]
+    },
+    "RuleId": {
+      "description": "a rule id: lowercase letters, digits, `-`, `_`, `.` and `:`, 1 to 200",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_.:-]{0,199}$"
+    },
+    "Sha256Hex": {
+      "description": "a SHA-256: 64 lowercase hex digits",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "Version": {
+      "description": "The protocol version, `major.minor` (ADR-152 decision 3).",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    }
+  }
+}

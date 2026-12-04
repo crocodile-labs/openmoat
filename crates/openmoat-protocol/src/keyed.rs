@@ -18,11 +18,18 @@ use crate::shaped::{chars, hex, lower_hex, shaped};
 const COMMAND_DOMAIN: &[u8] = b"openmoat-cloud-command-v1\n";
 /// Put in front of every session hash.
 const SESSION_DOMAIN: &[u8] = b"openmoat-cloud-session-v1\n";
+/// Put in front of every MCP server hash (ADR-153 decision 6).
+const MCP_SERVER_DOMAIN: &[u8] = b"openmoat-cloud-mcp-server-v1\n";
 
 /// The organisation's HMAC key: 32 bytes made on the organisation's side and
 /// installed on each machine by a person at enrolment. Its bytes cannot be
 /// read back, and `Debug` shows none of them.
-pub struct OrgKey(hmac::Key);
+pub struct OrgKey {
+    key: hmac::Key,
+    /// The bytes, kept only as HKDF's input key for the repository key
+    /// (`repository.rs`); never exposed.
+    bytes: [u8; Self::LEN],
+}
 
 impl OrgKey {
     /// Bytes in a key.
@@ -31,15 +38,37 @@ impl OrgKey {
     /// The key `bytes`.
     #[must_use]
     pub fn new(bytes: &[u8; Self::LEN]) -> Self {
-        Self(hmac::Key::new(hmac::HMAC_SHA256, bytes))
+        Self {
+            key: hmac::Key::new(hmac::HMAC_SHA256, bytes),
+            bytes: *bytes,
+        }
+    }
+
+    /// The key written as 64 hex digits, read back: how a key file holds it.
+    pub fn from_hex(text: &str) -> Result<Self, ProtocolError> {
+        let bytes =
+            crate::shaped::unhex::<{ Self::LEN }>(text.trim()).ok_or(ProtocolError::Invalid {
+                what: "OrgKey",
+                why: "64 hex digits",
+            })?;
+        Ok(Self::new(&bytes))
+    }
+
+    pub(crate) fn input_key(&self) -> &[u8; Self::LEN] {
+        &self.bytes
     }
 
     fn tag(&self, domain: &[u8], message: &[u8]) -> String {
-        let mut context = hmac::Context::with_key(&self.0);
-        context.update(domain);
-        context.update(message);
-        hex(context.sign().as_ref())
+        tag(&self.key, domain, message)
     }
+}
+
+/// HMAC-SHA-256 under `key` of `domain` then `message`, as hex.
+pub(crate) fn tag(key: &hmac::Key, domain: &[u8], message: &[u8]) -> String {
+    let mut context = hmac::Context::with_key(key);
+    context.update(domain);
+    context.update(message);
+    hex(context.sign().as_ref())
 }
 
 impl std::fmt::Debug for OrgKey {
@@ -85,9 +114,29 @@ impl SessionHash {
     }
 }
 
+shaped!(
+    /// The keyed hash of an MCP server's name as the agent's configuration
+    /// names it (ADR-153 decision 6): calls to one server group together,
+    /// and the name itself is not sent.
+    McpServerHash,
+    "HMAC-SHA-256 of an MCP server's name under the organisation's key: 64 lowercase hex digits",
+    "^[0-9a-f]{64}$",
+    |s| chars(s, 64, 64, lower_hex)
+);
+
+impl McpServerHash {
+    /// The hash of the server named `name` under `key`.
+    pub fn of(key: &OrgKey, name: &str) -> Result<Self, ProtocolError> {
+        Self::checked(key.tag(MCP_SERVER_DOMAIN, name.as_bytes()))
+    }
+}
+
 #[cfg(test)]
 pub(crate) fn checks() -> Vec<crate::shaped::Check> {
     vec![
+        ("McpServerHash", McpServerHash::PATTERN, |s| {
+            McpServerHash::checked(s.to_owned()).is_ok()
+        }),
         ("CommandHash", CommandHash::PATTERN, |s| {
             CommandHash::checked(s.to_owned()).is_ok()
         }),
