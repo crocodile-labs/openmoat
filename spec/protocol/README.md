@@ -271,5 +271,11 @@ These are known gaps and planned changes; each is done in its own change.
 - **A rename message.** A renamed computer's new name reaches Cloud only with the next
   enrolment for now.
 - **The commands.** Still to be built: `openmoat cloud enrol`, the Cloud sink, the Cloud
-  approval channel, and `openmoat team update --from <url>`. That last command's own ADR
-  (ADR-148 §4.4) is still to be written.
+  approval channel, and `openmoat team update --from <url>`, whose decision is
+  [ADR-155](../../docs/adr/ADR-155-team-bundles-from-cloud.md).
+- **Version 1.1.** [ADR-153](../../docs/adr/ADR-153-cloud-protocol-v1-1-opt-in-additions.md)
+  decides the next additions, each off until a machine's `delivery.yaml` turns its group
+  on: taint steps, session start and end, model and token usage, repository and MCP
+  server hashes, the team bundle's apply result, local-grant and secret-broker counts,
+  the merge check's result, and `cloud leave`. None is in the crate yet; this page
+  describes v1.0.

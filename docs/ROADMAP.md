@@ -303,7 +303,10 @@ safe choices an adapter would make.
 - A hosted UI in this repository. `openmoat serve` is the local one. An optional, paid
   control plane run by Crocodile Labs, outside this repository, is planned
   ([Next](#next), ADR-148); the client stays open source and needs no service.
-- A model runtime. OpenMoat does not know which model is running.
+- A model runtime. OpenMoat runs no model. Which model an agent uses, and its token
+  counts, are planned as opt-in Cloud data, read only where the agent's hook payload
+  (Cursor, Codex) or its transcript's metadata (Claude Code) states them; nothing of a
+  prompt is kept for it (ADR-153).
 - A new tool protocol. MCP is the protocol.
 - A replacement for VM or container isolation of whole workloads. OpenMoat works alongside them.
 - Model-based decisions or intent detection. Decisions are deterministic rules over actions.
