@@ -93,6 +93,9 @@ describe('detail screens', () => {
     // Two lines, never `&&`: enrol exits 0 after a "no", so a chain would still re-pin.
     expect([...box.querySelectorAll('.code-line')].map((l) => l.textContent)).toEqual(['$ openmoat cloud enrol acme-labs', '$ openmoat doctor --accept']);
     expect(box.textContent).not.toContain('&&');
+    // `doctor --accept` is itself the yes: the step names no `(y/N)` question.
+    expect(screen.getByText(/you accept on the machine; nothing is sent before/)).toBeTruthy();
+    expect(screen.queryByText(/\(y\/N\)/)).toBeNull();
     expect(screen.getByText('Waiting for maya-mbp…')).toBeTruthy();
   });
 

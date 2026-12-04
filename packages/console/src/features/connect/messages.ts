@@ -6,7 +6,7 @@ export const m = {
   command: 'The command that connects a machine',
   how: [
     { n: '1', text: 'your browser opens; check the code and approve' },
-    { n: '2', text: 'you accept on the machine (y/N); nothing is sent before' },
+    { n: '2', text: 'you accept on the machine; nothing is sent before' },
     { n: '3', text: 'this page moves on by itself' },
   ],
   waiting: (machine: string) => `Waiting for ${machine}…`,
