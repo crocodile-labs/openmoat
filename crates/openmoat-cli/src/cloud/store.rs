@@ -14,7 +14,7 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result};
-use openmoat_protocol::enrol::MachineToken;
+use openmoat_protocol::enrol::{KeyMode, MachineToken};
 use openmoat_protocol::ids::{MachineId, MachineName, OrgSlug};
 use openmoat_protocol::{OrgKey, Version};
 use serde::{Deserialize, Serialize};
@@ -34,6 +34,8 @@ pub struct Record {
     pub name: Option<MachineName>,
     /// The protocol version Cloud wrote at enrolment: what it reads.
     pub protocol: Version,
+    /// Who holds the organisation key (ADR-156).
+    pub key_mode: KeyMode,
     pub enrolled_ms: i64,
 }
 

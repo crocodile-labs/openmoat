@@ -57,11 +57,101 @@ pub(crate) fn started(interval: u32, expires_in: u32) -> EnrolStarted {
     .unwrap()
 }
 
+/// The key a `cloud_held` fake Cloud sends.
+pub(crate) fn cloud_key() -> String {
+    "c1".repeat(32)
+}
+
+/// A `cloud_held` enrolment answer for `org`, as a Personal or Teams Cloud
+/// sends it (ADR-156).
 pub(crate) fn enrolled(org: &str) -> serde_json::Value {
-    json!({ "enrolled": {
+    enrolled_as(
+        org,
+        &json!({ "key_mode": "cloud_held", "org_key": cloud_key() }),
+    )
+}
+
+/// An enrolment answer for `org` with the key fields `key`, and the names.
+pub(crate) fn enrolled_as(org: &str, key: &serde_json::Value) -> serde_json::Value {
+    let mut body = json!({
         "org": org, "machine": "m_01hx", "token": "t".repeat(40),
-        "api": "https://api.openmoat.example"
-    } })
+        "api": "https://api.openmoat.example",
+        "account_email": "maya@acme.example", "org_name": "Acme Labs"
+    });
+    for (k, v) in key.as_object().into_iter().flatten() {
+        body[k] = v.clone();
+    }
+    json!({ "enrolled": body })
+}
+
+/// The `Enrolled` of an answer [`enrolled_as`] made.
+fn answer(key: &serde_json::Value) -> openmoat_protocol::enrol::Enrolled {
+    let result: EnrolPollResult =
+        serde_json::from_value(json!({ "v": "1.1", "status": enrolled_as("acme-labs", key) }))
+            .unwrap();
+    match result.status {
+        openmoat_protocol::enrol::EnrolStatus::Enrolled(enrolled) => enrolled,
+        other => panic!("{other:?}"),
+    }
+}
+
+/// ADR-156: the override, then the administrator's file, then Cloud's key
+/// for `cloud_held`; `customer_held` without a file is refused with the fix.
+#[test]
+fn the_organisation_key_comes_from_the_override_the_system_file_or_cloud() {
+    use org_key::{MISSING, Source, resolve};
+    let dir = tempfile::tempdir().unwrap();
+    let system = dir.path().join("org.key");
+    let cloud_held = answer(&json!({ "key_mode": "cloud_held", "org_key": cloud_key() }));
+    let customer = answer(&json!({ "key_mode": "customer_held" }));
+    let older = answer(&json!({}));
+
+    let found = resolve(&cloud_held, None, Some(&system)).unwrap();
+    assert_eq!(
+        (found.hex.as_str(), &found.source),
+        (cloud_key().as_str(), &Source::Cloud)
+    );
+    for refused in [&customer, &older] {
+        let error = resolve(refused, None, Some(&system))
+            .unwrap_err()
+            .to_string();
+        assert!(error.ends_with(MISSING), "{error}");
+        assert!(error.contains(&system.display().to_string()), "{error}");
+    }
+    let no_key = answer(&json!({ "key_mode": "cloud_held" }));
+    assert!(resolve(&no_key, None, None).is_err());
+
+    let over = zeroize::Zeroizing::new("ab".repeat(32));
+    let found = resolve(&customer, Some(&over), Some(&system)).unwrap();
+    assert_eq!(found.source, Source::Override);
+    assert_eq!(
+        resolve(&cloud_held, Some(&over), None)
+            .unwrap()
+            .hex
+            .as_str(),
+        over.as_str()
+    );
+
+    std::fs::write(&system, format!("{}\n", "AB".repeat(32))).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let perms = |mode| std::fs::Permissions::from_mode(mode);
+        std::fs::set_permissions(dir.path(), perms(0o700)).unwrap();
+        std::fs::set_permissions(&system, perms(0o644)).unwrap();
+        assert!(
+            resolve(&customer, None, Some(&system)).is_err(),
+            "readable by others"
+        );
+        std::fs::set_permissions(&system, perms(0o600)).unwrap();
+    }
+    for enrolled in [&customer, &cloud_held] {
+        let found = resolve(enrolled, None, Some(&system)).unwrap();
+        assert_eq!(found.hex.as_str(), "ab".repeat(32), "lower-cased");
+        assert_eq!(found.source, Source::System(system.clone()));
+    }
+    std::fs::write(&system, "not a key\n").unwrap();
+    assert!(resolve(&customer, None, Some(&system)).is_err());
 }
 
 impl CloudEndpoint for FakeCloud {

@@ -14,6 +14,7 @@
 mod browser;
 mod endpoint;
 mod flow;
+pub mod org_key;
 mod sink_file;
 mod store;
 
@@ -21,6 +22,8 @@ pub use browser::open as open_browser;
 pub use endpoint::{CloudEndpoint, HttpEndpoint};
 pub use flow::{Clock, Outcome, SystemClock, poll};
 pub use sink_file::{Removed, add_sink, remove_sink};
+#[cfg(test)]
+pub use store::key_path as store_key_path;
 pub use store::{Record, Stored, read_key};
 
 use anyhow::{Result, ensure};

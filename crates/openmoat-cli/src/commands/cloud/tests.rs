@@ -7,7 +7,10 @@ use zeroize::Zeroizing;
 
 use super::enrol::{Plan, run as enrol};
 use super::leave::run as leave;
-use crate::cloud::tests::{FakeClock, FakeCloud, enrolled};
+use openmoat_protocol::enrol::KeyMode;
+
+use crate::cloud::org_key::MISSING;
+use crate::cloud::tests::{FakeClock, FakeCloud, cloud_key, enrolled, enrolled_as};
 use crate::cloud::{DEFAULT_API, Stored};
 use crate::home::Home;
 use crate::render::Deferred;
@@ -24,7 +27,8 @@ fn plan(home: &Home) -> Plan<'_> {
         home,
         org: OrgSlug::new("acme-labs").unwrap(),
         api: DEFAULT_API.to_owned(),
-        key_hex: Zeroizing::new("4b".repeat(32)),
+        key_override: None,
+        system_key: None,
         current: None,
         browser: false,
         name: openmoat_protocol::ids::MachineName::new("maya-mbp").ok(),
@@ -62,9 +66,12 @@ fn the_screens_follow_the_sign_in() {
         "Open app.openmoat.example/device in a browser",
         "Your code   KQ7M-4TXD",
         "this computer, maya-mbp",
-        "✓ Signed in · organisation acme-labs",
+        "✓ Signed in as maya@acme.example · organisation Acme Labs",
+        "Command hashes use your organisation's key (held by OpenMoat Cloud, encrypted, never \
+         used)",
         "Continue? [Y/n]",
-        "✓ maya-mbp is enrolled in acme-labs",
+        "✓ maya-mbp is enrolled in Acme Labs",
+        "Organisation    Acme Labs (acme-labs)",
         "Sends           metadata only · full text off",
         "Run `openmoat doctor --accept` to start sending.",
     ];
@@ -78,6 +85,49 @@ fn the_screens_follow_the_sign_in() {
     let stored = Stored::load(&home.delivery_dir()).unwrap().unwrap();
     assert_eq!(stored.record.org.as_str(), "acme-labs");
     assert_eq!(stored.record.protocol, V1_1, "the version Cloud wrote");
+    assert_eq!(stored.record.key_mode, KeyMode::CloudHeld);
+    let kept = std::fs::read_to_string(crate::cloud::store_key_path(&home.delivery_dir())).unwrap();
+    assert_eq!(kept.trim(), cloud_key(), "Cloud's key is the one kept");
+    assert!(!shown.contains(&cloud_key()), "the key is never shown");
+}
+
+/// ADR-156: a `customer_held` organisation without its key on the machine
+/// is refused with the fix, the token revoked and nothing kept; with
+/// `--org-key`, the sign-in goes through and says the company holds it.
+#[test]
+fn a_company_key_must_be_on_the_machine() {
+    let (_dir, home) = home();
+    let answer = || {
+        enrolled_as(
+            "acme-labs",
+            &serde_json::json!({ "key_mode": "customer_held" }),
+        )
+    };
+    let cloud = FakeCloud::answering(vec![Ok(answer())]);
+    let mut out = Deferred::capturing();
+    let error = enrol(&plan(&home), &cloud, &FakeClock::default(), &mut out, &yes).unwrap_err();
+    assert!(error.to_string().ends_with(MISSING), "{error}");
+    assert_eq!(
+        cloud.left.borrow().len(),
+        1,
+        "the token it issued is revoked"
+    );
+    assert!(Stored::record(&home.delivery_dir()).unwrap().is_none());
+    assert!(!home.delivery_config_path().exists());
+
+    let cloud = FakeCloud::answering(vec![Ok(answer())]);
+    let mut with_key = plan(&home);
+    with_key.key_override = Some(Zeroizing::new("ab".repeat(32)));
+    let mut out = Deferred::capturing();
+    enrol(&with_key, &cloud, &FakeClock::default(), &mut out, &yes).unwrap();
+    assert!(
+        out.captured()
+            .contains("(held by your company; Cloud never has it)"),
+        "{}",
+        out.captured()
+    );
+    let stored = Stored::load(&home.delivery_dir()).unwrap().unwrap();
+    assert_eq!(stored.record.key_mode, KeyMode::CustomerHeld);
 }
 
 #[test]

@@ -141,32 +141,45 @@ fn read(stream: &mut impl std::io::Read) -> Option<(String, Vec<u8>)> {
     Some((head, buf[end..].to_vec()))
 }
 
+/// A `cloud_held` answer, as a Personal or Teams Cloud sends it (ADR-156).
 fn enrolled() -> Value {
-    json!({ "enrolled": {
-        "org": "acme-labs", "machine": "m_01hx", "token": machine_token(),
-        "api": "https://api.openmoat.example"
-    } })
+    enrolled_as(&json!({ "key_mode": "cloud_held", "org_key": org_key() }))
 }
 
-/// `cloud enrol acme-labs` as a person, the key in a file, answering `answer`.
-fn enrol(sb: &Sandbox, cloud: &FakeCloud, answer: &str) -> std::process::Output {
-    let key = sb.home.join("org.key");
-    std::fs::write(&key, format!("{}\n", org_key())).unwrap();
+/// An enrolment answer with the key fields `key`.
+fn enrolled_as(key: &Value) -> Value {
+    let mut body = json!({
+        "org": "acme-labs", "machine": "m_01hx", "token": machine_token(),
+        "api": "https://api.openmoat.example",
+        "account_email": "maya@acme.example", "org_name": "Acme Labs"
+    });
+    for (k, v) in key.as_object().into_iter().flatten() {
+        body[k] = v.clone();
+    }
+    json!({ "enrolled": body })
+}
+
+/// `cloud enrol acme-labs` as a person, with `extra` arguments, answering
+/// `answer`; system files are read under the sandbox's `system/`.
+fn enrol_with(
+    sb: &Sandbox,
+    cloud: &FakeCloud,
+    extra: &[&str],
+    answer: &str,
+) -> std::process::Output {
     let api = cloud.api();
-    let key = key.to_string_lossy().into_owned();
     let mut cmd = sb.command();
-    cmd.args([
-        "cloud",
-        "enrol",
-        "acme-labs",
-        "--no-browser",
-        "--api",
-        &api,
-        "--org-key",
-        &key,
-    ])
-    .env("MOAT_ASSUME_TTY", "1");
+    cmd.args(["cloud", "enrol", "acme-labs", "--no-browser", "--api", &api])
+        .args(extra)
+        .env("MOAT_ASSUME_TTY", "1")
+        .env("MOAT_TEST_SYSTEM_ROOT", sb.home.join("system"));
     output(&mut cmd, Some(answer))
+}
+
+/// `cloud enrol acme-labs` as a person, answering `answer`: for an individual
+/// nothing more is asked or given.
+fn enrol(sb: &Sandbox, cloud: &FakeCloud, answer: &str) -> std::process::Output {
+    enrol_with(sb, cloud, &[], answer)
 }
 
 fn delivery(sb: &Sandbox) -> std::path::PathBuf {
@@ -190,7 +203,9 @@ fn check_screens(out: &std::process::Output) {
         "Metadata only (default)",
         "Full text: off",
         "Protocol v1.1 extras: off",
-        "is enrolled in acme-labs",
+        "✓ Signed in as maya@acme.example · organisation Acme Labs",
+        "(held by OpenMoat Cloud, encrypted, never used)",
+        "is enrolled in Acme Labs",
         "Sends           metadata only · full text off",
         "Stop any time   openmoat cloud leave",
         "Run `openmoat doctor --accept` to start sending.",
@@ -419,22 +434,63 @@ fn a_bad_organisation_key_is_refused_before_any_request() {
     let cloud = FakeCloud::start(vec![enrolled()]);
     let key = sb.home.join("org.key");
     std::fs::write(&key, "not a key\n").unwrap();
-    let api = cloud.api();
     let key = key.to_string_lossy().into_owned();
-    let mut cmd = sb.command();
-    cmd.args([
-        "cloud",
-        "enrol",
-        "acme-labs",
-        "--no-browser",
-        "--api",
-        &api,
-        "--org-key",
-        &key,
-    ])
-    .env("MOAT_ASSUME_TTY", "1");
-    let out = output(&mut cmd, Some("y\n"));
+    let out = enrol_with(&sb, &cloud, &["--org-key", &key], "y\n");
     assert_ne!(out.status.code(), Some(OK), "{}", text(&out));
     assert!(text(&out).contains("organisation key"), "{}", text(&out));
     assert!(cloud.got("/v1/enrol/start").is_empty());
+}
+
+/// ADR-156: a company that keeps its own key (`customer_held`) and has not
+/// installed it is refused with the fix, and the token is revoked; with the
+/// file an administrator installed, the sign-in goes through and says so.
+#[test]
+fn a_company_key_is_read_from_the_system_file_or_refused() {
+    let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);
+    let customer = || enrolled_as(&json!({ "key_mode": "customer_held" }));
+    let cloud = FakeCloud::start(vec![customer()]);
+    let out = enrol(&sb, &cloud, "y\n");
+    assert_ne!(out.status.code(), Some(OK), "{}", text(&out));
+    assert!(
+        text(&out).contains(
+            "Ask your admin to install the organisation key, or run with --org-key <file>"
+        ),
+        "{}",
+        text(&out)
+    );
+    assert_eq!(
+        cloud.got("/v1/machines/leave").len(),
+        1,
+        "the token is revoked"
+    );
+    assert!(!sb.home.join(".moat/delivery.yaml").exists());
+
+    let rel = if cfg!(windows) {
+        "ProgramData/OpenMoat/org.key"
+    } else if cfg!(target_os = "macos") {
+        "Library/Application Support/OpenMoat/org.key"
+    } else {
+        "etc/openmoat/org.key"
+    };
+    let file = sb.home.join("system").join(rel);
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, format!("{}\n", org_key())).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let mode = |m| std::fs::Permissions::from_mode(m);
+        std::fs::set_permissions(file.parent().unwrap(), mode(0o700)).unwrap();
+        std::fs::set_permissions(&file, mode(0o600)).unwrap();
+    }
+    let cloud = FakeCloud::start(vec![customer()]);
+    let out = enrol(&sb, &cloud, "y\n");
+    assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
+    assert!(
+        text(&out).contains("(held by your company; Cloud never has it)"),
+        "{}",
+        text(&out)
+    );
+    let kept = std::fs::read_to_string(delivery(&sb).join("cloud-org.key")).unwrap();
+    assert_eq!(kept.trim(), org_key());
+    assert_eq!(status(&sb)["key_mode"], "customer_held");
 }

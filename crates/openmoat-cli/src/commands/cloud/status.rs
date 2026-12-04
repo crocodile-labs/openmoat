@@ -7,6 +7,7 @@ use std::io::Write as _;
 
 use anyhow::Result;
 use openmoat_protocol::Group;
+use openmoat_protocol::enrol::KeyMode;
 use serde::Serialize;
 
 use crate::cli::{CloudStatusArgs, Format};
@@ -26,6 +27,8 @@ struct Status {
     api: Option<String>,
     /// The protocol version Cloud wrote at enrolment.
     protocol: Option<String>,
+    /// Who holds the organisation key (ADR-156).
+    key_mode: Option<KeyMode>,
     /// The Cloud sink of `delivery.yaml`; `null` when it has none.
     sink: Option<SinkStatus>,
 }
@@ -81,6 +84,7 @@ fn build(
         name: record.and_then(|r| r.name.as_ref().map(ToString::to_string)),
         api: record.map(|r| r.api.clone()),
         protocol: record.map(|r| r.protocol.to_string()),
+        key_mode: record.map(|r| r.key_mode),
         sink: sink.map(|s| SinkStatus {
             accepted,
             full_text: s.full_text,
@@ -110,6 +114,11 @@ fn text(out: &mut Deferred, status: &Status, sink: Option<&CloudSink>) -> Result
         "  Machine         {}",
         status.machine.as_deref().unwrap_or("-")
     )?;
+    let key = match status.key_mode {
+        Some(KeyMode::CloudHeld) => "held by OpenMoat Cloud, encrypted, never used",
+        _ => "held by your company; Cloud never has it",
+    };
+    writeln!(out, "  Key             {key}")?;
     let (Some(sink), Some(progress)) = (sink, &status.sink) else {
         writeln!(
             out,

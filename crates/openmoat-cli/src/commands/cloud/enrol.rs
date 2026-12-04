@@ -9,8 +9,11 @@
 //! 3. the summary, and `openmoat doctor --accept`, which starts sending.
 //!
 //! Before any request it checks that `delivery.yaml` can take the sink and
-//! reads the organisation key, so a sign-in never ends half done. A person
-//! who says no at screen 2 is left as before, and the token Cloud issued is
+//! reads `--org-key` when given. The organisation key comes from that file,
+//! the administrator's system file, or Cloud's answer (ADR-156,
+//! `cloud/org_key.rs`); a `customer_held` organisation without a key on the
+//! machine is refused. A sign-in that is refused, or a person who says no at
+//! screen 2, leaves the machine as before, and the token Cloud issued is
 //! revoked with `machine-leave`.
 
 use std::io::Write as _;
@@ -20,10 +23,11 @@ use anyhow::{Context as _, Result, bail};
 use openmoat_protocol::enrol::{EnrolStart, EnrolStarted, Enrolled};
 use openmoat_protocol::ids::{MachineName, OrgSlug, Platform, ReleaseVersion};
 use openmoat_protocol::report::MachineLeave;
-use openmoat_protocol::{CURRENT, OrgKey, Share, Version};
+use openmoat_protocol::{CURRENT, Share, Version};
 use zeroize::Zeroizing;
 
 use crate::cli::CloudEnrolArgs;
+use crate::cloud::org_key::{self, Found};
 use crate::cloud::{
     self, Clock, CloudEndpoint, HttpEndpoint, Outcome, Record, Stored, SystemClock,
 };
@@ -39,8 +43,10 @@ pub(super) struct Plan<'a> {
     pub org: OrgSlug,
     /// The API as the person named it, without a trailing `/`.
     pub api: String,
-    /// The organisation key, 64 hex digits.
-    pub key_hex: Zeroizing<String>,
+    /// The organisation key from `--org-key`, 64 hex digits.
+    pub key_override: Option<Zeroizing<String>>,
+    /// Where an administrator installs the organisation key on this machine.
+    pub system_key: Option<std::path::PathBuf>,
     /// `delivery.yaml` as it is, `None` when there is none.
     pub current: Option<String>,
     pub browser: bool,
@@ -60,12 +66,17 @@ pub fn enrol(args: &CloudEnrolArgs) -> Result<Code> {
     }
     // The file must take the sink before anyone signs in.
     cloud::add_sink(&home, current.as_deref(), &api, &org, "pending")?;
-    let key_hex = org_key(args.org_key.as_deref())?;
+    let key_override = args
+        .org_key
+        .as_deref()
+        .map(org_key::from_override)
+        .transpose()?;
     let plan = Plan {
         home: &home,
         org,
         api,
-        key_hex,
+        key_override,
+        system_key: org_key::system_path(),
         current,
         browser: !args.no_browser,
         name: computer_name(),
@@ -125,7 +136,18 @@ pub(super) fn run(
             plan.org
         );
     }
-    if !privacy(plan, out, ask)? {
+    let key = match org_key::resolve(
+        &enrolled,
+        plan.key_override.as_ref(),
+        plan.system_key.as_deref(),
+    ) {
+        Ok(key) => key,
+        Err(error) => {
+            revoke(endpoint, &enrolled, protocol);
+            return Err(error);
+        }
+    };
+    if !privacy(&enrolled, &key, out, ask)? {
         revoke(endpoint, &enrolled, protocol);
         writeln!(
             out,
@@ -133,8 +155,8 @@ pub(super) fn run(
         )?;
         return Ok(Code::Ok);
     }
-    keep(plan, &enrolled, protocol)?;
-    ready(plan, out)?;
+    keep(plan, &enrolled, &key, protocol)?;
+    ready(plan, &enrolled, out)?;
     Ok(Code::Ok)
 }
 
@@ -167,8 +189,15 @@ fn show_code(plan: &Plan<'_>, started: &EnrolStarted, out: &mut Deferred) -> Res
 }
 
 /// Screen 2: what Cloud receives; the person's yes before anything is kept.
-fn privacy(plan: &Plan<'_>, out: &mut Deferred, ask: &Ask) -> Result<bool> {
-    writeln!(out, "\n✓ Signed in · organisation {}\n", plan.org)?;
+fn privacy(enrolled: &Enrolled, key: &Found, out: &mut Deferred, ask: &Ask) -> Result<bool> {
+    match &enrolled.account_email {
+        Some(email) => writeln!(
+            out,
+            "\n✓ Signed in as {email} · organisation {}\n",
+            org_name(enrolled)
+        )?,
+        None => writeln!(out, "\n✓ Signed in · organisation {}\n", org_name(enrolled))?,
+    }
     writeln!(out, "What Cloud receives\n")?;
     writeln!(out, "  Metadata only (default)")?;
     writeln!(
@@ -182,12 +211,17 @@ fn privacy(plan: &Plan<'_>, out: &mut Deferred, ask: &Ask) -> Result<bool> {
         out,
         "    model and tokens, taint steps as rule id + kind, session times; opt in per machine\n"
     )?;
+    writeln!(
+        out,
+        "  {}\n",
+        org_key::line(enrolled.key_mode(), &key.source)
+    )?;
     let answer = ask(out, "Continue? [Y/n] ")?;
     Ok(!matches!(answer.as_str(), "n" | "no"))
 }
 
 /// Keep the token, the key and the record, and write the sink.
-fn keep(plan: &Plan<'_>, enrolled: &Enrolled, protocol: Version) -> Result<()> {
+fn keep(plan: &Plan<'_>, enrolled: &Enrolled, key: &Found, protocol: Version) -> Result<()> {
     let text = cloud::add_sink(
         plan.home,
         plan.current.as_deref(),
@@ -202,22 +236,28 @@ fn keep(plan: &Plan<'_>, enrolled: &Enrolled, protocol: Version) -> Result<()> {
             api: plan.api.clone(),
             name: plan.name.clone(),
             protocol,
+            key_mode: enrolled.key_mode(),
             enrolled_ms: crate::time::now_ms(),
         },
         token: enrolled.token.clone(),
     };
-    stored.save(&plan.home.delivery_dir(), &plan.key_hex)?;
+    stored.save(&plan.home.delivery_dir(), &key.hex)?;
     home::write_private(&plan.home.delivery_config_path(), text.as_bytes())
 }
 
 /// Screen 3: what was set up, and how to start.
-fn ready(plan: &Plan<'_>, out: &mut Deferred) -> Result<()> {
+fn ready(plan: &Plan<'_>, enrolled: &Enrolled, out: &mut Deferred) -> Result<()> {
     let who = plan
         .name
         .as_ref()
         .map_or("This machine", MachineName::as_str);
-    writeln!(out, "\n✓ {who} is enrolled in {}\n", plan.org)?;
-    writeln!(out, "  Organisation    {}", plan.org)?;
+    let name = org_name(enrolled);
+    writeln!(out, "\n✓ {who} is enrolled in {name}\n")?;
+    if enrolled.org_name.is_some() {
+        writeln!(out, "  Organisation    {name} ({})", plan.org)?;
+    } else {
+        writeln!(out, "  Organisation    {name}")?;
+    }
     writeln!(
         out,
         "  Sends           {}",
@@ -247,21 +287,13 @@ fn revoke(endpoint: &dyn CloudEndpoint, enrolled: &Enrolled, protocol: Version) 
     let _ = endpoint.leave(&enrolled.token, &leave);
 }
 
-/// The organisation key from `file`, or typed at the terminal unseen.
-fn org_key(file: Option<&Path>) -> Result<Zeroizing<String>> {
-    let text = match file {
-        Some(path) => Zeroizing::new(
-            std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?,
-        ),
-        None => crate::terminal::read_secret(
-            "Organisation key (64 hex digits, from your console; not shown): ",
-        )?,
-    };
-    let hex = Zeroizing::new(text.trim().to_ascii_lowercase());
-    OrgKey::from_hex(&hex)
-        .map_err(anyhow::Error::msg)
-        .context("the organisation key")?;
-    Ok(hex)
+/// The organisation's name as Cloud gives it (`Acme Labs`), cleaned for the
+/// terminal; its short name when Cloud gives none.
+fn org_name(enrolled: &Enrolled) -> String {
+    enrolled.org_name.as_ref().map_or_else(
+        || enrolled.org.to_string(),
+        |name| crate::render::clean(name.as_str()).into_owned(),
+    )
 }
 
 /// This computer's own name, its first label lower-cased (`maya-mbp`); none

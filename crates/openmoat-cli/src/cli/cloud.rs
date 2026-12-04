@@ -28,7 +28,7 @@ pub enum CloudCommand {
 /// What `openmoat cloud … --help` ends with.
 const CLOUD_HELP: &str = "\
 Try it:
-  openmoat cloud enrol acme-labs        sign in; your console gives the organisation key
+  openmoat cloud enrol acme-labs        sign in with a code you confirm in the browser
   openmoat doctor --accept              start sending (metadata only)
   openmoat cloud status                 what is shared, and when it last sent
   openmoat cloud leave                  stop, and revoke this machine's token
@@ -38,8 +38,10 @@ Guide: docs/DELIVERY.md, \"OpenMoat Cloud\"";
 pub struct CloudEnrolArgs {
     /// The organisation's short name in Cloud (`acme-labs`).
     pub org: String,
-    /// A file holding the organisation key (64 hex digits) your console gave you.
-    /// Without it, the key is asked for at the terminal, never echoed.
+    /// A file holding the organisation key (64 hex digits), used instead of the one
+    /// Cloud sends (Personal, Teams) or the one your admin installed (Business,
+    /// Enterprise: /Library/Application Support/OpenMoat/org.key, /etc/openmoat/org.key
+    /// or C:\ProgramData\OpenMoat\org.key).
     #[arg(long, value_name = "FILE")]
     pub org_key: Option<PathBuf>,
     /// OpenMoat Cloud's API, https only.

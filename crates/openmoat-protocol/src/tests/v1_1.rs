@@ -502,11 +502,17 @@ fn the_enrolment_answer_says_who_holds_the_key() {
     assert!(cloud.org_key.as_ref().unwrap().key().is_ok());
     assert_eq!(cloud.org_name.as_ref().unwrap().as_str(), "Acme Labs");
     let shown = format!("{cloud:?}");
-    assert!(!shown.contains(&key) && shown.contains("OrgKeyHex(..)"), "{shown}");
+    assert!(
+        !shown.contains(&key) && shown.contains("OrgKeyHex(..)"),
+        "{shown}"
+    );
     let company = enrolled(&serde_json::json!({ "key_mode": "customer_held" }));
     assert_eq!(company.key_mode(), KeyMode::CustomerHeld);
     assert_eq!(company.org_key, None);
-    assert_eq!(enrolled(&serde_json::json!({})).key_mode(), KeyMode::CustomerHeld);
+    assert_eq!(
+        enrolled(&serde_json::json!({})).key_mode(),
+        KeyMode::CustomerHeld
+    );
     for bad in [
         serde_json::json!({ "org_key": "4B".repeat(32) }),
         serde_json::json!({ "org_key": "4b".repeat(31) }),
