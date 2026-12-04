@@ -73,7 +73,11 @@ fn the_screens_follow_the_sign_in() {
         "✓ maya-mbp is enrolled in Acme Labs",
         "Organisation    Acme Labs (acme-labs)",
         "Sends           metadata only · full text off",
+        "Approvals       answered on this machine, as before",
+        "Stop any time   openmoat cloud leave",
         "Run `openmoat doctor --accept` to start sending.",
+        "Until you do, agents' calls are blocked: delivery.yaml changed, and OpenMoat holds \
+         every call until a person accepts it.",
     ];
     let mut at = 0;
     for line in order {

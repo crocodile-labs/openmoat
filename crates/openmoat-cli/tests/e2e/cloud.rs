@@ -207,8 +207,11 @@ fn check_screens(out: &std::process::Output) {
         "(held by OpenMoat Cloud, encrypted, never used)",
         "is enrolled in Acme Labs",
         "Sends           metadata only · full text off",
+        "Approvals       answered on this machine, as before",
         "Stop any time   openmoat cloud leave",
         "Run `openmoat doctor --accept` to start sending.",
+        "Until you do, agents' calls are blocked: delivery.yaml changed, and OpenMoat holds \
+         every call until a person accepts it.",
     ] {
         assert!(shown.contains(line), "missing `{line}`: {shown}");
     }
