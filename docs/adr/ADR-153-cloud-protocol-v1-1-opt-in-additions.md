@@ -130,12 +130,21 @@ Terms used below:
    | Claude Code | not in hook payloads; each assistant line of the transcript at `transcript_path` carries `message.model` | the same lines carry `message.usage` (input, output, cache read and cache creation counts); no reasoning count |
    | Every other host | not in the payloads OpenMoat parses today: none sent | none sent |
 
-   A transcript holds the person's prompts too. The reader takes the `message.model` and
-   `message.usage` fields of assistant lines only, as ADR-109's liveness check takes the
-   `tool_use` names from the same file (`claude_code/session_start.rs`, `tool_uses`), and
-   keeps, matches, logs and sends nothing else; the prompt text passes through the JSON
-   parser and is dropped. A host whose documentation states no such field gets no reader:
-   no adapter guesses a field. Privacy: the model name is the one text a host chooses
+   **Claude Code: numbers only, and only when `usage` is on.** Its hook payloads carry
+   neither model nor tokens, so the only source is the session transcript, which holds
+   the person's prompts too. OpenMoat opens it for this only when the Cloud sink's
+   `share:` lists `usage`; with the group off, the transcript is not read for usage at
+   all. When it is read, each line is parsed and only two fields of assistant lines are
+   taken: `message.model` and the numbers of `message.usage`. Everything else in each
+   line, prompt text included, is dropped at once: never kept, matched, logged, written
+   to a file or sent. The precedent is ADR-109: its liveness check already reads this
+   file and takes only the `tool_use` names to count tool uses
+   (`claude_code/session_start.rs`, `tool_uses`).
+
+   **Other agents: what the payload gives.** Codex and Cursor send the model in their
+   hook payloads, and OpenMoat takes it from there. Where no source of token counts
+   exists, the counts are "not reported": the fields are absent, never zero. A host whose
+   documentation states no such field gets no reader: no adapter guesses a field. Privacy: the model name is the one text a host chooses
    that this group sends, so it is a shaped string; counts are numbers.
 
    [ROADMAP.md](../ROADMAP.md) said "OpenMoat does not know which model is running"; it
@@ -144,14 +153,44 @@ Terms used below:
 6. **Repository and MCP server identities (group `identities`).** `CallMetadata` gains
    `repository: RepositoryHash` and `mcp_server: McpServerHash`, both optional:
 
-   - a `RepositoryHash` is the keyed hash, under its own domain prefix
-     (`openmoat-cloud-repository-v1`), of the working directory's repository identity:
-     the `origin` remote's host and path, lower-cased, without scheme, user, password,
-     port or `.git`. A folder with no `origin` gets none. The working directory's path is
-     never hashed or sent, since a path names the person (`/Users/alice/…`);
+   - a `RepositoryHash` is HMAC-SHA-256, under the **repository key** (below), of the
+     working directory's repository identity: the `origin` remote's host and path,
+     lower-cased, without scheme, user, password, port or `.git`. A folder with no
+     `origin` gets none. The working directory's path is never hashed or sent, since a
+     path names the person (`/Users/alice/…`);
    - an `McpServerHash` is the keyed hash (`openmoat-cloud-mcp-server-v1`) of the server's
      name as the agent's configuration names it, for an `mcp` call;
    - `InventorySnapshot.mcp` gains `servers_hashed: [McpServerHash]`.
+
+   **The repository key.** Repository hashes are made under a sub-key, never under the
+   organisation key itself, so that CI (decision 9) can make them without holding the
+   organisation key:
+
+   ```text
+   repository key = HKDF-SHA-256(input key = organisation key,
+                                 salt = the organisation's repository salt,
+                                 info = "openmoat/ci/repository/v1")
+   ```
+
+   - **One derivation for both.** Machines derive the same repository key and use it for
+     every `RepositoryHash`, so a hash from CI equals the hash a machine computes for the
+     same repository. Command, session and MCP server hashes stay under the organisation
+     key with their own domain prefixes, as in ADR-152.
+   - **What it can do.** Make repository hashes, and nothing else: the label binds it to
+     that one use, it cannot make a command, session or server hash that matches a
+     machine's, it reverses no hash, and HKDF gives no way back from it to the
+     organisation key.
+   - **The salt.** 32 random bytes the organisation makes with its key; not secret. On a
+     machine it is a setting of the Cloud sink in `delivery.yaml`, so a change to it is
+     accepted with `doctor --accept`; in CI it sits next to the repository key.
+   - **Rotation.** The organisation revokes a leaked repository key by making a new salt
+     (or, for a change of the scheme, moving the label to `v2`) and handing the new key
+     to CI and the new salt to machines. The cost: old and new repository hashes do not
+     match, so a console's history splits at the rotation. Cloud can join the two only
+     if machines and CI send both hashes (`repository` and an optional
+     `repository_previous`) during an overlap the organisation sets, which they do
+     only while their `delivery.yaml` names both salts; otherwise the old history stays
+     under the old hashes.
 
    Under `share_names: true` only, a `names` object beside them carries the display
    names: the repository's path on its host (`acme/api`) and the MCP server's configured name, each a
@@ -200,10 +239,11 @@ Terms used below:
    widenings (`diff-widens`), with the rule ids that fired and how often. No file name,
    line or reason. A CI job is not an enrolled machine and has no `~/.moat`, so this
    message has its own path, to be built: `check-diff --deliver <file>` reads a
-   delivery file of the same shape from the repository, its token and organisation key
-   from the CI's secret store, and sends only when that file lists `check_diff`. The
-   file is reviewed as any change to the workflow is; there is no `doctor --accept` in
-   CI.
+   delivery file of the same shape from the repository, its token and the repository
+   key (decision 6) from the CI's secret store, and sends only when that file lists
+   `check_diff`. CI never holds the organisation key: the repository key makes the same
+   repository hash a machine makes, and nothing else. The file is reviewed as any change
+   to the workflow is; there is no `doctor --accept` in CI.
 
 10. **`cloud leave`.** A new message, `MachineLeave`: the machine and the time, sent
     with the machine's token. Cloud revokes that token on receipt. `openmoat cloud leave`
@@ -219,7 +259,7 @@ Terms used below:
     schema change is named here and written in `openmoat-protocol` with its generated
     schema, examples and tests, in the same pull request as the command that sends it:
     `MetadataEvent.taint` and `.shadow`, `DecisionBatch.sessions` and `.usage`,
-    `CallMetadata.repository`, `.mcp_server` and `.names`,
+    `CallMetadata.repository`, `.repository_previous`, `.mcp_server` and `.names`,
     `InventorySnapshot.mcp.servers_hashed`, `.policy.team.pending_serial`, `.grants` and
     `.broker`, and the new messages `team-apply-report`, `check-diff-report` and
     `machine-leave`.
@@ -233,14 +273,13 @@ addition is built:
 |---|---|---|
 | A compromised Cloud learns how a session went (taint, sessions) | Kinds and causes are closed lists; rule ids come from the policy | Timing: when a person worked, and how long |
 | A host smuggles text out through the model name | `ModelName` is shaped and length-limited; anything else is left out | 64 characters of the allowed set still leave the machine when a hostile project sets the model name (Codex reads `model` from project settings) |
-| A transcript reader keeps a prompt | It deserializes two fields of assistant lines only; a test feeds a transcript whose prompts hold a token, a path and a host and checks none reaches the message | The prompt bytes are parsed on the machine; a bug in the reader is a bug on the machine, not a leak to Cloud, unless it puts text in a field, which the types refuse |
-| A compromised Cloud tests guesses against repository or server hashes | HMAC under the organisation key, own domain prefixes | As ADR-152: whoever holds the key, every enrolled machine and a CI job with `check_diff`, can test guesses. Public repository names are easy guesses for that holder |
+| A transcript reader keeps a prompt | It reads the transcript only with `usage` on, takes two fields of assistant lines and drops the rest at once; a test feeds a transcript whose prompts hold a token, a path and a host and checks none reaches the message | The prompt bytes are parsed on the machine; a bug in the reader is a bug on the machine, not a leak to Cloud, unless it puts text in a field, which the types refuse |
+| A compromised Cloud tests guesses against repository or server hashes | HMAC under the organisation key (servers) or the repository key derived from it (repositories) | As ADR-152: whoever holds the organisation key, every enrolled machine, can test guesses. Public repository names are easy guesses for that holder |
 | Display names reveal what a person works on | Off unless `share_names: true`, accepted by a person; masked; a type only that setting can build | Once on, Cloud stores them |
 | A forged apply result hides a machine that did not update | A stolen token can send false reports, as false events (ADR-152) | The console's view is a claim; `inventory --check` on the machine is the check |
 | A stolen token sends `MachineLeave` | It revokes that token, which is what a person would do with a stolen token | The machine's delivery stops until a person enrols again; the console shows the leave |
 | An agent runs `cloud leave` to stop delivery | `kernel-self` denies it, as `cloud enrol`; it refuses without a terminal | — |
-| The organisation key in a CI secret store | Only for `check_diff`, only when the repository's delivery file asks | It widens where the key lives, to every person who can change the CI's secrets |
-
+| The repository key leaks from a CI secret store | CI holds only the HKDF-derived repository key, never the organisation key; it makes repository hashes only, reverses nothing and gives no way back to the organisation key; rotation by a new salt or label version revokes it | A holder can test whether a guessed repository name is in use in the organisation, and nothing more: no command, session or server hash, no event content |
 ## Consequences
 
 - A team can turn on what it needs, machine by machine, and a person sees each group in
@@ -254,7 +293,8 @@ addition is built:
 - The protocol crate's rule "metadata-only types hold no text" gains two shaped
   exceptions, `ModelName` and `DisplayName`; each is listed in the crate's docs and
   tested as `MachineName` is.
-- `check_diff` needs the organisation key in CI, which is a new place for it.
+- `check_diff` puts a derived repository key in CI, never the organisation key.
+  Rotating it splits repository history unless both hashes are sent for an overlap.
 
 ## Alternatives considered
 
@@ -279,4 +319,14 @@ group on; the HMAC key file is denied to agents; a message of an unknown major v
 refused. Each addition brings: its schema, example and round trip; a 1.1 sender writing
 1.0 leaves the field or message out; with its group off, nothing of it is sent; the
 masking test over the new texts (`ModelName`, `DisplayName`); `cloud leave` is
-`kernel-self` for agents, by name and by path.
+`kernel-self` for agents, by name and by path. And:
+
+- **Usage reads numbers only.** A Claude Code transcript with a planted secret in a
+  prompt, read with `usage` on, yields only the model and the token counts; the secret
+  appears in no message, no audit row, no log line and no file OpenMoat writes. With
+  `usage` off, the transcript is not opened for usage.
+- **One repository derivation.** The repository key derived on a machine and the one
+  derived for CI from the same organisation key and salt are equal, and give the same
+  `RepositoryHash` for the same remote; a command, session or server hash made under the
+  repository key never equals the machine's; a new salt or label version gives a
+  different hash.
