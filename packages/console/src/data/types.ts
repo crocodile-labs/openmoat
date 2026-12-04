@@ -137,6 +137,18 @@ export interface Finding {
   readonly type: FindingType;
   readonly decision: Decision;
   readonly status: FindingStatus;
+  /**
+   * The finding's version, which every change to its status raises. The console sends it
+   * back as `ifVersion` when it marks the finding; a host without versions leaves it out.
+   */
+  readonly version?: number;
+}
+
+/** One finding to mark as reviewed, and the version the person saw (`Finding.version`). */
+export interface FindingMark {
+  readonly id: string;
+  /** Refuse with a `conflict` if the finding is no longer at this version. */
+  readonly ifVersion?: number;
 }
 
 export interface FindingsPage {

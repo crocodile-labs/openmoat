@@ -64,6 +64,10 @@ export const errors = {
     title: 'This page does not exist',
     body: 'It may have been removed, or the link is wrong.',
   },
+  conflict: {
+    title: 'Someone else changed this',
+    body: 'Your change was not saved. Reload the screen to see the latest, then make your change again if it is still needed.',
+  },
   server: {
     title: 'Something went wrong on our side',
     body: 'Your machines are not affected. OpenMoat keeps checking every call on each machine.',
@@ -73,4 +77,12 @@ export const errors = {
     body: 'The rest of the console still works. Your machines are not affected.',
   },
   reload: 'Reload the screen',
+} as const;
+
+/** An edit refused because someone else changed the same thing first (`ConflictNotice`). */
+export const conflict = {
+  changed: (who: string, ago: string) => `${who} changed this ${ago}.`,
+  notSaved: 'Your change was not saved.',
+  review: 'Review',
+  keepMine: 'Keep mine',
 } as const;

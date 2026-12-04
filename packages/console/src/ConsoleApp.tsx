@@ -1,18 +1,20 @@
 // The console: the shell and every shared screen, on one ConsoleData. A host renders it
-// inside its own React Router (`<BrowserRouter>`, or a route like `/app/*`); the console's
-// paths are relative to where it is mounted.
+// inside its own React Router (`<BrowserRouter>`, or a route like `/app/*` or Cloud's
+// `/:workspace/*`); the console's paths are relative to where it is mounted. Cloud also
+// passes `cacheScope` (README, "Embedding in a host app (Cloud)").
 //
 //   <BrowserRouter>
 //     <ConsoleApp data={createSampleData()} mode="local" user={{ name: 'Maya R.', initials: 'MR' }} />
 //   </BrowserRouter>
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, hashKey } from '@tanstack/react-query';
 import { Suspense, lazy, useMemo, useState } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
-import { Link, Outlet, Route, Routes, useResolvedPath } from 'react-router';
+import { Link, Outlet, Route, Routes, useLocation, useParams, useResolvedPath } from 'react-router';
 import { EmptyState, ErrorBoundary, SkeletonBlock } from './components/States';
 import type { ConsoleData } from './data/ConsoleData';
-import { ConsoleDataContext } from './data/hooks';
+import { CacheScopeContext, ConsoleDataContext } from './data/hooks';
+import type { CacheScope } from './data/hooks';
 import { CLOUD_CAPABILITIES, ConsoleConfigContext, LOCAL_CAPABILITIES, usePath } from './lib/config';
 import type { ConsoleAction, ConsoleCapabilities, ConsoleConfig, ConsoleMode } from './lib/config';
 import { ConsoleShell } from './shell/ConsoleShell';
@@ -50,6 +52,13 @@ export interface ConsoleAppProps extends Omit<ConsoleShellProps, 'children'> {
   readonly extraRoutes?: readonly ExtraRoute[];
   /** The host's query client; the console makes its own otherwise. */
   readonly queryClient?: QueryClient;
+  /**
+   * What every query and mutation key starts with, so the workspace's data is filed apart
+   * from every other's on a shared query client. Cloud passes `['org', orgId]`; the local
+   * console leaves it out (`[]`). A new scope also remounts the screens, so no screen
+   * state (a selection, live decisions) carries over to another workspace.
+   */
+  readonly cacheScope?: CacheScope;
   /** The clock relative times are read against. */
   readonly clock?: () => number;
   /** Called when a screen crashes, for the host's error reporting. */
@@ -86,12 +95,26 @@ function NotFound() {
   );
 }
 
-function Layout({ config, shellProps, onError }: { readonly config: Omit<ConsoleConfig, 'base'>; readonly shellProps: Omit<ConsoleShellProps, 'children'>; readonly onError?: ConsoleAppProps['onError'] }) {
+/**
+ * Where the console is mounted, without a trailing slash ("" at the root, "/acme-labs"
+ * under Cloud's `/:workspace/*`). Under a splat route React Router resolves "." to the
+ * whole current path, splat included (`/acme-labs/machines`), so the mount point is the
+ * current path less the splat's segments.
+ */
+function useMountBase(): string {
+  const { pathname } = useLocation();
+  const splat = useParams()['*'];
   const resolved = useResolvedPath('.').pathname;
-  const base = resolved === '/' ? '' : resolved.replace(/\/+$/, '');
-  const value = useMemo(() => ({ ...config, base }), [config, base]);
+  const trim = (p: string): string => p.replace(/\/+$/, '');
+  if (splat === undefined) return trim(resolved);
+  const segments = trim(pathname).split('/');
+  const extra = trim(splat) === '' ? 0 : trim(splat).split('/').length;
+  return segments.slice(0, segments.length - extra).join('/');
+}
+
+function Layout({ config, shellProps, onError }: { readonly config: ConsoleConfig; readonly shellProps: Omit<ConsoleShellProps, 'children'>; readonly onError?: ConsoleAppProps['onError'] }) {
   return (
-    <ConsoleConfigContext.Provider value={value}>
+    <ConsoleConfigContext.Provider value={config}>
       <ConsoleShell {...shellProps}>
         <ErrorBoundary {...(onError ? { onError } : {})}>
           <Suspense fallback={<PageFallback />}>
@@ -103,45 +126,53 @@ function Layout({ config, shellProps, onError }: { readonly config: Omit<Console
   );
 }
 
-export function ConsoleApp({ data, mode, capabilities, extraRoutes = [], queryClient, clock, onError, onAction, ...shellProps }: ConsoleAppProps) {
+const NO_SCOPE: CacheScope = [];
+
+export function ConsoleApp({ data, mode, capabilities, extraRoutes = [], queryClient, cacheScope = NO_SCOPE, clock, onError, onAction, ...shellProps }: ConsoleAppProps) {
   const [ownClient] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 15_000, refetchOnWindowFocus: false } } }));
   const client = queryClient ?? ownClient;
-  const config = useMemo<Omit<ConsoleConfig, 'base'>>(
+  const scopeHash = hashKey(cacheScope);
+  const scope = useMemo(() => JSON.parse(scopeHash) as CacheScope, [scopeHash]);
+  const base = useMountBase();
+  const config = useMemo<ConsoleConfig>(
     () => ({
       mode,
       capabilities: { ...(mode === 'cloud' ? CLOUD_CAPABILITIES : LOCAL_CAPABILITIES), ...capabilities },
       clock: clock ?? (() => Date.now()),
       onAction: onAction ?? (() => undefined),
+      base,
     }),
-    [mode, capabilities, clock, onAction],
+    [mode, capabilities, clock, onAction, base],
   );
   const extras = mode === 'cloud' ? extraRoutes : [];
   return (
     <QueryClientProvider client={client}>
-      <ConsoleDataContext.Provider value={data}>
-        <Routes>
-          <Route element={<Layout config={config} shellProps={shellProps} {...(onError ? { onError } : {})} />}>
-            <Route index element={<OverviewPage />} />
-            <Route path="findings" element={<FindingsPage />} />
-            <Route path="analytics" element={<AnalyticsPage />} />
-            <Route path="machines" element={<MachinesPage />} />
-            <Route path="machines/:machineId" element={<MachineDetailPage />} />
-            <Route path="agents" element={<AgentsPage />} />
-            <Route path="sessions" element={<SessionsPage />} />
-            <Route path="sessions/:sessionId" element={<SessionDetailPage />} />
-            <Route path="live" element={<LivePage />} />
-            <Route path="approvals" element={<ApprovalsPage />} />
-            <Route path="policies" element={<PoliciesPage />} />
-            <Route path="mcp" element={<McpPage />} />
-            <Route path="secrets" element={<SecretsPage />} />
-            <Route path="connect" element={<ConnectPage />} />
-            {extras.map((r) => (
-              <Route key={r.path} path={r.path} element={r.element} />
-            ))}
-            <Route path="*" element={<NotFound />} />
-          </Route>
-        </Routes>
-      </ConsoleDataContext.Provider>
+      <CacheScopeContext.Provider value={scope}>
+        <ConsoleDataContext.Provider value={data}>
+          <Routes key={scopeHash}>
+            <Route element={<Layout config={config} shellProps={shellProps} {...(onError ? { onError } : {})} />}>
+              <Route index element={<OverviewPage />} />
+              <Route path="findings" element={<FindingsPage />} />
+              <Route path="analytics" element={<AnalyticsPage />} />
+              <Route path="machines" element={<MachinesPage />} />
+              <Route path="machines/:machineId" element={<MachineDetailPage />} />
+              <Route path="agents" element={<AgentsPage />} />
+              <Route path="sessions" element={<SessionsPage />} />
+              <Route path="sessions/:sessionId" element={<SessionDetailPage />} />
+              <Route path="live" element={<LivePage />} />
+              <Route path="approvals" element={<ApprovalsPage />} />
+              <Route path="policies" element={<PoliciesPage />} />
+              <Route path="mcp" element={<McpPage />} />
+              <Route path="secrets" element={<SecretsPage />} />
+              <Route path="connect" element={<ConnectPage />} />
+              {extras.map((r) => (
+                <Route key={r.path} path={r.path} element={r.element} />
+              ))}
+              <Route path="*" element={<NotFound />} />
+            </Route>
+          </Routes>
+        </ConsoleDataContext.Provider>
+      </CacheScopeContext.Provider>
     </QueryClientProvider>
   );
 }

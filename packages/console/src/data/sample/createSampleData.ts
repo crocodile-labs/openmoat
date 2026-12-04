@@ -8,6 +8,7 @@ import type { ConsoleData, ConsoleDataErrorKind, RequestOptions, Unsubscribe } f
 import type {
   AgentsPage,
   Analytics,
+  ApprovalAnswer,
   ApprovalOutcome,
   Decision,
   DecisionFilter,
@@ -76,6 +77,11 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
   const approvals = empty || personal ? [] : [...fx.approvals];
   const answered = empty ? [] : [...fx.answered];
   const reviewed = new Set<string>();
+  /** Each finding's version (1 until it changes) and who changed it last. */
+  const findingChanges = new Map<string, { readonly version: number; readonly by: string; readonly at: number }>();
+  const findingVersion = (id: string): number => findingChanges.get(id)?.version ?? 1;
+  /** The first outcome per idempotency key, and the request it answered. */
+  const answersByKey = new Map<string, { readonly request: string; readonly outcome: ApprovalOutcome }>();
   const revoked = new Set<string>();
   const withRevoked = (m: Machine): Machine => (revoked.has(m.id) ? { ...m, status: 'revoked' } : m);
   const listeners = new Set<(d: Decision) => void>();
@@ -234,7 +240,7 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
   function findingsPage(view: string, type: string): FindingsPage {
     const status = (id: string, s: string): string => (reviewed.has(id) ? 'reviewed' : s);
     const needs = (id: string, s: string): boolean => ['open', 'waiting'].includes(status(id, s));
-    const all = findings.map((f) => ({ ...f, status: status(f.id, f.status) as typeof f.status }));
+    const all = findings.map((f) => ({ ...f, status: status(f.id, f.status) as typeof f.status, version: findingVersion(f.id) }));
     const items = all.filter(
       (f) => (type === 'all' || f.type === type) && (view === 'all' || (view === 'needs-review') === needs(f.id, f.status)),
     );
@@ -245,6 +251,31 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
       counts: { needsReview, reviewed: all.length - needsReview + extra, all: all.length + extra },
       lastEventAt: decisions[0]?.at ?? null,
     };
+  }
+
+  /** What the machine does with one answer: the checks, then the count of approvers. */
+  function answerOnce(ans: ApprovalAnswer): ApprovalOutcome {
+    const i = approvals.findIndex((a) => a.id === ans.id);
+    const a = approvals[i];
+    if (!a) return { status: 'refused', reason: 'used', machine: '', person: '' };
+    if (a.digest !== ans.digest) return { status: 'refused', reason: 'digest-mismatch', machine: a.machine, person: a.person };
+    if (a.expiresAt <= now()) return { status: 'refused', reason: 'expired', machine: a.machine, person: a.person };
+    const given = a.approvers.given.length + 1;
+    if (ans.answer === 'approve' && given < a.approvers.required) {
+      approvals[i] = { ...a, approvers: { ...a.approvers, given: [...a.approvers.given, 'You'] } };
+      return { status: 'accepted', approvers: { required: a.approvers.required, given } };
+    }
+    approvals.splice(i, 1);
+    answered.unshift({
+      id: a.id,
+      text: a.text?.text.split('\n')[0] ?? null,
+      toolKind: a.toolKind,
+      outcome: ans.answer === 'approve' ? 'approved' : 'declined',
+      by: 'You',
+      channel: 'console',
+      at: now(),
+    });
+    return { status: 'accepted', approvers: { required: a.approvers.required, given } };
   }
 
   function machinesPage(search: string, protection: string): MachinesPage {
@@ -397,9 +428,24 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
       answer('shell', () => ({ enrolCommand: personal ? null : 'openmoat cloud enrol acme-labs', approvalsWaiting: approvals.length }), o),
     overview: (q, o) => answer('overview', () => overview(q.range), o),
     findings: (q, o) => answer('findings', () => findingsPage(q.view, q.type), o),
-    markReviewed: (ids) =>
+    markReviewed: (marks) =>
       answer('markReviewed', () => {
-        for (const id of ids) reviewed.add(id);
+        // All or nothing: one stale mark refuses the whole request.
+        for (const { id, ifVersion } of marks) {
+          const change = findingChanges.get(id);
+          if (ifVersion !== undefined && ifVersion !== findingVersion(id)) {
+            throw new ConsoleDataError('conflict', `finding ${id}`, {
+              changedBy: change?.by ?? 'Someone',
+              changedAt: change?.at ?? now(),
+              version: findingVersion(id),
+              id,
+            });
+          }
+        }
+        for (const { id } of marks) {
+          reviewed.add(id);
+          findingChanges.set(id, { version: findingVersion(id) + 1, by: 'You', at: now() });
+        }
       }),
     analytics: (_q, o) => answer('analytics', analytics, o),
     machines: (q, o) => answer('machines', () => machinesPage(q.search, q.protection), o),
@@ -499,29 +545,17 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
         }),
         o,
       ),
-    answerApproval: (ans) =>
+    answerApproval: (ans, opts) =>
       answer('answerApproval', (): ApprovalOutcome => {
-        const i = approvals.findIndex((a) => a.id === ans.id);
-        const a = approvals[i];
-        if (!a) return { status: 'refused', reason: 'used', machine: '', person: '' };
-        if (a.digest !== ans.digest) return { status: 'refused', reason: 'digest-mismatch', machine: a.machine, person: a.person };
-        if (a.expiresAt <= now()) return { status: 'refused', reason: 'expired', machine: a.machine, person: a.person };
-        const given = a.approvers.given.length + 1;
-        if (ans.answer === 'approve' && given < a.approvers.required) {
-          approvals[i] = { ...a, approvers: { ...a.approvers, given: [...a.approvers.given, 'You'] } };
-          return { status: 'accepted', approvers: { required: a.approvers.required, given } };
+        const request = `${ans.id}:${ans.digest}:${ans.answer}`;
+        const first = opts ? answersByKey.get(opts.idempotencyKey) : undefined;
+        if (first) {
+          if (first.request !== request) throw new ConsoleDataError('server', 'idempotency key reused for a different answer');
+          return first.outcome;
         }
-        approvals.splice(i, 1);
-        answered.unshift({
-          id: a.id,
-          text: a.text?.text.split('\n')[0] ?? null,
-          toolKind: a.toolKind,
-          outcome: ans.answer === 'approve' ? 'approved' : 'declined',
-          by: 'You',
-          channel: 'console',
-          at: now(),
-        });
-        return { status: 'accepted', approvers: { required: a.approvers.required, given } };
+        const outcome = answerOnce(ans);
+        if (opts) answersByKey.set(opts.idempotencyKey, { request, outcome });
+        return outcome;
       }),
     policies: (o) =>
       answer('policies', () => (empty ? { bundle: null, draft: null, deny: [], review: [] } : personal ? { ...fx.policies, bundle: null, draft: null } : fx.policies), o),
