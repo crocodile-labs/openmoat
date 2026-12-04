@@ -283,6 +283,21 @@ fn first_batch_with_events(cloud: &FakeCloud) -> Option<Got> {
     }
 }
 
+/// `audit deliver flush`, once no other delivery run holds the lock: the
+/// guard's answer starts a run of its own, and a flush during it is refused
+/// with "another delivery run is going" by design.
+fn flush_when_free(sb: &Sandbox) -> std::process::Output {
+    let started = std::time::Instant::now();
+    loop {
+        let out = sb.moat_as_person(&["audit", "deliver", "flush"]);
+        let busy = text(&out).contains("another delivery run is going");
+        if !busy || started.elapsed() > Duration::from_secs(30) {
+            return out;
+        }
+        thread::sleep(Duration::from_millis(200));
+    }
+}
+
 /// The sink sends metadata only, with the machine token.
 fn send(sb: &Sandbox, cloud: &FakeCloud) {
     let project = sb.project();
@@ -291,7 +306,7 @@ fn send(sb: &Sandbox, cloud: &FakeCloud) {
         Host::ClaudeCode.id(),
         &bash_payload("s-cloud", &project, command),
     );
-    let out = sb.moat_as_person(&["audit", "deliver", "flush"]);
+    let out = flush_when_free(sb);
     assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
     let batch = first_batch_with_events(cloud)
         .unwrap_or_else(|| panic!("no batch with the call: {}", text(&out)));
