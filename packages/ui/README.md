@@ -108,27 +108,40 @@ light and dark, keeps the choice in `localStorage` under `THEME_KEY`
 
 ### Fonts
 
-The package names the families but bundles no font files, so it stays free of
-dependencies and a page's Content Security Policy needs no font host. The website uses
-Geist (`--font`, `--mono`); the app's surfaces use Inter and JetBrains Mono
-(`--font-app`, `--mono-app`). An app loads its fonts itself, for example from npm:
+Text is set in **Inter** everywhere (`--font` on the website, `--font-app` on the app's
+surfaces), and the package ships it: `base.css` declares it with `@font-face` from the
+files in `src/fonts/`, next to the CSS. A page that loads `base.css` (or `index.css`)
+therefore gets Inter from its own origin. Its Content Security Policy needs only
+`font-src 'self'`, and nothing is fetched from Google Fonts or any other host. A bundler
+(Vite, Astro) copies the files it references and serves them with the page.
 
-```sh
-pnpm add @fontsource/inter @fontsource/jetbrains-mono
-```
+- **What is shipped:** four weights (400, 500, 600 and 700), upright, each in two subsets:
+  Latin (about 24 KB a weight) and Latin Extended (about 36 KB). Each `@font-face` has a
+  `unicode-range`, so a browser downloads a subset only when the page shows one of its
+  characters; an English page needs only the Latin files. `font-display: swap` shows the
+  system font until Inter arrives, so text is never invisible while it loads. Nothing is
+  preloaded; a page may preload `inter-latin-400-normal.woff2` if it wants, and nothing else.
+- **Fallback:** where Inter is missing, the stack falls back to the system's UI font
+  (`system-ui`, `-apple-system`, `'Segoe UI'`, Roboto, `'Helvetica Neue'`, Arial). The
+  gallery opens from `file://` and shows the shipped font.
+- **Source:** the `.woff2` files are copied unchanged from the npm package
+  `@fontsource/inter` **5.3.0** (`files/inter-latin-{400,500,600,700}-normal.woff2` and
+  `files/inter-latin-ext-{400,500,600,700}-normal.woff2`), whose tarball has the integrity
+  `sha512-RofMylZmjlJEfELXeNHFWBRcSs75rGU/6bV2S2jfnvv/3rPXPGe0LgUJTklcHZ9lM4OZmAVFhcJPnACfb91A3g==`.
+  To check them, download that version (`npm pack @fontsource/inter@5.3.0`), compare the
+  tarball's sha512 with this string, and compare the files byte for byte.
+- **Licence:** Inter is © The Inter Project Authors, under the SIL Open Font License 1.1.
+  The licence travels with the files (`src/fonts/LICENSE`). The OFL allows bundling the
+  fonts with software of any licence; it forbids selling the fonts on their own, and
+  using the name Inter for a modified version.
+- **Monospace:** the package names the families but does not ship them. The website uses
+  Geist Mono (`--mono`), the app's surfaces JetBrains Mono (`--mono-app`); an app loads
+  them itself, for example with `import '@fontsource/jetbrains-mono/400.css'`.
 
-```js
-import '@fontsource/inter/400.css';
-import '@fontsource/inter/500.css';
-import '@fontsource/inter/600.css';
-import '@fontsource/inter/700.css';
-import '@fontsource/jetbrains-mono/400.css';
-import '@fontsource/jetbrains-mono/700.css';
-```
-
-The bundler then serves the font files from the app's own origin (`font-src 'self'`).
-Where a font is missing the stack falls back to the system's UI and monospace fonts; the
-gallery shows that fallback, since it loads nothing from the network.
+`pnpm --filter @openmoat/ui check` fails on an `@font-face` URL that is not a `./fonts/`
+file of this package, on one that names a missing file, on a remote `@import`, on a face
+without `font-display: swap` or `unicode-range`, on a shipped file that no face uses, and
+on a missing `LICENSE`.
 
 ## Tokens
 
@@ -263,9 +276,9 @@ The dark theme uses black shadows of the same shapes.
 
 | Token | Value | Use |
 |---|---|---|
-| `--font` | `'Geist Sans', Inter, system-ui, …` | all text; inside the app's surfaces it points to `--font-app` |
+| `--font` | `Inter, system-ui, -apple-system, 'Segoe UI', …` | all text; inside the app's surfaces it points to `--font-app` |
 | `--mono` | `'Geist Mono', ui-monospace, …` | code; inside the app's surfaces it points to `--mono-app` |
-| `--font-app` | `Inter, system-ui, -apple-system, 'Segoe UI', sans-serif` | the boards' text |
+| `--font-app` | `Inter, system-ui, -apple-system, 'Segoe UI', …` | the boards' text |
 | `--mono-app` | `'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace` | the boards' code |
 | `--text-xs` | `11px` | labels, table headers, nav sections |
 | `--text-tiny` | `11.5px` | key hints, badges, the note under the sign-in card |

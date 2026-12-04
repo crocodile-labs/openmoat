@@ -16,10 +16,11 @@
 
 /* 1. Theme-independent */
 :root {
-  /* type: the website's families, and the app's (console, sign-in, Cloud) */
-  --font: 'Geist Sans', Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* type: the website's families, and the app's (console, sign-in, Cloud). Inter is
+     self-hosted by base.css; the system fonts stand in until it loads, or without it. */
+  --font: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-app: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-app: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --mono-app: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --text-xs: 11px;
   --text-tiny: 11.5px;

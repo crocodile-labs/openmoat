@@ -13,9 +13,11 @@
 // 5. gallery/index.html shows every token and every component class, fetches nothing
 //    from the network, and writes no colour directly.
 // 6. controls.js loads and exports its functions.
+// 7. The CSS loads fonts only from ./fonts/ files that exist (with their LICENSE), each
+//    @font-face has font-display: swap and a unicode-range, and nothing is remote.
 //
 // Exits 1 with one line per problem.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -220,6 +222,39 @@ for (const m of stripComments(galleryStyles).matchAll(RAW_COLOUR)) {
 const controls = await import(pathToFileURL(join(pkg, 'src/controls.js')).href);
 for (const f of ['tabs', 'copy', 'theme']) {
   if (typeof controls[f] !== 'function') problems.push(`controls.js: no ${f}() export`);
+}
+
+// ---- 7. fonts: self-hosted, every file present, nothing remote ----
+// A page with `font-src 'self'` must find every font next to the CSS; a remote URL (Google
+// Fonts, a CDN) would be refused by that CSP and would tell a third party who opened it.
+const FONT_DIR = 'src/fonts';
+const fontFiles = new Set(readdirSync(join(pkg, FONT_DIR)));
+if (!fontFiles.has('LICENSE')) problems.push(`${FONT_DIR}: no LICENSE (Inter is SIL OFL 1.1; it travels with the files)`);
+const usedFonts = new Set();
+for (const file of ['src/tokens.css', 'src/base.css', 'src/components.css']) {
+  const css = stripComments(read(file));
+  for (const m of css.matchAll(/@import\s+(?:url\()?\s*['"]?(?:https?:)?\/\//gi)) {
+    problems.push(`${file}: ${m[0]} imports from another host`);
+  }
+  for (const m of css.matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/g)) {
+    const ref = m[1].trim();
+    if (ref.startsWith('data:')) continue;
+    const local = /^\.\/fonts\/([\w.-]+\.woff2)$/.exec(ref);
+    if (local === null) {
+      problems.push(`${file}: url(${ref}) is not a ./fonts/*.woff2 file of this package`);
+    } else if (!fontFiles.has(local[1])) {
+      problems.push(`${file}: url(${ref}) names a file that is not in ${FONT_DIR}`);
+    } else {
+      usedFonts.add(local[1]);
+    }
+  }
+  for (const face of css.matchAll(/@font-face\s*\{([^{}]*)\}/g)) {
+    if (!/font-display:\s*swap/.test(face[1])) problems.push(`${file}: an @font-face without font-display: swap`);
+    if (!/unicode-range:/.test(face[1])) problems.push(`${file}: an @font-face without unicode-range`);
+  }
+}
+for (const f of fontFiles) {
+  if (f.endsWith('.woff2') && !usedFonts.has(f)) problems.push(`${FONT_DIR}/${f}: shipped but no @font-face uses it`);
 }
 
 if (problems.length) {
