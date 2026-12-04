@@ -166,6 +166,11 @@ body text).
 | `--line` | `#e5e7eb` | `#2a2f37` | borders and dividers |
 | `--line-2` | `#d1d5db` | `#3a404a` | inputs, radio dots, dashed empty states |
 | `--line-soft` | `#f0f1f3` | `#23272e` | table row dividers, chart grid lines |
+| `--sidebar` | `#f7f7f5` | `#13161b` | the shell's quiet sidebar and rail |
+| `--sidebar-line` | `#ececea` | `#23272e` | the sidebar's hairline, the rail's dividers |
+| `--sidebar-field` | `#efefed` | `#1e222a` | the "Search ⌘K" field |
+| `--nav-selected` | `#ebebea` | `#262b33` | the selected nav row, an open menu's button |
+| `--nav-hover` | `#f0f0ee` | `#1e222a` | a nav row or menu item on hover, menu dividers |
 
 ### Text
 
@@ -207,6 +212,7 @@ tiles and state icons use the set. The boards call them `ok`, `warn`, `bad`, `in
 |---|---|---|---|
 | `--allow` / `--allow-bg` / `--allow-line` | `#1f7a4f` / `#e7f5ee` / `#b7dfc9` | `#86efac` / `#0f2e1f` / `#22553b` | ok, allowed, healthy |
 | `--review` / `--review-bg` / `--review-line` | `#b45309` / `#fdf3e1` / `#f6d8a8` | `#fcd34d` / `#33270d` / `#5c4415` | warn, held for review |
+| `--review-ink` | `#92400e` | `#fcd34d` | text on `--review-bg` in the shell: the "waiting" badge, the elevation line |
 | `--deny` / `--deny-bg` / `--deny-line` | `#be123c` / `#fde8ec` / `#f3c6cf` | `#fda4af` / `#3b1220` / `#6b2236` | bad, denied, an error |
 | `--deny-strong` / `--on-deny` | `#9f1239` / `#ffffff` | `#fecdd3` / `#1a0a0f` | the danger button on hover / its text |
 | `--defer` / `--defer-bg` | `#4b5563` / `#f1f2f4` | `#d1d5db` / `#23272e` | grey, left to the agent, neutral |
@@ -261,7 +267,7 @@ block (`.term`) is the website's.
 
 | Token | Light | Use |
 |---|---|---|
-| `--shadow-sm` | `0 1px 2px rgba(16, 24, 40, 0.04)` | a hairline lift: the find box |
+| `--shadow-sm` | `0 1px 2px rgba(16, 24, 40, 0.04)` | a hairline lift |
 | `--shadow` | two soft layers | the chosen segmented tab |
 | `--shadow-lg` | `0 12px 32px …` with a 2px layer | panels, a card on hover |
 | `--shadow-term` | `0 12px 32px rgba(16, 24, 40, 0.14)` | a terminal window over the page |
@@ -269,6 +275,8 @@ block (`.term`) is the website's.
 | `--shadow-raised` | `0 12px 32px rgba(17, 24, 39, 0.08)` | the sign-in card |
 | `--shadow-modal` | `0 20px 50px rgba(17, 24, 39, 0.1)` | a payment form over the page (Acct-1-3, Acct-3-3) |
 | `--shadow-dialog` | `0 30px 70px rgba(17, 24, 39, 0.3)` | a confirm dialog (Acct-4-3, Acct-8-2) |
+| `--shadow-menu` | `0 6px 24px rgba(17, 24, 39, 0.1)` with a 1px ring | the shell's menus (F-0-2, F-0-6) |
+| `--shadow-palette` | `0 16px 48px rgba(17, 24, 39, 0.18)` with a 1px ring | the command palette (F-0-5) |
 
 The dark theme uses black shadows of the same shapes.
 
@@ -307,17 +315,19 @@ The dark theme uses black shadows of the same shapes.
 | `--space-1` … `--space-9` | `4px`, `8px`, `12px`, `16px`, `24px`, `32px`, `48px`, `64px`, `96px` |
 | `--radius-xs` | `6px`: key hints, the copy button, the workspace mark |
 | `--radius-sm` | `8px`: buttons, inputs, nav items |
-| `--radius-md` | `10px`: banners, the command box, radio cards, the find box |
+| `--radius-md` | `10px`: banners, the command box, radio cards |
 | `--radius` | `12px`: cards, panels, terminals |
 | `--radius-lg` | `14px`: the sign-in card |
 | `--radius-pill` | `999px`: pills and chips |
 | `--control-h` | `40px`: inputs, the 40px buttons |
-| `--control-h-md` | `38px`: `.btn` and the boards' other buttons, the find box |
+| `--control-h-md` | `38px`: `.btn` and the boards' other buttons |
 | `--head-row-h` | `40px`: a table header row |
 | `--row-h` | `46px`: a table row |
-| `--nav-w` | `272px`: the sidebar |
-| `--nav-item-h` | `36px`: a nav item (the boards draw 34px; raised for more room in the sidebar) |
-| `--top-bar-h` | `60px`: the top bar |
+| `--nav-w` | `248px`: the sidebar |
+| `--rail-w` | `56px`: the sidebar collapsed to its rail |
+| `--nav-item-h` | `30px`: a nav row |
+| `--top-bar-h` | `44px`: the top bar |
+| `--menu-item-h` | `44px`: a row of the shell's menus (a 44px target) |
 | `--auth-w` | `400px`: the sign-in card |
 | `--page-max` | `1200px`: the width of `.wrap` |
 
@@ -485,7 +495,7 @@ Boards: every Acct-* and Console-* board.
 <span class="pill bad">Failed</span>
 <span class="pill info">Silent 26 h</span>
 <span class="pill grey">Read-only</span>
-<span class="pill ok xs">Teams</span>              <!-- 11px, in the workspace switch -->
+<span class="pill ok xs">Teams</span>              <!-- 11px -->
 <span class="pill deny"><span class="dot"></span>deny</span>
 ```
 
@@ -635,41 +645,109 @@ Board: Web-Authorize.
 
 ## Console parts
 
-### The shell: `.app-shell` `.side-nav` `.side-brand` `.find` `.nav-sec` `.nav-item` `.nav-badge` `.top-bar` `.ws-switch` `.ws-mark` `.avatar` `.main`
+### The shell: `.app-shell` `.side-nav` `.side-top` `.side-btn` `.side-count` `.nav-search` `.nav-scroll` `.nav-sec` `.nav-item` `.nav-label` `.nav-badge` `.nav-tag` `.nav-skel` `.ws-control` `.ws-button` `.elev-line` `.top-bar` `.top-crumbs` `.top-actions` `.quiet-action` `.ws-mark` `.avatar` `.main`
 
-Boards: Acct-1-1-SeatBanner and every Console-* board.
+Boards: the Final design's chapter 0 (F-0-1 Shell, F-0-3 Collapsed, F-0-4 Elevation).
 
 ```html
 <div class="app-shell">
-  <nav class="side-nav" aria-label="Console">
-    <div class="side-brand"><svg class="logo" …></svg>OpenMoat
-      <button class="icon-btn outline push" type="button" aria-label="Collapse sidebar">…</button></div>
-    <button class="find" type="button">Find…<kbd class="kbd">F</kbd></button>
-    <p class="nav-sec">Control</p>
-    <a class="nav-item" href="/approvals" aria-current="page"><svg …></svg>
-      <span class="nav-label">Approvals</span><span class="nav-badge">2</span></a>
-    <a class="nav-item" href="/policies"><svg …></svg><span class="nav-label">Policies</span></a>
+  <nav class="side-nav" aria-label="Workspace">
+    <div class="side-top">
+      <button class="side-btn" type="button" aria-label="Collapse sidebar">…</button><span class="grow"></span>
+      <a class="side-btn" href="/acme-labs/notifications" aria-label="Notifications, 5 unread">…<span class="side-count" aria-hidden="true">5</span></a>
+      <button class="side-btn" type="button" aria-label="New" aria-haspopup="menu" aria-expanded="false">…</button>
+    </div>
+    <button class="nav-search" type="button" aria-label="Search, shortcut Command K">…<span>Search</span><kbd>⌘K</kbd></button>
+    <div class="nav-scroll">
+      <button class="nav-sec first" type="button" aria-expanded="true"><span>Home</span>…</button>
+      <a class="nav-item" href="/" aria-current="page"><svg …></svg><span class="nav-label">Inbox</span><span class="nav-badge">6</span></a>
+      <a class="nav-item nav-sub" href="/analytics/usage"><span class="nav-label">Usage</span></a>
+      <button class="nav-sec" type="button" aria-expanded="false"><span>Control</span>…<span class="nav-badge wait">3</span></button>
+      <a class="nav-item" href="/groups"><svg …></svg><span class="nav-label">Groups</span><span class="nav-tag">Business</span></a>
+    </div>
+    <div class="ws-control">
+      <div class="elev-line" role="status">…<span><b>Admin</b> · 1 h 12 min left</span><button type="button">End now</button></div>
+      <div class="ws-control-row">
+        <button class="ws-button" type="button" aria-haspopup="menu" aria-expanded="false"><span class="ws-mark" aria-hidden="true">A</span>
+          <span class="ws-name">Acme Labs</span><span class="ws-chev">…</span></button>
+        <a class="side-btn" href="https://openmoat.dev/docs/" aria-label="Help">…</a>
+      </div>
+    </div>
   </nav>
   <div class="app-body">
     <header class="top-bar">
-      <button class="icon-btn push" type="button" data-theme-toggle aria-label="Dark theme">…</button>
-      <button class="ws-switch" type="button"><span class="ws-mark" aria-hidden="true">A</span>Acme Labs
-        <span class="pill ok xs">Teams</span><span class="chev" aria-hidden="true">⌄</span></button>
-      <button class="avatar" type="button" aria-label="Maya R.">MR</button>
+      <nav class="top-crumbs" aria-label="Breadcrumb"><a href="/">Acme Labs</a><span class="sep">/</span><span aria-current="page">Inbox</span></nav>
+      <div class="top-actions"><a class="quiet-action" href="/connect">…Protect a machine</a></div>
     </header>
-    <main class="main">
-      <h1 class="h1">Overview <a class="help-link" href="/docs/overview" aria-label="Learn more">?</a></h1>
-      …
-    </main>
+    <main class="main">…</main>
   </div>
 </div>
 ```
 
-The sidebar is 272px, the top bar 60px. The current nav item carries
-`aria-current="page"`: the pale green fill and the 3px green bar on its left. `.kbd` is a
-key hint; `.icon-btn` a 34px icon button (`.outline` the 30px framed one); `.help-link`
-the round "?" beside a title, with a 44px hit area. Under 900px the sidebar sits above
-the page.
+The sidebar is 248px on `--sidebar`, with a `--sidebar-line` hairline; the top bar 44px
+on `--bg`, with no border. The top row holds 28px `.side-btn` icon buttons (collapse, the
+bell with its `.side-count`, New); `.nav-search` is the 30px "Search ⌘K" field. A
+`.nav-sec` section label is a 12px sentence-case button that folds its rows (`.first`
+has the smaller top margin); a folded one shows its waiting sum. `.nav-item` rows are
+30px, 14px at weight 400; the current one carries `aria-current="page"` and only the soft
+`--nav-selected` fill, with no bar and no bold. `.nav-sub` indents a child row,
+`.nav-badge` is a 12px grey count, `.nav-badge.wait` the amber "waiting" one, and
+`.nav-tag` the plan a row needs. `.nav-skel` (with `.sec`) are the loading rows, made of
+`.skel` lines. `.nav-scroll` scrolls the sections while the top row, search and the
+bottom `.ws-control` stay. In the control, `.ws-button` is the 40px workspace button
+(`.ws-name`, `.ws-sub` for local mode's "This machine · read-only", `.ws-chev`), and
+`.elev-line` the amber just-in-time elevation line above it. `.top-crumbs` is the 14px
+breadcrumb (`.sep` between, the title `aria-current="page"` at weight 500),
+`.top-actions` the right side, and `.quiet-action` a quiet text-and-icon action.
+
+`.ws-mark` is a 20px workspace mark (`.md` 24px, `.lg` 32px, `.machine` this machine's
+grey square). `.avatar` is a person's initials in a circle. `.kbd` is a key hint;
+`.icon-btn` a 34px icon button (`.outline` the 30px framed one); `.help-link` the round
+"?" beside a title, with a 44px hit area. Under 900px the sidebar sits above the page.
+
+### The collapsed rail: `.app-shell[data-collapsed]` `.rail-btn` `.rail-count` `.rail-div` `.rail-group`
+
+Board: F-0-3. The sidebar becomes a 56px rail: 36×30 `.rail-btn` icons (`.ws` the
+workspace mark at the bottom), each count kept as a `.rail-count` (`.wait` amber), sections
+split by `.rail-div` inside a `.rail-group`. A rail button's `data-tip` is drawn beside it
+on hover and keyboard focus; its `aria-label` says the same.
+
+```html
+<div class="app-shell" data-collapsed>
+  <nav class="side-nav" aria-label="Workspace">
+    <button class="rail-btn" type="button" aria-label="Expand sidebar" data-tip="Expand sidebar">…</button>
+    <div class="rail-group"><span class="rail-div"></span>
+      <a class="rail-btn" href="/approvals" aria-label="Approvals · 3 waiting" data-tip="Approvals · 3 waiting">…<span class="rail-count wait" aria-hidden="true">3</span></a></div>
+    <button class="rail-btn ws" type="button" aria-haspopup="menu" aria-label="Workspace: Acme Labs">…</button>
+  </nav>
+</div>
+```
+
+### The shell's menus: `.shell-menu` `.shell-menu-head` `.shell-menu-title` `.shell-menu-meta` `.shell-menu-line` `.shell-menu-item` `.shell-menu-div` `.ws-row-text` `.ws-live` `.ws-tick` `.ws-filter`
+
+Boards: F-0-2 (the workspace menu), F-0-6 (New), the local menu (ch. 10). White, 8px
+corners, 6px inside, `--shadow-menu`, 44px `.shell-menu-item` rows (`.accent` for
+Upgrade and New workspace, `.static` for a row that is not a control), `.shell-menu-div`
+dividers in `--nav-hover`. `.bottom` anchors it above the workspace control, `.beside`
+beside the rail, `.below` under the New icon and `.beside-top` beside the rail's New. A
+workspace row's `.ws-row-text` holds its name and `.ws-live` line (`.waiting` amber), and
+`.ws-tick` marks the current one; `.ws-filter` is the filter field at 7 workspaces or
+more.
+
+```html
+<div class="shell-menu bottom" role="menu" aria-label="Workspace menu">
+  <div class="shell-menu-head"><span class="ws-mark lg" aria-hidden="true">A</span>
+    <span class="ws-row-text"><span class="shell-menu-title">Acme Labs</span><span class="shell-menu-meta">Teams · 6 members</span></span></div>
+  <ul role="none"><li role="none"><a class="shell-menu-item accent" role="menuitem" href="/acme-labs/plans">…Upgrade</a></li></ul>
+  <div class="shell-menu-div" role="separator"></div>
+  <div class="shell-menu-line shell-menu-meta">maya@acme.example</div>
+  <input class="in ws-filter" type="search" aria-label="Filter workspaces">
+  <ul role="group" aria-label="Workspaces"><li role="none">
+    <a class="shell-menu-item" role="menuitemradio" aria-checked="true" href="/acme-labs"><span class="ws-mark md" aria-hidden="true">A</span>
+      <span class="ws-row-text"><span>Acme Labs</span><span class="ws-live waiting">2 waiting for you</span></span><span class="ws-tick">…</span></a></li></ul>
+  <div class="shell-menu-item static">…Stop<span class="shell-menu-meta">Ctrl-C in the terminal</span></div>
+</div>
+```
 
 ### KPI tile: `.kpi` `.kpi-label` `.kpi-value` `.kpi-foot`
 
@@ -933,10 +1011,10 @@ Boards: Console-Live, Console-Findings, Console-SessionDetail, Console-Secrets.
   (Console-Overview-Personal).
 - A `button.radio` is a choice card that is a button with `role="radio"`.
 
-### Menu: `.menu` `.menu-list` `.menu-end` `.menu-item` `.menu-item-active` `.menu-check` `.menu-wide` `.menu-head` `.menu-row` `.menu-newtab`
+### Menu: `.menu` `.menu-list` `.menu-end` `.menu-item` `.menu-item-active` `.menu-check`
 
-Boards: the workspace switcher (Console-Overview), "Mark 1 as reviewed ⌄"
-(Console-Findings), the filter selects (Console-Machines, Agents, Sessions).
+Boards: "Mark 1 as reviewed ⌄" (Console-Findings), the filter selects
+(Console-Machines, Agents, Sessions). The shell's own menus are `.shell-menu` (above).
 
 ```html
 <span class="menu">
@@ -951,52 +1029,28 @@ Boards: the workspace switcher (Console-Overview), "Mark 1 as reviewed ⌄"
 `.menu-end` aligns the list to the button's right edge. The keyboard (arrows, Home, End,
 Escape back to the button) is the page's to drive; `@openmoat/console`'s `Menu` does it.
 
-A list of links in the same panel (the workspace switcher, where switching is going to
-another address) is a disclosure, not an ARIA menu: a button with `aria-expanded`, and
-a list of `a.menu-item` links that Tab moves through. `.menu-wide` is the 300px panel,
-`.menu-head` its label, and `.menu-row` one entry: the link, and a 32px `.menu-newtab`
-link that opens the same address in a new tab and names it in its label. The current
-entry carries `aria-current="page"`.
+### Command palette: `.palette-backdrop` `.palette` `.palette-input` `.palette-list` `.palette-group` `.palette-item` `.palette-item-active` `.palette-empty` `.palette-foot`
 
-```html
-<span class="menu">
-  <button class="ws-switch" type="button" aria-expanded="true" aria-controls="ws-list">…</button>
-  <div class="menu-list menu-end menu-wide" id="ws-list">
-    <p class="lbl menu-head">Workspaces</p>
-    <ul class="plain-list" aria-label="Workspaces">
-      <li class="menu-row">
-        <a class="menu-item" href="/acme-labs" aria-current="page"><span class="ws-mark" aria-hidden="true">A</span>
-          <span class="col"><span class="strong">Acme Labs</span><span class="sm">Admin · Teams</span></span>
-          <span class="menu-check push" aria-hidden="true">✓</span></a>
-        <a class="menu-newtab" href="/acme-labs" target="_blank" rel="noopener" aria-label="Open Acme Labs in a new tab"><svg …></svg></a>
-      </li>
-    </ul>
-  </div>
-</span>
-```
-
-### Find palette: `.palette-backdrop` `.palette` `.palette-input` `.palette-list` `.palette-group` `.palette-item` `.palette-item-active` `.palette-icon` `.palette-foot`
-
-Board: Console-CommandPalette.
+Board: F-0-5. A 640px dialog over the dimmed page: a 52px search field, results in
+groups (`.palette-group` labels), 40px `.palette-item` rows with an outline icon, the
+title and a `.meta` line, the selected one in `--nav-hover` with an ↵ key hint, and a
+`.palette-foot` of key hints. `.palette-empty` is the no-results state.
 
 ```html
 <div class="palette-backdrop" role="presentation">
-  <div class="palette" role="dialog" aria-modal="true" aria-label="Find">
-    <div class="palette-input"><svg …></svg><input role="combobox" aria-label="Find" value="lena"><kbd class="kbd">esc</kbd></div>
-    <div class="palette-list" role="listbox" aria-label="Find">
-      <p class="lbl palette-group">Matches for "lena"</p>
-      <div class="palette-item palette-item-active" role="option" aria-selected="true">
-        <span class="palette-icon info" aria-hidden="true">▣</span>
-        <span class="col"><span>lena-air</span><span class="sm">Machine · Lena W.</span></span>
-        <span class="mono small faint">enter</span></div>
+  <div class="palette" role="dialog" aria-modal="true" aria-label="Search">
+    <div class="palette-input"><svg …></svg><input type="search" role="combobox" aria-label="Search pages, machines, sessions, rules or people" value="maya"><kbd class="kbd">esc</kbd></div>
+    <div class="palette-list" role="listbox" aria-label="Results">
+      <div role="group" aria-label="Machines"><div class="palette-group" aria-hidden="true">Machines</div>
+        <div class="palette-item palette-item-active" role="option" aria-selected="true"><svg …></svg>
+          <span>maya-mbp</span><span class="meta">Maya R.</span><kbd class="kbd">↵</kbd></div></div>
     </div>
-    <div class="palette-foot"><span>↑↓ move</span><span>enter open</span><span class="push">Type a rule id, machine, person or command</span></div>
+    <div class="palette-empty" role="status"><svg …></svg><strong>No results for “northwind-db”</strong>
+      <span>Search looks at pages, machines, sessions, rules and people you can see in Acme Labs.</span></div>
+    <div class="palette-foot"><span><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> move</span><span><kbd class="kbd">↵</kbd> open</span></div>
   </div>
 </div>
 ```
-
-`.palette-icon` is grey, or `.info`, `.warn`, `.ok`, `.person` (a member's initials) or
-`.prompt` (a command, on the command box's dark).
 
 ## Website parts
 
@@ -1102,10 +1156,11 @@ success, `.deny`, `.review` and `.defer` a verdict, and `.pre` keeps a line's sp
 - **Contrast.** Every text colour is at least 4.5:1 on what it sits on, in both themes
   (`scripts/check.mjs`).
 - **Hit areas.** The switch (`.tg`) and the help link reach 44px through an invisible
-  margin. The boards set these below 44px, and the package keeps the boards' sizes (all
-  are above WCAG 2.2's 24px minimum): buttons 38px (`.btn`, `.btn2`, `.btnd`, `.btnd2`),
-  the 40px buttons and inputs, nav items 36px, the find box 38px, the workspace switch
-  36px, the avatar and icon button 34px, the framed icon button 30px, the copy button
+  margin, and the shell's menu rows are 44px (`--menu-item-h`). The boards set the others
+  below 44px, and the package keeps the boards' sizes (all are above WCAG 2.2's 24px
+  minimum): buttons 38px (`.btn`, `.btn2`, `.btnd`, `.btnd2`), the 40px buttons and
+  inputs and workspace control, nav rows and the search field 30px, the sidebar's icon
+  buttons 28px, the avatar and icon button 34px, the framed icon button 30px, the copy button
   (`.cp`) 30px, the range picker's buttons 30px, `.btn.btn-sm` 32px. Give these room
   between them on touch screens.
 - **Motion.** The spinner, the shimmer and the top bar run only under
@@ -1120,7 +1175,7 @@ uses the nearest token:
 - **Muted text** is `#5f6673`, not the boards' `#6b7280`: `#6b7280` is 4.39:1 on
   `--surface-2` (`#f3f4f6`), below 4.5:1, and the website's tab tracks sit on that grey.
 - **Faint text** is `#6b7280` (4.55:1 on the page grey), not the boards' `#9ca3af`
-  (2.54:1 on white): the find box's placeholder, the note under the sign-in card, KPI
+  (2.54:1 on white): the palette's placeholder, the note under the sign-in card, KPI
   foot lines, chart axis labels and the "or" divider. The dash of an empty KPI tile is
   also `--faint`, not `#d1d5db`.
 - **A comment in the command box** (`.code .d`) is `#9ca3af`, not `#6b7280`, which is
@@ -1129,18 +1184,15 @@ uses the nearest token:
   white, below the 3:1 a control needs to be seen.
 - **The sign-in card's padding** sits on `.auth-body`, with the foot strip after it; the
   boards that have no foot (Web-Verify, Web-Authorize) also use `.auth-body`.
-- **One value per part where boards differ slightly:** the find box's shadow is
-  `--shadow-sm` (Acct-1-1 has none); nav sections are 16px above (Acct-1-1 has 14px);
-  the Web-Verify notice uses `.bn.warn.prose` (radius 10px, the board 8px); Web-Authorize's
+- **One value per part where boards differ slightly:** the Web-Verify notice uses `.bn.warn.prose` (radius 10px, the board 8px); Web-Authorize's
   Deny button is `.btnd2` (pink border; the board's is grey); the OAuth buttons on
   Web-LogIn are `.btn2` (13.5px; the board's 14px); the Console-Overview range picker's
   frame radius is 9px as drawn.
 - **Board names scoped to where the boards use them:** `.ok`, `.warn`, `.bad`, `.info`
   and `.grey` tint `.pill` and `.bn` (and colour `.kpi-value`, `.spark`, `.legend .key`,
   `.state-icon` and `.ws-mark`), not any element; the boards use them nowhere else.
-- **A Personal workspace's mark** is a grey circle, not Console-Overview-Personal's green
-  square: in a switcher that lists teams and the Personal workspace together, the shape
-  and the neutral colour tell the Personal one apart from every team's.
+- **A Personal workspace's mark** is a round accent circle with the person's initials
+  (F-0-2), so in the workspace menu the shape tells it apart from every team's square.
 
 What changed for the website's parts that share a name with the boards: `.btn` alone is
 now the boards' 38px primary (the website's 40px buttons are `.btn.btn-primary` and

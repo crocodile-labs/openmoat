@@ -106,6 +106,13 @@ const PAIRS = [
   ['--accent', '--accent-tint'],
   ['--ink', '--accent-wash'],
   ['--muted', '--accent-wash'],
+  // the shell's sidebar: nav text, section labels, badges and the search field on every
+  // sidebar fill (grey text there is --muted, never --faint)
+  ...['--ink', '--ink-2', '--muted'].flatMap((fg) => ['--sidebar', '--sidebar-field', '--nav-selected', '--nav-hover'].map((bg) => [fg, bg])),
+  // the amber "waiting" badge and the just-in-time elevation line
+  ['--review-ink', '--review-bg'],
+  // a grey team mark's letter
+  ['--bg', '--ink-2'],
   // a selected table row
   ['--ink', '--row-selected'],
   ['--ink-2', '--row-selected'],
