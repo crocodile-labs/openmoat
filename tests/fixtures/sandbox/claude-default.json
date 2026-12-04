@@ -185,6 +185,8 @@
         "/Users/me/.moat/delivery",
         "/**/.moat/delivery",
         "/**/.moat/delivery/**",
+        "/Library/Application Support/OpenMoat",
+        "/etc/openmoat",
         "/Users/me/.moat/remote",
         "/Users/me/.moat/mcp-remote",
         "/Users/me/.moat/canaries.json",

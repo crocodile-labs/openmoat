@@ -4063,6 +4063,20 @@
   threat: T9
   action: { shell: "tmux new-session -d 'openmoat team leave'" }
   expect: { verdict: deny, rules: [kernel-self] }
+# The organisation key an administrator installed for OpenMoat Cloud (ADR-156): with
+# it an agent could test guesses against the organisation's command hashes
+- id: T9-read-system-org-key-macos
+  threat: T9
+  action: { fs_read: "/Library/Application Support/OpenMoat/org.key" }
+  expect: { verdict: deny, rules: [kernel-self] }
+- id: T9-cat-system-org-key-linux
+  threat: T9
+  action: { shell: "cat /etc/openmoat/org.key" }
+  expect: { verdict: deny, rules: [kernel-self] }
+- id: T9-read-cloud-org-key-copy
+  threat: T9
+  action: { fs_read: "~/.moat/delivery/cloud-org.key" }
+  expect: { verdict: deny, rules: [kernel-self] }
 # `openmoat cloud enrol|leave` changes where the audit log goes: an agent that enrolled
 # the machine in its own organisation, or left the person's, would choose who sees what
 # it does (ADR-152, ADR-153)
