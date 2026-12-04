@@ -63,6 +63,64 @@ shaped!(
     })
 );
 
+shaped!(
+    secret
+    /// The organisation key Cloud sends a machine of a `cloud_held`
+    /// organisation (ADR-156): 32 bytes as 64 lowercase hex digits. Never
+    /// shown; `Debug` hides it.
+    OrgKeyHex,
+    "an organisation key: 64 lowercase hex digits",
+    "^[0-9a-f]{64}$",
+    |s| chars(s, 64, 64, crate::shaped::lower_hex)
+);
+
+impl OrgKeyHex {
+    /// The key itself.
+    pub fn key(&self) -> Result<crate::OrgKey, crate::ProtocolError> {
+        crate::OrgKey::from_hex(self.as_str())
+    }
+}
+
+fn email_local(c: char) -> bool {
+    c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '%' | '+' | '-')
+}
+
+shaped!(
+    /// The address of the person who signed in, as Cloud names them, for the
+    /// terminal to show (ADR-156 decision 5). Sent from Cloud to the machine
+    /// only.
+    AccountEmail,
+    "an e-mail address: 1 to 64 letters, digits, `.`, `_`, `%`, `+` or `-`, `@`, then 1 to 190 letters, digits, `.` or `-`",
+    "^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}$",
+    |s| s.split_once('@').is_some_and(|(local, domain)| {
+        chars(local, 1, 64, email_local)
+            && chars(domain, 1, 190, |c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-'))
+    })
+);
+
+shaped!(
+    /// The organisation's name as people read it (`Acme Labs`), for the
+    /// terminal to show; no control character, so it cannot move the
+    /// cursor or change the terminal.
+    OrgName,
+    "an organisation's name: 1 to 100 characters, none a control character",
+    "^[^\\x00-\\x1f\\x7f-\\x9f]{1,100}$",
+    |s| chars(s, 1, 100, |c| !c.is_control())
+);
+
+/// Who holds an organisation's key (ADR-156).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(any(test, feature = "schema"), derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum KeyMode {
+    /// Personal and Teams: Cloud made it, keeps it encrypted and never uses
+    /// it, and sends it in the enrolment answer.
+    CloudHeld,
+    /// Business and Enterprise: the organisation keeps it; Cloud never has
+    /// it, and the machine reads it from its own files.
+    CustomerHeld,
+}
+
 /// The machine starts a sign-in for `org`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(any(test, feature = "schema"), derive(schemars::JsonSchema))]
@@ -129,6 +187,28 @@ pub struct Enrolled {
     pub token: MachineToken,
     /// Where the machine sends from now on (api.openmoat.dev).
     pub api: HttpsUrl,
+    /// v1.1 (ADR-156): who holds the organisation key; absent from a Cloud
+    /// at 1.0, which means `customer_held`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key_mode: Option<KeyMode>,
+    /// v1.1: the organisation key, for `cloud_held` only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub org_key: Option<OrgKeyHex>,
+    /// v1.1: the address of the person who signed in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account_email: Option<AccountEmail>,
+    /// v1.1: the organisation's name as people read it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub org_name: Option<OrgName>,
+}
+
+impl Enrolled {
+    /// Who holds the organisation key: `customer_held` when Cloud does not
+    /// say (ADR-152's rule).
+    #[must_use]
+    pub fn key_mode(&self) -> KeyMode {
+        self.key_mode.unwrap_or(KeyMode::CustomerHeld)
+    }
 }
 
 /// Where a sign-in stands (RFC 8628 3.5).
@@ -176,6 +256,15 @@ pub(crate) fn checks() -> Vec<crate::shaped::Check> {
         }),
         ("HttpsUrl", HttpsUrl::PATTERN, |s| {
             HttpsUrl::checked(s.to_owned()).is_ok()
+        }),
+        ("OrgKeyHex", OrgKeyHex::PATTERN, |s| {
+            OrgKeyHex::checked(s.to_owned()).is_ok()
+        }),
+        ("AccountEmail", AccountEmail::PATTERN, |s| {
+            AccountEmail::checked(s.to_owned()).is_ok()
+        }),
+        ("OrgName", OrgName::PATTERN, |s| {
+            OrgName::checked(s.to_owned()).is_ok()
         }),
     ]
 }

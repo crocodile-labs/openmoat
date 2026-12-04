@@ -467,3 +467,63 @@ fn the_new_messages_read_their_version_first() {
     let errors = Validator::new(&schema("team-apply-report")).validate(&value);
     assert!(errors.is_empty(), "{}", errors.join("\n"));
 }
+
+fn enrolled(extra: &serde_json::Value) -> crate::enrol::Enrolled {
+    let mut body = serde_json::json!({
+        "org": "acme-labs", "machine": "m_01hx", "token": "t".repeat(40),
+        "api": "https://api.openmoat.example"
+    });
+    for (k, v) in extra.as_object().unwrap() {
+        body[k] = v.clone();
+    }
+    let result: crate::enrol::EnrolPollResult = read_message(
+        serde_json::json!({ "v": "1.1", "status": { "enrolled": body } })
+            .to_string()
+            .as_bytes(),
+    )
+    .unwrap();
+    match result.status {
+        crate::enrol::EnrolStatus::Enrolled(enrolled) => enrolled,
+        other => panic!("{other:?}"),
+    }
+}
+
+/// ADR-156: each key mode reads; a Cloud at 1.0 says none, which is
+/// `customer_held`; the key Cloud sends never shows in `Debug`.
+#[test]
+fn the_enrolment_answer_says_who_holds_the_key() {
+    use crate::enrol::KeyMode;
+    let key = "4b".repeat(32);
+    let cloud = enrolled(&serde_json::json!({
+        "key_mode": "cloud_held", "org_key": key,
+        "account_email": "maya@acme.example", "org_name": "Acme Labs"
+    }));
+    assert_eq!(cloud.key_mode(), KeyMode::CloudHeld);
+    assert!(cloud.org_key.as_ref().unwrap().key().is_ok());
+    assert_eq!(cloud.org_name.as_ref().unwrap().as_str(), "Acme Labs");
+    let shown = format!("{cloud:?}");
+    assert!(!shown.contains(&key) && shown.contains("OrgKeyHex(..)"), "{shown}");
+    let company = enrolled(&serde_json::json!({ "key_mode": "customer_held" }));
+    assert_eq!(company.key_mode(), KeyMode::CustomerHeld);
+    assert_eq!(company.org_key, None);
+    assert_eq!(enrolled(&serde_json::json!({})).key_mode(), KeyMode::CustomerHeld);
+    for bad in [
+        serde_json::json!({ "org_key": "4B".repeat(32) }),
+        serde_json::json!({ "org_key": "4b".repeat(31) }),
+        serde_json::json!({ "key_mode": "vendor_held" }),
+        serde_json::json!({ "account_email": "maya" }),
+        serde_json::json!({ "org_name": "Acme\u{1b}[2J" }),
+        serde_json::json!({ "org_name": "" }),
+    ] {
+        let body = serde_json::json!({ "v": "1.1", "status": { "enrolled": {
+            "org": "acme-labs", "machine": "m_01hx", "token": "t".repeat(40),
+            "api": "https://api.openmoat.example"
+        } } });
+        let mut body = body;
+        for (k, v) in bad.as_object().unwrap() {
+            body["status"]["enrolled"][k] = v.clone();
+        }
+        let read = read_message::<crate::enrol::EnrolPollResult>(body.to_string().as_bytes());
+        assert!(read.is_err(), "{bad} accepted");
+    }
+}

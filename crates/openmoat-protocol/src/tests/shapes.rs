@@ -42,6 +42,15 @@ fn samples() -> Vec<String> {
         ":u",
         "telegram:12345",
         "WDJB-MJHT",
+        "maya@acme.example",
+        "maya+ci@acme.example",
+        "@acme.example",
+        "maya@",
+        "a@b@c",
+        "maya @acme.example",
+        "Acme Labs",
+        "Acme\u{1b}[2J",
+        "Acme\u{85}Labs",
         "wdjb-mjht",
         "AB",
         "m_01hx",
@@ -108,7 +117,8 @@ fn no_identifier_takes_a_path_a_host_name_or_a_command() {
     for (name, _, check) in crate::ids::checks() {
         // A URL and a bundle path are paths by design; a model name is the
         // one shaped text a host chooses (ADR-153 decision 5).
-        if matches!(name, "HttpsUrl" | "BundlePath" | "ModelName") {
+        // An organisation's name is display text from Cloud, never sent.
+        if matches!(name, "HttpsUrl" | "BundlePath" | "ModelName" | "OrgName") {
             continue;
         }
         for text in [

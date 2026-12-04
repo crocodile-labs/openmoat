@@ -19,6 +19,11 @@
     "status"
   ],
   "$defs": {
+    "AccountEmail": {
+      "description": "an e-mail address: 1 to 64 letters, digits, `.`, `_`, `%`, `+` or `-`, `@`, then 1 to 190 letters, digits, `.` or `-`",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}$"
+    },
     "EnrolStatus": {
       "description": "Where a sign-in stands (RFC 8628 3.5).",
       "oneOf": [
@@ -80,9 +85,31 @@
       "description": "A finished enrolment.",
       "type": "object",
       "properties": {
+        "account_email": {
+          "description": "v1.1: the address of the person who signed in.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AccountEmail"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "api": {
           "description": "Where the machine sends from now on (api.openmoat.dev).",
           "$ref": "#/$defs/HttpsUrl"
+        },
+        "key_mode": {
+          "description": "v1.1 (ADR-156): who holds the organisation key; absent from a Cloud\nat 1.0, which means `customer_held`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/KeyMode"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "machine": {
           "description": "The machine's id from now on.",
@@ -91,6 +118,28 @@
         "org": {
           "description": "The organisation.",
           "$ref": "#/$defs/OrgSlug"
+        },
+        "org_key": {
+          "description": "v1.1: the organisation key, for `cloud_held` only.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OrgKeyHex"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "org_name": {
+          "description": "v1.1: the organisation's name as people read it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OrgName"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "token": {
           "description": "The machine's token.",
@@ -110,6 +159,21 @@
       "type": "string",
       "pattern": "^https://[!#-;=?-\\[\\]-~]{1,2040}$"
     },
+    "KeyMode": {
+      "description": "Who holds an organisation's key (ADR-156).",
+      "oneOf": [
+        {
+          "description": "Personal and Teams: Cloud made it, keeps it encrypted and never uses\nit, and sends it in the enrolment answer.",
+          "type": "string",
+          "const": "cloud_held"
+        },
+        {
+          "description": "Business and Enterprise: the organisation keeps it; Cloud never has\nit, and the machine reads it from its own files.",
+          "type": "string",
+          "const": "customer_held"
+        }
+      ]
+    },
     "MachineId": {
       "description": "a machine id: 1 to 64 letters, digits, `-` or `_`",
       "type": "string",
@@ -119,6 +183,16 @@
       "description": "a machine token: 32 to 512 letters, digits, `-`, `_`, `.` or `~`",
       "type": "string",
       "pattern": "^[A-Za-z0-9._~-]{32,512}$"
+    },
+    "OrgKeyHex": {
+      "description": "an organisation key: 64 lowercase hex digits",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "OrgName": {
+      "description": "an organisation's name: 1 to 100 characters, none a control character",
+      "type": "string",
+      "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]{1,100}$"
     },
     "OrgSlug": {
       "description": "an organisation: a lowercase letter or digit, then up to 62 lowercase letters, digits or `-`",

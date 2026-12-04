@@ -1,0 +1,15 @@
+{
+  "v": "1.1",
+  "status": {
+    "enrolled": {
+      "org": "acme-labs",
+      "machine": "m_01hx3k9q",
+      "token": "example-machine-token-0000000000000000",
+      "api": "https://api.openmoat.dev",
+      "key_mode": "cloud_held",
+      "org_key": "0000000000000000000000000000000000000000000000000000000000000000",
+      "account_email": "maya@acme.example",
+      "org_name": "Acme Labs"
+    }
+  }
+}
