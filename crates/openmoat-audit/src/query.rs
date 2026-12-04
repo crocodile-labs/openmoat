@@ -128,6 +128,20 @@ impl Store {
         rows.collect::<Result<_, _>>().map_err(Into::into)
     }
 
+    /// Up to `limit` agents' events recorded before the event `before` (the
+    /// newest when `None`), newest first; without the policy-change ledger's
+    /// rows ([`is_ledger`]): a page of the local console's decision list.
+    pub fn before(&self, before: Option<EventId>, limit: usize) -> Result<Vec<Event>, StoreError> {
+        let mut stmt = self.conn.prepare(&format!(
+            "{} WHERE id < ?1 AND {NOT_LEDGER} ORDER BY id DESC LIMIT ?2",
+            self.select()
+        ))?;
+        let before = before.map_or(i64::MAX, |id| id.0);
+        let limit = i64::try_from(limit).unwrap_or(i64::MAX);
+        let rows = stmt.query_map(params![before, limit], row_to_event)?;
+        rows.collect::<Result<_, _>>().map_err(Into::into)
+    }
+
     /// Up to `limit` events recorded after the event `after` (all events when
     /// `None`), oldest first: what `openmoat watch` reads on each look. One
     /// short read by row id, which never waits on a writer in WAL mode.
@@ -301,6 +315,19 @@ mod tests {
                 )
                 .unwrap();
         }
+    }
+
+    #[test]
+    fn before_pages_newest_first() {
+        let store = Store::open_in_memory().unwrap();
+        seed(&store);
+        let first = store.before(None, 4).unwrap();
+        let ids: Vec<i64> = first.iter().map(|e| e.id.0).collect();
+        assert_eq!(ids, [6, 5, 4, 3]);
+        let rest = store.before(Some(EventId(3)), 4).unwrap();
+        let ids: Vec<i64> = rest.iter().map(|e| e.id.0).collect();
+        assert_eq!(ids, [2, 1]);
+        assert_eq!(store.before(Some(EventId(1)), 4).unwrap(), Vec::new());
     }
 
     #[test]

@@ -43,6 +43,10 @@ openmoat-core = { path = "../crates/openmoat-core" }
 openmoat-hosts = { path = "../crates/openmoat-hosts" }
 openmoat-proxy = { path = "../crates/openmoat-proxy" }
 openmoat-protocol = { path = "../crates/openmoat-protocol" }
+# The local console's request path (api_request), and the audit log's event
+# type its data source returns.
+openmoat-api = { path = "../crates/openmoat-api" }
+openmoat-audit = { path = "../crates/openmoat-audit" }
 
 [[bin]]
 name = "decide_shell"
@@ -117,6 +121,13 @@ bench = false
 [[bin]]
 name = "cloud_client"
 path = "fuzz_targets/cloud_client.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "api_request"
+path = "fuzz_targets/api_request.rs"
 test = false
 doc = false
 bench = false

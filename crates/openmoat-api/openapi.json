@@ -1,0 +1,3770 @@
+{
+  "components": {
+    "schemas": {
+      "AgentOn": {
+        "properties": {
+          "agent": {
+            "type": "string"
+          },
+          "machine": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "agent",
+          "machine"
+        ],
+        "type": "object"
+      },
+      "Analytics": {
+        "properties": {
+          "checked": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "checkedChange": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "columns": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "description": "`agent`, `person`, `model` and `repository`: each breakdown's columns.",
+            "type": "object"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DayBucket"
+            },
+            "type": "array"
+          },
+          "denied": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "deniedRules": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "held": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "inPolicy": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "machines": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "medianAnswerChangeMs": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "medianAnswerMs": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "range": {
+            "$ref": "#/components/schemas/Range"
+          },
+          "reviewsPerActiveHour": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/RuleActivity"
+            },
+            "type": "array"
+          },
+          "severity": {
+            "items": {
+              "$ref": "#/components/schemas/SeverityRow"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "range",
+          "checked",
+          "denied",
+          "deniedRules",
+          "held",
+          "inPolicy",
+          "machines",
+          "days",
+          "columns",
+          "rules",
+          "severity"
+        ],
+        "type": "object"
+      },
+      "Approval": {
+        "description": "A held call waiting for an answer from another device (ADR-078).",
+        "properties": {
+          "agent": {
+            "type": "string"
+          },
+          "approvers": {
+            "$ref": "#/components/schemas/Approvers"
+          },
+          "context": {
+            "$ref": "#/components/schemas/ApprovalContext"
+          },
+          "createdAt": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "digest": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "machine": {
+            "type": "string"
+          },
+          "person": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rules": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShownText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`null` without full text."
+          },
+          "toolKind": {
+            "$ref": "#/components/schemas/ToolKind"
+          }
+        },
+        "required": [
+          "id",
+          "digest",
+          "machine",
+          "agent",
+          "person",
+          "toolKind",
+          "rules",
+          "createdAt",
+          "expiresAt",
+          "approvers",
+          "context"
+        ],
+        "type": "object"
+      },
+      "ApprovalContext": {
+        "properties": {
+          "bundle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BundleRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "call": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "group": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "history": true,
+          "openmoatVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "os": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "session": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sessionCalls": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "ApprovalsPage": {
+        "properties": {
+          "answered": {
+            "description": "Always empty: answers are recorded in the audit log, not listed here.",
+            "items": true,
+            "type": "array"
+          },
+          "answeredToday": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "expired": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "telegramMachines": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/Approval"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "waiting",
+          "answered",
+          "answeredToday",
+          "expired",
+          "telegramMachines"
+        ],
+        "type": "object"
+      },
+      "Approvers": {
+        "properties": {
+          "given": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "required": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "required",
+          "given"
+        ],
+        "type": "object"
+      },
+      "BrokeredSecret": {
+        "properties": {
+          "env": {
+            "description": "The secret's id: where the value comes from is not shown.",
+            "type": "string"
+          },
+          "host": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "machines": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "placeholder": {
+            "type": "string"
+          },
+          "scope": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "env",
+          "placeholder",
+          "host",
+          "scope",
+          "machines"
+        ],
+        "type": "object"
+      },
+      "BundleInfo": {
+        "properties": {
+          "current": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "keyHint": {
+            "type": "string"
+          },
+          "machines": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "serial": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "settings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "signedBy": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "serial",
+          "signedBy",
+          "keyHint",
+          "current",
+          "machines",
+          "settings"
+        ],
+        "type": "object"
+      },
+      "BundleRef": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "serial": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "serial"
+        ],
+        "type": "object"
+      },
+      "CallText": {
+        "description": "What the console may show of a call: its masked text (full text on), or\nits keyed hash (the default, metadata only).",
+        "oneOf": [
+          {
+            "properties": {
+              "cut": {
+                "type": "boolean"
+              },
+              "redacted": {
+                "type": "boolean"
+              },
+              "shown": {
+                "const": "text",
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "shown",
+              "text",
+              "cut",
+              "redacted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "hash": {
+                "type": "string"
+              },
+              "shown": {
+                "const": "hash",
+                "type": "string"
+              }
+            },
+            "required": [
+              "shown",
+              "hash"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "CiCount": {
+        "properties": {
+          "runners": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "runs": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "runners",
+          "runs"
+        ],
+        "type": "object"
+      },
+      "ConfigFile": {
+        "properties": {
+          "file": {
+            "description": "The file's name, never its path.",
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/ConfigScope"
+          }
+        },
+        "required": [
+          "file",
+          "scope"
+        ],
+        "type": "object"
+      },
+      "ConfigScope": {
+        "enum": [
+          "user",
+          "project",
+          "system"
+        ],
+        "type": "string"
+      },
+      "DayBucket": {
+        "description": "One day of a \"Calls checked\" chart.",
+        "properties": {
+          "allow": {
+            "description": "Allowed and deferred calls together.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "deny": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "review": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "start": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "allow",
+          "review",
+          "deny"
+        ],
+        "type": "object"
+      },
+      "Decision": {
+        "description": "One decision this machine made.",
+        "properties": {
+          "agent": {
+            "description": "The agent's name (`Claude Code`).",
+            "type": "string"
+          },
+          "at": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "call": {
+            "$ref": "#/components/schemas/CallText"
+          },
+          "checkMs": {
+            "format": "double",
+            "type": "number"
+          },
+          "id": {
+            "description": "The audit log's event id.",
+            "type": "string"
+          },
+          "machine": {
+            "type": "string"
+          },
+          "rules": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "session": {
+            "description": "The keyed hash of the agent's session id.",
+            "type": "string"
+          },
+          "tool": {
+            "description": "The tool's name as the agent spells it; with full text only.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "toolKind": {
+            "$ref": "#/components/schemas/ToolKind"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/Verdict"
+          },
+          "why": {
+            "description": "The deciding rule's title, from this machine's policy.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "machine",
+          "agent",
+          "toolKind",
+          "call",
+          "verdict",
+          "rules",
+          "session",
+          "checkMs"
+        ],
+        "type": "object"
+      },
+      "DecisionsPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Decision"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The cursor of the next, older page; `null` at the end.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "Enrolment": {
+        "properties": {
+          "command": {
+            "type": "string"
+          },
+          "connected": true,
+          "first": {
+            "items": {
+              "$ref": "#/components/schemas/Decision"
+            },
+            "type": "array"
+          },
+          "waitingFor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "command",
+          "first"
+        ],
+        "type": "object"
+      },
+      "ErrorBody": {
+        "description": "The body of every error: what went wrong, for the console to say.",
+        "properties": {
+          "error": {
+            "description": "`bad-request`, `unauthorised`, `forbidden`, `not-found` or `server`.",
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error",
+          "message"
+        ],
+        "type": "object"
+      },
+      "FilesWritten": {
+        "properties": {
+          "hashes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "written": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "written",
+          "hashes"
+        ],
+        "type": "object"
+      },
+      "Finding": {
+        "description": "A denied or held call, for review.",
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/Decision"
+          },
+          "id": {
+            "type": "string"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity"
+          },
+          "status": {
+            "description": "Always `open`: the local console marks nothing.",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/FindingType"
+          }
+        },
+        "required": [
+          "id",
+          "severity",
+          "title",
+          "type",
+          "decision",
+          "status"
+        ],
+        "type": "object"
+      },
+      "FindingCounts": {
+        "properties": {
+          "all": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "needsReview": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "reviewed": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "needsReview",
+          "reviewed",
+          "all"
+        ],
+        "type": "object"
+      },
+      "FindingType": {
+        "enum": [
+          "secrets",
+          "supply-chain",
+          "injected-input",
+          "mcp",
+          "integrity"
+        ],
+        "type": "string"
+      },
+      "FindingsPage": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/FindingCounts"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            },
+            "type": "array"
+          },
+          "lastEventAt": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "counts"
+        ],
+        "type": "object"
+      },
+      "FirstMachine": {
+        "properties": {
+          "at": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "at"
+        ],
+        "type": "object"
+      },
+      "FleetHealth": {
+        "properties": {
+          "groups": {
+            "description": "Always empty: groups are Cloud's.",
+            "items": true,
+            "type": "array"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/FleetIssue"
+            },
+            "type": "array"
+          },
+          "machines": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "machines",
+          "groups",
+          "issues"
+        ],
+        "type": "object"
+      },
+      "FleetIssue": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/FleetIssueKind"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/IssueTarget"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "targets"
+        ],
+        "type": "object"
+      },
+      "FleetIssueKind": {
+        "enum": [
+          "unprotected",
+          "not-trusted",
+          "drift"
+        ],
+        "type": "string"
+      },
+      "HookState": {
+        "enum": [
+          "pinned",
+          "drift",
+          "not-trusted",
+          "missing"
+        ],
+        "type": "string"
+      },
+      "Inbox": {
+        "properties": {
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/InboxAgent"
+            },
+            "type": "array"
+          },
+          "bundle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BundleRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InboxItem"
+            },
+            "type": "array"
+          },
+          "setup": {
+            "$ref": "#/components/schemas/SetupState"
+          },
+          "week": {
+            "$ref": "#/components/schemas/Week"
+          },
+          "workspace": {
+            "description": "Always `personal`: one person's machine.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace",
+          "setup",
+          "items",
+          "week",
+          "agents"
+        ],
+        "type": "object"
+      },
+      "InboxAgent": {
+        "properties": {
+          "machine": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "protection": {
+            "$ref": "#/components/schemas/Protection"
+          }
+        },
+        "required": [
+          "name",
+          "machine",
+          "protection"
+        ],
+        "type": "object"
+      },
+      "InboxCall": {
+        "description": "A held call as the inbox lists it.",
+        "properties": {
+          "agent": {
+            "type": "string"
+          },
+          "call": {
+            "type": "string"
+          },
+          "digest": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "machine": {
+            "type": "string"
+          },
+          "person": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "digest",
+          "rule",
+          "machine",
+          "agent",
+          "person",
+          "call",
+          "expiresAt"
+        ],
+        "type": "object"
+      },
+      "InboxItem": {
+        "description": "One thing that needs a person.",
+        "oneOf": [
+          {
+            "properties": {
+              "calls": {
+                "items": {
+                  "$ref": "#/components/schemas/InboxCall"
+                },
+                "type": "array"
+              },
+              "kind": {
+                "const": "approvals",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "calls"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "agent": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "mcp-new",
+                "type": "string"
+              },
+              "machine": {
+                "type": "string"
+              },
+              "person": {
+                "type": "string"
+              },
+              "server": {
+                "$ref": "#/components/schemas/McpServerRef"
+              },
+              "tools": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind",
+              "server",
+              "person",
+              "machine",
+              "agent",
+              "tools"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "agents": {
+                "items": {
+                  "$ref": "#/components/schemas/AgentOn"
+                },
+                "type": "array"
+              },
+              "kind": {
+                "const": "unprotected",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "agents"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "kind": {
+                "const": "drift",
+                "type": "string"
+              },
+              "machines": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "kind",
+              "machines"
+            ],
+            "type": "object"
+          }
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "mine": {
+            "type": "boolean"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/InboxPriority"
+          }
+        },
+        "required": [
+          "id",
+          "priority",
+          "mine"
+        ],
+        "type": "object"
+      },
+      "InboxPriority": {
+        "enum": [
+          "p1",
+          "p2",
+          "p3"
+        ],
+        "type": "string"
+      },
+      "InventoryCounts": {
+        "properties": {
+          "drift": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "hooks": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "installs": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "machines": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "mcpServers": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sandboxed": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unprotected": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "installs",
+          "machines",
+          "sandboxed",
+          "unprotected",
+          "drift",
+          "mcpServers",
+          "hooks"
+        ],
+        "type": "object"
+      },
+      "InventoryPage": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/InventoryCounts"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InventoryRow"
+            },
+            "type": "array"
+          },
+          "latestInventoryAt": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "counts"
+        ],
+        "type": "object"
+      },
+      "InventoryRow": {
+        "properties": {
+          "agent": {
+            "type": "string"
+          },
+          "config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfigFile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hook": {
+            "$ref": "#/components/schemas/HookState"
+          },
+          "id": {
+            "type": "string"
+          },
+          "machine": {
+            "type": "string"
+          },
+          "manifest": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mcp": {
+            "$ref": "#/components/schemas/McpCount"
+          },
+          "otherHooks": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "protection": {
+            "$ref": "#/components/schemas/Protection"
+          },
+          "score": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "machine",
+          "agent",
+          "protection",
+          "hook",
+          "otherHooks",
+          "mcp"
+        ],
+        "type": "object"
+      },
+      "IssueTarget": {
+        "properties": {
+          "agent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "machine": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "machine"
+        ],
+        "type": "object"
+      },
+      "LiveSummary": {
+        "properties": {
+          "perMinute": {
+            "format": "double",
+            "type": "number"
+          },
+          "today": {
+            "$ref": "#/components/schemas/VerdictCounts"
+          }
+        },
+        "required": [
+          "today",
+          "perMinute"
+        ],
+        "type": "object"
+      },
+      "Machine": {
+        "properties": {
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/MachineAgent"
+            },
+            "type": "array"
+          },
+          "fullText": {
+            "type": "boolean"
+          },
+          "id": {
+            "description": "Always `local`.",
+            "type": "string"
+          },
+          "lastReportAt": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "description": "The `machine:` of an accepted delivery configuration, or \"This\nmachine\": the host name is never read.",
+            "type": "string"
+          },
+          "os": {
+            "type": "string"
+          },
+          "person": {
+            "type": "string"
+          },
+          "protection": {
+            "$ref": "#/components/schemas/Protection"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MachineStatus"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TeamRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "person",
+          "os",
+          "agents",
+          "protection",
+          "version",
+          "lastReportAt",
+          "status",
+          "fullText"
+        ],
+        "type": "object"
+      },
+      "MachineAgent": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "unattended": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "unattended"
+        ],
+        "type": "object"
+      },
+      "MachineCounts": {
+        "properties": {
+          "offPolicy": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "reporting": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "revoked": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "silent": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "total": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "reporting",
+          "silent",
+          "offPolicy",
+          "revoked"
+        ],
+        "type": "object"
+      },
+      "MachineDetail": {
+        "properties": {
+          "lastEventAt": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "lastInventoryAt": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "machine": {
+            "$ref": "#/components/schemas/Machine"
+          },
+          "token": {
+            "$ref": "#/components/schemas/TokenHint"
+          }
+        },
+        "required": [
+          "machine",
+          "token"
+        ],
+        "type": "object"
+      },
+      "MachineStatus": {
+        "enum": [
+          "reporting",
+          "lock-drift"
+        ],
+        "type": "string"
+      },
+      "MachinesPage": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/MachineCounts"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Machine"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "counts"
+        ],
+        "type": "object"
+      },
+      "McpCount": {
+        "properties": {
+          "pinned": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "servers": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "servers",
+          "pinned"
+        ],
+        "type": "object"
+      },
+      "McpPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/McpServer"
+            },
+            "type": "array"
+          },
+          "unknownServers": {
+            "description": "Always `null`: Cloud's setting.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "McpPin": {
+        "properties": {
+          "definition": {
+            "description": "The pinned definition's digest, as the lock records it (its first 16 hex digits).",
+            "type": "string"
+          },
+          "tools": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "definition",
+          "tools"
+        ],
+        "type": "object"
+      },
+      "McpServer": {
+        "properties": {
+          "added": true,
+          "change": {
+            "description": "Always `null`: a changed tool is named by `openmoat mcp status`."
+          },
+          "launch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "machines": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "pin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/McpPin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reaches": true,
+          "server": {
+            "$ref": "#/components/schemas/McpServerRef"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PinState"
+          },
+          "team": {
+            "description": "Always `null`: team decisions are Cloud's."
+          }
+        },
+        "required": [
+          "server",
+          "machines",
+          "state"
+        ],
+        "type": "object"
+      },
+      "McpServerRef": {
+        "description": "An MCP server by its keyed hash, and its name with full text on.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "PinState": {
+        "enum": [
+          "matches",
+          "changed",
+          "not-pinned"
+        ],
+        "type": "string"
+      },
+      "Policies": {
+        "properties": {
+          "bundle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BundleInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deny": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyRule"
+            },
+            "type": "array"
+          },
+          "draft": {
+            "description": "Always `null`: drafts are Cloud's."
+          },
+          "review": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyRule"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "deny",
+          "review"
+        ],
+        "type": "object"
+      },
+      "PolicyRule": {
+        "properties": {
+          "hits": {
+            "description": "Times it decided in the last 7 days.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "match": {
+            "description": "The rule's patterns, each as `<list>: <pattern>`.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "newInDraft": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "match",
+          "why",
+          "newInDraft"
+        ],
+        "type": "object"
+      },
+      "PromptCheckStatus": {
+        "description": "Prompt checks (ADR-154) are not built: there is nothing to count.",
+        "properties": {
+          "status": {
+            "description": "Always `planned`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "Protection": {
+        "description": "How an agent is protected on this machine (inventory v1's tier).",
+        "enum": [
+          "hook-and-os-sandbox",
+          "openmoat-run",
+          "hook-only",
+          "none"
+        ],
+        "type": "string"
+      },
+      "Range": {
+        "description": "The time range of an analytics, usage or sessions query.",
+        "enum": [
+          "24h",
+          "7d",
+          "30d",
+          "90d"
+        ],
+        "type": "string"
+      },
+      "RepositoryRef": {
+        "description": "A repository by its keyed hash, and its name where names are shared.",
+        "properties": {
+          "hash": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "hash"
+        ],
+        "type": "object"
+      },
+      "RuleActivity": {
+        "description": "Hits of one rule, and per agent, person, model and repository.",
+        "properties": {
+          "by": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "type": "object"
+          },
+          "hits": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "rule": {
+            "type": "string"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/Verdict"
+          }
+        },
+        "required": [
+          "rule",
+          "verdict",
+          "hits",
+          "by"
+        ],
+        "type": "object"
+      },
+      "SearchHit": {
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SearchKind"
+          },
+          "title": {
+            "type": "string"
+          },
+          "to": {
+            "description": "A console path (\"policies\", \"sessions/<hash>\").",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "detail",
+          "to"
+        ],
+        "type": "object"
+      },
+      "SearchKind": {
+        "enum": [
+          "machine",
+          "rule",
+          "session"
+        ],
+        "type": "string"
+      },
+      "SecretDenials": {
+        "properties": {
+          "placeholderEgress": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tokenEgress": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "placeholderEgress",
+          "tokenEgress"
+        ],
+        "type": "object"
+      },
+      "SecretsPage": {
+        "properties": {
+          "denied": {
+            "$ref": "#/components/schemas/SecretDenials"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BrokeredSecret"
+            },
+            "type": "array"
+          },
+          "machines": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "machinesUsing": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "machinesUsing",
+          "machines",
+          "denied"
+        ],
+        "type": "object"
+      },
+      "SessionDetail": {
+        "properties": {
+          "agentVersion": {
+            "type": "string"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/Decision"
+            },
+            "type": "array"
+          },
+          "files": {
+            "$ref": "#/components/schemas/FilesWritten"
+          },
+          "fullText": {
+            "type": "boolean"
+          },
+          "os": {
+            "type": "string"
+          },
+          "protection": {
+            "$ref": "#/components/schemas/Protection"
+          },
+          "repository": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepositoryRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`null`: this machine records no repository identity (protocol v1.1\ngroup `identities`)."
+          },
+          "session": {
+            "$ref": "#/components/schemas/SessionRow"
+          },
+          "taint": {
+            "description": "`null`: this machine records no taint steps (protocol v1.1 group\n`taint`), so the console says so rather than show an empty chain.",
+            "items": true,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "timeline": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineBucket"
+            },
+            "type": "array"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokenCounts"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`null`: no agent here reports usage to OpenMoat."
+          }
+        },
+        "required": [
+          "session",
+          "agentVersion",
+          "protection",
+          "os",
+          "fullText",
+          "timeline",
+          "events",
+          "files"
+        ],
+        "type": "object"
+      },
+      "SessionRow": {
+        "properties": {
+          "agent": {
+            "type": "string"
+          },
+          "calls": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "description": "The session's keyed hash.",
+            "type": "string"
+          },
+          "lastCallAt": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "live": {
+            "type": "boolean"
+          },
+          "machine": {
+            "type": "string"
+          },
+          "model": {
+            "description": "`null`: this machine records no model.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "person": {
+            "type": "string"
+          },
+          "startedAt": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "taint": {
+            "$ref": "#/components/schemas/Taint"
+          },
+          "verdicts": {
+            "$ref": "#/components/schemas/VerdictCounts"
+          }
+        },
+        "required": [
+          "id",
+          "agent",
+          "machine",
+          "person",
+          "startedAt",
+          "lastCallAt",
+          "live",
+          "calls",
+          "verdicts",
+          "taint"
+        ],
+        "type": "object"
+      },
+      "SessionsPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SessionRow"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "SetupState": {
+        "description": "What the \"Get set up\" card reads.",
+        "properties": {
+          "firstDecisionAt": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "firstMachine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FirstMachine"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "installedOn": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "joined": {
+            "description": "Always `null` here: no one joins a machine.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "machines": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "slackConnected": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "machines",
+          "slackConnected"
+        ],
+        "type": "object"
+      },
+      "Severity": {
+        "enum": [
+          "critical",
+          "high",
+          "medium"
+        ],
+        "type": "string"
+      },
+      "SeverityRow": {
+        "properties": {
+          "count": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "level": {
+            "type": "string"
+          },
+          "rules": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "level",
+          "count",
+          "rules"
+        ],
+        "type": "object"
+      },
+      "ShellInfo": {
+        "properties": {
+          "approvalsWaiting": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "enrolCommand": {
+            "description": "Always `null`: a machine is not enrolled from its own console.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "inbox": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "approvalsWaiting",
+          "inbox"
+        ],
+        "type": "object"
+      },
+      "ShownText": {
+        "description": "What the approver sees of a held call's text (ADR-152 §7).",
+        "properties": {
+          "cut": {
+            "type": "boolean"
+          },
+          "redacted": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "cut",
+          "redacted"
+        ],
+        "type": "object"
+      },
+      "Taint": {
+        "enum": [
+          "clean",
+          "untrusted",
+          "private",
+          "private-untrusted"
+        ],
+        "type": "string"
+      },
+      "TeamRef": {
+        "properties": {
+          "behind": {
+            "description": "Serials behind the latest; 0 here, which has no view of the latest.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "serial": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "serial",
+          "behind"
+        ],
+        "type": "object"
+      },
+      "TimelineBucket": {
+        "properties": {
+          "allow": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "deny": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "review": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "start": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "allow",
+          "review",
+          "deny"
+        ],
+        "type": "object"
+      },
+      "TokenCounts": {
+        "description": "Token counts; each `null` when not reported, never 0.",
+        "properties": {
+          "cached": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "input": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "output": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reasoning": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "TokenHint": {
+        "properties": {
+          "hint": {
+            "description": "Empty: a local machine has no Cloud token.",
+            "type": "string"
+          },
+          "valid": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hint",
+          "valid"
+        ],
+        "type": "object"
+      },
+      "ToolKind": {
+        "enum": [
+          "shell",
+          "fs.read",
+          "fs.write",
+          "net",
+          "fetch",
+          "web.search",
+          "tool.unknown",
+          "env.read",
+          "env.set",
+          "mcp"
+        ],
+        "type": "string"
+      },
+      "UsageAgent": {
+        "properties": {
+          "agent": {
+            "type": "string"
+          },
+          "machines": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "model": {
+            "type": "boolean"
+          },
+          "tokens": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "agent",
+          "model",
+          "tokens",
+          "machines"
+        ],
+        "type": "object"
+      },
+      "UsageDay": {
+        "properties": {
+          "cached": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "input": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "output": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "start": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "input",
+          "output",
+          "cached"
+        ],
+        "type": "object"
+      },
+      "UsageReport": {
+        "properties": {
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/UsageAgent"
+            },
+            "type": "array"
+          },
+          "by": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/UsageRow"
+              },
+              "type": "array"
+            },
+            "description": "`model`, `person`, `agent` and `ci`.",
+            "type": "object"
+          },
+          "ci": {
+            "$ref": "#/components/schemas/CiCount"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/UsageDay"
+            },
+            "type": "array"
+          },
+          "range": {
+            "$ref": "#/components/schemas/Range"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/TokenCounts"
+          }
+        },
+        "required": [
+          "range",
+          "agents",
+          "totals",
+          "days",
+          "by",
+          "ci"
+        ],
+        "type": "object"
+      },
+      "UsageRow": {
+        "description": "Token counts; each `null` when not reported, never 0.",
+        "properties": {
+          "cached": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "input": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "output": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reasoning": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "sessions": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "sessions"
+        ],
+        "type": "object"
+      },
+      "Verdict": {
+        "description": "OpenMoat's four verdicts (docs/POLICY.md).",
+        "enum": [
+          "allow",
+          "defer",
+          "review",
+          "deny"
+        ],
+        "type": "string"
+      },
+      "VerdictCounts": {
+        "description": "Counts per verdict.",
+        "properties": {
+          "allow": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "defer": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "deny": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "review": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "allow",
+          "defer",
+          "review",
+          "deny"
+        ],
+        "type": "object"
+      },
+      "Week": {
+        "properties": {
+          "answered": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "from": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "inPolicy": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "machines": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "medianAnswerMs": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "stopped": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "from",
+          "stopped",
+          "answered",
+          "inPolicy",
+          "machines"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "token": {
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "What `openmoat serve` answers on 127.0.0.1 (ADR-157). Every request needs the run's token as `Authorization: Bearer <token>`; only GET is served.",
+    "title": "OpenMoat local console API",
+    "version": "1"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/analytics": {
+      "get": {
+        "parameters": [
+          {
+            "description": "24h, 7d (the default), 30d or 90d",
+            "in": "query",
+            "name": "range",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Analytics"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A parameter the endpoint does not take, or out of range."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No token, or another."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Another site, or a Host that is not this server."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such endpoint, or nothing by that id."
+          }
+        },
+        "summary": "Calls checked, denied and held over a range."
+      }
+    },
+    "/api/v1/approvals": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalsPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A parameter the endpoint does not take, or out of range."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No token, or another."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Another site, or a Host that is not this server."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such endpoint, or nothing by that id."
+          }
+        },
+        "summary": "Calls held for an answer from another device."
+      }
+    },
+    "/api/v1/decisions": {
+      "get": {
+        "parameters": [
+          {
+            "description": "comma-separated: allow, defer, review, deny",
+            "in": "query",
+            "name": "verdicts",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "all, shell, file, fetch or mcp",
+            "in": "query",
+            "name": "tools",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "the `next` of the page before",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 200; 50 by default",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "an event id; alone with verdicts and tools",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionsPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A parameter the endpoint does not take, or out of range."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No token, or another."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Another site, or a Host that is not this server."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such endpoint, or nothing by that id."
+          }
+        },
+        "summary": "A page of decisions, newest first; or, with `after`, the decisions newer than an event, oldest first."
+      }
+    },
+    "/api/v1/enrolment": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Enrolment"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A parameter the endpoint does not take, or out of range."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No token, or another."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Another site, or a Host that is not this server."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such endpoint, or nothing by that id."
+          }
+        },
+        "summary": "How a machine is enrolled in Cloud."
+      }
+    },
+    "/api/v1/findings": {
+      "get": {
+        "parameters": [
+          {
+            "description": "needs-review (the default), reviewed or all",
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "all, secrets, supply-chain, injected-input, mcp or integrity",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindingsPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A parameter the endpoint does not take, or out of range."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No token, or another."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Another site, or a Host that is not this server."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such endpoint, or nothing by that id."
+          }
+        },
+        "summary": "Denied and held calls of the last 30 days."
+      }
+    },
+    "/api/v1/fleet": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FleetHealth"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A parameter the endpoint does not take, or out of range."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No token, or another."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Another site, or a Host that is not this server."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such endpoint, or nothing by that id."
+          }
+        },
+        "summary": "This machine's issues that one command fixes."
+      }
+    },
+    "/api/v1/inbox": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Inbox"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A parameter the endpoint does not take, or out of range."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No token, or another."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Another site, or a Host that is not this server."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such endpoint, or nothing by that id."
+          }
+        },
+        "summary": "What needs a person now, and this week's numbers."
+      }
+    },
+    "/api/v1/inventory": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A parameter the endpoint does not take, or out of range."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No token, or another."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Another site, or a Host that is not this server."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such endpoint, or nothing by that id."
+          }
+        },
+        "summary": "The agents on this machine and their protection."
+      }
+    },
+    "/api/v1/live-summary": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveSummary"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A parameter the endpoint does not take, or out of range."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No token, or another."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Another site, or a Host that is not this server."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such endpoint, or nothing by that id."
+          }
+        },
+        "summary": "Today's verdicts and calls per minute."
+      }
+    },
+    "/api/v1/machines": {
+      "get": {
+        "parameters": [
+          {
+            "description": "text in the machine's name",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "all, hook-and-os-sandbox, openmoat-run, hook-only or none",
+            "in": "query",
+            "name": "protection",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MachinesPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A parameter the endpoint does not take, or out of range."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No token, or another."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Another site, or a Host that is not this server."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such endpoint, or nothing by that id."
+          }
+        },
+        "summary": "This machine."
+      }
+    },
+    "/api/v1/machines/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MachineDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A parameter the endpoint does not take, or out of range."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No token, or another."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Another site, or a Host that is not this server."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such endpoint, or nothing by that id."
+          }
+        },
+        "summary": "This machine's detail; its id is `local`."
+      }
+    },
+    "/api/v1/mcp-servers": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A parameter the endpoint does not take, or out of range."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No token, or another."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Another site, or a Host that is not this server."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such endpoint, or nothing by that id."
+          }
+        },
+        "summary": "MCP servers the agents read, and their pins."
+      }
+    },
+    "/api/v1/policies": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Policies"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A parameter the endpoint does not take, or out of range."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No token, or another."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Another site, or a Host that is not this server."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such endpoint, or nothing by that id."
+          }
+        },
+        "summary": "The policy's deny and review rules, with their hits this week."
+      }
+    },
+    "/api/v1/prompt-checks": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptCheckStatus"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A parameter the endpoint does not take, or out of range."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No token, or another."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Another site, or a Host that is not this server."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such endpoint, or nothing by that id."
+          }
+        },
+        "summary": "Prompt checks (ADR-154): planned."
+      }
+    },
+    "/api/v1/search": {
+      "get": {
+        "parameters": [
+          {
+            "description": "the text, up to 200 characters",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SearchHit"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A parameter the endpoint does not take, or out of range."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No token, or another."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Another site, or a Host that is not this server."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such endpoint, or nothing by that id."
+          }
+        },
+        "summary": "Machines, rules and sessions matching a text."
+      }
+    },
+    "/api/v1/secrets": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecretsPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A parameter the endpoint does not take, or out of range."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No token, or another."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Another site, or a Host that is not this server."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such endpoint, or nothing by that id."
+          }
+        },
+        "summary": "Brokered secrets the policy names (never their values)."
+      }
+    },
+    "/api/v1/sessions": {
+      "get": {
+        "parameters": [
+          {
+            "description": "24h, 7d (the default), 30d or 90d",
+            "in": "query",
+            "name": "range",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionsPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A parameter the endpoint does not take, or out of range."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No token, or another."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Another site, or a Host that is not this server."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such endpoint, or nothing by that id."
+          }
+        },
+        "summary": "Agent sessions over a range, newest first."
+      }
+    },
+    "/api/v1/sessions/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A parameter the endpoint does not take, or out of range."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No token, or another."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Another site, or a Host that is not this server."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such endpoint, or nothing by that id."
+          }
+        },
+        "summary": "One session by its keyed hash, with its calls."
+      }
+    },
+    "/api/v1/shell": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShellInfo"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A parameter the endpoint does not take, or out of range."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No token, or another."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Another site, or a Host that is not this server."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such endpoint, or nothing by that id."
+          }
+        },
+        "summary": "The sidebar's badges."
+      }
+    },
+    "/api/v1/usage": {
+      "get": {
+        "parameters": [
+          {
+            "description": "24h, 7d (the default), 30d or 90d",
+            "in": "query",
+            "name": "range",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageReport"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A parameter the endpoint does not take, or out of range."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No token, or another."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Another site, or a Host that is not this server."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such endpoint, or nothing by that id."
+          }
+        },
+        "summary": "Model and token usage; not reported by any agent here."
+      }
+    }
+  },
+  "security": [
+    {
+      "token": []
+    }
+  ],
+  "servers": [
+    {
+      "url": "http://127.0.0.1:{port}",
+      "variables": {
+        "port": {
+          "default": "0"
+        }
+      }
+    }
+  ]
+}

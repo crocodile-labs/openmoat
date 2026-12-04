@@ -1,0 +1,36 @@
+[package]
+name = "openmoat-api"
+description = "The local console's HTTP API (ADR-157): what `openmoat serve` answers on loopback, built from this machine's audit log, inventory, approvals, policy and MCP pins, in the shapes of the console's data interface and OpenMoat's protocol v1.1."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+build = "build.rs"
+
+# What the API needs and nothing with a socket: the core's verdicts, kinds and
+# policy; the audit log's event type (read by the caller, never opened here);
+# the protocol's keyed hashes, so an id the console shows is the same shape
+# Cloud's is; the host list for agent names; `httparse`, the parser the proxy
+# and ADR-066's server already use. Never `openmoat` (tests/architecture.rs).
+[dependencies]
+openmoat-core.workspace = true
+openmoat-audit.workspace = true
+openmoat-hosts.workspace = true
+openmoat-protocol.workspace = true
+httparse.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+# The OpenAPI document is generated from the Rust types in the tests, which
+# fail when the committed `openapi.json` differs (as openmoat-protocol's
+# schemas are); the protocol's own `JsonSchema`s come with its `schema` feature.
+schemars.workspace = true
+openmoat-protocol = { workspace = true, features = ["schema"] }
+
+[lints]
+workspace = true
