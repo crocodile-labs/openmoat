@@ -115,6 +115,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "cloud_client"
+path = "fuzz_targets/cloud_client.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "check_diff_parse"
 path = "fuzz_targets/check_diff_parse.rs"
 test = false

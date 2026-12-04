@@ -226,4 +226,22 @@ for path in sorted(glob.glob(os.path.join(EXAMPLES, "*"))):
             write("protocol_messages", bytes([pick]) + f.read())
 for command in commands[:50]:
     write("protocol_messages", bytes([5]) + command)
+
+# cloud_client: the sign-in's answers (picks 0 and 1), and `share:` lists
+# (pick 2; its high bit turns share_names on).
+CLOUD_PICKS = {"enrol-started": 0, "enrol-poll-result": 1}
+for path in sorted(glob.glob(os.path.join(EXAMPLES, "*.json"))):
+    pick = CLOUD_PICKS.get(os.path.basename(path).split(".")[0])
+    if pick is not None:
+        with open(path, "rb") as f:
+            write("cloud_client", bytes([pick]) + f.read())
+for flags, share in [
+    (2, b""),
+    (2, b"sessions,taint,usage"),
+    (0x82, b"identities"),
+    (0x82, b"usage"),
+    (2, b"team,team"),
+    (2, b"sessions,taint,usage,identities,team,local_state,check_diff"),
+]:
+    write("cloud_client", bytes([flags]) + share)
 print(f"seeded {len(commands)} commands and {len(repo_policies)} repository policies")

@@ -335,7 +335,11 @@ reads: the paths it reports come from the input, and a diff cut off inside a hun
 error) and `protocol_messages` (any message a machine reads from OpenMoat Cloud, ADR-152:
 an approval answer, a team bundle descriptor, the enrolment answers and the witness
 text, read version first, never panic, and what reads writes back to the same value; a
-metadata-only event built from fuzzed text holds no string but hashes, ids and enums). `openclaw_json5`, `mcp_relay_framing` and `check_diff_parse` compile the CLI's
+metadata-only event built from fuzzed text holds no string but hashes, ids and enums),
+`cloud_client` (what `openmoat cloud enrol` reads during the sign-in, version first,
+and any `share:` list of a Cloud sink, ADR-153: a list that parses names only known
+groups, each once, and a batch limited to it keeps each v1.1 addition only when its
+group is on). `openclaw_json5`, `mcp_relay_framing` and `check_diff_parse` compile the CLI's
 own files through `#[path]`, since `moat` is a binary crate; `mcp_relay_framing`
 replaces only the relay's pin store (`mcp/tools.rs`, which reads files) with a small
 stand-in in the target, so it fuzzes framing and routing, not pin storage. Seeds live in
