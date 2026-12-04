@@ -59,11 +59,19 @@ impl RepositorySalt {
 pub struct RepositoryKey(hmac::Key);
 
 impl RepositoryKey {
-    /// The repository key a machine derives from `org` and `salt`.
-    #[must_use]
-    pub fn derive(org: &OrgKey, salt: &RepositorySalt) -> Self {
-        let salt = unhex::<32>(salt.as_str()).unwrap_or([0; 32]);
-        Self::from_bytes(&hkdf_sha256(org.input_key(), &salt, REPOSITORY_INFO))
+    /// The repository key a machine derives from `org` and `salt`. A salt that
+    /// does not decode is an error, never a stand-in value: a fixed fallback
+    /// salt would give every such organisation the same derivation.
+    pub fn derive(org: &OrgKey, salt: &RepositorySalt) -> Result<Self, ProtocolError> {
+        let salt = unhex::<32>(salt.as_str()).ok_or(ProtocolError::Invalid {
+            what: "RepositorySalt",
+            why: "64 hex digits",
+        })?;
+        Ok(Self::from_bytes(&hkdf_sha256(
+            org.input_key(),
+            &salt,
+            REPOSITORY_INFO,
+        )))
     }
 
     /// A derived key's bytes, as CI holds them.

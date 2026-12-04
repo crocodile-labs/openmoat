@@ -435,12 +435,28 @@ pub const LISTEN_ALLOWANCE: &str = "seatbelt.listen";
 /// `pattern` with its literal directory prefix written as the filesystem
 /// resolves it, when that differs ([`super::links::real_spelling`]).
 fn through_links(pattern: &str) -> Option<String> {
+    // macOS's own top-level links are fixed facts of the platform, so they are
+    // applied wherever the profile is generated: the profile reads the same on
+    // every machine that writes it.
+    if let Some(real) = macos_system_link(pattern) {
+        return Some(real);
+    }
     // Seatbelt runs on macOS only; elsewhere the profile is shown, not enforced,
-    // and resolving there would only write that machine's links into it.
+    // and resolving other links there would only write that machine's links into it.
     if !cfg!(target_os = "macos") {
         return None;
     }
     super::links::real_spelling(pattern)
+}
+
+/// `pattern` with macOS's fixed top-level links followed (`/etc`, `/tmp` and
+/// `/var` are links into `/private` on every macOS), or `None` when it starts
+/// with none of them.
+fn macos_system_link(pattern: &str) -> Option<String> {
+    ["/etc", "/tmp", "/var"].into_iter().find_map(|link| {
+        let rest = pattern.strip_prefix(link)?;
+        (rest.is_empty() || rest.starts_with('/')).then(|| format!("/private{link}{rest}"))
+    })
 }
 
 #[cfg(test)]

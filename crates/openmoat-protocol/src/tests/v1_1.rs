@@ -32,7 +32,7 @@ fn every_group() -> Share {
 }
 
 fn repository_key() -> RepositoryKey {
-    RepositoryKey::derive(&samples::key(), &RepositorySalt::new(SALT).unwrap())
+    RepositoryKey::derive(&samples::key(), &RepositorySalt::new(SALT).unwrap()).unwrap()
 }
 
 /// The metadata-only batch with every v1.1 addition filled in, names
@@ -283,7 +283,8 @@ fn hkdf_matches_rfc_5869_and_the_repository_key_its_vector() {
     let rotated = RepositoryKey::derive(
         &samples::key(),
         &RepositorySalt::new(&"0a".repeat(32)).unwrap(),
-    );
+    )
+    .unwrap();
     assert_ne!(
         RepositoryHash::of_remote(&rotated, REMOTE).unwrap(),
         machine
