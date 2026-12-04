@@ -63,6 +63,16 @@ pub enum Sent {
 /// The status a sink answers a request too large for it with.
 const TOO_LARGE: u16 = 413;
 
+/// The status a sink answers a credential it does not take with; OpenMoat
+/// Cloud answers it to a machine token that was revoked or has expired.
+pub const UNAUTHORIZED: u16 = 401;
+
+/// How a sink's HTTP answer is kept as its error (`HTTP 401`), in its state
+/// file and in `status`.
+pub fn http_error(status: u16) -> String {
+    format!("HTTP {status}")
+}
+
 impl Ready {
     /// Read the sink's key, header values and CA. `home` is the user's home
     /// directory, for the error messages of `~/` paths.
@@ -192,11 +202,11 @@ impl Ready {
             Ok(answer) if answer.accepted() => accepted(sink.kind, answer.body.as_deref()),
             Ok(answer) if answer.status == TOO_LARGE => Sent::TooLarge,
             Ok(answer) if answer.retryable() => Sent::Retry {
-                why: format!("HTTP {}", answer.status),
+                why: http_error(answer.status),
                 retry_after_s: answer.retry_after_s,
             },
             Ok(answer) => Sent::Refused {
-                why: format!("HTTP {}", answer.status),
+                why: http_error(answer.status),
             },
             // Network and TLS failures may pass; a URL or address the
             // client refuses will not.

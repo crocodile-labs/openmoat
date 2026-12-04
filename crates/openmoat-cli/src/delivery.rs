@@ -31,7 +31,7 @@ use anyhow::{Context as _, Result};
 
 pub use config::{CloudSink, Config, Sink, load_pinned, parse as config_parse, sink_yaml};
 pub use flush::{DELIVERY_HOST, SinkRun};
-pub use send::{Ready, Sent};
+pub use send::{Ready, Sent, UNAUTHORIZED, http_error};
 pub use state::State;
 
 use crate::home::{self, Home};

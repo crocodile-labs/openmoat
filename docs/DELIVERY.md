@@ -253,6 +253,38 @@ openmoat cloud status --format json
 openmoat cloud leave                  # revoke the token, remove the sink, the token and the key
 ```
 
+```console
+$ openmoat cloud status
+✓ maya-mbp is enrolled in acme-labs
+
+  Machine         m_01hx
+  Key             held by OpenMoat Cloud, encrypted, never used
+  Sends           metadata only · full text off
+  Accepted        yes
+  Last sent       2026-12-04 14:21:07 UTC · 12 s ago
+  Stop any time   openmoat cloud leave
+
+Signing out of the console does not touch this machine: it keeps checking every call and keeps reporting.
+```
+
+The machine token is not a browser session: signing out of the console, or out of every
+browser, leaves the machine enrolled and sending. When Cloud refuses the token (`HTTP
+401`: someone revoked the machine in the console, or the token expired), the sink pauses
+and `cloud status` says so instead of "✓":
+
+```console
+$ openmoat cloud status
+✗ maya-mbp is enrolled in acme-labs, but Cloud refuses its token: it was revoked or has expired
+…
+  Last error      token revoked or expired (HTTP 401)
+  Stop any time   openmoat cloud leave
+
+This machine keeps checking every call; Cloud refuses only its reports.
+Next: stop sending, then join again if you should:
+  openmoat cloud leave
+  openmoat cloud enrol acme-labs
+```
+
 `cloud leave` re-pins `delivery.yaml` only when it matched what you accepted before; if
 Cloud cannot be reached, everything is still removed here and the token stays valid until
 someone revokes it in the console. Agents may run `cloud status`; `cloud enrol` and `cloud

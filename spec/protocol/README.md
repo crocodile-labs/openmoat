@@ -199,7 +199,10 @@ Device Authorization Grant, RFC 8628), a sign-in for a machine without a browser
    them, and adds the Cloud sink to `delivery.yaml`. Every agent
    call is denied until a person accepts the new sink with `openmoat doctor --accept`.
 
-The token is the machine's alone and can be revoked from the console. In the protocol
+The token is the machine's alone and can be revoked from the console. Cloud answers a
+revoked or expired token with HTTP 401; the machine then pauses its Cloud sink, and
+`openmoat cloud status` names the token as refused, with `cloud leave` and `cloud enrol`
+as the next step. In the protocol
 types, the device code's and the token's `Debug` output shows no part of them.
 
 ### The computer name

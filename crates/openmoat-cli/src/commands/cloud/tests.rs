@@ -170,6 +170,95 @@ fn leaving_without_cloud_still_removes_everything_and_says_the_token_stays() {
     assert!(!home.delivery_config_path().exists());
 }
 
+/// Writes the Cloud sink's progress as a delivery run would.
+fn sink_state(home: &Home, state: &crate::delivery::State) {
+    state
+        .save(&crate::delivery::State::path(home, crate::cloud::SINK_ID))
+        .unwrap();
+}
+
+/// `cloud status` before anyone accepted the sink: the next step, never sent.
+#[test]
+fn status_before_accepting_names_the_next_step() {
+    let (_dir, home) = home();
+    enrolled_home(&home);
+    let shown = super::status::shown(&home, 0).unwrap();
+    assert!(
+        shown.starts_with("✓ maya-mbp is enrolled in acme-labs\n"),
+        "{shown}"
+    );
+    for line in [
+        "  Accepted        no: run `openmoat doctor --accept` to start sending",
+        "  Last sent       never",
+        "  Stop any time   openmoat cloud leave",
+    ] {
+        assert!(shown.contains(line), "missing `{line}`: {shown}");
+    }
+}
+
+/// The last send carries its age next to the UTC time.
+#[test]
+fn status_says_how_long_ago_the_last_send_was() {
+    let (_dir, home) = home();
+    enrolled_home(&home);
+    let sent = 1_764_857_167_000; // 2025-12-04 14:06:07 UTC
+    sink_state(
+        &home,
+        &crate::delivery::State {
+            last_success_ms: Some(sent),
+            delivered: 3,
+            ..Default::default()
+        },
+    );
+    let shown = super::status::shown(&home, sent + 12_000).unwrap();
+    assert!(
+        shown.contains("  Last sent       2025-12-04 14:06:07 UTC · 12 s ago\n"),
+        "{shown}"
+    );
+}
+
+/// A token Cloud refuses (revoked in the console, or expired) is never shown
+/// as a plain "✓ enrolled": the state, that the machine keeps protecting,
+/// and the next step: leave, then enrol again.
+#[test]
+fn status_with_a_revoked_token_says_so_and_names_the_next_step() {
+    let (_dir, home) = home();
+    enrolled_home(&home);
+    let mut state = crate::delivery::State {
+        last_success_ms: Some(1_000),
+        ..Default::default()
+    };
+    state.pause(crate::delivery::http_error(crate::delivery::UNAUTHORIZED), 2_000);
+    sink_state(&home, &state);
+    let shown = super::status::shown(&home, 5_000).unwrap();
+    assert!(!shown.contains('✓'), "{shown}");
+    assert!(
+        shown.starts_with(
+            "✗ maya-mbp is enrolled in acme-labs, but Cloud refuses its token: it was revoked \
+             or has expired\n"
+        ),
+        "{shown}"
+    );
+    for line in [
+        "  Last error      token revoked or expired (HTTP 401)\n",
+        "This machine keeps checking every call; Cloud refuses only its reports.\n",
+        "Next: stop sending, then join again if you should:\n  openmoat cloud leave\n  \
+         openmoat cloud enrol acme-labs\n",
+    ] {
+        assert!(shown.contains(line), "missing `{line}`: {shown}");
+    }
+    assert!(!shown.contains("Paused"), "{shown}");
+
+    // Any other pause is shown as it is, under the plain heading.
+    let mut state = crate::delivery::State::default();
+    state.pause(crate::delivery::http_error(404), 2_000);
+    sink_state(&home, &state);
+    let shown = super::status::shown(&home, 5_000).unwrap();
+    assert!(shown.starts_with("✓ maya-mbp"), "{shown}");
+    assert!(shown.contains("  Paused          HTTP 404\n"), "{shown}");
+    assert!(!shown.contains("Next:"), "{shown}");
+}
+
 #[test]
 fn a_cloud_at_1_0_is_not_sent_the_leave_message() {
     let (_dir, home) = home();

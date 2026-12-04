@@ -68,6 +68,24 @@ pub fn duration(ms: i64) -> String {
     }
 }
 
+/// How long before `now_ms` the time `then_ms` was, as a person reads it:
+/// `12 s ago`, `5 min ago`, `3 h ago`, `2 days ago`; `just now` for a time
+/// less than a second ago or ahead of the clock.
+#[must_use]
+pub fn ago(then_ms: i64, now_ms: i64) -> String {
+    let secs = now_ms.saturating_sub(then_ms) / 1000;
+    match secs {
+        ..=0 => "just now".to_owned(),
+        1..=59 => format!("{secs} s ago"),
+        60..=3_599 => format!("{} min ago", secs / 60),
+        3_600..=86_399 => format!("{} h ago", secs / 3_600),
+        _ => match secs / SECS_PER_DAY {
+            1 => "1 day ago".to_owned(),
+            days => format!("{days} days ago"),
+        },
+    }
+}
+
 /// Parse a window start: `all`, `today`, `yesterday`, `<n>h`, `<n>d`, `<n>w`,
 /// or a UTC date `YYYY-MM-DD`. Returns milliseconds since the epoch.
 pub fn parse_since(text: &str, now_ms: i64) -> Result<i64> {
@@ -187,6 +205,21 @@ mod tests {
         assert_eq!(duration(2 * MS_PER_HOUR + 5 * 60_000 + 59_999), "2h 5m");
         assert_eq!(duration(59_999), "0m");
         assert_eq!(duration(-1), "0m");
+    }
+
+    #[test]
+    fn formats_ages() {
+        let now = 1_000 * MS_PER_DAY;
+        assert_eq!(ago(now - 12_000, now), "12 s ago");
+        assert_eq!(ago(now - 12_999, now), "12 s ago");
+        assert_eq!(ago(now - 999, now), "just now");
+        assert_eq!(ago(now + 5_000, now), "just now", "ahead of the clock");
+        assert_eq!(ago(now - 5 * 60_000 - 30_000, now), "5 min ago");
+        assert_eq!(ago(now - 3 * MS_PER_HOUR, now), "3 h ago");
+        assert_eq!(ago(now - MS_PER_DAY, now), "1 day ago");
+        assert_eq!(ago(now - 2 * MS_PER_DAY - 1, now), "2 days ago");
+        assert_eq!(ago(i64::MAX, now), "just now", "no overflow");
+        assert!(ago(i64::MIN, now).ends_with(" days ago"), "no overflow");
     }
 
     #[test]
