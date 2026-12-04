@@ -121,7 +121,7 @@ fn take_out_sink(home: &Home) -> Result<String> {
             std::fs::remove_file(&path)?;
             let done = "the Cloud sink was its only sink: file removed";
             if intact {
-                integrity::pin_absent(home, &path)?;
+                integrity::absent::pin_absent(home, &path)?;
                 Ok(done.to_owned())
             } else if pinned_absent(home, &path) {
                 // Enrolled and left before anyone accepted it: as before.
