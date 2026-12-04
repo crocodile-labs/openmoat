@@ -197,7 +197,7 @@ since its last run.
 | Package | What it is |
 |---|---|
 | `packages/ui` | `@openmoat/ui`, the design system: tokens, class-based components named as on the design canvas's boards, three DOM controls, a gallery page ([its README](packages/ui/README.md)) |
-| `packages/console` | `@openmoat/console`, the console's shell and shared screens for `openmoat serve` and OpenMoat Cloud, on one `ConsoleData` interface. `pnpm --filter @openmoat/console dev` runs it on sample data, in either mode, to compare with the design boards |
+| `packages/console` | `@openmoat/console`, the console's shell and shared screens for `openmoat serve` and OpenMoat Cloud, on one `ConsoleData` interface. `pnpm --filter @openmoat/console dev` runs it on sample data, in either mode, to compare with the design boards. Its `build` also writes `dist-local/`, the local console's page (`local/`), which `crates/openmoat-api` embeds in the `openmoat` binary |
 | `sdk/js` | `@openmoat/sdk`, the JavaScript SDK; built and tested by `scripts/ci/sdk-js.sh` and published by `release.yml` with npm, as before the workspace |
 
 You need Node 22.22 or later (the console's router and test runner need it; CI uses
@@ -208,7 +208,20 @@ Then, from the repository root:
 ```bash
 pnpm install --frozen-lockfile   # the versions in pnpm-lock.yaml, nothing newer
 pnpm -w check                    # every package's checks, through Turborepo
-pnpm -w build                    # every package's build (today the console's library build)
+pnpm -w build                    # every package's build: the console's library and its local page
+```
+
+**The local console in a build from source.** `openmoat serve` serves the console that
+`crates/openmoat-api/build.rs` embedded when `openmoat` was built: the files of
+`packages/console/dist-local` (or of the folder `OPENMOAT_CONSOLE_DIST` names). Run
+`pnpm --filter @openmoat/console build` before `cargo build` to get it; without it the
+link shows a page that says so, and the API works as usual. To change what the API
+answers, change the Rust types in `crates/openmoat-api/src/model/` and the TypeScript
+shapes in `packages/console/src/data/types.ts` together, then regenerate the committed
+OpenAPI document:
+
+```bash
+OPENMOAT_WRITE_OPENAPI=1 cargo test -p openmoat-api openapi
 ```
 
 Run `pnpm -w check` before pushing a change under `packages/`, `apps/`, the root

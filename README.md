@@ -96,6 +96,25 @@ it, `openmoat watch` (in a second terminal) shows every call as it happens, and
 `openmoat allow --last` (in your own terminal) lets a held call through. An agent cannot
 approve its own block.
 
+### Local console
+
+`openmoat serve` (in your own terminal) opens the console in your browser, for this
+machine: what needs you (held calls, agents without OpenMoat's hook, MCP servers not
+pinned yet), denied and held calls, sessions and their calls, live activity, your agents'
+protection, the policy's rules and the MCP servers. It is free, needs no account and
+sends nothing anywhere:
+
+```
+$ openmoat serve
+openmoat serve: the local console, on this machine only, metadata only. Opened in your browser:
+  http://127.0.0.1:52817/#token=3f9c…e1
+```
+
+It listens on 127.0.0.1 only, with a token made for this run, and refuses requests from
+other sites and other names. It shows each call as a short hash unless you start it with
+`--full-text`, and it changes nothing: answer held calls with `openmoat allow`. Details:
+[USAGE.md](docs/USAGE.md#in-a-browser).
+
 ### What the default policy decides
 
 Real verdicts; a test decides every row with the default policy on each change. More in

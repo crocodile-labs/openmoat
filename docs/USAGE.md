@@ -857,34 +857,51 @@ More: https://openmoat.dev/r/secrets-paths
 
 ### In a browser
 
-`openmoat serve` shows the same in a browser tab on this machine: `openmoat status` with the
-latest decisions, `openmoat show` (each event linked to its explanation and its session),
-`openmoat report` and `openmoat why`. It changes nothing; reload the page for new calls.
+`openmoat serve` opens the local console: the same screens as OpenMoat Cloud, for this
+machine only. The Inbox (held calls, agents without OpenMoat's hook, MCP servers not
+pinned yet), Findings (denied and held calls), Analytics, Sessions with each session's
+calls, Live activity, Agents and their protection, Approvals, Policies, MCP servers and
+Secrets. It reads this machine's files and changes nothing.
 
 ```
 $ openmoat serve
-openmoat serve: read-only, on this machine only. Open
-  http://127.0.0.1:52817/?token=3f9c…e1
-The link works until this stops (Ctrl-C). Anyone holding it can read what `openmoat status`, `show`, `report` and `why` show; do not share it.
+openmoat serve: the local console, on this machine only, metadata only. Opened in your browser:
+  http://127.0.0.1:52817/#token=3f9c…e1
+The link works until this stops (Ctrl-C). Anyone holding it can read this machine's decisions; do not share it.
 ```
 
-- It listens on 127.0.0.1 only; `--listen 127.0.0.1:8080` or `--listen '[::1]:8080'` picks
-  the port, and any other address is refused.
-- The token in the link is made for this run, printed once and kept only in memory; every
-  request needs it. A request that names the server by another name than `127.0.0.1`,
-  `localhost` or `[::1]` (the trick a web page uses to reach local servers), or that comes
-  from another site, is refused even with it.
-- The same views as JSON, exactly as the commands' `--format json` prints them, for a script:
+- **Metadata only, unless you ask.** By default the console shows each call, session and
+  MCP server as a short hash (`cmd#5be1c0…`), as Cloud does: you see what was decided and
+  why, not the command or the path. `openmoat serve --full-text` shows each call's text,
+  masked as the audit log records it, and the MCP servers' names. The hashes are made with
+  a key for this run only, so they mean nothing after it stops.
+- **Your own terminal.** Like `openmoat allow`, it refuses when an agent started it, and
+  the default policy denies it to agents ([ADR-066](adr/ADR-066-openmoat-serve.md)).
+- **This machine only.** It listens on 127.0.0.1; `--listen 127.0.0.1:8080` or
+  `--listen '[::1]:8080'` picks the port, and any other address is refused.
+- **The token.** The link carries a token made for this run, kept only in memory. It is
+  after `#`, the part of an address a browser never sends to a server; the page moves it
+  out of the address bar and sends it with each request in a header. A request that names
+  the server by another name than `127.0.0.1`, `localhost` or `[::1]` (the trick a web page
+  uses to reach local servers), or that comes from another site, is refused even with it.
+  `--no-open` prints the link without opening the browser.
+- **The API, for a script.** Every screen reads `/api/v1/` with the token as a bearer
+  token; its OpenAPI document is
+  [crates/openmoat-api/openapi.json](../crates/openmoat-api/openapi.json):
 
   ```bash
-  curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8080/api/show?recent=50
-  curl -H "Authorization: Bearer $TOKEN" "http://127.0.0.1:8080/api/report?since=24h&host=codex"
+  curl -H "Authorization: Bearer $TOKEN" "http://127.0.0.1:8080/api/v1/decisions?verdicts=deny&limit=20"
+  curl -H "Authorization: Bearer $TOKEN" "http://127.0.0.1:8080/api/v1/sessions?range=24h"
   ```
 
-  The paths are `/api/status`, `/api/show` (`id`, `session`, `since`, `recent`),
-  `/api/report` (`since`, `host`) and `/api/why` (`event`).
-- Run it yourself, in a terminal: like `openmoat allow`, it refuses when an agent started
-  it, and the default policy denies it to agents ([ADR-066](adr/ADR-066-openmoat-serve.md)).
+  The pages and `/api/status`, `/api/show`, `/api/report` and `/api/why` of earlier
+  releases are gone; `openmoat status`, `show`, `report` and `why` with `--format json`
+  print the same JSON.
+- **Answering a held call** is not offered in the browser: use `openmoat allow` at the
+  terminal, or an approval channel ([APPROVALS.md](APPROVALS.md)).
+- **A build from source** embeds the console only when it was built first
+  (`pnpm install`, then `pnpm --filter @openmoat/console build`); otherwise the link shows
+  how ([ADR-157](adr/ADR-157-local-console-api.md)).
 
 ### Check that the audit log was not changed
 

@@ -1,7 +1,10 @@
 # ADR-066: `openmoat serve`, a read-only view on 127.0.0.1 with a token for the run
 
 Status: accepted · Date: 2026-11-08 · Builds on ADR-013 (the 1.0 stage names `serve`),
-ADR-014 (person-only commands), ADR-059 (`watch` and `why`) · Closes #320
+ADR-014 (person-only commands), ADR-059 (`watch` and `why`) · Closes #320 · Amended by
+ADR-157: the pages and `/api/` views below are replaced by the embedded console and
+`/api/v1/`; the token travels in the link's fragment and an `Authorization` header;
+the checks of decision 4, the person's command and `kernel-self` stay as written here
 
 ## Context
 
