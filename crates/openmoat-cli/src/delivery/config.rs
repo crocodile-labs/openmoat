@@ -19,6 +19,10 @@ use serde::Deserialize;
 use crate::home::Home;
 use crate::integrity::{Lock, sha256_hex};
 
+mod cloud;
+
+pub use cloud::{CloudSink, sink_yaml};
+
 /// The most sinks one configuration names.
 pub const MAX_SINKS: usize = 4;
 
@@ -63,6 +67,24 @@ struct SinkFile {
     ca_file: Option<String>,
     #[serde(default)]
     inventory: bool,
+    /// OpenMoat Cloud's API (ADR-152): written by `openmoat cloud enrol`.
+    #[serde(default)]
+    cloud: Option<String>,
+    /// A Cloud sink's organisation (`cloud.rs`).
+    #[serde(default)]
+    org: Option<String>,
+    /// The v1.1 groups a Cloud sink sends (ADR-153 decision 2).
+    #[serde(default)]
+    share: Option<Vec<String>>,
+    /// Whether a Cloud sink sends display names.
+    #[serde(default)]
+    share_names: Option<bool>,
+    /// Whether a Cloud sink sends the calls' masked text (ADR-152 decision 5).
+    #[serde(default)]
+    full_text: Option<bool>,
+    /// The organisation's repository salt (ADR-153 decision 6).
+    #[serde(default)]
+    repository_salt: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -92,6 +114,9 @@ pub enum Kind {
     Otlp,
     /// The generic webhook body, signed with HMAC-SHA-256.
     Webhook,
+    /// OpenMoat Cloud's decision batches (ADR-152, ADR-153), sent with the
+    /// machine token.
+    Cloud,
 }
 
 impl Kind {
@@ -99,6 +124,7 @@ impl Kind {
         match self {
             Self::Otlp => "otlp",
             Self::Webhook => "webhook",
+            Self::Cloud => "cloud",
         }
     }
 }
@@ -126,6 +152,8 @@ pub struct Sink {
     /// Whether `openmoat inventory --deliver` sends this sink the machine's
     /// inventory too (ADR-119); off unless the file says `inventory: true`.
     pub inventory: bool,
+    /// A Cloud sink's organisation and what it shares; `None` for the others.
+    pub cloud: Option<CloudSink>,
 }
 
 /// The checked configuration.
@@ -221,13 +249,32 @@ fn check_sink(sink: SinkFile, home: &Home) -> Result<Sink> {
         valid_name(&sink.id, 32, false),
         "an id is 1 to 32 lowercase letters, digits and `-`"
     );
-    let (kind, url) = match (sink.otlp, sink.webhook) {
-        (Some(url), None) => (Kind::Otlp, url),
-        (None, Some(url)) => (Kind::Webhook, url),
-        _ => bail!("give exactly one of `otlp:` and `webhook:`"),
+    let (kind, url) = match (sink.otlp, sink.webhook, sink.cloud.clone()) {
+        (Some(url), None, None) => (Kind::Otlp, url),
+        (None, Some(url), None) => (Kind::Webhook, url),
+        (None, None, Some(url)) => (Kind::Cloud, url),
+        _ => bail!("give exactly one of `otlp:`, `webhook:` and `cloud:`"),
     };
     let endpoint = openmoat_proxy::Endpoint::parse(&url)?;
-    if kind == Kind::Webhook {
+    let settings = cloud::Settings {
+        org: sink.org.clone(),
+        share: sink.share.clone(),
+        share_names: sink.share_names,
+        full_text: sink.full_text,
+        repository_salt: sink.repository_salt.clone(),
+    };
+    let cloud = cloud::check(&settings, kind, &endpoint, home)?;
+    if kind == Kind::Cloud {
+        ensure!(
+            sink.secret.is_none() && sink.headers.is_empty() && sink.ca_file.is_none(),
+            "a Cloud sink authenticates with the machine token `openmoat cloud enrol` stored; \
+             it takes no `secret:`, `headers:` or `ca_file:`"
+        );
+        ensure!(
+            !sink.inventory,
+            "`inventory: true` is not built for a Cloud sink yet"
+        );
+    } else if kind == Kind::Webhook {
         ensure!(
             endpoint.scheme == openmoat_proxy::Scheme::Https,
             "a webhook is sent over https only"
@@ -276,6 +323,7 @@ fn check_sink(sink: SinkFile, home: &Home) -> Result<Sink> {
         headers,
         ca_file,
         inventory: sink.inventory,
+        cloud,
     })
 }
 

@@ -59,6 +59,8 @@ fn a_human_only_command_started_by_an_agent_is_refused() {
         &["snapshot"],
         &["snapshot", "--list"],
         &["snapshot", "--prune"],
+        &["cloud", "enrol", "acme-labs", "--no-browser"],
+        &["cloud", "leave"],
     ] {
         // The script's `exit $?` keeps it from replacing itself with `moat`.
         let mut cmd = sb.configure(Command::new(&agent));

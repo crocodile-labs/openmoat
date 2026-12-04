@@ -23,6 +23,7 @@ mod audit_signing;
 mod audit_witness;
 mod canary;
 mod cli;
+mod cloud;
 mod commands;
 mod compliance;
 mod context;

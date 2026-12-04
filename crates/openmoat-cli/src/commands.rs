@@ -6,6 +6,7 @@ mod allowed;
 mod approvals;
 mod audit;
 pub(crate) mod bench;
+mod cloud;
 mod confine;
 mod credential;
 mod demo;
@@ -45,9 +46,9 @@ mod why;
 use anyhow::Result;
 
 use crate::cli::{
-    AgentAccountCommand, ApprovalsCommand, AuditCommand, CaCommand, Cli, Command, DeliverCommand,
-    GateCommand, HooksCommand, McpCommand, PolicyCommand, ProxyCommand, SandboxCommand,
-    SecretCommand, TeamCommand, WitnessCommand,
+    AgentAccountCommand, ApprovalsCommand, AuditCommand, CaCommand, Cli, CloudCommand, Command,
+    DeliverCommand, GateCommand, HooksCommand, McpCommand, PolicyCommand, ProxyCommand,
+    SandboxCommand, SecretCommand, TeamCommand, WitnessCommand,
 };
 use crate::exit::Code;
 
@@ -172,6 +173,11 @@ pub fn run(cli: Cli) -> Result<Code> {
             TeamCommand::Join(args) => team_mode::join(&args),
             TeamCommand::Update(args) => team_mode::update(&args),
             TeamCommand::Leave => team_mode::leave(),
+        },
+        Command::Cloud { command } => match command {
+            CloudCommand::Enrol(args) => cloud::enrol(&args),
+            CloudCommand::Leave => cloud::leave(),
+            CloudCommand::Status(args) => cloud::status(&args),
         },
         Command::Inventory(args) => inventory::run(&args),
         Command::AgentAccount { command } => match command {

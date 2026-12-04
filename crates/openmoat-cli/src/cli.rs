@@ -8,6 +8,7 @@ use openmoat_hosts::Host;
 mod agent_account;
 mod approvals;
 mod audit;
+mod cloud;
 mod credential;
 mod init;
 mod mcp;
@@ -28,6 +29,7 @@ pub use audit::{
     DeliverTestArgs, EvidenceArgs, ExportArgs, StatsArgs, TeamReportArgs, VerifyArgs,
     WitnessAddArgs, WitnessCommand, WitnessListArgs, WitnessRemoveArgs,
 };
+pub use cloud::{CloudCommand, CloudEnrolArgs, CloudStatusArgs};
 pub use credential::CredentialCommand;
 pub use init::{InitExtraArgs, InitManagedArgs, InitMcpArgs};
 pub use mcp::{
@@ -214,6 +216,13 @@ start on this machine is named with why. Guide: docs/USAGE.md, \"How each agent 
     Team {
         #[command(subcommand)]
         command: TeamCommand,
+    },
+    /// Your organisation's OpenMoat Cloud (ADR-152): enrol this machine, see what it
+    /// shares, leave. Metadata only unless you turn more on; nothing is sent until you
+    /// accept the Cloud sink with `openmoat doctor --accept`.
+    Cloud {
+        #[command(subcommand)]
+        command: CloudCommand,
     },
     /// This machine's state for a team: agents and versions, hooks and whether they
     /// run, protection levels, MCP servers and their pins, policy and lock, latest

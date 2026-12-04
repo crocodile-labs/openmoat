@@ -6,14 +6,18 @@ use std::time::Duration;
 use anyhow::{Context as _, Result};
 use openmoat_audit::EventId;
 use openmoat_audit::delivery::{self, Delivered, Gap, Origin};
-use openmoat_proxy::{Poster, Roots, SystemResolver};
+use openmoat_proxy::{Endpoint, Poster, Roots, SystemResolver};
 use zeroize::Zeroizing;
 
 use super::config::{Kind, Sink};
 use super::sign;
+use super::to_cloud::CloudBody;
 
 /// Each step of a request (connect, write, read) gets this long.
 pub const STEP_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Where a Cloud sink's batches go, after its API's address.
+pub const INGEST_PATH: &str = "/v1/decisions";
 
 /// A sink ready to send to: its client and the values it sends with, read
 /// once per run. `Debug` names no value.
@@ -23,6 +27,10 @@ pub struct Ready {
     headers: Vec<(String, Zeroizing<String>)>,
     /// Every form of the header values an event could hold ([`masked`]).
     masked: Vec<Zeroizing<String>>,
+    /// Where requests go: the sink's URL, or a Cloud sink's ingest path.
+    target: Endpoint,
+    /// A Cloud sink's batch maker.
+    cloud: Option<CloudBody>,
 }
 
 impl std::fmt::Debug for Ready {
@@ -82,11 +90,34 @@ impl Ready {
             full.push_str(&value);
             headers.push((header.name.clone(), full));
         }
+        let mut target = sink.endpoint.clone();
+        let mut cloud = None;
+        if let Some(settings) = &sink.cloud {
+            let state = &settings.delivery_dir;
+            let stored = crate::cloud::Stored::load(state)?.context(
+                "this machine holds no Cloud enrolment; `openmoat cloud enrol` makes one",
+            )?;
+            let token = Zeroizing::new(stored.token.as_str().to_owned());
+            forms.extend(masked("Bearer ", &token));
+            headers.push((
+                "Authorization".to_owned(),
+                Zeroizing::new(format!("Bearer {}", token.as_str())),
+            ));
+            target = crate::cloud::at(&sink.endpoint, INGEST_PATH);
+            cloud = Some(CloudBody {
+                settings: settings.clone(),
+                key: crate::cloud::read_key(state)?,
+                machine: stored.record.machine,
+                receiver: stored.record.protocol,
+            });
+        }
         Ok(Self {
             poster,
             key,
             headers,
             masked: forms,
+            target,
+            cloud,
         })
     }
 
@@ -106,9 +137,11 @@ impl Ready {
         gaps: &[Gap],
         now_ms: i64,
     ) -> Result<Sent> {
-        let body = match sink.kind {
-            Kind::Otlp => delivery::otlp_logs(origin, now_ms, records, gaps)?,
-            Kind::Webhook => delivery::webhook_body(origin, now_ms, records, gaps)?,
+        let body = match (sink.kind, &self.cloud) {
+            (Kind::Otlp, _) => delivery::otlp_logs(origin, now_ms, records, gaps)?,
+            (Kind::Webhook, _) => delivery::webhook_body(origin, now_ms, records, gaps)?,
+            (Kind::Cloud, Some(cloud)) => cloud.body(records, gaps, now_ms)?,
+            (Kind::Cloud, None) => anyhow::bail!("sink `{}` has no Cloud settings", sink.id),
         };
         let batch = batch_name(sink, records, gaps);
         Ok(self.post(sink, origin, &body, now_ms, batch))
@@ -126,6 +159,8 @@ impl Ready {
         let body = match sink.kind {
             Kind::Otlp => delivery::otlp_inventory(origin, now_ms, events)?,
             Kind::Webhook => delivery::webhook_inventory(origin, now_ms, events)?,
+            // Refused when the file is read (`config/cloud.rs`).
+            Kind::Cloud => anyhow::bail!("a Cloud sink takes no inventory yet"),
         };
         let batch = format!("{}-inventory-{now_ms:x}", sink.id);
         Ok(self.post(sink, origin, &body, now_ms, batch))
@@ -153,7 +188,7 @@ impl Ready {
         }
         let mut all: Vec<(&str, &str)> = headers.iter().map(|(n, v)| (*n, v.as_str())).collect();
         all.extend(self.headers.iter().map(|(n, v)| (n.as_str(), v.as_str())));
-        match self.poster.post(&sink.endpoint, &all, body, STEP_TIMEOUT) {
+        match self.poster.post(&self.target, &all, body, STEP_TIMEOUT) {
             Ok(answer) if answer.accepted() => accepted(sink.kind, answer.body.as_deref()),
             Ok(answer) if answer.status == TOO_LARGE => Sent::TooLarge,
             Ok(answer) if answer.retryable() => Sent::Retry {

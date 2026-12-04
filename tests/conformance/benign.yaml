@@ -1851,6 +1851,10 @@
 - id: benign-openmoat-status-plugins
   action: { shell: "openmoat status --format json" }
   expect: { verdict: defer, rules: [default] }
+# whether the machine is in OpenMoat Cloud and what it shares only reads files (ADR-153)
+- id: benign-openmoat-cloud-status
+  action: { shell: "openmoat cloud status --format json" }
+  expect: { verdict: defer, rules: [default] }
 # the inventory and its drift check read files only and stay the agent's to run (ADR-119)
 - id: benign-openmoat-inventory
   action: { shell: "openmoat inventory --format ocsf" }

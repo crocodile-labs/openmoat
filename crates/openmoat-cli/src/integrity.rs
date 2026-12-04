@@ -438,6 +438,21 @@ pub fn unpin(home: &Home, paths: &[PathBuf], rewritten: &[PathBuf]) -> Result<()
     lock.save(&lock_path)
 }
 
+/// Pin the state file `path`, which a person's command just deleted, as
+/// missing; every other pin stays as it is. A file planted there later is
+/// drift, as for a state file that never existed.
+pub fn pin_absent(home: &Home, path: &Path) -> Result<()> {
+    let lock_path = home.lock_path();
+    if !lock_path.is_file() {
+        return Ok(());
+    }
+    let mut lock = Lock::load(&lock_path)?;
+    let stored = key(path);
+    lock.keys.remove(&stored);
+    lock.entries.insert(stored, kept::ABSENT.to_owned());
+    lock.save(&lock_path)
+}
+
 /// One way a pinned file differs from the lock.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Drift {
@@ -634,6 +649,14 @@ impl Lock {
 
     pub fn pins(&self, path: &Path) -> bool {
         self.entries.contains_key(&key(path))
+    }
+
+    /// Whether the lock pins `path` as missing: a state file a person
+    /// accepted as deleted, or never had.
+    pub fn pins_absent(&self, path: &Path) -> bool {
+        self.entries
+            .get(&key(path))
+            .is_some_and(|digest| digest == kept::ABSENT)
     }
 
     /// The digest the lock records for `path`, a file pinned by its bytes

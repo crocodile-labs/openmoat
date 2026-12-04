@@ -642,6 +642,10 @@ deny:
       # a team's bundle and its key decide what the guard holds for every later call (ADR-119)
       - "{moat,openmoat} team {join,update,leave}*"
       - "*/{moat,openmoat} team {join,update,leave}*"
+      # joining or leaving an organisation's OpenMoat Cloud changes where the audit log
+      # goes (ADR-152, ADR-153); `cloud status` only reads
+      - "{moat,openmoat} cloud {enrol,leave}*"
+      - "*/{moat,openmoat} cloud {enrol,leave}*"
       # the read-only browser view: its link opens the audit log to whoever holds it,
       # and it listens until stopped (ADR-066)
       - "{moat,openmoat} serve*"
