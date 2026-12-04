@@ -5,9 +5,40 @@ import { ConsoleApp } from '../src';
 import type { ConsoleAppProps, ConsoleData, SampleData, SampleOptions, Workspace } from '../src';
 import { createSampleData } from '../src';
 
-export const ACME: Workspace = { id: 'acme', name: 'Acme Labs', kind: 'team', role: 'Admin', plan: 'Teams', href: '/acme-labs' };
-export const NORTHWIND: Workspace = { id: 'northwind', name: 'Northwind', kind: 'team', role: 'Member', plan: 'Business', href: '/northwind', markTone: 'ok' };
-export const MAYA: Workspace = { id: 'maya', name: 'Maya', kind: 'personal', role: 'Owner', plan: 'Personal', href: '/~maya' };
+export const ACME: Workspace = {
+  id: 'acme',
+  name: 'Acme Labs',
+  kind: 'team',
+  role: 'Owner',
+  plan: 'Teams',
+  members: 6,
+  href: '/acme-labs',
+  live: { text: '2 waiting for you', tone: 'waiting' },
+};
+export const NORTHWIND: Workspace = {
+  id: 'northwind',
+  name: 'Northwind',
+  kind: 'team',
+  role: 'Developer',
+  plan: 'Business',
+  href: '/northwind',
+  markTone: 'grey',
+  needsSso: true,
+  live: { text: 'needs company sign-in', tone: 'sign-in' },
+};
+export const MAYA: Workspace = { id: 'maya', name: 'Personal', kind: 'personal', role: 'Owner', plan: 'Personal', members: 1, href: '/~maya', live: { text: 'nothing waiting' } };
+export const CONTOSO: Workspace = { id: 'contoso', name: 'Contoso', kind: 'team', role: 'Auditor', plan: 'Teams', href: '/contoso', live: { text: 'read-only' } };
+
+/** The host's links, as Cloud passes them. */
+export const LINKS = {
+  upgrade: '/acme-labs/plans',
+  settings: '/account/profile',
+  invite: '/acme-labs/members/invite',
+  newWorkspace: '/new',
+  newCase: '/acme-labs/cases/new',
+  notifications: '/acme-labs/notifications',
+  signOut: '/signed-out',
+} as const;
 
 /** Sample data with no delay, a fixed clock and no live stream: tests decide when things happen. */
 export function sample(options: SampleOptions = {}): SampleData {

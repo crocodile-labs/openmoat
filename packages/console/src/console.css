@@ -13,6 +13,10 @@
 .top-bar {
   position: relative;
 }
+/* the sidebar stays as tall as the window while the page scrolls */
+.app-shell > .side-nav {
+  height: 100vh;
+}
 
 /* ---- the inbox's set-up card and "no machines yet" (Console-EmptyMachines) ---- */
 .setup-card {
@@ -403,47 +407,6 @@
    Console v2 (the CloudV2 boards): the sidebar's groups, the inbox, analytics, sessions,
    inventory, fleet health, approvals, MCP governance, prompt checks and the new rule.
    ================================================================================== */
-
-/* ---- the sidebar's collapsible groups ---- */
-.nav-sec.nav-group {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: calc(100% - 24px);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.nav-group .nav-chev {
-  flex: none;
-  transition: transform 0.15s ease;
-}
-.nav-group[aria-expanded='true'] .nav-chev {
-  transform: rotate(90deg);
-}
-.nav-group .nav-badge {
-  letter-spacing: 0;
-}
-.nav-entries {
-  display: flex;
-  flex-direction: column;
-}
-.nav-entries.closed {
-  display: none;
-}
-.nav-item.nav-sub {
-  padding-left: 39px;
-  font-size: var(--text-body);
-}
-.app-shell[data-collapsed] .nav-entries.closed {
-  display: flex;
-}
-.app-shell[data-collapsed] .nav-item.nav-sub {
-  display: none;
-}
 
 /* ---- shared small parts ---- */
 .btn2.btn-sm,

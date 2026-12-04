@@ -1,6 +1,7 @@
 # @openmoat/console
 
-OpenMoat's console: the sidebar and top bar, and the screens that show what your machines
+OpenMoat's console: the shell (the sidebar, its workspace menu and the top bar, after the
+Final design's chapter 0), and the screens that show what your machines
 decided and what needs a person: the Inbox (the first page), Findings, Analytics
 (Activity and Usage), Machines, Fleet health, Agents, Sessions (each with its replay),
 Live activity, Approvals, Policies (with New rule), Prompt checks, MCP servers, Secrets,
@@ -50,9 +51,13 @@ import { BrowserRouter } from 'react-router';
 import { ConsoleApp, createSampleData } from '@openmoat/console';
 
 <BrowserRouter>
-  <ConsoleApp data={createSampleData()} mode="local" user={{ name: 'Maya R.', initials: 'MR' }} />
+  <ConsoleApp data={createSampleData()} mode="local" machineName="maya-mbp" />
 </BrowserRouter>;
 ```
+
+In local mode the bottom control names this machine (`machineName`, or the one machine
+the data reports) and its menu holds Appearance, Help and "Stop · Ctrl-C in the
+terminal"; there is no bell, no New and no workspace list.
 
 In Cloud mode, pass the workspace, the cache scope and the host's own pages (the next
 section shows the whole embedding):
@@ -62,22 +67,26 @@ section shows the whole embedding):
   data={cloudData}
   mode="cloud"
   cacheScope={['org', orgId]}
-  workspace={{ id: orgId, name: 'Acme Labs', kind: 'team', role: 'Admin', plan: 'Teams', href: '/acme-labs' }}
+  workspace={{ id: orgId, name: 'Acme Labs', kind: 'team', role: 'Owner', plan: 'Teams', members: 6, href: '/acme-labs', live: { text: '2 waiting for you', tone: 'waiting' } }}
   workspaces={workspaces}
-  user={{ name: 'Maya R.', initials: 'MR' }}
+  user={{ name: 'Maya R.', initials: 'MR', email: 'maya@acme.example' }}
+  links={{ upgrade: '/acme-labs/plans', settings: '/account/profile', invite: '/acme-labs/members/invite', newWorkspace: '/new', notifications: '/acme-labs/notifications', newCase: '/acme-labs/cases/new' }}
+  permissions={['billing.manage', 'members.manage', 'policies.edit', 'cases.manage']}
+  bellCount={5}
+  onSignOut={signOut}
+  onSsoStepUp={(id) => openStepUp(id)}
   extraRoutes={[{ path: 'members', element: <MembersPage /> }]}
   extraNav={[{ section: 'settings', id: 'plan-usage', label: 'Plan usage', path: 'plan-usage', icon: 'M4 4h16v16H4z' }]}
   onAction={(action) => runHostAction(action)}
 />
 ```
 
-- `workspaces` are the person's workspaces, each `{ id, name, kind, role, plan, href,
-  markTone? }`. The switcher in the top bar shows each as a link to its `href`, with the
-  person's role and the plan, its mark (a team's in `markTone`, blue by default; a
-  Personal workspace's round and grey), and a second link that opens it in a new tab.
-  Switching is navigation. `onSwitchWorkspace` is optional: it is told the workspace's
-  id when the person follows its link in the same tab, before the navigation (to
-  remember the last workspace on this device, say).
+- `workspaces` are the person's workspaces (the "Shell props" table below). The
+  workspace menu shows each as a link to its `href` (so ⌘-click opens it in a new tab),
+  with its mark, its live line and a tick on the current one. Switching is navigation.
+  `onSwitchWorkspace` is optional: it is told the workspace's id when the person follows
+  its link in the same tab, before the navigation (to remember the last workspace on this
+  device, say).
 - `capabilities` turns on what the host's API supports: `answerApprovals`,
   `markFindings`, `exportData`, `policyDrafts`, `revokeMachines`, and the Cloud-only
   `slack` (the Slack preview on Approvals), `teamAllowlist` (the team's MCP allowlist),
@@ -148,6 +157,75 @@ function WorkspaceConsole() {
 
 `useWorkspace`, `createCloudConsoleData`, `workspacePath` (`/acme-labs`, `/~maya`),
 `myWorkspaces` and `MembersPage` are the host's own.
+
+### Shell props
+
+The shell decides nothing about access: it shows what the host passes. Every address the
+host gives (a workspace's `href`, each of `links`) must stay in the page's origin: a path
+starting with one `/`, or a full URL of the same origin. Any other (`javascript:`,
+`data:`, another host, `//host`) is dropped, and its row with it.
+
+| Prop | What it does |
+|---|---|
+| `workspace`, `workspaces` | `{ id, name, kind: 'personal' \| 'team', role, plan, href, markTone?, members?, live?, needsSso? }`. `members` gives "Teams · 6 members"; `live` is the row's live line `{ text, tone?: 'plain' \| 'waiting' \| 'sign-in' }` (`waiting` amber, `sign-in` a lock), `null` when it failed to load (shown "—"). A Personal workspace hides the team-only rows; `plan` (one of `PLANS`) puts a plan tag on rows above it. At 7 workspaces the menu gets a filter field |
+| `onSwitchWorkspace(id)` | Told before a same-tab switch |
+| `onSsoStepUp(id)` | A row with `needsSso` was chosen: the host shows the company sign-in step-up (F-2-5) instead of the shell navigating |
+| `user` | `{ name, initials, email? }`: the e-mail in the menu, the initials on a Personal workspace's mark |
+| `links` | `{ upgrade?, settings?, invite?, switchAccount?, newWorkspace?, signOut?, notifications?, newCase? }`: the host's pages. A menu row shows only with its link |
+| `permissions` | `'billing.manage'`, `'members.manage'`, `'policies.edit'`, `'cases.manage'`. Upgrade needs `billing.manage` and a plan below Enterprise; Invite and "Invite people" `members.manage`; "New rule" `policies.edit` (and `policyDrafts`); "New case" `cases.manage` (and `cases`). Left out, every linked row shows |
+| `onSignOut`, `onSwitchAccount` | Sign out and Switch account as buttons (the `links` forms otherwise) |
+| `bellCount`, `onOpenNotifications` | The bell's unread count; a plain click calls `onOpenNotifications` (the `links.notifications` link opens otherwise) |
+| `elevation` | `{ role, endsAt, onEnd }`: a just-in-time role (Enterprise, `rbac.jit`). An amber line counts down to `endsAt` on the console's clock; "End now" calls `onEnd` and asks nothing; at zero it is gone |
+| `navLoading` | Skeleton rows until the workspace answers |
+| `hiddenNav` | Nav row ids the role cannot use: hidden, not greyed out |
+| `navBadges` | `{ [rowId]: { count, waiting? } }` for rows the host owns (Machine approvals) |
+| `extraNav`, `extraRoutes` | The host's own rows and pages |
+| `machineName` | Local mode: this machine's name |
+| `topBarActions`, `topBarStart` | Quiet actions at the right of the top bar |
+| `theme`, `onThemeChange` | `'light' \| 'dark' \| 'system'`; the local menu's Appearance sets it (on `<html data-theme>` when the host does not) |
+| `brand` | White-label branding (below) |
+
+Which nav rows show follows from `navFor(mode, extraNav, { kind, plan, capabilities,
+hidden })`: `everywhere` rows in both modes, `cloud` rows in Cloud, `team` rows in a team
+workspace; Cases needs the `cases` capability and Policy rollout `rolloutLinks`. Sections
+fold to fit the window: Home, Observe and Control start open, and the page's own section;
+when they do not fit, the default ones fold from the bottom up. The person's own opening
+and closing then wins.
+
+Keyboard: ⌘K (Ctrl+K) opens the palette, ⌘\ collapses the sidebar to its rail, ⌘O opens
+the workspace menu (then ⌘1–9 jumps to a workspace), Escape closes a menu or the palette
+and gives focus back to what opened it. Focus stays inside an open menu or the palette.
+
+### White-label branding
+
+`brand` puts a host's name, mark, links and colours on the shell; OpenMoat's own are
+`defaultBrand`, and no shell part names the product itself.
+
+```tsx
+<ConsoleApp
+  brand={{
+    productName: 'Bastion',
+    logo: { src: '/brand/logo.svg' },
+    docsUrl: 'https://docs.bastion.example/',
+    colors: { accent: '#7c3aed', onAccent: '#ffffff', sidebar: '#fafaff', navSelected: '#ede9fe', navHover: '#f5f3ff', focus: '#6d28d9' },
+  }}
+  …
+/>
+```
+
+- `productName` is text (the shell's help link names it), never HTML.
+- `logo` is a React node the host drew, or `{ src, allowDataUrl? }`: a same-origin
+  address, or a base64 `data:image/…` URL only with `allowDataUrl`. `BrandLogo` draws it
+  on a host's own pages; the Final shell itself shows no logo.
+- `docsUrl`, `supportUrl`, `statusUrl` and `legal` must be https.
+- `colors` are `#rgb` or `#rrggbb` values for `accent`, `accentStrong`, `onAccent`,
+  `sidebar`, `navSelected`, `navHover` and `focus`, written onto the shell's wrapper as
+  the `@openmoat/ui` tokens in `BRAND_TOKENS`. A host can also set any token on a wrapper
+  of its own in CSS.
+
+A field that fails its check is dropped (`resolveBrand`), never passed through. The
+screens' own text still names OpenMoat in places; moving it to the brand is the next
+white-label step.
 
 ## Edits and creates
 

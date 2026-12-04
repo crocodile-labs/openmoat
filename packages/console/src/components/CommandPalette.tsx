@@ -1,7 +1,7 @@
-// The "Find…" palette (Console-CommandPalette): a modal dialog with one combobox. Up and
-// Down move through the options, Enter opens one, ⌘/Ctrl+Enter copies an option's
-// command, Escape closes. Focus stays in the input while it is open and returns to where
-// it was when it closes.
+// The command palette (F-0-5): a modal dialog with one combobox over grouped results.
+// The first result is selected; Up and Down move, Enter opens, ⌘/Ctrl+Enter opens in a
+// new tab, Escape closes. Focus stays in the dialog while it is open (Tab goes nowhere
+// else) and returns to where it was when it closes. A query with no results says so.
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
@@ -11,13 +11,13 @@ export interface PaletteItem {
   readonly key: string;
   readonly title: string;
   readonly detail: string;
-  /** The short text in the coloured square ("▣", "?", "LW"). */
+  /** An SVG path in a 24×24 box, drawn as an outline icon. */
   readonly icon: string;
-  /** `.palette-icon`'s colour; `grey` is its default, `prompt` a command on dark. */
-  readonly tone: 'info' | 'warn' | 'ok' | 'grey' | 'person' | 'prompt';
+  /** Where it goes, for ⌘Enter (a new tab). */
+  readonly href: string;
   readonly onOpen: () => void;
-  /** When set, ⌘/Ctrl+Enter copies this command instead of opening. */
-  readonly copy?: string;
+  /** Its title in the code face (a session's `cmd#5be1c0`). */
+  readonly mono?: boolean;
 }
 
 export interface PaletteGroup {
@@ -31,25 +31,27 @@ export interface CommandPaletteProps {
   readonly query: string;
   readonly onQueryChange: (q: string) => void;
   readonly groups: readonly PaletteGroup[];
-  readonly onCopy: (text: string) => void;
+  /** Opens an item in a new tab (⌘/Ctrl+Enter). */
+  readonly onOpenInNewTab: (item: PaletteItem) => void;
   readonly labels: {
     readonly dialog: string;
     readonly input: string;
+    readonly results: string;
     readonly esc: string;
-    readonly hintEnterShort: string;
-    readonly hintCopyShort: string;
-    readonly footer: readonly ReactNode[];
-    readonly footerAside: ReactNode;
-    readonly empty: string;
+    readonly enterKey: string;
+    readonly footer: ReactNode;
   };
+  /** Shown in place of the results when there are none. */
+  readonly empty: ReactNode;
 }
 
-export function CommandPalette({ open, onClose, query, onQueryChange, groups, onCopy, labels }: CommandPaletteProps) {
+export function CommandPalette({ open, onClose, query, onQueryChange, groups, onOpenInNewTab, labels, empty }: CommandPaletteProps) {
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
   const listId = useId();
-  const flat = groups.flatMap((g) => g.items);
+  const shown = groups.filter((g) => g.items.length > 0);
+  const flat = shown.flatMap((g) => g.items);
   const count = flat.length;
 
   useEffect(() => {
@@ -61,26 +63,25 @@ export function CommandPalette({ open, onClose, query, onQueryChange, groups, on
 
   if (!open) return null;
 
-  // Each group's first index in the flat list, so an option knows its own place.
-  const starts = groups.reduce<number[]>((acc, _g, i) => [...acc, i === 0 ? 0 : (acc[i - 1] ?? 0) + (groups[i - 1]?.items.length ?? 0)], []);
-
-  const current = flat[Math.min(active, count - 1)];
+  const current = count === 0 ? undefined : flat[Math.min(active, count - 1)];
   const onKey = (e: KeyboardEvent): void => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       if (count > 0) setActive((i) => (i + (e.key === 'ArrowDown' ? 1 : -1) + count) % count);
     } else if (e.key === 'Enter' && current) {
       e.preventDefault();
-      if ((e.metaKey || e.ctrlKey) && current.copy !== undefined) {
-        onCopy(current.copy);
+      if (e.metaKey || e.ctrlKey) {
+        onOpenInNewTab(current);
         return;
       }
       current.onOpen();
       onClose();
     } else if (e.key === 'Escape') {
       e.preventDefault();
+      e.stopPropagation();
       onClose();
     } else if (e.key === 'Tab') {
+      // The input is the dialog's one stop: focus stays in the palette.
       e.preventDefault();
     }
   };
@@ -89,15 +90,16 @@ export function CommandPalette({ open, onClose, query, onQueryChange, groups, on
     <div className="palette-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()} role="presentation">
       <div role="dialog" aria-modal="true" aria-label={labels.dialog} className="palette">
         <div className="palette-input">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-            <circle cx="11" cy="11" r="7" />
-            <path d="M20 20l-3.5-3.5" />
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+            <path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4" />
           </svg>
           <input
             ref={inputRef}
+            type="search"
             role="combobox"
             aria-label={labels.input}
-            aria-expanded="true"
+            placeholder={labels.input}
+            aria-expanded={count > 0}
             aria-controls={listId}
             aria-autocomplete="list"
             aria-activedescendant={current ? `${listId}-${current.key}` : undefined}
@@ -112,52 +114,53 @@ export function CommandPalette({ open, onClose, query, onQueryChange, groups, on
           />
           <kbd className="kbd">{labels.esc}</kbd>
         </div>
-        <div className="palette-list" id={listId} role="listbox" aria-label={labels.dialog}>
-          {count === 0 && <p className="sm">{labels.empty}</p>}
-          {groups.map((g, gi) =>
-            g.items.length === 0 ? null : (
-              <div role="group" aria-label={g.name} key={g.name}>
-                <p className="lbl palette-group" aria-hidden="true">
-                  {g.name}
-                </p>
-                {g.items.map((item, ii) => {
-                  const i = (starts[gi] ?? 0) + ii;
-                  const selected = i === active;
-                  return (
-                    <div
-                      key={item.key}
-                      id={`${listId}-${item.key}`}
-                      role="option"
-                      aria-selected={selected}
-                      tabIndex={-1}
-                      className={cx('palette-item', selected && 'palette-item-active')}
-                      onMouseEnter={() => setActive(i)}
-                      onClick={() => {
-                        item.onOpen();
-                        onClose();
-                      }}
-                      onKeyDown={onKey}
-                    >
-                      <span className={cx('palette-icon', item.tone !== 'grey' && item.tone)} aria-hidden="true">
-                        {item.icon}
-                      </span>
-                      <span className="col">
-                        <span>{item.title}</span>
-                        <span className="sm">{item.detail}</span>
-                      </span>
-                      <span className="mono small faint">{selected ? (item.copy !== undefined ? labels.hintCopyShort : labels.hintEnterShort) : ''}</span>
-                    </div>
-                  );
-                })}
+        <div className="palette-list" id={listId} role="listbox" aria-label={labels.results}>
+          {shown.map((g) => (
+            <div role="group" aria-label={g.name} key={g.name}>
+              <div className="palette-group" aria-hidden="true">
+                {g.name}
               </div>
-            ),
-          )}
-        </div>
-        <div className="palette-foot">
-          {labels.footer.map((f, i) => (
-            <span key={i}>{f}</span>
+              {g.items.map((item) => {
+                const i = flat.indexOf(item);
+                const selected = item === current;
+                return (
+                  <div
+                    key={item.key}
+                    id={`${listId}-${item.key}`}
+                    role="option"
+                    aria-selected={selected}
+                    tabIndex={-1}
+                    className={cx('palette-item', selected && 'palette-item-active')}
+                    onMouseEnter={() => setActive(i)}
+                    onClick={(e) => {
+                      if (e.metaKey || e.ctrlKey) {
+                        onOpenInNewTab(item);
+                        return;
+                      }
+                      item.onOpen();
+                      onClose();
+                    }}
+                    onKeyDown={onKey}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d={item.icon} />
+                    </svg>
+                    <span className={cx(item.mono && 'mono')}>{item.title}</span>
+                    <span className="meta">{item.detail}</span>
+                    {selected && (
+                      <kbd className="kbd" aria-hidden="true">
+                        {labels.enterKey}
+                      </kbd>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           ))}
-          <span className="push">{labels.footerAside}</span>
+        </div>
+        {count === 0 && empty}
+        <div className="palette-foot" aria-hidden="true">
+          {labels.footer}
         </div>
       </div>
     </div>

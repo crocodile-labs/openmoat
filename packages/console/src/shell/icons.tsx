@@ -1,0 +1,47 @@
+// The shell's outline icons (the Final design's set): 24×24 paths drawn with the current
+// colour at a 1.5 stroke.
+
+export const ICON = {
+  collapse: 'M4 5h16v14H4zM9.5 5v14',
+  expand: 'M4 5h16v14H4zM9.5 5v14M13 10l2 2-2 2',
+  bell: 'M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9zM10 20a2 2 0 0 0 4 0',
+  new: 'M12 20h8M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
+  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4',
+  help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 .8-1 1.5v.4M12 16.8v.2',
+  chevud: 'M8 9l4-4 4 4M8 15l4 4 4-4',
+  chevr: 'M9 6l6 6-6 6',
+  chevd: 'M6 9l6 6 6-6',
+  check: 'M5 12l5 5L20 7',
+  plus: 'M12 5v14M5 12h14',
+  upgrade: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16V8M8.5 11.5L12 8l3.5 3.5',
+  settings:
+    'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z',
+  userplus: 'M15 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM19 8v6M16 11h6',
+  switch: 'M16 3l4 4-4 4M20 7H9M8 21l-4-4 4-4M4 17h11',
+  logout: 'M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10',
+  clock: 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z',
+  lock: 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z',
+  shield: 'M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6zM9 12l2 2 4-4',
+  rule: 'M6 3h9l4 4v14H6zM9 12h7M9 16h5',
+  case: 'M4 7h16v13H4zM9 7V4h6v3M4 12h16',
+  user: 'M16 19v-1a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v1M10 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
+  machine: 'M3 4h18v12H3zM8 20h8M12 16v4',
+  session: 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z',
+  page: 'M6 3h9l4 4v14H6zM14 3v5h5',
+  moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
+  stop: 'M6 6h12v12H6z',
+  approvals: 'M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6zM9 12l2 2 4-4',
+  members:
+    'M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM21 19v-1a4 4 0 0 0-3-3.9M15.5 3.1a3.5 3.5 0 0 1 0 6.8',
+} as const;
+
+export type IconName = keyof typeof ICON;
+
+/** An outline icon, by name or by an SVG path of a 24×24 box. */
+export function Icon({ name, d, size = 18, strokeWidth = 1.5 }: { readonly name?: IconName; readonly d?: string; readonly size?: number; readonly strokeWidth?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={name !== undefined ? ICON[name] : (d ?? '')} />
+    </svg>
+  );
+}

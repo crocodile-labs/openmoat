@@ -22,9 +22,29 @@ import type { ConsoleMode, SampleScenario, Workspace } from '../src';
 
 // Each sample workspace has its own address, as in Cloud: the switcher's links go there,
 // and "Open in a new tab" opens the playground on that workspace.
-const ACME: Workspace = { id: 'acme', name: 'Acme Labs', kind: 'team', role: 'Admin', plan: 'Teams', href: '/?workspace=acme' };
-const MAYA: Workspace = { id: 'maya', name: 'Maya', kind: 'personal', role: 'Owner', plan: 'Personal', href: '/?workspace=maya' };
-const WORKSPACES: readonly Workspace[] = [ACME, MAYA];
+const ACME: Workspace = {
+  id: 'acme',
+  name: 'Acme Labs',
+  kind: 'team',
+  role: 'Owner',
+  plan: 'Teams',
+  members: 6,
+  href: '/?workspace=acme',
+  live: { text: '2 waiting for you', tone: 'waiting' },
+};
+const MAYA: Workspace = { id: 'maya', name: 'Personal', kind: 'personal', role: 'Owner', plan: 'Personal', members: 1, href: '/?workspace=maya', live: { text: 'nothing waiting' } };
+const NORTHWIND: Workspace = {
+  id: 'northwind',
+  name: 'Northwind',
+  kind: 'team',
+  role: 'Developer',
+  plan: 'Business',
+  href: '/?workspace=northwind',
+  markTone: 'grey',
+  needsSso: true,
+  live: { text: 'needs company sign-in', tone: 'sign-in' },
+};
+const WORKSPACES: readonly Workspace[] = [MAYA, ACME, NORTHWIND];
 
 function Playground() {
   const [mode, setMode] = useState<ConsoleMode>('cloud');
@@ -67,8 +87,14 @@ function Playground() {
           mode={mode}
           capabilities={{ slack }}
           clock={data.now}
-          user={{ name: 'Maya R.', initials: 'MR' }}
+          user={{ name: 'Maya R.', initials: 'MR', email: 'maya@acme.example' }}
+          machineName="maya-mbp"
           topBarStart="Sample data"
+          bellCount={5}
+          onOpenNotifications={() => window.alert('The host app opens its notifications panel.')}
+          links={{ upgrade: '/?page=plans', settings: '/?page=settings', invite: '/?page=invite', newWorkspace: '/?page=new-workspace', newCase: '/?page=new-case', signOut: '/?page=signed-out' }}
+          onSsoStepUp={(id) => window.alert(`The host app asks for ${id}'s company sign-in.`)}
+          navBadges={{ 'machine-approvals': { count: 2, waiting: true } }}
           cacheScope={['org', `${mode}-${scenario}`]}
           workspace={personal ? MAYA : ACME}
           workspaces={WORKSPACES}

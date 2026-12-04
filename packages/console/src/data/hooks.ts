@@ -155,6 +155,21 @@ export function useMachines(search: string, protection: Protection | 'all') {
   });
 }
 
+/**
+ * The local console's one machine, for the shell's bottom control ("maya-mbp"). It reads
+ * the same entry as the Machines page with no filter, and only when `enabled`.
+ */
+export function useThisMachine(enabled: boolean) {
+  const data = useConsoleData();
+  const keys = useConsoleKeys();
+  return useQuery({
+    queryKey: keys.machines('', 'all'),
+    queryFn: ({ signal }) => data.machines({ search: '', protection: 'all' }, { signal }),
+    enabled,
+    select: (page) => page.items[0]?.name ?? null,
+  });
+}
+
 export function useMachine(id: string) {
   const data = useConsoleData();
   const keys = useConsoleKeys();

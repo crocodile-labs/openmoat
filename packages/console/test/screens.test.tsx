@@ -105,6 +105,6 @@ describe('detail screens', () => {
     const broken = { ...data, inbox: () => Promise.resolve(null as never) };
     renderConsole({ data: broken });
     expect(await screen.findByText('This screen stopped working')).toBeTruthy();
-    expect(screen.getByRole('navigation', { name: 'Console' })).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: 'Workspace' })).toBeTruthy();
   });
 });

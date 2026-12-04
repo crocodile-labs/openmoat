@@ -7,11 +7,24 @@ import './console.css';
 export { ConsoleApp } from './ConsoleApp';
 export type { ConsoleAppProps, ExtraRoute } from './ConsoleApp';
 export { ConsoleShell } from './shell/ConsoleShell';
-export type { ConsoleShellProps, ConsoleUser, Workspace, WorkspaceMarkTone } from './shell/ConsoleShell';
-export { WorkspaceMark, WorkspaceSwitcher } from './shell/WorkspaceSwitcher';
-export type { WorkspaceSwitcherProps } from './shell/WorkspaceSwitcher';
-export { NAV, navFor } from './shell/nav';
-export type { ExtraNavItem, NavEntry, NavSection, NavSectionId } from './shell/nav';
+export type {
+  ConsoleShellProps,
+  ConsoleUser,
+  NavBadge,
+  ShellElevation,
+  ShellLinks,
+  ShellPermission,
+  ThemeChoice,
+  Workspace,
+  WorkspaceLive,
+  WorkspaceMarkTone,
+} from './shell/ConsoleShell';
+export { WorkspaceMark } from './shell/WorkspaceMenu';
+export { NAV, PLANS, navFor, planRank } from './shell/nav';
+export type { ExtraNavItem, NavAvailability, NavEntry, NavOptions, NavSection, NavSectionId, PlanName } from './shell/nav';
+export { BRAND_TOKENS, BrandLogo, defaultBrand, resolveBrand } from './brand';
+export type { BrandColor, BrandLink, BrandLogoImage, ConsoleBrand, ResolvedBrand } from './brand';
+export { externalHref, sameOriginHref } from './lib/href';
 
 export { ConsoleDataError, conflictOf, errorKind } from './data/ConsoleData';
 export type { ConflictDetails, ConsoleData, ConsoleDataErrorKind, CreateOptions, EditOptions, RequestOptions, Unsubscribe } from './data/ConsoleData';
@@ -38,6 +51,7 @@ export type { ButtonProps, ButtonVariant } from './components/Button';
 export { Card } from './components/Card';
 export { CommandBox } from './components/CommandBox';
 export { CommandPalette } from './components/CommandPalette';
+export type { CommandPaletteProps, PaletteGroup, PaletteItem } from './components/CommandPalette';
 export { DataTable } from './components/DataTable';
 export type { Column, DataTableProps } from './components/DataTable';
 export { DefinitionList } from './components/DefinitionList';

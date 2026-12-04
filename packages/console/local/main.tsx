@@ -32,7 +32,7 @@ function Local({ token }: { readonly token: string }) {
   const data = useMemo(() => createLocalData({ token }), [token]);
   return (
     <BrowserRouter>
-      <ConsoleApp data={data} mode="local" user={{ name: 'You', initials: 'Y' }} topBarStart="This machine" />
+      <ConsoleApp data={data} mode="local" />
     </BrowserRouter>
   );
 }

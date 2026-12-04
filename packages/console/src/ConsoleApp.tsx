@@ -4,7 +4,7 @@
 // passes `cacheScope` (README, "Embedding in a host app (Cloud)").
 //
 //   <BrowserRouter>
-//     <ConsoleApp data={createSampleData()} mode="local" user={{ name: 'Maya R.', initials: 'MR' }} />
+//     <ConsoleApp data={createSampleData()} mode="local" machineName="maya-mbp" />
 //   </BrowserRouter>
 
 import { QueryClient, QueryClientProvider, hashKey } from '@tanstack/react-query';
@@ -17,6 +17,8 @@ import { CacheScopeContext, ConsoleDataContext } from './data/hooks';
 import type { CacheScope } from './data/hooks';
 import { ConsoleConfigContext, capabilitiesFor, usePath } from './lib/config';
 import type { ConsoleAction, ConsoleCapabilities, ConsoleConfig, ConsoleMode } from './lib/config';
+import { BrandContext, defaultBrand, resolveBrand } from './brand';
+import type { ConsoleBrand } from './brand';
 import { ConsoleShell } from './shell/ConsoleShell';
 import type { ConsoleShellProps } from './shell/ConsoleShell';
 import { shell } from './shell/messages';
@@ -49,6 +51,11 @@ export interface ExtraRoute {
 
 export interface ConsoleAppProps extends Omit<ConsoleShellProps, 'children'> {
   readonly data: ConsoleData;
+  /**
+   * White-label branding: the product's name, logo, links and colours. Each field is
+   * checked (`resolveBrand`); left out, OpenMoat's own (`defaultBrand`).
+   */
+  readonly brand?: ConsoleBrand;
   readonly mode: ConsoleMode;
   /** What this console may do; the mode's defaults otherwise (local: read-only). */
   readonly capabilities?: Partial<ConsoleCapabilities>;
@@ -132,7 +139,8 @@ function Layout({ config, shellProps, onError }: { readonly config: ConsoleConfi
 
 const NO_SCOPE: CacheScope = [];
 
-export function ConsoleApp({ data, mode, capabilities, extraRoutes = [], queryClient, cacheScope = NO_SCOPE, clock, onError, onAction, ...shellProps }: ConsoleAppProps) {
+export function ConsoleApp({ data, mode, brand, capabilities, extraRoutes = [], queryClient, cacheScope = NO_SCOPE, clock, onError, onAction, ...shellProps }: ConsoleAppProps) {
+  const resolvedBrand = useMemo(() => resolveBrand(brand, defaultBrand), [brand]);
   const [ownClient] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 15_000, refetchOnWindowFocus: false } } }));
   const client = queryClient ?? ownClient;
   const scopeHash = hashKey(cacheScope);
@@ -152,6 +160,7 @@ export function ConsoleApp({ data, mode, capabilities, extraRoutes = [], queryCl
   const extras = mode === 'cloud' ? extraRoutes : [];
   return (
     <QueryClientProvider client={client}>
+      <BrandContext.Provider value={resolvedBrand}>
       <CacheScopeContext.Provider value={scope}>
         <ConsoleDataContext.Provider value={data}>
           <Routes key={scopeHash}>
@@ -182,6 +191,7 @@ export function ConsoleApp({ data, mode, capabilities, extraRoutes = [], queryCl
           </Routes>
         </ConsoleDataContext.Provider>
       </CacheScopeContext.Provider>
+      </BrandContext.Provider>
     </QueryClientProvider>
   );
 }

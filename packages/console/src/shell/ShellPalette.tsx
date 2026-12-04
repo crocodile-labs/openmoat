@@ -1,99 +1,62 @@
-// The palette's contents: matches from ConsoleData.search, a few actions, and the pages
-// opened last. Opening an item navigates inside the console; nothing here runs a command.
+// The palette's contents (F-0-5): the console's pages that match, then what
+// ConsoleData.search finds, grouped as machines, people, sessions, rules and approvals.
+// Search runs on this workspace's ConsoleData under its cache scope, so it never shows
+// another workspace's results; it lists only what the data returns, so results the role
+// cannot see are left out, never shown locked. Opening an item navigates inside the
+// console; nothing here runs a command.
 
 import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { CommandPalette } from '../components/CommandPalette';
 import type { PaletteGroup, PaletteItem } from '../components/CommandPalette';
-import { useSearch, useShellInfo } from '../data/hooks';
-import type { SearchHit } from '../data/types';
-import { copyText } from '../lib/clipboard';
+import { useSearch } from '../data/hooks';
+import type { SearchHit, SearchKind } from '../data/types';
 import { useConsoleConfig, usePath } from '../lib/config';
+import { ICON } from './icons';
 import { shell } from './messages';
 import type { NavSection } from './nav';
 
 const p = shell.palette;
+const KINDS: readonly SearchKind[] = ['machine', 'member', 'session', 'rule', 'approval'];
+const KIND_ICON: Record<SearchKind, string> = {
+  machine: ICON.machine,
+  member: ICON.user,
+  session: ICON.session,
+  rule: ICON.rule,
+  approval: ICON.approvals,
+};
 
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .map((w) => w.slice(0, 1).toUpperCase())
-    .join('')
-    .slice(0, 2);
-}
-
-function hitItem(hit: SearchHit, i: number, open: (to: string) => void): PaletteItem {
-  const base = { key: `hit-${i}-${hit.to}`, title: hit.title, detail: `${p.kind[hit.kind]} · ${hit.detail}`, onOpen: () => open(hit.to) };
-  switch (hit.kind) {
-    case 'machine':
-      return { ...base, icon: '▣', tone: 'info' };
-    case 'approval':
-      return { ...base, icon: '?', tone: 'warn' };
-    case 'member':
-      return { ...base, icon: initials(hit.title), tone: 'person' };
-    case 'rule':
-      return { ...base, icon: '§', tone: 'grey' };
-    case 'session':
-      return { ...base, icon: '◷', tone: 'grey' };
-  }
-}
-
-export function ShellPalette({ open, onClose, enrolCommand, sections }: { readonly open: boolean; readonly onClose: () => void; readonly enrolCommand: string | null; readonly sections: readonly NavSection[] }) {
-  const { mode, base } = useConsoleConfig();
+export function ShellPalette({ open, onClose, sections }: { readonly open: boolean; readonly onClose: () => void; readonly sections: readonly NavSection[] }) {
+  const { mode, workspaceName } = useConsoleConfig();
   const to = usePath();
   const navigate = useNavigate();
-  const location = useLocation();
   const [query, setQuery] = useState('');
-  const [copied, setCopied] = useState<string | null>(null);
-  const [recent, setRecent] = useState<readonly string[]>([]);
-  const search = useSearch(open ? query : '');
-  const info = useShellInfo();
-
-  // The pages opened last, newest first; updated while rendering when the path changes.
-  const path = location.pathname.slice(base.length).replace(/^\/+/, '').split('/')[0] ?? '';
-  if (recent[0] !== path) setRecent([path, ...recent.filter((x) => x !== path)].slice(0, 4));
+  const q = query.trim();
+  const search = useSearch(open ? q : '');
 
   const close = (): void => {
     setQuery('');
-    setCopied(null);
     onClose();
   };
-
-  const go = (path: string): void => {
-    void navigate(to(path));
-  };
-  const copy = (text: string): void => {
-    void copyText(text).then((ok) => setCopied(ok ? text : null));
+  const item = (key: string, title: string, detail: string, icon: string, path: string, mono = false): PaletteItem => {
+    const href = to(path);
+    return { key, title, detail, icon, href, mono, onOpen: () => void navigate(href) };
   };
 
-  const entries = sections.flatMap((s) => s.entries.map((e) => ({ ...e, section: s.name })));
-  const actions: PaletteItem[] = [];
-  if (enrolCommand !== null) {
-    actions.push({ key: 'enrol', title: p.copyEnrol, detail: enrolCommand, icon: '$', tone: 'prompt', copy: enrolCommand, onOpen: () => copy(enrolCommand) });
-  }
-  if (mode === 'cloud' && entries.some((e) => e.id === 'members')) {
-    actions.push({ key: 'invite', title: p.invite, detail: p.inviteDetail, icon: '+', tone: 'grey', onOpen: () => go('members') });
-  }
-  actions.push({ key: 'explain', title: p.explain, detail: p.explainDetail, icon: 'i', tone: 'grey', copy: p.explainCommand, onOpen: () => copy(p.explainCommand) });
-
-  const pages: PaletteItem[] = recent
-    .slice(1)
-    .map((path) => entries.find((e) => e.path === path))
-    .filter((e): e is NonNullable<typeof e> => e !== undefined)
-    .slice(0, 2)
-    .map((e) => ({
-      key: `page-${e.id}`,
-      title: e.label,
-      detail: e.id === 'approvals' && info.data ? shell.waitingBadge(info.data.approvalsWaiting) : e.section,
-      icon: e.id === 'approvals' ? '✓' : '›',
-      tone: e.id === 'approvals' ? 'ok' : 'grey',
-      onOpen: () => go(e.path),
-    }));
-
-  const groups: PaletteGroup[] = [];
-  if (query.trim() !== '') groups.push({ name: p.matches(query.trim()), items: (search.data ?? []).map((h, i) => hitItem(h, i, go)) });
-  groups.push({ name: p.actions, items: actions });
-  groups.push({ name: p.recent, items: pages });
+  const pages = sections
+    .flatMap((s) => s.entries.map((e) => ({ e, section: s.name })))
+    .filter(({ e }) => q === '' || e.label.toLowerCase().includes(q.toLowerCase()))
+    .map(({ e, section }) => item(`page-${e.id}`, e.label, section, e.icon, e.path));
+  const hits: readonly SearchHit[] = q === '' ? [] : (search.data ?? []);
+  const groups: PaletteGroup[] = [
+    { name: p.groups.page, items: pages },
+    ...KINDS.map((kind) => ({
+      name: p.groups[kind],
+      items: hits.filter((h) => h.kind === kind).map((h, i) => item(`${kind}-${i}-${h.to}`, h.title, h.detail, KIND_ICON[kind], h.to, kind === 'session')),
+    })),
+  ];
+  const where = mode === 'cloud' && workspaceName !== null ? p.emptyBody(workspaceName) : p.emptyBodyLocal;
+  const searching = q !== '' && search.isFetching;
 
   return (
     <CommandPalette
@@ -102,17 +65,40 @@ export function ShellPalette({ open, onClose, enrolCommand, sections }: { readon
       query={query}
       onQueryChange={setQuery}
       groups={groups}
-      onCopy={copy}
+      onOpenInNewTab={(it) => window.open(it.href, '_blank', 'noopener')}
       labels={{
         dialog: p.dialog,
         input: p.input,
+        results: p.results,
         esc: p.esc,
-        hintEnterShort: p.enter,
-        hintCopyShort: p.copyHint,
-        footer: p.footer,
-        footerAside: copied !== null ? p.copied(copied) : p.aside,
-        empty: p.empty,
+        enterKey: p.keyEnter,
+        footer: (
+          <>
+            <span>
+              <kbd className="kbd">{p.keyUp}</kbd>
+              <kbd className="kbd">{p.keyDown}</kbd> {p.move}
+            </span>
+            <span>
+              <kbd className="kbd">{p.keyEnter}</kbd> {p.open}
+            </span>
+            <span>
+              <kbd className="kbd">{p.keyCmd}</kbd>
+              <kbd className="kbd">{p.keyEnter}</kbd> {p.newTab}
+            </span>
+          </>
+        ),
       }}
+      empty={
+        searching ? null : (
+          <div className="palette-empty" role="status">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+              <path d={ICON.search} />
+            </svg>
+            <strong>{p.emptyTitle(q)}</strong>
+            <span>{where}</span>
+          </div>
+        )
+      }
     />
   );
 }

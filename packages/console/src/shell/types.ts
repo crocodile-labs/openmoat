@@ -1,0 +1,127 @@
+// What a host tells the shell: the workspace and the person's others, the links of the
+// workspace menu, the bell, a just-in-time elevation, and what the person may do. The
+// shell decides nothing about access: it shows what the host passes, and every address
+// is checked to stay in the host's origin before it becomes a link (lib/href.ts).
+
+import type { ReactNode } from 'react';
+import type { ExtraNavItem } from './nav';
+
+/** The colour of a team's mark, in the boards' status names; `info` (blue) is the default. */
+export type WorkspaceMarkTone = 'info' | 'ok' | 'warn' | 'bad' | 'grey';
+
+/** A workspace's live line in the menu ("2 waiting for you", "nothing waiting"), as text. */
+export interface WorkspaceLive {
+  readonly text: string;
+  /** `waiting`: amber, something waits for this person; `sign-in`: a lock, company sign-in first. */
+  readonly tone?: 'plain' | 'waiting' | 'sign-in';
+}
+
+export interface Workspace {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: 'personal' | 'team';
+  /** The signed-in person's role in it ("Owner", "Admin", "Developer"). */
+  readonly role: string;
+  /** Its plan ("Teams", "Personal"); rows above it carry a plan tag (`PLANS`). */
+  readonly plan: string;
+  /** Its address in the host's router (`/acme-labs`, `/~maya`), or a full URL of the same origin. Any other is dropped. */
+  readonly href: string;
+  /** A team's mark colour; a Personal workspace's mark is round, with the person's initials. */
+  readonly markTone?: WorkspaceMarkTone;
+  /** The number of members, for "Teams · 6 members". */
+  readonly members?: number;
+  /** Its live line; `null` when it failed to load (shown as "—"); left out, no line. */
+  readonly live?: WorkspaceLive | null;
+  /** Choosing it needs the company's sign-in first: the shell calls `onSsoStepUp` instead of navigating. */
+  readonly needsSso?: boolean;
+}
+
+export interface ConsoleUser {
+  readonly name: string;
+  readonly initials: string;
+  /** Shown in the workspace menu, under the actions. */
+  readonly email?: string;
+}
+
+/** What the person's role allows, as the host's permission names. Left out: every row the host links. */
+export type ShellPermission = 'billing.manage' | 'members.manage' | 'policies.edit' | 'cases.manage';
+
+/** The host's own pages the shell links to. Each must be a same-origin address; a row without one is not shown. */
+export interface ShellLinks {
+  /** The plans page (F-7-2). */
+  readonly upgrade?: string;
+  /** The person's settings (F-8-1). */
+  readonly settings?: string;
+  /** Invite members (F-6-2), or name the team first from a Personal workspace (F-2-4). */
+  readonly invite?: string;
+  /** Sign in as another account (F-1-3), when the host has no `onSwitchAccount`. */
+  readonly switchAccount?: string;
+  /** Create a workspace (F-2-3). */
+  readonly newWorkspace?: string;
+  /** The signed-out page (F-11-2), when the host has no `onSignOut`. */
+  readonly signOut?: string;
+  /** The notifications panel or page (F-9-1). */
+  readonly notifications?: string;
+  /** A new case (F-5-26). */
+  readonly newCase?: string;
+}
+
+/** A just-in-time role the person holds for a while (Enterprise, `rbac.jit`). */
+export interface ShellElevation {
+  /** The role held ("Admin"). */
+  readonly role: string;
+  /** When it ends, in the console clock's milliseconds. */
+  readonly endsAt: number;
+  /** "End now": gives the access back at once; asks nothing. */
+  readonly onEnd: () => void;
+}
+
+/** A count on a nav row; `waiting` draws it amber. */
+export interface NavBadge {
+  readonly count: number;
+  readonly waiting?: boolean;
+}
+
+export type ThemeChoice = 'light' | 'dark' | 'system';
+
+export interface ConsoleShellProps {
+  /** The workspace on screen (Cloud mode): the bottom control and its menu show it. */
+  readonly workspace?: Workspace;
+  /** Every workspace of the person, each a link to its own address. */
+  readonly workspaces?: readonly Workspace[];
+  /** Told which workspace the person switches to in this tab, before the navigation. */
+  readonly onSwitchWorkspace?: (id: string) => void;
+  /** A row that needs company sign-in was chosen: show the step-up (F-0-4, F-2-5). */
+  readonly onSsoStepUp?: (id: string) => void;
+  readonly user?: ConsoleUser;
+  /** The host's pages in the workspace menu, the bell and New. */
+  readonly links?: ShellLinks;
+  /** What the person's role allows; left out, every linked row shows. */
+  readonly permissions?: readonly ShellPermission[];
+  /** Signs the person out (a button); `links.signOut` is the link form. */
+  readonly onSignOut?: () => void;
+  /** Signs out and in as another account (a button); `links.switchAccount` is the link form. */
+  readonly onSwitchAccount?: () => void;
+  /** Unread notifications on the bell. */
+  readonly bellCount?: number;
+  /** Opens the notifications panel on a plain click of the bell (the link opens it otherwise). */
+  readonly onOpenNotifications?: () => void;
+  /** A just-in-time role in force: the amber line above the bottom control. */
+  readonly elevation?: ShellElevation | null;
+  /** The workspace is still loading: skeleton rows in the nav. */
+  readonly navLoading?: boolean;
+  /** Nav row ids the person's role cannot use: hidden, not greyed out. */
+  readonly hiddenNav?: readonly string[];
+  /** Counts on rows the host owns (Machine approvals: `{ count: 2, waiting: true }`). */
+  readonly navBadges?: Readonly<Record<string, NavBadge>>;
+  readonly extraNav?: readonly ExtraNavItem[];
+  /** Local mode: this machine's name, for the bottom control ("maya-mbp"). */
+  readonly machineName?: string;
+  /** Quiet actions at the right of the top bar (a page's or the host's). */
+  readonly topBarActions?: ReactNode;
+  /** Shown before the top bar's actions (a host's notice, the playground's "Sample data"). */
+  readonly topBarStart?: ReactNode;
+  readonly theme?: ThemeChoice;
+  readonly onThemeChange?: (theme: ThemeChoice) => void;
+  readonly children: ReactNode;
+}
