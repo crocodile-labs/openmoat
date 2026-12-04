@@ -3,9 +3,12 @@
 // the 60px top bar with the workspace switcher and the person's initials. Local mode has
 // no workspace switcher and no team-only entries.
 //
-// `<main key={location.pathname}>` remounts the screen on every path change: each screen
-// starts fresh (its filters, its selection, its focus), and in Cloud a switch to another
-// workspace's address never keeps the previous one's screen state.
+// `<main key={screenKey}>` remounts the screen when the screen changes: each screen starts
+// fresh (its filters, its selection, its focus). The key is the cache scope (the
+// organisation) plus the path inside the console's mount, not the whole address: a host
+// that forwards one workspace's old address to its new one (`/~sam/members` to
+// `/globex-labs/members` after "Name your team") keeps the screen and what it shows, while
+// another organisation's scope always starts it afresh.
 
 import { useIsFetching } from '@tanstack/react-query';
 import { useCallback, useEffect, useId, useState } from 'react';
@@ -136,6 +139,7 @@ export function ConsoleShell({ workspace, workspaces = [], onSwitchWorkspace, us
   const sections = navFor(mode, extraNav);
   const badges = { approvals: info.data?.approvalsWaiting ?? 0, inbox: info.data?.inbox ?? 0 };
   const path = location.pathname.slice(base.length).replace(/^\/+|\/+$/g, '');
+  const screenKey = `${JSON.stringify(keys.all())}/${path}`;
   const groups = useOpenGroups(sections, sectionOf(sections, path));
 
   useEffect(() => {
@@ -195,7 +199,7 @@ export function ConsoleShell({ workspace, workspaces = [], onSwitchWorkspace, us
             </span>
           )}
         </header>
-        <main className="main" key={location.pathname}>
+        <main className="main" key={screenKey}>
           {children}
         </main>
       </div>

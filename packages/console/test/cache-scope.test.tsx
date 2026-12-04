@@ -8,7 +8,8 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { MemoryRouter } from 'react-router';
+import { useState } from 'react';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { ConsoleApp, consoleKeys } from '../src';
 import type { ConsoleAppProps, SampleData } from '../src';
@@ -125,6 +126,57 @@ describe('cache scope', () => {
 
     view.rerender(tree(['org', 'b']));
     await waitFor(() => expect((screen.getAllByRole('checkbox', { name: `Select: ${first.title}` })[0] as HTMLInputElement).checked).toBe(false));
+  });
+
+  it('a forwarded address keeps the screen; another screen or another scope starts it afresh', async () => {
+    // A host page with state of its own, like Cloud's "Invite sent" after "Name your team",
+    // whose workspace then moves from /~sam to /globex-labs.
+    function Counter() {
+      const [count, setCount] = useState(0);
+      const go = useNavigate();
+      return (
+        <>
+          <p>{`Count ${String(count)}`}</p>
+          <button type="button" onClick={() => setCount((n) => n + 1)}>Add</button>
+          <button type="button" onClick={() => void go('/globex-labs/members', { replace: true })}>Forward</button>
+          <button type="button" onClick={() => void go('/globex-labs/billing')}>Other screen</button>
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    const qc = client();
+    const data = sample();
+    const routes = [
+      { path: 'members', element: <Counter /> },
+      { path: 'billing', element: <Counter /> },
+    ];
+    const tree = (scope: readonly unknown[]) => (
+      <MemoryRouter initialEntries={['/~sam/members']}>
+        <Routes>
+          <Route
+            path=":workspace/*"
+            element={<ConsoleApp data={data} mode="cloud" clock={data.now} queryClient={qc} cacheScope={scope} workspace={ACME} extraRoutes={routes} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    );
+    const view = render(tree(['org', 'a']));
+    await user.click(await screen.findByRole('button', { name: 'Add' }));
+    expect(screen.getByText('Count 1')).toBeTruthy();
+
+    // Same organisation, same screen, new address: the screen and its state stay.
+    await user.click(screen.getByRole('button', { name: 'Forward' }));
+    expect(await screen.findByText('Count 1')).toBeTruthy();
+
+    // Another screen starts fresh.
+    await user.click(screen.getByRole('button', { name: 'Other screen' }));
+    expect(await screen.findByText('Count 0')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    expect(screen.getByText('Count 1')).toBeTruthy();
+
+    // Another organisation at the same inner path starts fresh.
+    view.rerender(tree(['org', 'b']));
+    expect(await screen.findByText('Count 0')).toBeTruthy();
   });
 });
 

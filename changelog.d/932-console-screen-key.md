@@ -1,0 +1,2 @@
+### Fixed
+- The console no longer throws away the open screen when its host forwards the same workspace to a new address (in OpenMoat Cloud, `/~sam/members` to `/globex-labs/members` after "Name your team"), so a message the screen shows, such as "Invite sent", stays. The screen is now keyed by the workspace's cache scope and its path inside the console, not the whole address; moving to another screen or another organisation still starts it afresh ([#932](https://github.com/crocodile-labs/openmoat/pull/932)).
