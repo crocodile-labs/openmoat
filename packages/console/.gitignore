@@ -1,2 +1,4 @@
 # the library build (`pnpm build`)
 dist/
+# the local console's page, which openmoat-api embeds in the binary (`pnpm build`)
+dist-local/

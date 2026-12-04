@@ -18,6 +18,10 @@ export type { ConflictDetails, ConsoleData, ConsoleDataErrorKind, CreateOptions,
 export type * from './data/types';
 export { createSampleData, SAMPLE_START } from './data/sample/createSampleData';
 export type { SampleData, SampleOptions, SampleScenario } from './data/sample/createSampleData';
+export { createLocalData, filterParams, kindOfStatus } from './data/local/createLocalData';
+export type { LocalDataOptions } from './data/local/createLocalData';
+export { readToken } from './data/local/token';
+export type { TokenPage } from './data/local/token';
 export { CacheScopeContext, ConsoleDataContext, consoleKeys } from './data/hooks';
 export type { CacheScope, ConsoleKeys, ConsoleMutation } from './data/hooks';
 

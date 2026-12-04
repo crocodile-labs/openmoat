@@ -10,12 +10,19 @@ and the "connect your first machine" panel. One code base, two modes (ADR-151):
 - **cloud**: OpenMoat Cloud, for an organisation's machines. The Cloud app adds its own
   pages (Members, Billing, …) inside the same shell.
 
-Every screen reads through one interface, `ConsoleData` (`src/data/ConsoleData.ts`). The
-local one (over `openmoat-api`) and the Cloud one live outside this package; this package
-ships `createSampleData()`, an in-memory one with the organisation the design boards show.
+Every screen reads through one interface, `ConsoleData` (`src/data/ConsoleData.ts`).
+This package ships two: `createLocalData({ token })`, the local one over `openmoat-api`
+(`src/data/local/`), and `createSampleData()`, an in-memory one with the organisation the
+design boards show. The Cloud one lives outside this package.
 
-The package is private and at 0.0.0 until `openmoat serve` uses it. `openmoat serve` does
-not use it yet. Licence: MIT OR Apache-2.0.
+`local/` is the page `openmoat serve` embeds (ADR-157): `pnpm build` writes it to
+`dist-local/` after the library. It reads the run's token from the link's fragment
+(`readToken`), keeps it in the tab's `sessionStorage`, and mounts `ConsoleApp` in local
+mode on `createLocalData`, which sends every request to the same origin with the token as
+a bearer token, refuses every change (`forbidden`), and polls `decisions?after=` every
+2 seconds for live activity.
+
+The package is private and at 0.0.0. Licence: MIT OR Apache-2.0.
 
 ## Try it
 

@@ -32,7 +32,8 @@
   },
   "scripts": {
     "dev": "vite --config dev/vite.config.ts",
-    "build": "vite build && tsc -p tsconfig.build.json",
+    "build": "vite build && tsc -p tsconfig.build.json && pnpm run build:local",
+    "build:local": "vite build --config local/vite.config.ts",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint --max-warnings 0 .",
     "test": "vitest run",

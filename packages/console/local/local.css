@@ -1,0 +1,8 @@
+/* The local console page's own rule: the message shown without a token. */
+.local-no-token {
+  max-width: 36rem;
+  margin: 4rem auto;
+  padding: 0 1rem;
+  font-family: var(--font-sans, system-ui, sans-serif);
+  line-height: 1.5;
+}
