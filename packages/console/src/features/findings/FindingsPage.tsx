@@ -1,6 +1,7 @@
 // Findings (Console-Findings): denied and held calls, grouped for review.
 
 import { useState } from 'react';
+import { Banner } from '../../components/Banner';
 import { Button } from '../../components/Button';
 import { DataTable } from '../../components/DataTable';
 import { Chips } from '../../components/Filters';
@@ -8,8 +9,10 @@ import { Menu } from '../../components/Menu';
 import { PageHeader } from '../../components/PageHeader';
 import { Pill, VerdictPill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
-import { useFindings, useMarkReviewed } from '../../data/hooks';
-import type { Finding, FindingStatus, FindingType, FindingView, Severity } from '../../data/types';
+import { ConflictNotice } from '../../components/ConflictNotice';
+import { conflictOf } from '../../data/ConsoleData';
+import { useFindings, useMarkReviewed, useReloadFindings } from '../../data/hooks';
+import type { Finding, FindingMark, FindingStatus, FindingType, FindingView, Severity } from '../../data/types';
 import { callLabel, toolLabel } from '../../lib/calls';
 import { useConsoleConfig, useNow } from '../../lib/config';
 import { formatAgo, formatWhen } from '../../lib/format';
@@ -18,6 +21,10 @@ import { m } from './messages';
 const SEVERITY_CLASS: Record<Severity, string> = { critical: 'sev-critical', high: 'bad', medium: 'warn' };
 const STATUS_TONE: Record<FindingStatus, 'warn' | 'info' | 'ok'> = { open: 'warn', waiting: 'info', reviewed: 'ok', declined: 'ok' };
 const TYPES: readonly (FindingType | 'all')[] = ['all', 'secrets', 'supply-chain', 'injected-input', 'mcp', 'integrity'];
+
+function withVersion(id: string, version: number | undefined): FindingMark {
+  return version === undefined ? { id } : { id, ifVersion: version };
+}
 
 /** "Bash · cmd#5be1c0…" for a hashed shell call; the text itself for a full-text one. */
 function callLine(f: Finding): string {
@@ -33,6 +40,7 @@ export default function FindingsPage() {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const q = useFindings(view, type);
   const mark = useMarkReviewed();
+  const reload = useReloadFindings();
   const now = useNow();
   const page = q.data;
   const rows = page?.items;
@@ -44,8 +52,24 @@ export default function FindingsPage() {
       return next;
     });
   const allSelected = rows !== undefined && rows.length > 0 && rows.every((r) => selected.has(r.id));
+  const send = (marks: readonly FindingMark[]): void => {
+    mark.mutate(marks, { onSuccess: () => setSelected(new Set()) });
+  };
+  // Each mark carries the version the person saw, so a finding someone else changed
+  // meanwhile is refused with a conflict instead of being overwritten.
   const markSelected = (): void => {
-    mark.mutate([...selected], { onSuccess: () => setSelected(new Set()) });
+    const version = new Map(rows?.map((r) => [r.id, r.version]));
+    send([...selected].map((id) => withVersion(id, version.get(id))));
+  };
+  const conflict = conflictOf(mark.error);
+  const review = (): void => {
+    mark.reset();
+    void reload();
+  };
+  // "Keep mine": the same marks again, the conflicting one against its version now.
+  const keepMine = (): void => {
+    if (!conflict || !mark.variables) return;
+    send(mark.variables.map((x) => (conflict.id === undefined || x.id === conflict.id ? withVersion(x.id, conflict.version) : x)));
   };
 
   return (
@@ -81,6 +105,12 @@ export default function FindingsPage() {
           </>
         }
       />
+      {conflict && <ConflictNotice conflict={conflict} now={now} onReview={review} onKeepMine={keepMine} pending={mark.isPending} />}
+      {mark.isError && !conflict && (
+        <Banner tone="bad" role="alert">
+          <span>{m.markFailed}</span>
+        </Banner>
+      )}
       {q.isError ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : (

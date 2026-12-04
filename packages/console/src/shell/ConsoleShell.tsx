@@ -1,28 +1,26 @@
 // The console's frame (Console-* boards, Acct-1-1-SeatBanner): the sidebar with its five
 // sections and the "Find…" box, and the 60px top bar with the workspace switcher and the
 // person's initials. Local mode has no workspace switcher and no team-only entries.
+//
+// `<main key={location.pathname}>` remounts the screen on every path change: each screen
+// starts fresh (its filters, its selection, its focus), and in Cloud a switch to another
+// workspace's address never keeps the previous one's screen state.
 
 import { useIsFetching } from '@tanstack/react-query';
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router';
-import { Menu } from '../components/Menu';
-import { useShellInfo } from '../data/hooks';
+import { useConsoleKeys, useShellInfo } from '../data/hooks';
 import { useConsoleConfig, usePath } from '../lib/config';
-import { cx } from '../lib/cx';
 import { Icon, Logo } from './Logo';
 import { shell } from './messages';
 import { navFor } from './nav';
 import type { ExtraNavItem, NavEntry } from './nav';
 import { ShellPalette } from './ShellPalette';
+import { WorkspaceSwitcher } from './WorkspaceSwitcher';
+import type { Workspace } from './WorkspaceSwitcher';
 
-export interface Workspace {
-  readonly id: string;
-  readonly name: string;
-  /** The plan or kind shown in the switcher ("Teams", "Personal"). */
-  readonly plan?: string;
-  readonly kind: 'team' | 'personal';
-}
+export type { Workspace, WorkspaceMarkTone } from './WorkspaceSwitcher';
 
 export interface ConsoleUser {
   readonly name: string;
@@ -30,8 +28,11 @@ export interface ConsoleUser {
 }
 
 export interface ConsoleShellProps {
+  /** The workspace on screen (Cloud mode); the switcher shows it and links to the others. */
   readonly workspace?: Workspace;
+  /** Every workspace of the person, each a link to its own address. */
   readonly workspaces?: readonly Workspace[];
+  /** Optional: told which workspace the person is switching to in this tab, before the navigation. */
   readonly onSwitchWorkspace?: (id: string) => void;
   readonly user?: ConsoleUser;
   readonly extraNav?: readonly ExtraNavItem[];
@@ -74,7 +75,9 @@ function useTheme(theme: 'light' | 'dark' | undefined, onChange: ((t: 'light' | 
 export function ConsoleShell({ workspace, workspaces = [], onSwitchWorkspace, user, extraNav = [], topBarStart, theme, onThemeChange, children }: ConsoleShellProps) {
   const { mode } = useConsoleConfig();
   const info = useShellInfo();
-  const fetching = useIsFetching();
+  const keys = useConsoleKeys();
+  // Only this workspace's requests: a host's other queries on the same client do not count.
+  const fetching = useIsFetching({ queryKey: keys.all() });
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -137,33 +140,7 @@ export function ConsoleShell({ workspace, workspaces = [], onSwitchWorkspace, us
               <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
             </svg>
           </button>
-          {mode === 'cloud' && workspace && (
-            <Menu
-              label={shell.workspaces}
-              align="end"
-              buttonClassName="ws-switch"
-              button={
-                <>
-                  <span className={cx('ws-mark', workspace.kind === 'personal' && 'personal')} aria-hidden="true">
-                    {workspace.name.slice(0, 1).toUpperCase()}
-                  </span>
-                  <span className="sr-only">{shell.switchWorkspace(workspace.name)}</span>
-                  <span aria-hidden="true">{workspace.name}</span>
-                  {workspace.plan !== undefined && <span className="pill ok xs">{workspace.plan}</span>}
-                  <span aria-hidden="true" className="chev">
-                    ⌄
-                  </span>
-                </>
-              }
-              items={(workspaces.length > 0 ? workspaces : [workspace]).map((w) => ({
-                key: w.id,
-                label: w.name,
-                ...(w.plan !== undefined ? { detail: w.plan } : {}),
-                checked: w.id === workspace.id,
-                onSelect: () => onSwitchWorkspace?.(w.id),
-              }))}
-            />
-          )}
+          {mode === 'cloud' && workspace && <WorkspaceSwitcher current={workspace} workspaces={workspaces} {...(onSwitchWorkspace ? { onSwitch: onSwitchWorkspace } : {})} />}
           {user && (
             <span className="avatar" role="img" aria-label={user.name}>
               {user.initials}

@@ -320,7 +320,7 @@
 <section class="g-sec" aria-labelledby="s-controls">
   <h2 id="s-controls">Console controls</h2>
 
-  <div class="g-block"><p class="g-src">Every Console-* board: .page (.page-snug, .page-tight), .page-top, .grid6, .grid-wide, .grid-detail, .grid4.wide; Console-Overview-Personal: .ws-mark.personal</p><div class="g-demo g-col">
+  <div class="g-block"><p class="g-src">Every Console-* board: .page (.page-snug, .page-tight), .page-top, .grid6, .grid-wide, .grid-detail, .grid4.wide; Console-Overview-Personal: .ws-mark.personal (round, neutral); a team's mark in .ok .warn .bad .grey</p><div class="g-demo g-col">
     <div class="page g-w">
       <div class="page-top">
         <div class="col"><h3 class="h1">Findings <a class="help-link" href="#s-controls" aria-label="Learn more: verdicts and rules">?</a></h3><p class="sub">Calls your machines denied or held, grouped for review.</p></div>
@@ -334,6 +334,7 @@
     <div class="page page-snug g-w"><span class="sm">.page-snug: 14px between sections</span></div>
     <div class="page page-tight g-w"><span class="sm">.page-tight: 12px between sections</span></div>
     <button class="ws-switch" type="button"><span class="ws-mark personal" aria-hidden="true">M</span>Maya<span class="pill ok xs">Personal</span><span class="chev" aria-hidden="true">⌄</span></button>
+    <div class="row"><span class="sm">Team marks:</span><span class="ws-mark" aria-hidden="true">A</span><span class="ws-mark ok" aria-hidden="true">N</span><span class="ws-mark warn" aria-hidden="true">B</span><span class="ws-mark bad" aria-hidden="true">R</span><span class="ws-mark grey" aria-hidden="true">G</span><span class="sm">Personal:</span><span class="ws-mark personal" aria-hidden="true">M</span></div>
   </div></div>
 
   <div class="g-block"><p class="g-src">Text helpers: .small, .strong, .nowrap, .clip, .allow-text, .deny-text, .review-text, .accent-text, .plain-list, .link-button (.strong)</p><div class="g-demo g-col">
@@ -380,11 +381,22 @@
     <div class="col g-w" role="radiogroup" aria-label="Plan"><button class="radio on" type="button" role="radio" aria-checked="true"><span class="dot" aria-hidden="true"></span><span>Teams</span></button></div>
   </div></div>
 
-  <div class="g-block"><p class="g-src">Console-Overview top bar, Findings, Machines: .menu, .menu-list (.menu-end), .menu-item (.menu-item-active), .menu-check; Console-CommandPalette: .palette-backdrop, .palette, .palette-input, .palette-list, .palette-group, .palette-item (.palette-item-active), .palette-icon (.info .warn .ok .person .prompt), .palette-foot</p><div class="g-demo g-col">
+  <div class="g-block"><p class="g-src">Console-Overview top bar, Findings, Machines: .menu, .menu-list (.menu-end, .menu-wide), .menu-item (.menu-item-active), .menu-check, .menu-head, .menu-row, .menu-newtab; Console-CommandPalette: .palette-backdrop, .palette, .palette-input, .palette-list, .palette-group, .palette-item (.palette-item-active), .palette-icon (.info .warn .ok .person .prompt), .palette-foot</p><div class="g-demo g-col">
     <div class="box" style="height: 140px;">
       <span class="menu"><button class="select" type="button" aria-haspopup="menu" aria-expanded="true">All protection ⌄</button>
         <span class="menu-list" role="menu" aria-label="Protection" tabindex="-1"><button class="menu-item menu-item-active" type="button" role="menuitemradio" aria-checked="true"><span class="menu-check" aria-hidden="true">✓</span><span class="col"><span>All protection</span></span></button><button class="menu-item" type="button" role="menuitemradio" aria-checked="false"><span class="menu-check" aria-hidden="true"></span><span class="col"><span>Hook only</span><span class="sm">1 machine</span></span></button></span></span>
       <span class="menu push"><button class="select" type="button" aria-haspopup="menu" aria-expanded="true">Mark 1 as reviewed ⌄</button><span class="menu-list menu-end" role="menu" aria-label="Review actions" tabindex="-1"><button class="menu-item" type="button" role="menuitem"><span class="menu-check" aria-hidden="true"></span><span class="col"><span>Mark the selected findings as reviewed</span></span></button></span></span>
+    </div>
+    <p class="sm">The workspace switcher: a list of links (.menu-wide, .menu-head, .menu-row, .menu-newtab), each workspace's address and a link that opens it in a new tab.</p>
+    <div class="box" style="height: 230px;">
+      <span class="menu push"><button class="ws-switch" type="button" aria-expanded="true" aria-controls="g-ws-list"><span class="ws-mark" aria-hidden="true">A</span>Acme Labs<span class="pill ok xs">Teams</span><span class="chev" aria-hidden="true">⌄</span></button>
+        <span class="menu-list menu-end menu-wide" id="g-ws-list"><span class="lbl menu-head">Workspaces</span>
+          <ul class="plain-list" aria-label="Workspaces">
+            <li class="menu-row"><a class="menu-item" href="#s-controls" aria-current="page"><span class="ws-mark" aria-hidden="true">A</span><span class="col"><span class="strong">Acme Labs</span><span class="sm">Admin · Teams</span></span><span class="menu-check push" aria-hidden="true">✓</span></a><a class="menu-newtab" href="#s-controls" target="_blank" rel="noopener" aria-label="Open Acme Labs in a new tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a></li>
+            <li class="menu-row"><a class="menu-item" href="#s-controls"><span class="ws-mark ok" aria-hidden="true">N</span><span class="col"><span class="strong">Northwind</span><span class="sm">Member · Business</span></span><span class="menu-check push" aria-hidden="true"></span></a><a class="menu-newtab" href="#s-controls" target="_blank" rel="noopener" aria-label="Open Northwind in a new tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a></li>
+            <li class="menu-row"><a class="menu-item" href="#s-controls"><span class="ws-mark personal" aria-hidden="true">M</span><span class="col"><span class="strong">Maya</span><span class="sm">Owner · Personal</span></span><span class="menu-check push" aria-hidden="true"></span></a><a class="menu-newtab" href="#s-controls" target="_blank" rel="noopener" aria-label="Open Maya in a new tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a></li>
+          </ul>
+        </span></span>
     </div>
     <div class="box" style="position: relative; height: 420px; overflow: hidden;">
       <div class="palette-backdrop" role="presentation" style="position: absolute;">

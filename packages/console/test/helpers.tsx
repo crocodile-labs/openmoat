@@ -2,8 +2,12 @@ import { QueryClient } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { ConsoleApp } from '../src';
-import type { ConsoleAppProps, ConsoleData, SampleData, SampleOptions } from '../src';
+import type { ConsoleAppProps, ConsoleData, SampleData, SampleOptions, Workspace } from '../src';
 import { createSampleData } from '../src';
+
+export const ACME: Workspace = { id: 'acme', name: 'Acme Labs', kind: 'team', role: 'Admin', plan: 'Teams', href: '/acme-labs' };
+export const NORTHWIND: Workspace = { id: 'northwind', name: 'Northwind', kind: 'team', role: 'Member', plan: 'Business', href: '/northwind', markTone: 'ok' };
+export const MAYA: Workspace = { id: 'maya', name: 'Maya', kind: 'personal', role: 'Owner', plan: 'Personal', href: '/~maya' };
 
 /** Sample data with no delay, a fixed clock and no live stream: tests decide when things happen. */
 export function sample(options: SampleOptions = {}): SampleData {
@@ -30,7 +34,7 @@ export function renderConsole(
         clock={clock}
         queryClient={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })}
         user={{ name: 'Maya R.', initials: 'MR' }}
-        workspace={{ id: 'acme', name: 'Acme Labs', plan: 'Teams', kind: 'team' }}
+        workspace={ACME}
         {...rest}
       />
     </MemoryRouter>,

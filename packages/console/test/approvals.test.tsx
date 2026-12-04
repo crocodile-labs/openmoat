@@ -29,7 +29,7 @@ describe('answering a held call', () => {
 
     await user.click(yes);
     await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
-    expect(answer).toHaveBeenCalledWith({ id: held.id, digest: held.digest, answer: 'approve' });
+    expect(answer).toHaveBeenCalledWith({ id: held.id, digest: held.digest, answer: 'approve' }, { idempotencyKey: expect.any(String) as string });
     expect(Object.keys(answer.mock.calls[0]?.[0] ?? {}).sort()).toEqual(['answer', 'digest', 'id']);
     expect(await within(card).findByText(/Approved once\. lena-air checked the approval/)).toBeTruthy();
   });

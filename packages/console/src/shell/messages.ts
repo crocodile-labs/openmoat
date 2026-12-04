@@ -38,6 +38,8 @@ export const shell = {
   lightTheme: 'Light theme',
   workspaces: 'Workspaces',
   switchWorkspace: (name: string) => `Workspace: ${name}`,
+  workspaceLine: (role: string, plan: string) => `${role} · ${plan}`,
+  openInNewTab: (name: string) => `Open ${name} in a new tab`,
   loadingData: 'Loading data',
   notFound: {
     title: 'This page does not exist',

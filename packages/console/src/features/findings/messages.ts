@@ -7,6 +7,7 @@ export const m = {
   markMenu: 'Review actions',
   markSelected: 'Mark the selected findings as reviewed',
   clearSelection: 'Clear the selection',
+  markFailed: 'The findings were not marked as reviewed. Try again.',
   views: { 'needs-review': 'Needs review', reviewed: 'Reviewed', all: 'All' },
   viewLabel: 'Status',
   typeLabel: 'Type',

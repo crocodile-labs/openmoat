@@ -303,7 +303,7 @@ The dark theme uses black shadows of the same shapes.
 | `--head-row-h` | `40px`: a table header row |
 | `--row-h` | `46px`: a table row |
 | `--nav-w` | `272px`: the sidebar |
-| `--nav-item-h` | `34px`: a nav item |
+| `--nav-item-h` | `36px`: a nav item (the boards draw 34px; raised for more room in the sidebar) |
 | `--top-bar-h` | `60px`: the top bar |
 | `--auth-w` | `400px`: the sign-in card |
 | `--page-max` | `1200px`: the width of `.wrap` |
@@ -797,7 +797,16 @@ right. `.grid6` holds six KPI tiles (Console-Overview); `.grid-wide` is the 2.1 
 Console-Overview and Console-Analytics; `.grid-detail` the 1.5 : 1 pair of
 Console-SessionDetail; `.grid4.wide` four cards 16px apart. Under 1100px the pairs stack.
 `.app-shell[data-collapsed]` is the sidebar collapsed to its icons, and `.ws-mark.personal`
-the switcher's mark of a personal workspace (Console-Overview-Personal).
+the switcher's mark of a personal workspace (Console-Overview-Personal): round and
+neutral, so it never reads as a team's. A team's mark is `--info` blue, or another
+status tint with `.ws-mark.ok`, `.ws-mark.warn`, `.ws-mark.bad` or `.ws-mark.grey`, so a
+person in several teams tells them apart:
+
+```html
+<span class="ws-mark" aria-hidden="true">A</span>             <!-- a team, the default blue -->
+<span class="ws-mark ok" aria-hidden="true">N</span>          <!-- a team in green -->
+<span class="ws-mark personal" aria-hidden="true">M</span>    <!-- a Personal workspace -->
+```
 
 ### Text helpers: `.small` `.strong` `.nowrap` `.clip` `.allow-text` `.deny-text` `.review-text` `.accent-text` `.plain-list` `.link-button`
 
@@ -911,7 +920,7 @@ Boards: Console-Live, Console-Findings, Console-SessionDetail, Console-Secrets.
   (Console-Overview-Personal).
 - A `button.radio` is a choice card that is a button with `role="radio"`.
 
-### Menu: `.menu` `.menu-list` `.menu-end` `.menu-item` `.menu-item-active` `.menu-check`
+### Menu: `.menu` `.menu-list` `.menu-end` `.menu-item` `.menu-item-active` `.menu-check` `.menu-wide` `.menu-head` `.menu-row` `.menu-newtab`
 
 Boards: the workspace switcher (Console-Overview), "Mark 1 as reviewed ⌄"
 (Console-Findings), the filter selects (Console-Machines, Agents, Sessions).
@@ -928,6 +937,30 @@ Boards: the workspace switcher (Console-Overview), "Mark 1 as reviewed ⌄"
 
 `.menu-end` aligns the list to the button's right edge. The keyboard (arrows, Home, End,
 Escape back to the button) is the page's to drive; `@openmoat/console`'s `Menu` does it.
+
+A list of links in the same panel (the workspace switcher, where switching is going to
+another address) is a disclosure, not an ARIA menu: a button with `aria-expanded`, and
+a list of `a.menu-item` links that Tab moves through. `.menu-wide` is the 300px panel,
+`.menu-head` its label, and `.menu-row` one entry: the link, and a 32px `.menu-newtab`
+link that opens the same address in a new tab and names it in its label. The current
+entry carries `aria-current="page"`.
+
+```html
+<span class="menu">
+  <button class="ws-switch" type="button" aria-expanded="true" aria-controls="ws-list">…</button>
+  <div class="menu-list menu-end menu-wide" id="ws-list">
+    <p class="lbl menu-head">Workspaces</p>
+    <ul class="plain-list" aria-label="Workspaces">
+      <li class="menu-row">
+        <a class="menu-item" href="/acme-labs" aria-current="page"><span class="ws-mark" aria-hidden="true">A</span>
+          <span class="col"><span class="strong">Acme Labs</span><span class="sm">Admin · Teams</span></span>
+          <span class="menu-check push" aria-hidden="true">✓</span></a>
+        <a class="menu-newtab" href="/acme-labs" target="_blank" rel="noopener" aria-label="Open Acme Labs in a new tab"><svg …></svg></a>
+      </li>
+    </ul>
+  </div>
+</span>
+```
 
 ### Find palette: `.palette-backdrop` `.palette` `.palette-input` `.palette-list` `.palette-group` `.palette-item` `.palette-item-active` `.palette-icon` `.palette-foot`
 
@@ -1058,7 +1091,7 @@ success, `.deny`, `.review` and `.defer` a verdict, and `.pre` keeps a line's sp
 - **Hit areas.** The switch (`.tg`) and the help link reach 44px through an invisible
   margin. The boards set these below 44px, and the package keeps the boards' sizes (all
   are above WCAG 2.2's 24px minimum): buttons 38px (`.btn`, `.btn2`, `.btnd`, `.btnd2`),
-  the 40px buttons and inputs, nav items 34px, the find box 38px, the workspace switch
+  the 40px buttons and inputs, nav items 36px, the find box 38px, the workspace switch
   36px, the avatar and icon button 34px, the framed icon button 30px, the copy button
   (`.cp`) 30px, the range picker's buttons 30px, `.btn.btn-sm` 32px. Give these room
   between them on touch screens.
@@ -1090,8 +1123,11 @@ uses the nearest token:
   Web-LogIn are `.btn2` (13.5px; the board's 14px); the Console-Overview range picker's
   frame radius is 9px as drawn.
 - **Board names scoped to where the boards use them:** `.ok`, `.warn`, `.bad`, `.info`
-  and `.grey` tint `.pill` and `.bn` (and colour `.kpi-value`, `.spark`, `.legend .key`
-  and `.state-icon`), not any element; the boards use them nowhere else.
+  and `.grey` tint `.pill` and `.bn` (and colour `.kpi-value`, `.spark`, `.legend .key`,
+  `.state-icon` and `.ws-mark`), not any element; the boards use them nowhere else.
+- **A Personal workspace's mark** is a grey circle, not Console-Overview-Personal's green
+  square: in a switcher that lists teams and the Personal workspace together, the shape
+  and the neutral colour tell the Personal one apart from every team's.
 
 What changed for the website's parts that share a name with the boards: `.btn` alone is
 now the boards' 38px primary (the website's 40px buttons are `.btn.btn-primary` and

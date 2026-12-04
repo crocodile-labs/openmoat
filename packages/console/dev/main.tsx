@@ -18,11 +18,17 @@ import { StrictMode, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import { ConsoleApp, createSampleData } from '../src';
-import type { ConsoleMode, SampleScenario } from '../src';
+import type { ConsoleMode, SampleScenario, Workspace } from '../src';
+
+// Each sample workspace has its own address, as in Cloud: the switcher's links go there,
+// and "Open in a new tab" opens the playground on that workspace.
+const ACME: Workspace = { id: 'acme', name: 'Acme Labs', kind: 'team', role: 'Admin', plan: 'Teams', href: '/?workspace=acme' };
+const MAYA: Workspace = { id: 'maya', name: 'Maya', kind: 'personal', role: 'Owner', plan: 'Personal', href: '/?workspace=maya' };
+const WORKSPACES: readonly Workspace[] = [ACME, MAYA];
 
 function Playground() {
   const [mode, setMode] = useState<ConsoleMode>('cloud');
-  const [scenario, setScenario] = useState<SampleScenario>('team');
+  const [scenario, setScenario] = useState<SampleScenario>(() => (new URLSearchParams(window.location.search).get('workspace') === 'maya' ? 'personal' : 'team'));
   const [failing, setFailing] = useState(false);
   const data = useMemo(() => createSampleData({ scenario: mode === 'local' ? 'personal' : scenario }), [mode, scenario]);
   data.failWith(failing ? 'offline' : null);
@@ -58,11 +64,9 @@ function Playground() {
           clock={data.now}
           user={{ name: 'Maya R.', initials: 'MR' }}
           topBarStart="Sample data"
-          workspace={personal ? { id: 'maya', name: 'Maya', plan: 'Personal', kind: 'personal' } : { id: 'acme', name: 'Acme Labs', plan: 'Teams', kind: 'team' }}
-          workspaces={[
-            { id: 'acme', name: 'Acme Labs', plan: 'Teams', kind: 'team' },
-            { id: 'maya', name: 'Maya', plan: 'Personal', kind: 'personal' },
-          ]}
+          cacheScope={['org', `${mode}-${scenario}`]}
+          workspace={personal ? MAYA : ACME}
+          workspaces={WORKSPACES}
           onSwitchWorkspace={(id) => setScenario(id === 'maya' ? 'personal' : 'team')}
           onAction={(action) => window.alert(`The host app does this: ${JSON.stringify(action)}`)}
         />
