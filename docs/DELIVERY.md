@@ -5,7 +5,7 @@
 > [!NOTE]
 > **Read this when** you want every OpenMoat decision on this machine in your SIEM or log collector as it happens, not only when someone runs `openmoat audit export`.
 
-**On this page:** [How it works](#how-it-works) · [Set it up](#set-it-up) · [The configuration](#the-configuration) · [What is sent](#what-is-sent) · [Check it](#check-it) · [Collectors](#collectors) · [When a sink fails](#when-a-sink-fails) · [Limits](#limits)
+**On this page:** [How it works](#how-it-works) · [Set it up](#set-it-up) · [The configuration](#the-configuration) · [What is sent](#what-is-sent) · [OpenMoat Cloud](#openmoat-cloud) · [Check it](#check-it) · [Collectors](#collectors) · [When a sink fails](#when-a-sink-fails) · [Limits](#limits)
 
 OpenMoat can send each decision to up to four places ("sinks"): an OpenTelemetry
 (OTLP/HTTP) logs endpoint, or an HTTPS webhook whose bodies it signs. Delivery never
@@ -147,6 +147,96 @@ def valid(key: bytes, timestamp: str, body: bytes, signature: str) -> bool:
 
 Refuse a timestamp far from your own clock to refuse a replayed body. A gap in a webhook
 body is `{"first": "1", "last": "a0", "count": 160, "reason": "backlog_full"}`.
+
+## OpenMoat Cloud
+
+OpenMoat Cloud is your organisation's console for the machines that use OpenMoat
+(ADR-148). A machine joins it with one command, and sends it **metadata only** unless
+you turn more on: which agent made a call, the kind of tool, the verdict, the rule ids,
+the time, and keyed hashes of the session and of the action. A keyed hash is an
+HMAC-SHA-256 under your organisation's key, which your machines hold and Cloud never
+receives, so Cloud can count equal commands without reading them. The messages are
+defined in [spec/protocol/README.md](../spec/protocol/README.md) (ADR-152, ADR-153).
+
+### Join
+
+```bash
+openmoat cloud enrol acme-labs --org-key ~/Downloads/acme-labs.key
+```
+
+1. Your browser opens the sign-in page; the terminal shows a code and this computer's
+   name. Check that the page shows the same two: a code someone else sent you would
+   show their machine, not yours.
+2. After you confirm, the terminal shows what Cloud receives and asks `Continue? [Y/n]`.
+   `n` keeps nothing and revokes the token Cloud just issued.
+3. The machine token goes to `~/.moat/delivery/cloud.token` and the organisation key to
+   `~/.moat/delivery/cloud-org.key`, both readable by you only; agents can read neither.
+   A Cloud sink is added to `delivery.yaml`.
+
+The organisation key is 64 hex digits your console gives you; without `--org-key` the
+command asks for it, without showing what you type. `--api <url>` names another Cloud
+(https only); `--no-browser` prints the page's address instead of opening it.
+
+Nothing is sent yet: the changed `delivery.yaml` stops every agent call until you run
+
+```bash
+openmoat doctor --accept
+```
+
+which starts sending (and asks for your possession code when the gate is on).
+
+### The Cloud sink
+
+```yaml
+sinks:
+  - id: cloud
+    cloud: https://api.openmoat.dev
+    org: acme-labs
+    full_text: false          # true: each event's masked text too (ADR-152)
+    share: []                 # the v1.1 groups this machine also sends
+    share_names: false        # display names of repositories and MCP servers
+    repository_salt: …        # optional: 64 hex digits your console gives, for repository hashes
+```
+
+`share:` lists groups by name: `sessions` (session start and end), `taint` (which calls
+made a session stricter, as rule id and kind), `usage` (model name and token counts),
+`identities` (keyed hashes of each call's repository and MCP server), `team` (team bundle
+results), `local_state` (counts of local grants and brokered secrets) and `check_diff`
+(sent from CI only). `share_names: true` needs `identities`. An unknown or repeated
+group is refused, and the file then sends nothing. Each change is accepted with
+`openmoat doctor --accept`, which names each group turned on or off (and `share_names`
+and `full_text`) before it re-pins:
+
+```console
+$ openmoat doctor --accept
+…
+Cloud delivery: metadata + sessions · full text off → api.openmoat.dev (acme-labs)
+  + sessions: when each session started and ended
+✔ lock re-pinned for 9 files
+```
+
+Cloud cannot turn a group on. The groups are defined today,
+and the sink limits every batch to them; the readers that fill them (session events,
+usage, taint steps, repository remotes) are still to be built, so no group adds anything
+yet.
+
+Each batch is a `DecisionBatch` sent to `<cloud>/v1/decisions` with `Authorization:
+Bearer <machine token>`, through the same client, retries and gap handling as every
+sink. An event OpenMoat itself recorded (no agent's call) is not sent. A Cloud that reads
+protocol 1.0 is sent none of 1.1's fields.
+
+### See it, leave it
+
+```bash
+openmoat cloud status                 # enrolled? which organisation, what is shared, last sent
+openmoat cloud status --format json
+openmoat cloud leave                  # revoke the token, remove the sink, the token and the key
+```
+
+`cloud leave` re-pins `delivery.yaml` only when it matched what you accepted before; if
+Cloud cannot be reached, everything is still removed here and the token stays valid until
+someone revokes it in the console. Agents may run `cloud status`; `cloud enrol` and `cloud
+leave` are yours only, at a terminal (the default policy denies them to agents).
 
 ## Check it
 

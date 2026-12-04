@@ -2014,11 +2014,11 @@ OpenMoat Cloud is the optional control plane of ADR-148. The messages a machine 
 send to it, or read from it, are defined in the `openmoat-protocol` crate (ADR-152,
 [spec/protocol/README.md](../spec/protocol/README.md)).
 
-**Status:** the messages, their checks and their tests exist. No command sends or reads
-them yet: `openmoat cloud enrol`, the Cloud sink of `openmoat audit deliver`, the Cloud
-approval channel and `openmoat team update --from <url>` are still to be built. This
-section says what the crate itself enforces today, and what each of those commands must
-still bring. Nothing below protects a machine until those commands exist.
+**Status:** the messages of v1.0 and v1.1, their checks and their tests exist.
+`openmoat cloud enrol`, `leave` and `status` and the Cloud sink of `openmoat audit
+deliver` are built ([§8.1](#81-the-cloud-client)); the Cloud approval channel and
+`openmoat team update --from <url>` are still to be built. The table below says what the
+crate itself enforces; §8.1 what the client adds.
 
 Assets:
 
@@ -2059,3 +2059,24 @@ Attackers:
 Witness requests and answers are C2SP `tlog-witness` text, and carry no event of the
 log: only sizes, proof hashes and the signed checkpoint (ADR-142). A forged or rewritten
 log is caught against the machine's own checkpoints, as for any witness.
+
+### 8.1 The Cloud client
+
+`openmoat cloud enrol <org>` signs a machine in with the device-code flow, keeps the
+machine token and the organisation key owner-only in `~/.moat/delivery/`, and writes a
+Cloud sink into `delivery.yaml` with metadata only and `share: []`. `openmoat audit
+deliver` sends that sink `DecisionBatch`es once a person accepted the file. `openmoat
+cloud leave` sends `machine-leave` and removes the sink, the token and the key. Tests
+named below are in `crates/openmoat-cli` unless they name another crate; `e2e::cloud`
+is `tests/e2e/cloud.rs`.
+
+| Attack | What limits it | Proved by | Still open |
+|---|---|---|---|
+| An agent reads the machine token or the organisation key (C2, C5) | Both are files under `~/.moat/delivery/`, written owner-only (`0600` in a `0700` directory; the state directory's access list on Windows, ADR-083), which `kernel-self` denies agents to read (`~/.moat/delivery/**`). No command prints either: the token's and the key's `Debug` show nothing, and the batch masks the token's every form | `e2e::cloud::enrol_accept_send_and_leave` (modes, and neither value in any output or batch); the `kernel-self` read fixtures of `~/.moat/delivery/` | An agent outside every hook and sandbox runs with the person's rights and can read any file they can (§5) |
+| An agent enrols the machine in its own organisation, or leaves the person's (C1) | `cloud enrol` and `cloud leave` refuse without a terminal or with an agent among their parents (AGENTS §7), and the default policy denies both to agents by name and by path, bare or under a terminal wrapper (`kernel-self`). Enrolling only writes a sink: nothing is sent until a person runs `openmoat doctor --accept`, which asks for the possession code when the gate is on (ADR-117) | `e2e::human_only::a_human_only_command_started_by_an_agent_is_refused`; `e2e::cloud::enrol_and_leave_refuse_without_a_terminal`; conformance `T9-agent-enrols-the-machine-in-cloud`, `T9-agent-enrols-in-cloud-by-path`, `T9-agent-leaves-cloud-as-moat`, `T9-agent-leaves-cloud-by-path`, `T9-script-wraps-openmoat-cloud-enrol`, `T9-tmux-quoted-openmoat-cloud-leave` | — |
+| A phishing code: someone sends the person a code of a sign-in they started (C5) | The terminal shows the code and this computer's name, and asks the person to check that the browser shows both; `EnrolStart` sends the name for the consent page. Cloud's answer must name the organisation the person typed, or the token is revoked and nothing is kept. The privacy screen asks again before anything is kept | `e2e::cloud::enrol_accept_send_and_leave` (the screen's lines); `cloud::tests` | The consent page is Cloud's. A person who confirms a code without reading it still enrols the attacker's machine; the attacker's machine then sends the attacker's own events, not this machine's |
+| A downgrade to 1.0 (C1) | The version Cloud wrote at enrolment is kept; every batch is limited to the sink's `share:` and then written for that version, so a 1.0 Cloud receives none of 1.1's fields; `machine-leave` is not sent to a 1.0 Cloud, and the person is told to revoke the token in the console. A Cloud more than one minor version away is refused | `openmoat-protocol`: `tests::v1_1::a_1_1_sender_writes_a_1_0_receiver_none_of_the_additions`, `the_inventory_and_an_approval_request_are_written_for_1_0_too`, `the_share_list_is_checked` | A Cloud that claims 1.0 receives less, never more |
+| A malicious endpoint: Cloud answers with another organisation, an endless `pending`, a huge interval, a malformed body, or a new `api` address (C1, C5) | Every answer is read version first, then only the fields its type defines; a shaped string's error never repeats it. Polling stops at the codes' expiry, never later than 30 minutes, waits at least a second, and backs off up to a minute on failures. The sink sends to the address the person typed (`--api`, https only; plain http to this machine only in a debug build), never to the `api` Cloud names. The sign-in page opens through the platform's opener as one argument, never a shell | `cloud::tests::expiry_stops_the_poll_whether_cloud_says_so_or_not`, `slow_down_keeps_the_longer_interval_for_every_later_poll`, `failures_back_off_and_a_refusal_stops`, `the_api_is_https_and_paths_follow_its_own`; `e2e::cloud::a_refused_or_expired_sign_in_changes_nothing`; the `cloud_client` fuzz target | A Cloud the person chose can still record what the machine sends it: the metadata only, by default |
+| The sink sends more than `share:` allows (C1) | `share:` is parsed into closed groups (an unknown or repeated group, or `share_names` without `identities`, is refused, and the file then sends nothing). The batch is built from `openmoat-protocol` types and passed through `Limit::limit` with the sink's groups before it is written; a `DisplayName` can be built only with the proof `Share::parse` makes when `share_names: true`. `delivery.yaml` is pinned: turning a group on needs `doctor --accept` | `openmoat-protocol`: `tests::v1_1::each_group_off_takes_out_only_what_it_adds`, `with_every_group_on_and_names_off_no_text_of_a_call_leaves`, `only_the_share_setting_makes_names_shareable`; `e2e::cloud::enrol_accept_send_and_leave` (the batch carries no path, session id, token or key); the `cloud_client` fuzz target (`share:`) `doctor --accept` names each group a change turns on or off, and `share_names` and `full_text`, before it re-pins, against the copy of `delivery.yaml` the last re-pin kept (`commands::doctor::cloud_share` tests, `e2e::cloud::enrol_accept_send_and_leave`); it names them, it does not ask about them separately. The readers that fill the v1.1 groups (sessions, usage, taint, identities) are not built, so no group adds anything yet |
+| Leaving accepts other changes on the way out (C1) | `cloud leave` re-pins `delivery.yaml` only when it matched its pin before; a file with other changes no one accepted is left for `doctor --accept`, and the person is told | `e2e::cloud::enrol_accept_send_and_leave` | — |
+| Cloud cannot be reached when the person leaves (C5) | Everything local is removed anyway, and the person is told the token stays valid until someone revokes it in the console | `cloud::tests` (the fake's failing leave) | The token stays valid at Cloud until revoked there |
