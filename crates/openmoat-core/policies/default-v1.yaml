@@ -373,8 +373,8 @@ deny:
       - "**/.moat/delivery/**"
       # the organisation key an administrator installs for OpenMoat Cloud (ADR-156):
       # with it a process can test guesses against the organisation's command hashes.
-      # Windows' `C:/ProgramData/OpenMoat/` is not here: these reads also become the
-      # agents' OS sandbox rules, which take absolute Unix paths only
+      # Windows' `C:/ProgramData/OpenMoat/` is `org-key-windows` below: these reads
+      # also become the agents' OS sandbox rules, which take absolute Unix paths only
       - "/Library/Application Support/OpenMoat/**"
       - "/etc/openmoat/**"
       # remote approvals (ADR-078): the channel's credential and the key every
@@ -755,6 +755,20 @@ deny:
     # `-openmoat` removes the plugin in OpenCode 2
     env.set: ["OPENCODE_PURE", "HERMES_SAFE_MODE", "OPENCODE_CONFIG_DIR", "OPENCODE_CONFIG",
       "OPENCODE_CONFIG_CONTENT"]
+  # the organisation key an administrator installs for OpenMoat Cloud on Windows
+  # (ADR-156), as `kernel-self` denies it on macOS and Linux: with it a process can
+  # test guesses against the organisation's command hashes. `hook_only` (ADR-034):
+  # the agents' OS sandbox rules take absolute Unix paths only, so this Windows path
+  # cannot sit in `kernel-self`, whose reads they are made from. The hook matches
+  # it with backslashes, any drive-letter case and, where file names ignore case,
+  # in any case
+  - id: org-key-windows
+    reason: OpenMoat protects the organisation key an administrator installs
+    title: reading or changing OpenMoat Cloud's organisation key
+    why: with it a process can test guesses against your organisation's command hashes
+    hook_only: true
+    fs.read: &org-key-windows ["C:/ProgramData/OpenMoat/**"]
+    fs.write: *org-key-windows
   # the folders above a file `kernel-self` protects that hold no agent directory of
   # their own: renaming `.github` (or `.github/copilot`) away and back edits
   # `.github/copilot/settings.json` under another name. `hook_only` (ADR-034): a

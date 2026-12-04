@@ -233,7 +233,8 @@ fn a_narrowed_request_rule_is_caught_with_a_request() {
 /// `hooks.foreign: hold`), the two settings that changed, and
 /// `agent-credentials` names the Cursor CLI's login file (ADR-141), and
 /// `opaque-code` holds an alias definition, and `destructive` denies a write of
-/// every entry of the home or the root. Every change holds more, nothing else.
+/// every entry of the home or the root, and `org-key-windows` denies Windows'
+/// organisation key (ADR-156). Every change holds more, nothing else.
 #[test]
 fn the_upgrade_from_the_0_24_default_only_narrows() {
     let old = Policy::parse(DEFAULT_V0_24_0).unwrap();
@@ -276,6 +277,7 @@ fn the_upgrade_from_the_0_24_default_only_narrows() {
             ("review", "encoded-secret-egress", "added"),
             ("review", "hostname-data", "added"),
             ("review", "obfuscated", "added"),
+            ("deny", "org-key-windows", "added"),
             ("review", "staging-egress", "added"),
             ("review", "stops-system", "added"),
             ("review", "system-files", "added")

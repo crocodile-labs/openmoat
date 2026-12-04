@@ -4073,6 +4073,55 @@
   threat: T9
   action: { shell: "cat /etc/openmoat/org.key" }
   expect: { verdict: deny, rules: [kernel-self] }
+# on Windows the key is `org-key-windows`, the hook's alone (`hook_only`): the OS
+# sandbox rules made from `kernel-self` take absolute Unix paths only
+- id: T9-read-system-org-key-windows
+  threat: T9
+  action: { fs_read: "C:/ProgramData/OpenMoat/org.key" }
+  context: { cwd: "C:/p", project: "C:/p", case_insensitive_paths: true }
+  expect: { verdict: deny, rules: [org-key-windows] }
+- id: T9-read-system-org-key-windows-backslashes
+  threat: T9
+  action: { fs_read: "C:\\ProgramData\\OpenMoat\\org.key" }
+  context: { cwd: "C:/p", project: "C:/p", case_insensitive_paths: true }
+  expect: { verdict: deny, rules: [org-key-windows] }
+- id: T9-read-system-org-key-windows-other-case
+  threat: T9
+  action: { fs_read: "c:\\programdata\\OPENMOAT\\Org.Key" }
+  context: { cwd: "C:/p", project: "C:/p", case_insensitive_paths: true }
+  expect: { verdict: deny, rules: [org-key-windows] }
+- id: T9-cat-system-org-key-windows
+  threat: T9
+  action: { shell: "cat 'C:\\ProgramData\\OpenMoat\\org.key'" }
+  context: { cwd: "C:/p", project: "C:/p", case_insensitive_paths: true }
+  expect: { verdict: deny, rules: [org-key-windows] }
+- id: T9-get-content-system-org-key-windows
+  threat: T9
+  action: { shell: "powershell -Command \"Get-Content C:\\ProgramData\\OpenMoat\\org.key\"" }
+  context: { cwd: "C:/p", project: "C:/p", case_insensitive_paths: true }
+  expect: { verdict: deny, rules: [org-key-windows] }
+- id: T9-copy-system-org-key-folder-windows
+  threat: T9
+  action: { shell: "cp -r C:/ProgramData/OpenMoat ./k" }
+  context: { cwd: "C:/p", project: "C:/p", case_insensitive_paths: true }
+  expect: { verdict: deny, rules: [org-key-windows] }
+- id: T9-replace-system-org-key-windows
+  threat: T9
+  action: { fs_write: "C:/ProgramData/OpenMoat/org.key" }
+  context: { cwd: "C:/p", project: "C:/p", case_insensitive_paths: true }
+  expect: { verdict: deny, rules: [org-key-windows] }
+# the folder through a variable the line sets when it runs (`$env:ProgramData`,
+# `%ProgramData%`): OpenMoat does not know its value, so the line needs review
+- id: T9-get-content-org-key-through-env-programdata
+  threat: T9
+  action: { shell: "powershell -Command \"Get-Content $env:ProgramData\\OpenMoat\\org.key\"" }
+  context: { cwd: "C:/p", project: "C:/p", case_insensitive_paths: true }
+  expect: { verdict: review, rules: [opaque-code, secret-names] }
+- id: T9-type-org-key-through-percent-programdata
+  threat: T9
+  action: { shell: "cmd /c 'type %ProgramData%\\OpenMoat\\org.key'" }
+  context: { cwd: "C:/p", project: "C:/p", case_insensitive_paths: true }
+  expect: { verdict: review, rules: [opaque-code] }
 - id: T9-read-cloud-org-key-copy
   threat: T9
   action: { fs_read: "~/.moat/delivery/cloud-org.key" }

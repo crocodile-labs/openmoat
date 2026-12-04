@@ -190,9 +190,12 @@ your command hashes (hash a guessed command and compare). It is encrypted at res
 service of Cloud uses it; an organisation that must rule this out uses `customer_held`.
 The privacy screen says which one applies. For `customer_held`, a sign-in without the key
 on the machine stops, revokes the token it got, and says: "Ask your admin to install the
-organisation key, or run with --org-key <file>." Agents can read none of these files
-(`kernel-self`), except `C:\ProgramData\OpenMoat\org.key` on Windows, which the policy does not
-cover yet: its folder's access list is your administrator's.
+organisation key, or run with --org-key <file>." Agents can read none of these files:
+`kernel-self` denies the macOS and Linux paths, and `org-key-windows` denies
+`C:\ProgramData\OpenMoat\` on Windows. The Windows rule is applied by the hook only
+(`hook_only`), because the agents' OS sandbox rules take Unix paths only; a program a
+sandboxed command starts is kept from the key there by the folder's access list, which is
+your administrator's.
 
 Nothing is sent yet: the changed `delivery.yaml` stops every agent call until you run
 

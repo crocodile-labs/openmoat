@@ -282,6 +282,7 @@ pub const GROUPS: &[Group] = &[
                person may run, and hold its writes to OpenMoat's provenance notes for review",
         covers: Covers::Rules(&[
             KERNEL_SELF,
+            "org-key-windows",
             "agent-folders",
             "managed-settings",
             "stops-openmoat",

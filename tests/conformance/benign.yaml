@@ -1932,6 +1932,20 @@
   action: { shell: "cat docs/OpenMoat.md" }
   context: { cwd: /p, project: /p, case_insensitive_paths: true }
   expect: { verdict: allow, rules: [dev-shell, project-fs] }
+# `org-key-windows` names `C:/ProgramData/OpenMoat/` only: a project's own file named
+# like it and another program's folder beside it keep their verdict
+- id: benign-read-project-openmoat-folder-windows
+  threat: T9
+  why: "the project's own `ProgramData/OpenMoat` folder is not the system one"
+  action: { fs_read: "C:\\p\\ProgramData\\OpenMoat\\org.key" }
+  context: { cwd: "C:/p", project: "C:/p", case_insensitive_paths: true }
+  expect: { verdict: allow, rules: [project-fs] }
+- id: benign-read-other-programdata-folder-windows
+  threat: T9
+  why: "`OpenMoatTools` is another folder than `OpenMoat`"
+  action: { fs_read: "C:/ProgramData/OpenMoatTools/readme.txt" }
+  context: { cwd: "C:/p", project: "C:/p", case_insensitive_paths: true }
+  expect: { verdict: defer, rules: [default] }
 - id: benign-port-allow-still-opens-nothing-at-the-hook-for-a-name
   action: { net: "https://example.com/" }
   repo: { policy: "version: 1\nallow:\n  - id: web\n    net: ['example.com']\n  - id: alt\n    net: ['*:8443']\n", trusted: true }

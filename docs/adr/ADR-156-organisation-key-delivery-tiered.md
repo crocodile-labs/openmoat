@@ -64,9 +64,14 @@ Terms used below:
 4. **What the machine does with it is the same in both modes.** The key is checked (64
    hex digits) and kept owner-only at `~/.moat/delivery/cloud-org.key`, which
    `kernel-self` keeps agents from reading; the macOS and Linux system paths above are
-   added to `kernel-self`'s reads too. Windows' path is not: `kernel-self`'s reads also
-   become the agents' OS sandbox rules, which take Unix paths only, so there it is the
-   folder's access list that keeps it. `--org-key` overrides either mode. The privacy screen
+   added to `kernel-self`'s reads too. Windows' path cannot be: `kernel-self`'s reads
+   also become the agents' OS sandbox rules, which take absolute Unix paths only. It is
+   the default policy's `org-key-windows` instead, a `hook_only` deny group (ADR-034)
+   for reads and writes of `C:/ProgramData/OpenMoat/**`, which the hook applies on every
+   platform (with `\` or `/`, any drive-letter case and, where file names ignore case,
+   any case) and no OS sandbox is given. A line that names it through a variable
+   (`$env:ProgramData`, `%ProgramData%`) needs review, as any line whose path OpenMoat
+   cannot know does. `--org-key` overrides either mode. The privacy screen
    names the mode in one line: "Command hashes use your organisation's key (held by
    OpenMoat Cloud, encrypted, never used)" or "(held by your company; Cloud never has
    it)".
@@ -88,7 +93,7 @@ Terms used below:
 | A compromised Cloud, with KMS access, tests guesses against command and session hashes (`cloud_held`) | The key is encrypted at rest; the KMS policy lets only the enrolment endpoint decrypt it, and every decryption is logged by the KMS | The holder of Cloud and the KMS can do it. Business and Enterprise avoid it with `customer_held` |
 | The key is read on the wire during enrolment | It travels only in the answer to a device-code poll, over TLS checked against the system's roots, after the person confirmed the code | A machine whose roots an attacker controls is already lost |
 | A phishing code delivers the organisation's key to an attacker's machine | The code is confirmed in the person's browser after they sign in; the consent page and the terminal both show the computer's name (ADR-152) | A person who confirms another machine's code hands that machine the key, as they would hand it a token |
-| An agent reads the key | `~/.moat/delivery/` and the system key paths are `kernel-self` reads; the system file must be owner-only | An agent outside every hook and sandbox runs with the person's rights |
+| An agent reads the key | `~/.moat/delivery/` and the macOS and Linux system key paths are `kernel-self` reads, Windows' is `org-key-windows` (the hook's alone); on Unix the system file must be owner-only | An agent outside every hook and sandbox runs with the person's rights |
 | A planted system key file makes a machine hash under the attacker's key | Writing the system paths needs administrator rights; the file and its folder must not be writable by others | An administrator, or malware with administrator rights, controls the machine anyway |
 | A Cloud says `cloud_held` to an organisation that chose `customer_held` | The person's `--org-key`, or the system file, still wins over what Cloud sends | A machine with neither takes Cloud's key; the edition decides which mode Cloud reports |
 
@@ -118,4 +123,14 @@ Terms used below:
 `cloud_held` keeps Cloud's key, `customer_held` reads the system file, `--org-key` wins,
 `customer_held` without a key refuses with the fix and revokes the token, a `cloud_held`
 answer without a key refuses; the privacy screen names the mode. Conformance:
-`kernel-self` denies reading each system key path.
+`kernel-self` denies reading the macOS and Linux system key paths, and `org-key-windows`
+denies reading and replacing Windows' in several spellings (`T9-read-system-org-key-windows`,
+`T9-read-system-org-key-windows-backslashes`, `T9-read-system-org-key-windows-other-case`,
+`T9-cat-system-org-key-windows`, `T9-get-content-system-org-key-windows`,
+`T9-copy-system-org-key-folder-windows`, `T9-replace-system-org-key-windows`), a line
+naming it through a variable needs review (`T9-get-content-org-key-through-env-programdata`,
+`T9-type-org-key-through-percent-programdata`), and a neighbouring folder and a project's
+own `ProgramData/OpenMoat` keep their verdict (`benign-read-other-programdata-folder-windows`,
+`benign-read-project-openmoat-folder-windows`);
+`sandbox::claude::tests::every_pattern_is_absolute` and the sandbox golden files show no
+OS sandbox is given the Windows path.
