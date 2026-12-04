@@ -303,7 +303,7 @@ The dark theme uses black shadows of the same shapes.
 | `--head-row-h` | `40px`: a table header row |
 | `--row-h` | `46px`: a table row |
 | `--nav-w` | `272px`: the sidebar |
-| `--nav-item-h` | `34px`: a nav item |
+| `--nav-item-h` | `36px`: a nav item (the boards draw 34px; raised for more room in the sidebar) |
 | `--top-bar-h` | `60px`: the top bar |
 | `--auth-w` | `400px`: the sign-in card |
 | `--page-max` | `1200px`: the width of `.wrap` |
@@ -1058,7 +1058,7 @@ success, `.deny`, `.review` and `.defer` a verdict, and `.pre` keeps a line's sp
 - **Hit areas.** The switch (`.tg`) and the help link reach 44px through an invisible
   margin. The boards set these below 44px, and the package keeps the boards' sizes (all
   are above WCAG 2.2's 24px minimum): buttons 38px (`.btn`, `.btn2`, `.btnd`, `.btnd2`),
-  the 40px buttons and inputs, nav items 34px, the find box 38px, the workspace switch
+  the 40px buttons and inputs, nav items 36px, the find box 38px, the workspace switch
   36px, the avatar and icon button 34px, the framed icon button 30px, the copy button
   (`.cp`) 30px, the range picker's buttons 30px, `.btn.btn-sm` 32px. Give these room
   between them on touch screens.

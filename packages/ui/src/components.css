@@ -1411,13 +1411,16 @@ a.tile {
   flex: none;
   width: var(--nav-w);
   box-sizing: border-box;
-  padding: 16px 14px;
+  padding: 20px 16px 24px;
   overflow-y: auto;
   background: var(--surface);
   border-right: 1px solid var(--line);
 }
 .side-brand {
-  padding: 4px 6px 14px;
+  padding: 2px 10px 18px;
+}
+.side-nav .find {
+  margin-bottom: 4px;
 }
 .find {
   display: flex;
@@ -1440,7 +1443,7 @@ a.tile {
   margin-left: auto;
 }
 .nav-sec {
-  margin: 16px 10px 4px;
+  margin: 22px 12px 6px;
   font-size: var(--text-xs);
   font-weight: 600;
   letter-spacing: var(--track-label);
@@ -1452,7 +1455,7 @@ a.tile {
   align-items: center;
   gap: 10px;
   height: var(--nav-item-h);
-  padding: 0 10px;
+  padding: 0 12px;
   border-radius: var(--radius-sm);
   color: var(--ink-2);
   font-size: var(--text-md);
@@ -1465,6 +1468,9 @@ a.tile {
 .nav-item:hover {
   background: var(--surface-2);
   color: var(--ink);
+}
+.nav-item + .nav-item {
+  margin-top: 2px;
 }
 .nav-item[aria-current='page'] {
   background: var(--accent-tint);
