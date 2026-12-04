@@ -14,7 +14,7 @@
   position: relative;
 }
 
-/* ---- Overview (Console-Overview, EmptyMachines, Overview-Personal) ---- */
+/* ---- the inbox's set-up card and "no machines yet" (Console-EmptyMachines) ---- */
 .setup-card {
   display: flex;
   align-items: center;
@@ -34,40 +34,6 @@
   flex: none;
   gap: 6px;
 }
-.top-list {
-  padding: 16px 18px;
-}
-.top-list .h2 {
-  margin-bottom: 6px;
-}
-.top-list li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: 34px;
-  border-bottom: 1px solid var(--line-soft);
-  font-size: var(--text-sm);
-}
-.top-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.top-name.mono {
-  font-size: var(--text-small);
-  color: var(--ink);
-}
-.top-value {
-  font-size: var(--text-meta);
-  color: var(--faint);
-}
-.top-note {
-  margin: 8px 0 0;
-  font-size: var(--text-tiny);
-  color: var(--faint);
-}
 .empty-hero {
   padding: 24px 48px;
 }
@@ -80,21 +46,6 @@
   max-width: 100%;
   text-align: left;
 }
-.mini-head {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  align-items: center;
-  height: 36px;
-  padding: 0 16px;
-  background: var(--strip);
-}
-.mini-empty {
-  margin: 0;
-  padding: 26px 16px;
-  text-align: center;
-  font-size: var(--text-sm);
-  color: var(--muted);
-}
 
 /* ---- one machine (Console-States, middle card) ---- */
 .machine-name {
@@ -104,27 +55,6 @@
 }
 .machine-card .kv {
   --kv-key: 130px;
-}
-
-/* ---- Agents (Console-Agents): the filter card, and an agent's mark ---- */
-.filter-card {
-  padding: 14px 16px;
-}
-.agent-cell {
-  gap: 10px;
-}
-.agent-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--ink);
-  color: var(--bg);
-  font-size: var(--text-meta);
-  font-weight: 700;
 }
 
 /* ---- Live activity (Console-Live): the query line and the verdict counts ---- */
@@ -149,16 +79,9 @@
   box-shadow: inset 0 0 0 1px currentColor;
 }
 
-/* ---- one session (Console-SessionDetail) ---- */
-.session-head {
-  padding: 16px 20px;
-}
+/* ---- one session (Session-Detail) ---- */
 .session-title {
-  font-size: 19px;
-}
-.pills-row {
-  gap: var(--space-2);
-  font-size: var(--text-meta);
+  font-size: 24px;
 }
 .kv-columns {
   display: grid;
@@ -176,23 +99,6 @@
   margin: 2px 0 0;
   font-size: var(--text-body);
   font-weight: 600;
-}
-.event-row {
-  height: 44px;
-  padding: 0 16px;
-  border-bottom: 1px solid var(--line-soft);
-  font-size: var(--text-sm);
-}
-.event-time {
-  width: 46px;
-}
-.event-tool {
-  width: 64px;
-  color: var(--ink-2);
-}
-.event-call {
-  flex: 1;
-  min-width: 0;
 }
 .taint-step {
   position: relative;
@@ -221,25 +127,12 @@
 .taint-deny .taint-dot {
   background: var(--seg-deny);
 }
-.taint-now .taint-dot {
-  border: 2px solid var(--seg-defer);
-  background: var(--surface);
-}
 .taint-title {
   font-size: var(--text-sm);
   font-weight: 600;
 }
 
-/* ---- Approvals (Console-Approvals) ---- */
-.grid-approvals {
-  display: grid;
-  grid-template-columns: 1.7fr 1fr;
-  align-items: start;
-  gap: var(--space-4);
-}
-.grid-approvals > .col {
-  gap: 14px;
-}
+/* ---- Approvals (Approvals-Fast): the held call's card ---- */
 .approval-head {
   gap: 10px;
 }
@@ -285,11 +178,6 @@
 }
 .list-row:last-child {
   border-bottom: 0;
-}
-@media (max-width: 1100px) {
-  .grid-approvals {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /* ---- Policies (Console-Policies) ---- */
@@ -509,4 +397,545 @@
 }
 .feed-tool {
   width: 48px;
+}
+
+/* ==================================================================================
+   Console v2 (the CloudV2 boards): the sidebar's groups, the inbox, analytics, sessions,
+   inventory, fleet health, approvals, MCP governance, prompt checks and the new rule.
+   ================================================================================== */
+
+/* ---- the sidebar's collapsible groups ---- */
+.nav-sec.nav-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: calc(100% - 24px);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.nav-group .nav-chev {
+  flex: none;
+  transition: transform 0.15s ease;
+}
+.nav-group[aria-expanded='true'] .nav-chev {
+  transform: rotate(90deg);
+}
+.nav-group .nav-badge {
+  letter-spacing: 0;
+}
+.nav-entries {
+  display: flex;
+  flex-direction: column;
+}
+.nav-entries.closed {
+  display: none;
+}
+.nav-item.nav-sub {
+  padding-left: 39px;
+  font-size: var(--text-body);
+}
+.app-shell[data-collapsed] .nav-entries.closed {
+  display: flex;
+}
+.app-shell[data-collapsed] .nav-item.nav-sub {
+  display: none;
+}
+
+/* ---- shared small parts ---- */
+.btn2.btn-sm,
+.btnd.btn-sm,
+.btnd2.btn-sm {
+  min-height: 32px;
+  height: 32px;
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+}
+.inert {
+  pointer-events: none;
+}
+.kbd-inline {
+  margin-left: 6px;
+  font-size: var(--text-tiny);
+  opacity: 0.75;
+}
+.not-reported {
+  font-size: var(--text-small);
+  font-weight: 500;
+}
+.table-note {
+  padding: 10px 16px;
+  border-top: 1px solid var(--line-soft);
+}
+.grid5 {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.filter-menu {
+  height: 36px;
+}
+.filter-stack {
+  gap: var(--space-2);
+}
+.crumbs {
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.avatar.sm {
+  width: 22px;
+  height: 22px;
+  font-size: var(--text-xs);
+}
+
+/* ---- answering a held call ---- */
+.answer {
+  gap: var(--space-2);
+}
+.answer-buttons {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* ---- charts and meters ---- */
+.stack-chart {
+  position: relative;
+}
+.chart-toggle {
+  position: absolute;
+  top: -34px;
+  right: 0;
+}
+.chart-table {
+  width: 100%;
+}
+.bar-seg + .bar-seg {
+  border-radius: 0;
+}
+.bar-info {
+  background: var(--chart-2);
+  border-radius: 4px 4px 0 0;
+}
+.bar-grey {
+  background: var(--seg-defer);
+}
+.legend .key.info {
+  background: var(--chart-2);
+}
+.stack-meter,
+.score-meter {
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--line);
+}
+.stack-meter.thin {
+  height: 6px;
+}
+.stack-meter.tall {
+  height: 14px;
+  border-radius: 7px;
+}
+.stack-meter.verdict-mix {
+  width: 120px;
+}
+.score-meter {
+  width: 56px;
+}
+.seg-ok {
+  background: var(--chart);
+}
+.seg-warn {
+  background: var(--seg-review);
+}
+.seg-bad {
+  background: var(--seg-deny);
+}
+.seg-info {
+  background: var(--chart-2);
+}
+.seg-grey {
+  background: var(--seg-defer);
+}
+.stack-meter > .seg-grey:last-child {
+  background: transparent;
+}
+.key-dot {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 3px;
+}
+
+/* ---- the inbox (Home-Inbox, Home-Personal) ---- */
+.week-strip {
+  gap: 0;
+}
+.week-head {
+  width: 168px;
+  flex: none;
+  gap: var(--space-1);
+  padding-right: var(--space-5);
+}
+.week-num {
+  flex: 1;
+  gap: 2px;
+  padding: 0 var(--space-5);
+  border-left: 1px solid var(--line-soft);
+}
+.week-value {
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.inbox-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4);
+}
+.inbox-body.with-aside {
+  grid-template-columns: minmax(0, 1fr) 296px;
+}
+.inbox-main,
+.inbox-aside {
+  gap: var(--space-4);
+}
+.inbox-list {
+  padding: 0 20px;
+}
+.inbox-item {
+  gap: var(--space-2);
+  padding: 12px 0;
+}
+.inbox-item + .inbox-item {
+  border-top: 1px solid var(--line-soft);
+}
+.inbox-line {
+  gap: var(--space-4);
+  min-height: 40px;
+}
+.inbox-priority {
+  width: 28px;
+  padding: 2px 0;
+  text-align: center;
+  font-size: var(--text-xs);
+}
+.inbox-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+}
+.inbox-icon.warn {
+  background: var(--review-bg);
+  color: var(--review);
+}
+.inbox-icon.bad {
+  background: var(--deny-bg);
+  color: var(--deny);
+}
+.inbox-icon.info {
+  background: var(--info-bg);
+  color: var(--info);
+}
+.inbox-icon.grey {
+  background: var(--defer-bg);
+  color: var(--defer);
+}
+.inbox-count {
+  width: 24px;
+  flex: none;
+  text-align: right;
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.inbox-text {
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+.inbox-title {
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.inbox-tools {
+  flex: none;
+  gap: var(--space-2);
+}
+.code.inbox-fix {
+  padding: 4px 4px 4px 12px;
+  font-size: var(--text-meta);
+}
+.inbox-calls {
+  gap: var(--space-2);
+  margin-left: 120px;
+}
+.inbox-call {
+  gap: var(--space-2);
+  padding: 6px 16px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  background: var(--strip);
+}
+.inbox-call-head {
+  gap: var(--space-3);
+  min-height: 28px;
+  font-size: var(--text-sm);
+}
+.invite-card {
+  gap: var(--space-3);
+}
+
+/* ---- analytics ---- */
+.severity-card {
+  gap: var(--space-3);
+}
+.severity-row {
+  gap: 6px;
+  padding: 6px 0;
+}
+.split-card {
+  gap: var(--space-3);
+}
+.split-row {
+  gap: 10px;
+  height: 32px;
+  font-size: var(--text-sm);
+}
+.split-share {
+  width: 44px;
+  text-align: right;
+}
+.usage-banner {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* ---- sessions (Sessions-List, Session-Detail) ---- */
+.session-meta .kv-columns {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  row-gap: var(--space-3);
+  padding-top: 0;
+  border-top: 0;
+}
+.taint-chain {
+  gap: 0;
+}
+.file-hashes {
+  gap: 4px;
+}
+.usage-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+.usage-cell {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+}
+.usage-value {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* ---- inventory and fleet health ---- */
+.score-cell,
+.manifest {
+  gap: var(--space-2);
+}
+.icon-btn.sm {
+  width: 24px;
+  height: 24px;
+}
+.group-card,
+.issue-card {
+  gap: 10px;
+}
+.group-score {
+  align-items: baseline;
+  gap: 4px;
+}
+.group-value {
+  font-size: 26px;
+  font-weight: 700;
+}
+.group-card .score-meter {
+  width: 100%;
+}
+.target-list {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.target {
+  padding: 2px 8px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-2);
+  font-size: var(--text-meta);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+/* ---- approvals (Approvals-Fast) ---- */
+.grid-fast {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr) 340px;
+  align-items: start;
+  gap: var(--space-4);
+}
+.grid-fast > .col {
+  gap: 14px;
+}
+.fast-empty {
+  grid-column: span 2;
+}
+.waiting-list {
+  gap: var(--space-2);
+}
+.waiting-list ul {
+  gap: var(--space-2);
+}
+.waiting-item {
+  width: 100%;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  font: inherit;
+  text-align: left;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.waiting-item.on {
+  border-color: var(--accent-line);
+  background: var(--accent-wash);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.approval-headline {
+  font-size: var(--text-md);
+}
+.approval-kv dd.row {
+  gap: var(--space-2);
+}
+.slack-preview {
+  gap: var(--space-2);
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.slack-channel {
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--line-soft);
+  font-weight: 700;
+}
+.slack-message {
+  gap: 6px;
+  font-size: var(--text-sm);
+}
+.slack-tag {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.slack-quote {
+  padding-left: 10px;
+  border-left: 3px solid var(--line-2);
+}
+@media (max-width: 1280px) {
+  .grid-fast {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+  .grid-fast > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---- MCP governance ---- */
+.mcp-grid {
+  align-items: start;
+}
+.mcp-grid > .col,
+.mcp-card {
+  gap: var(--space-3);
+}
+.accept-note {
+  gap: var(--space-2);
+  margin: 0;
+}
+
+/* ---- prompt checks ---- */
+.prompt-rules {
+  gap: 0;
+}
+.prompt-rule {
+  gap: var(--space-3);
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.prompt-rule:last-child {
+  border-bottom: 0;
+}
+
+/* ---- the new rule (Rule-New) ---- */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 48px 16px;
+  overflow-y: auto;
+  background: color-mix(in srgb, var(--ink) 32%, transparent);
+}
+.modal {
+  width: min(720px, 100%);
+  gap: var(--space-4);
+  padding: 24px 28px;
+  box-shadow: var(--shadow-modal);
+}
+.modal-title {
+  font-size: 20px;
+}
+.effect-cards {
+  flex-direction: row;
+  gap: var(--space-3);
+}
+.effect-cards > .radio {
+  flex: 1;
+}
+.shadow-row {
+  gap: var(--space-3);
+}
+
+@media (max-width: 1100px) {
+  .inbox-body.with-aside,
+  .grid5 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .inbox-calls {
+    margin-left: 0;
+  }
+  .session-meta .kv-columns,
+  .usage-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

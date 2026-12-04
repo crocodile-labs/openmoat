@@ -1,5 +1,5 @@
 // The boards' filter controls: chips with counts (Findings, Sessions, Live), a range
-// group (Overview, Analytics) and underlined tabs (Approvals, SessionDetail).
+// group (Analytics, Sessions) and underlined tabs (Approvals, Session-Detail, MCP).
 
 import type { KeyboardEvent, ReactNode } from 'react';
 import { cx } from '../lib/cx';

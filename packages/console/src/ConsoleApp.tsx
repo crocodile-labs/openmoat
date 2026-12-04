@@ -15,23 +15,27 @@ import { EmptyState, ErrorBoundary, SkeletonBlock } from './components/States';
 import type { ConsoleData } from './data/ConsoleData';
 import { CacheScopeContext, ConsoleDataContext } from './data/hooks';
 import type { CacheScope } from './data/hooks';
-import { CLOUD_CAPABILITIES, ConsoleConfigContext, LOCAL_CAPABILITIES, usePath } from './lib/config';
+import { ConsoleConfigContext, capabilitiesFor, usePath } from './lib/config';
 import type { ConsoleAction, ConsoleCapabilities, ConsoleConfig, ConsoleMode } from './lib/config';
 import { ConsoleShell } from './shell/ConsoleShell';
 import type { ConsoleShellProps } from './shell/ConsoleShell';
 import { shell } from './shell/messages';
 
-const OverviewPage = lazy(() => import('./features/overview'));
+const InboxPage = lazy(() => import('./features/inbox'));
 const FindingsPage = lazy(() => import('./features/findings'));
 const AnalyticsPage = lazy(() => import('./features/analytics'));
+const UsagePage = lazy(() => import('./features/analytics').then((x) => ({ default: x.UsagePage })));
 const MachinesPage = lazy(() => import('./features/machines'));
 const MachineDetailPage = lazy(() => import('./features/machines').then((x) => ({ default: x.MachineDetailPage })));
+const FleetPage = lazy(() => import('./features/fleet'));
 const AgentsPage = lazy(() => import('./features/agents'));
 const SessionsPage = lazy(() => import('./features/sessions'));
 const SessionDetailPage = lazy(() => import('./features/sessions').then((x) => ({ default: x.SessionDetailPage })));
 const LivePage = lazy(() => import('./features/live'));
 const ApprovalsPage = lazy(() => import('./features/approvals'));
 const PoliciesPage = lazy(() => import('./features/policies'));
+const NewRulePage = lazy(() => import('./features/policies').then((x) => ({ default: x.NewRulePage })));
+const PromptChecksPage = lazy(() => import('./features/prompts'));
 const McpPage = lazy(() => import('./features/mcp'));
 const SecretsPage = lazy(() => import('./features/secrets'));
 const ConnectPage = lazy(() => import('./features/connect'));
@@ -137,12 +141,13 @@ export function ConsoleApp({ data, mode, capabilities, extraRoutes = [], queryCl
   const config = useMemo<ConsoleConfig>(
     () => ({
       mode,
-      capabilities: { ...(mode === 'cloud' ? CLOUD_CAPABILITIES : LOCAL_CAPABILITIES), ...capabilities },
+      capabilities: capabilitiesFor(mode, capabilities),
       clock: clock ?? (() => Date.now()),
       onAction: onAction ?? (() => undefined),
       base,
+      workspaceName: mode === 'cloud' ? (shellProps.workspace?.name ?? null) : null,
     }),
-    [mode, capabilities, clock, onAction, base],
+    [mode, capabilities, clock, onAction, base, shellProps.workspace?.name],
   );
   const extras = mode === 'cloud' ? extraRoutes : [];
   return (
@@ -151,17 +156,21 @@ export function ConsoleApp({ data, mode, capabilities, extraRoutes = [], queryCl
         <ConsoleDataContext.Provider value={data}>
           <Routes key={scopeHash}>
             <Route element={<Layout config={config} shellProps={shellProps} {...(onError ? { onError } : {})} />}>
-              <Route index element={<OverviewPage />} />
+              <Route index element={<InboxPage />} />
               <Route path="findings" element={<FindingsPage />} />
               <Route path="analytics" element={<AnalyticsPage />} />
+              <Route path="analytics/usage" element={<UsagePage />} />
               <Route path="machines" element={<MachinesPage />} />
               <Route path="machines/:machineId" element={<MachineDetailPage />} />
+              <Route path="fleet" element={<FleetPage />} />
               <Route path="agents" element={<AgentsPage />} />
               <Route path="sessions" element={<SessionsPage />} />
               <Route path="sessions/:sessionId" element={<SessionDetailPage />} />
               <Route path="live" element={<LivePage />} />
               <Route path="approvals" element={<ApprovalsPage />} />
               <Route path="policies" element={<PoliciesPage />} />
+              <Route path="policies/new" element={<NewRulePage />} />
+              <Route path="prompt-checks" element={<PromptChecksPage />} />
               <Route path="mcp" element={<McpPage />} />
               <Route path="secrets" element={<SecretsPage />} />
               <Route path="connect" element={<ConnectPage />} />

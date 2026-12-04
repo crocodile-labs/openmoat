@@ -6,23 +6,39 @@
 import { ConsoleDataError } from '../ConsoleData';
 import type { ConsoleData, ConsoleDataErrorKind, RequestOptions, Unsubscribe } from '../ConsoleData';
 import type {
-  AgentsPage,
   Analytics,
   ApprovalAnswer,
   ApprovalOutcome,
+  DayBucket,
   Decision,
   DecisionFilter,
+  DraftRuleInput,
   Enrolment,
   FindingsPage,
+  FleetHealth,
+  FleetIssue,
+  Inbox,
+  InboxItem,
+  InventoryPage,
   Machine,
   MachinesPage,
-  Overview,
+  McpDecisionInput,
+  McpPage,
+  McpServer,
+  Policies,
+  PolicyRule,
   Range,
+  RuleActivity,
+  RuleBreakdown,
   SearchHit,
-  SessionsPage,
+  SessionDetail,
+  SessionRow,
+  TokenCounts,
+  UsageReport,
+  UsageRow,
   Verdict,
 } from '../types';
-import { STREAM_TEMPLATES, TOOL_KINDS, buildFixtures, dayAt } from './fixtures';
+import { LATEST, RULE_TITLES, STREAM_TEMPLATES, TOOL_KINDS, buildFixtures, dayAt } from './fixtures';
 import { createRandom } from './random';
 
 /** Which organisation the sample shows. */
@@ -54,6 +70,28 @@ export const SAMPLE_START = new Date(2026, 11, 2, 14, 9, 20).getTime();
 
 type Method = Exclude<keyof ConsoleData, 'subscribeDecisions'>;
 
+const PRIORITY_ORDER = { p1: 0, p2: 1, p3: 2 } as const;
+
+/** `total` split over `weights` in whole numbers that add up to `total`. */
+function split(total: number, weights: readonly number[]): number[] {
+  const sum = weights.reduce((n, w) => n + w, 0) || 1;
+  const parts = weights.map((w) => Math.floor((total * w) / sum));
+  const rest = total - parts.reduce((n, p) => n + p, 0);
+  if (parts.length > 0) parts[0] = (parts[0] ?? 0) + rest;
+  return parts;
+}
+
+/** The older of two "x.y.z" versions comes first. */
+function olderThan(version: string, than: string): boolean {
+  const a = version.split('.').map(Number);
+  const b = than.split('.').map(Number);
+  for (let i = 0; i < 3; i += 1) {
+    const d = (a[i] ?? 0) - (b[i] ?? 0);
+    if (d !== 0) return d < 0;
+  }
+  return false;
+}
+
 export function createSampleData(options: SampleOptions = {}): SampleData {
   const scenario = options.scenario ?? 'team';
   const rnd = createRandom(options.seed ?? 20261202);
@@ -66,22 +104,27 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
   let failure: ConsoleDataErrorKind | null = null;
 
   const fx = buildFixtures(start, rnd);
+  const team = scenario === 'team';
   const personal = scenario === 'personal';
   const empty = scenario === 'empty';
   const mine = (machine: string): boolean => !personal || machine === 'maya-mbp';
   const machines = empty ? [] : fx.machines.filter((m) => mine(m.name));
-  const agents = empty ? [] : fx.agents.filter((a) => mine(a.machine));
+  const inventory = empty ? [] : fx.inventory.filter((a) => mine(a.machine));
   const decisions = empty ? [] : fx.decisions.filter((d) => mine(d.machine));
   const findings = empty ? [] : fx.findings.filter((f) => mine(f.decision.machine));
   const sessions = empty ? [] : fx.sessions.filter((s) => mine(s.machine));
-  const approvals = empty || personal ? [] : [...fx.approvals];
+  const approvals = empty ? [] : fx.approvals.filter((a) => mine(a.machine));
   const answered = empty ? [] : [...fx.answered];
+  const mcp: McpServer[] = empty ? [] : team ? fx.mcp.map((s) => ({ ...s })) : fx.mcp.filter((s) => s.team?.decision === 'allowed' && s.server.name !== null).map((s) => ({ ...s, team: null, added: null }));
+  const policies: { current: Policies } = {
+    current: empty ? { bundle: null, draft: null, deny: [], review: [] } : personal ? { ...fx.policies, bundle: null, draft: null } : fx.policies,
+  };
   const reviewed = new Set<string>();
   /** Each finding's version (1 until it changes) and who changed it last. */
   const findingChanges = new Map<string, { readonly version: number; readonly by: string; readonly at: number }>();
   const findingVersion = (id: string): number => findingChanges.get(id)?.version ?? 1;
   /** The first outcome per idempotency key, and the request it answered. */
-  const answersByKey = new Map<string, { readonly request: string; readonly outcome: ApprovalOutcome }>();
+  const answersByKey = new Map<string, { readonly request: string; readonly outcome: unknown }>();
   const revoked = new Set<string>();
   const withRevoked = (m: Machine): Machine => (revoked.has(m.id) ? { ...m, status: 'revoked' } : m);
   const listeners = new Set<(d: Decision) => void>();
@@ -102,11 +145,17 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
     return make();
   }
 
-  const counts = <K extends string>(list: readonly K[]): Record<Verdict, number> => {
-    const out: Record<Verdict, number> = { allow: 0, defer: 0, review: 0, deny: 0 };
-    for (const v of list) if (v in out) out[v as Verdict] += 1;
-    return out;
-  };
+  /** A create answered once per idempotency key: a repeat gets the first answer, another request under the key is refused. */
+  function once<T>(key: string, request: string, make: () => T): T {
+    const first = answersByKey.get(key);
+    if (first) {
+      if (first.request !== request) throw new ConsoleDataError('server', 'idempotency key reused for a different request');
+      return first.outcome as T;
+    }
+    const outcome = make();
+    answersByKey.set(key, { request, outcome });
+    return outcome;
+  }
 
   const matches = (d: Decision, f: DecisionFilter): boolean => {
     if (f.verdicts && f.verdicts.length > 0 && !f.verdicts.includes(d.verdict)) return false;
@@ -124,118 +173,212 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
     }
   };
 
-  function overview(range: Range): Overview {
+  // ---- what needs a person ----
+
+  const silentMachines = (): Machine[] => machines.filter((m) => withRevoked(m).status === 'silent');
+  const outdatedMachines = (): Machine[] => machines.filter((m) => olderThan(m.version, LATEST));
+
+  function fleetIssues(): FleetIssue[] {
+    const issues: FleetIssue[] = [];
+    const unprotected = inventory.filter((a) => a.protection === 'none');
+    if (unprotected.length > 0) issues.push({ kind: 'unprotected', targets: unprotected.map((a) => ({ machine: a.machine, agent: a.agent })) });
+    const notTrusted = inventory.filter((a) => a.hook === 'not-trusted');
+    if (notTrusted.length > 0) issues.push({ kind: 'not-trusted', targets: notTrusted.map((a) => ({ machine: a.machine, agent: a.agent })) });
+    const drift = machines.filter((m) => m.status === 'lock-drift');
+    if (drift.length > 0) issues.push({ kind: 'drift', targets: drift.map((m) => ({ machine: m.name, agent: null })) });
+    const outdated = outdatedMachines();
+    if (outdated.length > 0) issues.push({ kind: 'outdated', targets: outdated.map((m) => ({ machine: m.name, agent: null })), latest: LATEST });
+    const silent = silentMachines();
+    if (silent.length > 0) issues.push({ kind: 'silent', targets: silent.map((m) => ({ machine: m.name, agent: null })), since: Math.min(...silent.map((m) => m.lastReportAt)) });
+    return issues;
+  }
+
+  function inboxItems(): InboxItem[] {
+    if (empty) return [];
+    const items: InboxItem[] = [];
+    const waiting = approvals.filter((a) => a.expiresAt > now());
+    if (waiting.length > 0) {
+      items.push({
+        id: 'approvals',
+        kind: 'approvals',
+        priority: 'p1',
+        mine: true,
+        calls: waiting.map((a) => ({
+          id: a.id,
+          digest: a.digest,
+          rule: a.rules[0] ?? '',
+          machine: a.machine,
+          agent: a.agent,
+          person: a.person,
+          call: a.context?.call ?? a.digest,
+          expiresAt: a.expiresAt,
+        })),
+      });
+    }
+    const unprotected = inventory.filter((a) => a.protection === 'none');
+    if (unprotected.length > 0) items.push({ id: 'unprotected', kind: 'unprotected', priority: 'p1', mine: unprotected.some((a) => a.machine === 'maya-mbp'), agents: unprotected.map((a) => ({ agent: a.agent, machine: a.machine })) });
+    for (const s of mcp) {
+      if (s.team?.decision === 'pending' && s.added) {
+        items.push({ id: `mcp-new:${s.server.id}`, kind: 'mcp-new', priority: 'p1', mine: false, server: s.server, person: s.added.person, machine: s.added.machine, agent: s.added.agent, tools: s.pin?.tools ?? 0 });
+      }
+      if (s.change && s.team?.decision !== 'blocked') {
+        items.push({ id: `mcp-changed:${s.server.id}`, kind: 'mcp-changed', priority: 'p2', mine: true, server: s.server, tool: s.change.tool, pinned: s.change.pinned, seen: s.change.seen });
+      }
+    }
+    const bundle = policies.current.bundle;
+    const behind = machines.filter((m) => m.team !== null && m.team.behind > 0);
+    if (bundle && behind.length > 0) items.push({ id: 'rollout', kind: 'rollout-drift', priority: 'p2', mine: false, bundle: bundle.name, serial: bundle.serial, machines: behind.map((m) => m.name) });
+    const drift = machines.filter((m) => m.status === 'lock-drift');
+    if (drift.length > 0) items.push({ id: 'drift', kind: 'drift', priority: 'p2', mine: false, machines: drift.map((m) => m.name) });
+    const silent = silentMachines();
+    if (silent.length > 0) items.push({ id: 'silent', kind: 'silent', priority: 'p2', mine: false, machines: silent.map((m) => ({ name: m.name, person: m.person })), since: Math.min(...silent.map((m) => m.lastReportAt)) });
+    const outdated = outdatedMachines();
+    if (outdated.length > 0) items.push({ id: 'outdated', kind: 'outdated', priority: 'p3', mine: outdated.some((m) => m.name === 'maya-mbp'), machines: outdated.map((m) => m.name), from: outdated.map((m) => m.version).sort()[0] ?? LATEST, to: LATEST });
+    if (team) items.push({ id: 'case-41', kind: 'case', priority: 'p3', mine: false, caseId: 'CASE-41', rule: 'token-egress', machine: 'maya-mbp', assignee: 'Lena W.', openedAt: dayAt(start, 3, '10:12') });
+    return items.sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]);
+  }
+
+  function inbox(): Inbox {
     const t = now();
-    const days = [
-      [6120, 4, 9],
-      [7340, 6, 12],
-      [9389, 9, 14],
-      [1210, 0, 1],
-      [880, 1, 0],
-      [8810, 8, 13],
-      [7900, 9, 12],
-    ].map(([allow = 0, review = 0, deny = 0], i) => ({ start: dayAt(start, 7 - i, '00:00'), allow, review, deny }));
-    if (empty) {
-      return {
-        workspace: 'team',
-        range,
-        setup: { machines: 0, installedOn: 'maya-mbp', firstMachine: null, firstDecisionAt: null, joined: 0, slackConnected: false },
-        decisions: 0, denied: 0, held: 0, waiting: 0, machines: 0, machinesReportedToday: 0, p95Ms: null,
-        days: [], attention: { deniedToday: 0, held: 0, offPolicy: 0, silent: 0 },
-        top: { rules: [], agents: [], machines: [], tools: [] }, latest: [], agents: [],
-      };
-    }
-    if (personal) {
-      const latest: Decision[] = (
-        [
-          ['14:09', 'deny', 'Bash', 'cat ~/.ssh/id_rsa', 'secrets-paths'],
-          ['14:06', 'review', 'Bash', 'pip install reqeusts', 'package-near-miss'],
-          ['14:04', 'allow', 'Bash', 'cargo test', 'dev-shell'],
-        ] as const
-      ).map(([hm, verdict, tool, text, rule], i) => ({
-        id: `ev_personal_${i}`,
-        at: dayAt(t, 0, hm),
-        machine: 'maya-mbp',
-        agent: 'Claude Code',
-        toolKind: TOOL_KINDS[tool] ?? 'tool.unknown',
-        tool,
-        call: { shown: 'text', text },
-        verdict,
-        rules: [rule],
-        session: '4f2a91c0-5d1b-4c8e-a7f3-0b6e2d9c7c1e',
-        checkMs: 1.2,
-      }));
-      return {
-        workspace: 'personal',
-        range,
-        setup: { machines: 1, installedOn: 'maya-mbp', firstMachine: { name: 'maya-mbp', at: dayAt(t, 0, '14:02') }, firstDecisionAt: dayAt(t, 0, '14:04'), joined: null, slackConnected: false },
-        decisions: 412, denied: 2, held: 1, waiting: 0, machines: 1, machinesReportedToday: 1, p95Ms: 2.8,
-        days: [], attention: { deniedToday: 2, held: 0, offPolicy: 0, silent: 0 },
-        top: { rules: [], agents: [], machines: [], tools: [] },
-        latest,
-        agents: [
-          { name: 'Claude Code', protection: 'hook-and-os-sandbox' },
-          { name: 'Codex', protection: 'hook-and-os-sandbox' },
-          { name: 'Cursor', protection: 'hook-and-os-sandbox' },
-        ],
-      };
-    }
+    const monday = dayAt(t, (new Date(t).getDay() + 6) % 7, '00:00');
+    const inPolicy = machines.filter((m) => m.status !== 'lock-drift' && m.status !== 'silent' && (m.team === null || m.team.behind === 0)).length;
     return {
-      workspace: 'team',
-      range,
-      setup: { machines: 16, installedOn: 'maya-mbp', firstMachine: { name: 'maya-mbp', at: dayAt(start, 1, '13:58') }, firstDecisionAt: dayAt(start, 1, '14:04'), joined: 13, slackConnected: false },
-      decisions: 48210, denied: 61, held: 37, waiting: approvals.length, machines: 16, machinesReportedToday: 15, p95Ms: 3.1,
-      days,
-      attention: { deniedToday: 9, held: approvals.length, offPolicy: 3, silent: 1 },
-      top: {
-        rules: [
-          { name: 'secrets-paths', count: 24, verdict: 'deny' },
-          { name: 'package-near-miss', count: 14, verdict: 'review' },
-          { name: 'injected-input', count: 11, verdict: 'review' },
-          { name: 'pipe-to-shell', count: 9, verdict: 'deny' },
-        ],
-        agents: [{ name: 'Claude Code', count: 29804 }, { name: 'Codex', count: 9112 }, { name: 'Cursor', count: 6450 }, { name: 'Gemini CLI', count: 2844 }],
-        machines: [{ name: 'maya-mbp', count: 8920 }, { name: 'ci-runner-2', count: 7511 }, { name: 'dev-linux-04', count: 6032 }, { name: 'lena-air', count: 4870 }],
-        tools: [{ name: 'Bash', count: 21406 }, { name: 'Edit', count: 12113 }, { name: 'Read', count: 9870 }, { name: 'mcp__github__*', count: 1204 }],
-      },
-      latest: decisions.slice(0, 3),
-      agents: [],
+      workspace: team || empty ? 'team' : 'personal',
+      setup: empty
+        ? { machines: 0, installedOn: 'maya-mbp', firstMachine: null, firstDecisionAt: null, joined: 0, slackConnected: false }
+        : personal
+          ? { machines: 1, installedOn: 'maya-mbp', firstMachine: { name: 'maya-mbp', at: dayAt(t, 0, '14:02') }, firstDecisionAt: dayAt(t, 0, '14:04'), joined: null, slackConnected: false }
+          : { machines: 16, installedOn: 'maya-mbp', firstMachine: { name: 'maya-mbp', at: dayAt(start, 1, '13:58') }, firstDecisionAt: dayAt(start, 1, '14:04'), joined: 13, slackConnected: false },
+      items: inboxItems(),
+      week: empty
+        ? { from: monday, stopped: 0, answered: 0, medianAnswerMs: null, inPolicy: 0, machines: 0 }
+        : personal
+          ? { from: monday, stopped: 9, answered: 4, medianAnswerMs: 38_000, inPolicy, machines: machines.length }
+          : { from: monday, stopped: 47, answered: 38, medianAnswerMs: 112_000, inPolicy: inPolicy + 8, machines: 16 },
+      bundle: policies.current.bundle ? { name: policies.current.bundle.name, serial: policies.current.bundle.serial } : null,
+      agents: personal ? inventory.map((a) => ({ name: a.agent, machine: a.machine, protection: a.protection })) : [],
     };
   }
 
-  function analytics(): Analytics {
+  // ---- analytics ----
+
+  function analytics(range: Range): Analytics {
     if (empty) {
-      return { range: '7d', byAgent: [], attention: { denied: 0, held: 0, decoys: 0, hookNotLoaded: 0 }, top: { agents: [], rules: [], repositories: [], tools: [] }, fullTextMachines: 0 };
+      return {
+        range, checked: 0, checkedChange: null, denied: 0, deniedRules: 0, held: 0, medianAnswerMs: null, medianAnswerChangeMs: null,
+        reviewsPerActiveHour: null, inPolicy: 0, machines: 0, days: [], columns: { agent: [], person: [], model: [], repository: [] }, rules: [], severity: [],
+      };
     }
-    const byAgent = [
-      { name: 'Claude Code', count: 29804 }, { name: 'Codex', count: 9112 }, { name: 'Cursor', count: 6450 },
-      { name: 'Gemini CLI', count: 2844 }, { name: 'Copilot CLI', count: 1630 }, { name: 'OpenClaw', count: 412 },
-    ];
+    const rows: [string, Verdict, number][] = personal
+      ? [['secrets-paths', 'deny', 1], ['pipe-to-shell', 'deny', 1], ['injected-input', 'review', 2], ['package-near-miss', 'review', 1]]
+      : [
+          ['secrets-paths', 'deny', 24], ['pipe-to-shell', 'deny', 19], ['token-egress', 'deny', 11], ['canary', 'deny', 7],
+          ['package-near-miss', 'review', 14], ['injected-input', 'review', 11], ['destructive', 'review', 8], ['runs-later', 'review', 4],
+        ];
+    const columns: Record<RuleBreakdown, string[]> = personal
+      ? { agent: ['Claude Code', 'Codex', 'Cursor'], person: ['Maya R.'], model: ['claude-opus-4-5', 'gpt-5-codex'], repository: ['acme/shop-api', 'repo#' + 'a41c9e'] }
+      : {
+          agent: ['Claude Code', 'Codex', 'Cursor', 'Gemini CLI'],
+          person: ['Maya R.', 'Sam O.', 'Lena W.', 'Arjun K.'],
+          model: ['claude-sonnet-4-5', 'gpt-5-codex', 'claude-opus-4-5'],
+          repository: ['acme/shop-api', 'acme/payments-api', 'repo#a41c9e'],
+        };
+    const weights: Record<RuleBreakdown, number[]> = { agent: [5, 3, 2, 1], person: [4, 3, 2, 1], model: [5, 3, 1], repository: [4, 2, 1] };
+    const rules: RuleActivity[] = rows.map(([rule, verdict, hits]) => {
+      const by = {} as Record<RuleBreakdown, Record<string, number>>;
+      for (const k of ['agent', 'person', 'model', 'repository'] as const) {
+        const parts = split(hits, weights[k].slice(0, columns[k].length));
+        by[k] = Object.fromEntries(columns[k].map((c, i) => [c, parts[i] ?? 0]));
+      }
+      return { rule, verdict, hits, by };
+    });
+    const denied = rules.filter((r) => r.verdict === 'deny').reduce((n, r) => n + r.hits, 0);
+    const held = rules.filter((r) => r.verdict === 'review').reduce((n, r) => n + r.hits, 0);
+    const allows = personal ? [380, 412, 455, 120, 96, 470, 401] : [6120, 7340, 9389, 1210, 880, 8810, 7900];
+    const denies = split(denied, [9, 12, 14, 1, 1, 13, 12]);
+    const reviews = split(held, [4, 6, 9, 1, 1, 8, 9]);
+    const days: DayBucket[] = allows.map((allow, i) => ({ start: dayAt(start, 6 - i, '00:00'), allow, review: reviews[i] ?? 0, deny: denies[i] ?? 0 }));
+    const checked = days.reduce((n, d) => n + d.allow + d.review + d.deny, 0);
+    const level = (r: string): 'high' | 'medium' | 'low' => (['token-egress', 'secrets-paths', 'canary'].includes(r) ? 'high' : ['pipe-to-shell', 'injected-input', 'destructive'].includes(r) ? 'medium' : 'low');
+    const severity = (['high', 'medium', 'low'] as const).map((l) => {
+      const of = rules.filter((r) => level(r.rule) === l);
+      return { level: l, count: of.reduce((n, r) => n + r.hits, 0), rules: of.map((r) => r.rule) };
+    });
+    const inPolicy = inbox().week.inPolicy;
     return {
-      range: '7d',
-      byAgent,
-      attention: { denied: 61, held: 37, decoys: 1, hookNotLoaded: 2 },
-      top: {
-        agents: byAgent.slice(0, 5),
-        rules: [
-          { name: 'dev-shell', count: 18220, verdict: 'allow' },
-          { name: 'project-fs', count: 14905, verdict: 'allow' },
-          { name: 'secrets-paths', count: 24, verdict: 'deny' },
-          { name: 'package-near-miss', count: 14, verdict: 'review' },
-          { name: 'injected-input', count: 11, verdict: 'review' },
-        ],
-        repositories: [
-          { name: 'acme/shop-web', count: 5984 }, { name: 'acme/payments-api', count: 2045 }, { name: 'acme/infra', count: 811 },
-          { name: 'acme/docs', count: 402 }, { name: 'acme/mobile', count: 198 },
-        ],
-        tools: [
-          { name: 'Bash', count: 21406 }, { name: 'Edit', count: 12113 }, { name: 'Read', count: 9870 },
-          { name: 'WebFetch', count: 1591 }, { name: 'mcp__github__*', count: 1204 },
-        ],
-      },
-      fullTextMachines: machines.filter((m) => m.fullText).length,
+      range,
+      checked,
+      checkedChange: personal ? null : 0.08,
+      denied,
+      deniedRules: rules.filter((r) => r.verdict === 'deny').length,
+      held,
+      medianAnswerMs: personal ? 38_000 : 112_000,
+      medianAnswerChangeMs: personal ? null : -24_000,
+      reviewsPerActiveHour: personal ? 0.4 : 0.9,
+      inPolicy,
+      machines: team ? 16 : machines.length,
+      days,
+      columns,
+      rules,
+      severity: [...severity, { level: 'info', count: checked - denied - held, rules: [] }],
     };
   }
+
+  function usage(range: Range): UsageReport {
+    if (empty) {
+      return { range, agents: [], totals: { input: null, output: null, cached: null, reasoning: null }, days: [], by: { model: [], person: [], agent: [], ci: [] }, ci: { runners: 0, runs: 0 } };
+    }
+    // Only Claude Code's transcript carries token counts; Codex and Cursor name the model only (ADR-153 §5).
+    const reportsModel = new Set(['Claude Code', 'Codex', 'Cursor']);
+    const agentNames = [...new Set(inventory.map((a) => a.agent))];
+    const agents = agentNames.map((agent) => ({ agent, model: reportsModel.has(agent), tokens: agent === 'Claude Code', machines: new Set(inventory.filter((a) => a.agent === agent).map((a) => a.machine)).size }));
+    const scale = personal ? 0.05 : 1;
+    const n = (x: number): number => Math.round(x * scale);
+    const tokens = (input: number, output: number, cached: number): TokenCounts => ({ input: n(input), output: n(output), cached: n(cached), reasoning: null });
+    const none: TokenCounts = { input: null, output: null, cached: null, reasoning: null };
+    const r = (name: string, sessionsCount: number, t: TokenCounts): UsageRow => ({ name, sessions: sessionsCount, ...t });
+    const byModel: UsageRow[] = personal
+      ? [r('claude-opus-4-5', 6, tokens(96_200_000, 14_900_000, 301_100_000)), r('gpt-5-codex', 3, none)]
+      : [
+          r('claude-sonnet-4-5', 140, tokens(71_000_000, 10_900_000, 228_000_000)),
+          r('claude-opus-4-5', 31, tokens(25_200_000, 4_000_000, 73_100_000)),
+          r('gpt-5-codex', 64, none),
+          r('cursor', 22, none),
+        ];
+    const totals: TokenCounts = byModel.reduce<TokenCounts>(
+      (acc, row) => ({
+        input: row.input === null ? acc.input : (acc.input ?? 0) + row.input,
+        output: row.output === null ? acc.output : (acc.output ?? 0) + row.output,
+        cached: row.cached === null ? acc.cached : (acc.cached ?? 0) + row.cached,
+        reasoning: row.reasoning === null ? acc.reasoning : (acc.reasoning ?? 0) + row.reasoning,
+      }),
+      none,
+    );
+    const daySplit = [0.12, 0.15, 0.19, 0.03, 0.02, 0.27, 0.22];
+    const days = daySplit.map((w, i) => ({ start: dayAt(start, 6 - i, '00:00'), input: Math.round((totals.input ?? 0) * w), output: Math.round((totals.output ?? 0) * w), cached: Math.round((totals.cached ?? 0) * w) }));
+    const byPerson: UsageRow[] = personal
+      ? [r('Maya R.', 6, tokens(96_200_000, 14_900_000, 301_100_000))]
+      : [
+          r('Sam O.', 48, tokens(31_000_000, 4_800_000, 98_000_000)),
+          r('Maya R.', 41, tokens(26_400_000, 4_100_000, 83_000_000)),
+          r('Lena W.', 37, tokens(21_800_000, 3_300_000, 70_100_000)),
+          r('Priya N.', 45, tokens(17_000_000, 2_700_000, 50_000_000)),
+        ];
+    const byAgent: UsageRow[] = agents.map((a) => {
+      const sessionsOf = sessions.filter((s) => s.agent === a.agent).length;
+      return a.tokens ? r(a.agent, sessionsOf, totals) : r(a.agent, sessionsOf, none);
+    });
+    return {
+      range,
+      agents,
+      totals,
+      days,
+      by: { model: byModel, person: byPerson, agent: byAgent, ci: [] },
+      ci: personal ? { runners: 0, runs: 0 } : { runners: 2, runs: 61 },
+    };
+  }
+
+  // ---- findings, machines, sessions ----
 
   function findingsPage(view: string, type: string): FindingsPage {
     const status = (id: string, s: string): string => (reviewed.has(id) ? 'reviewed' : s);
@@ -285,7 +428,6 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
         (protection === 'all' || m.protection === protection) &&
         (q === '' || m.name.includes(q) || m.person.toLowerCase().includes(q)),
     );
-    const team = scenario === 'team';
     return {
       items,
       counts: {
@@ -298,44 +440,65 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
     };
   }
 
-  function agentsPage(view: string): AgentsPage {
-    const items = agents.filter((a) => {
-      if (view === 'needs-fix') return a.fix !== null;
-      if (view === 'advisories') return a.fix?.includes('advisories') ?? false;
-      if (view === 'foreign-hooks') return false;
-      return true;
-    });
-    const team = scenario === 'team';
+  function inventoryPage(): InventoryPage {
     return {
-      items,
+      items: inventory,
       counts: {
-        agents: team ? 31 : agents.length,
-        needsFix: agents.filter((a) => a.fix !== null).length,
-        foreignHooks: team ? 3 : 0,
-        advisories: agents.filter((a) => a.fix?.includes('advisories')).length,
+        installs: inventory.length,
+        machines: new Set(inventory.map((a) => a.machine)).size,
+        sandboxed: inventory.filter((a) => a.protection === 'hook-and-os-sandbox').length,
+        unprotected: inventory.filter((a) => a.protection === 'none').length,
+        drift: inventory.filter((a) => a.hook === 'drift').length,
+        mcpServers: inventory.reduce((n, a) => n + a.mcp.servers, 0),
+        hooks: inventory.filter((a) => a.hook !== 'missing').length + inventory.reduce((n, a) => n + a.otherHooks, 0),
       },
-      machines: team ? 16 : machines.length,
       latestInventoryAt: empty ? null : start - 5 * 60_000,
     };
   }
 
-  function sessionsPage(view: string): SessionsPage {
-    const items = sessions.filter((s) => {
-      if (view === 'active') return s.live;
-      if (view === 'stopped') return s.denied + s.held > 0;
-      if (view === 'tainted') return s.taint !== 'clean';
-      return true;
-    });
-    const team = scenario === 'team';
+  function fleet(): FleetHealth {
     return {
-      items,
-      counts: {
-        active: team ? 9 : sessions.filter((s) => s.live).length,
-        untrusted: sessions.filter((s) => s.taint === 'untrusted').length,
-        private: sessions.filter((s) => s.taint.startsWith('private')).length,
-        week: team ? 212 : sessions.length,
-        machines: team ? 16 : machines.length,
-      },
+      machines: team ? 16 : machines.length,
+      groups: team
+        ? [
+            { name: 'Platform', machines: 5, score: 98, issues: { outdated: 1 } },
+            { name: 'Mobile', machines: 4, score: 91, issues: { outdated: 1, drift: 1 } },
+            { name: 'Data', machines: 4, score: 76, issues: { unprotected: 2, silent: 1 } },
+            { name: 'CI runners', machines: 3, score: 96, issues: {} },
+          ]
+        : [],
+      issues: empty ? [] : fleetIssues(),
+    };
+  }
+
+  /** The verdicts of a session spread over twelve equal stretches of its time. */
+  function timeline(s: SessionRow): SessionDetail['timeline'] {
+    const buckets = 12;
+    const step = Math.max(1, (s.lastCallAt - s.startedAt) / buckets);
+    const allow = split(s.verdicts.allow + s.verdicts.defer, [3, 5, 6, 4, 7, 8, 6, 5, 9, 7, 4, 3]);
+    const review = split(s.verdicts.review, [0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 0]);
+    const deny = split(s.verdicts.deny, [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]);
+    return Array.from({ length: buckets }, (_, i) => ({ start: Math.round(s.startedAt + i * step), allow: allow[i] ?? 0, review: review[i] ?? 0, deny: deny[i] ?? 0 }));
+  }
+
+  function sessionDetail(s: SessionRow): SessionDetail {
+    const machine = machines.find((m) => m.name === s.machine);
+    const extra = fx.sessionExtra.get(s.id);
+    const events = extra?.events ?? decisions.filter((d) => d.machine === s.machine && d.agent === s.agent).map((d) => ({ ...d, session: s.id }));
+    const usageOn = s.model !== null;
+    return {
+      session: s,
+      agentVersion: inventory.find((a) => a.machine === s.machine && a.agent === s.agent)?.version ?? '',
+      protection: machine?.protection ?? 'none',
+      os: machine?.os ?? '',
+      fullText: machine?.fullText ?? false,
+      repository: extra?.repository ?? null,
+      timeline: timeline(s),
+      events,
+      // A machine without the taint group sends no steps: `null`, not an empty chain.
+      taint: extra ? extra.taint : s.taint === 'clean' ? [] : null,
+      files: extra?.files ?? { written: events.filter((e) => e.toolKind === 'fs.write').length, hashes: [] },
+      usage: extra ? extra.usage : usageOn && s.agent === 'Claude Code' ? { input: s.calls * 2900, output: s.calls * 210, cached: s.calls * 8200, reasoning: null } : null,
     };
   }
 
@@ -355,7 +518,7 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
     }
     const people = [...new Set(machines.map((m) => m.person).filter((p) => p !== 'CI'))];
     for (const p of people) if (p.toLowerCase().includes(q)) hits.push({ kind: 'member', title: p, detail: machines.filter((m) => m.person === p).map((m) => m.name).join(', '), to: 'machines' });
-    for (const r of [...fx.policies.deny, ...fx.policies.review]) if (!empty && (r.id.includes(q) || r.title.toLowerCase().includes(q))) hits.push({ kind: 'rule', title: r.title, detail: r.id, to: 'policies' });
+    for (const r of [...policies.current.deny, ...policies.current.review]) if (r.id.includes(q) || r.title.toLowerCase().includes(q)) hits.push({ kind: 'rule', title: r.title, detail: r.id, to: 'policies' });
     for (const s of sessions) if (s.id.startsWith(q)) hits.push({ kind: 'session', title: `${s.agent} on ${s.machine}`, detail: s.id, to: `sessions/${s.id}` });
     return hits.slice(0, 8);
   }
@@ -391,6 +554,54 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
     };
   }
 
+  // ---- edits ----
+
+  function addDraftRule(rule: DraftRuleInput, ifVersion: number): { serial: number; version: number } {
+    const p = policies.current;
+    if (!p.draft) throw new ConsoleDataError('not-found', 'no draft');
+    if (ifVersion !== p.draft.version) throw new ConsoleDataError('conflict', 'draft changed', { changedBy: 'Sam O.', changedAt: now() - 5 * 60_000, version: p.draft.version });
+    const added: PolicyRule = {
+      id: `team:${p.bundle?.name ?? 'team'}:policy:${rule.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'rule'}`,
+      title: rule.name,
+      match: rule.match.patterns,
+      why: rule.why,
+      hits: null,
+      newInDraft: true,
+      shadow: rule.shadow,
+    };
+    const draft = {
+      ...p.draft,
+      version: p.draft.version + 1,
+      addedDeny: p.draft.addedDeny + (rule.effect === 'deny' ? 1 : 0),
+      addedReview: p.draft.addedReview + (rule.effect === 'review' ? 1 : 0),
+    };
+    policies.current = {
+      ...p,
+      draft,
+      deny: rule.effect === 'deny' ? [...p.deny, added] : p.deny,
+      review: rule.effect === 'review' ? [...p.review, added] : p.review,
+      narrow: rule.effect === 'narrow' ? [...(p.narrow ?? []), added] : p.narrow ?? [],
+    };
+    return { serial: draft.serial, version: draft.version };
+  }
+
+  function decideMcp(d: McpDecisionInput, ifVersion: number): { version: number; at: number } {
+    const i = mcp.findIndex((s) => s.server.id === d.server);
+    const s = mcp[i];
+    if (!s || !s.team) throw new ConsoleDataError('not-found', `server ${d.server}`);
+    if (s.team.version !== ifVersion) throw new ConsoleDataError('conflict', 'server changed', { changedBy: 'Lena W.', changedAt: now() - 2 * 60_000, version: s.team.version });
+    const version = s.team.version + 1;
+    const next: McpServer['team'] =
+      d.decision === 'allow'
+        ? { decision: 'allowed', scope: d.scope, version }
+        : d.decision === 'block' || d.decision === 'keep-blocked'
+          ? { decision: 'blocked', scope: null, version }
+          : { ...s.team, version };
+    // Approving a change is the team's record only: machines keep holding the tool until each accepts it.
+    mcp[i] = { ...s, team: next };
+    return { version, at: now() };
+  }
+
   let timer: ReturnType<typeof setInterval> | null = null;
   function ensureStream(): void {
     if (timer !== null || streamEvery <= 0 || machines.length === 0) return;
@@ -400,6 +611,7 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
       if (!m) return;
       const agent = m.agents[rnd.int(0, m.agents.length - 1)]?.name ?? 'Claude Code';
       const tpl = rnd.pick(STREAM_TEMPLATES);
+      const why = RULE_TITLES[tpl.rule];
       const base = {
         id: `ev_live_${rnd.hex(12)}`,
         at: now(),
@@ -410,6 +622,7 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
         rules: [tpl.rule],
         session: rnd.hex(64),
         checkMs: rnd.int(6, 24) / 10,
+        ...(why !== undefined ? { why } : {}),
       };
       const d: Decision = m.fullText
         ? { ...base, tool: tpl.tool, call: { shown: 'text', text: tpl.text } }
@@ -425,8 +638,8 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
       failure = kind;
     },
     shell: (o) =>
-      answer('shell', () => ({ enrolCommand: personal ? null : 'openmoat cloud enrol acme-labs', approvalsWaiting: approvals.length }), o),
-    overview: (q, o) => answer('overview', () => overview(q.range), o),
+      answer('shell', () => ({ enrolCommand: personal ? null : 'openmoat cloud enrol acme-labs', approvalsWaiting: approvals.filter((a) => a.expiresAt > now()).length, inbox: inboxItems().length }), o),
+    inbox: (o) => answer('inbox', inbox, o),
     findings: (q, o) => answer('findings', () => findingsPage(q.view, q.type), o),
     markReviewed: (marks) =>
       answer('markReviewed', () => {
@@ -447,7 +660,8 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
           findingChanges.set(id, { version: findingVersion(id) + 1, by: 'You', at: now() });
         }
       }),
-    analytics: (_q, o) => answer('analytics', analytics, o),
+    analytics: (q, o) => answer('analytics', () => analytics(q.range), o),
+    usage: (q, o) => answer('usage', () => usage(q.range), o),
     machines: (q, o) => answer('machines', () => machinesPage(q.search, q.protection), o),
     machine: (id, o) =>
       answer(
@@ -459,8 +673,8 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
           const silent = m.status === 'silent';
           return {
             machine: m,
-            lastEventAt: silent ? dayAt(start, 1, '11:58') : m.lastReportAt,
-            lastInventoryAt: silent ? dayAt(start, 1, '09:00') : start - 5 * 60_000,
+            lastEventAt: silent ? dayAt(start, 2, '11:58') : m.lastReportAt,
+            lastInventoryAt: silent ? dayAt(start, 2, '09:00') : start - 5 * 60_000,
             token: { hint: `om_mach_…${m.name.length.toString(16)}f1`, valid: !revoked.has(m.id) },
           };
         },
@@ -471,28 +685,24 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
         if (!machines.some((x) => x.id === id)) throw new ConsoleDataError('not-found', `machine ${id}`);
         revoked.add(id);
       }),
-    agents: (q, o) => answer('agents', () => agentsPage(q.view), o),
-    sessions: (q, o) => answer('sessions', () => sessionsPage(q.view), o),
+    fleet: (o) => answer('fleet', fleet, o),
+    inventory: (o) => answer('inventory', inventoryPage, o),
+    sessions: (q, o) =>
+      answer(
+        'sessions',
+        () => {
+          const span = { '24h': 1, '7d': 7, '30d': 30, '90d': 90 }[q.range] * 86_400_000;
+          return { items: sessions.filter((s) => s.lastCallAt >= now() - span) };
+        },
+        o,
+      ),
     session: (id, o) =>
       answer(
         'session',
         () => {
           const s = sessions.find((x) => x.id === id);
           if (!s) throw new ConsoleDataError('not-found', `session ${id}`);
-          const events = fx.sessionEvents.get(id) ?? decisions.filter((d) => d.machine === s.machine && d.agent === s.agent);
-          const seen = counts(events.map((e) => e.verdict));
-          // Calls not in the sample's event list were allowed; the stopped ones are all listed.
-          const verdicts = { ...seen, allow: Math.max(0, s.calls - seen.defer - seen.review - seen.deny) };
-          return {
-            session: s,
-            agentVersion: agents.find((a) => a.machine === s.machine && a.agent === s.agent)?.version ?? '',
-            protection: machines.find((m) => m.name === s.machine)?.protection ?? 'none',
-            policy: 'default v1 + acme v14',
-            counts: { files: 23, network: 6, mcp: 12, approvals: s.held },
-            verdicts,
-            events,
-            taint: fx.sessionTaint.get(id) ?? [],
-          };
+          return sessionDetail(s);
         },
         o,
       ),
@@ -548,38 +758,13 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
     answerApproval: (ans, opts) =>
       answer('answerApproval', (): ApprovalOutcome => {
         const request = `${ans.id}:${ans.digest}:${ans.answer}`;
-        const first = opts ? answersByKey.get(opts.idempotencyKey) : undefined;
-        if (first) {
-          if (first.request !== request) throw new ConsoleDataError('server', 'idempotency key reused for a different answer');
-          return first.outcome;
-        }
-        const outcome = answerOnce(ans);
-        if (opts) answersByKey.set(opts.idempotencyKey, { request, outcome });
-        return outcome;
+        return opts ? once(opts.idempotencyKey, request, () => answerOnce(ans)) : answerOnce(ans);
       }),
-    policies: (o) =>
-      answer('policies', () => (empty ? { bundle: null, draft: null, deny: [], review: [] } : personal ? { ...fx.policies, bundle: null, draft: null } : fx.policies), o),
-    mcpServers: (o) =>
-      answer(
-        'mcpServers',
-        () => {
-          const items = empty ? [] : personal ? fx.mcp.slice(0, 2) : fx.mcp;
-          return {
-            items,
-            counts:
-              scenario === 'team'
-                ? { servers: 9, machines: 14, gateway: 6, held: 2, outside: 3 }
-                : {
-                    servers: items.length,
-                    machines: machines.length,
-                    gateway: items.filter((s) => s.gateway !== 'none').length,
-                    held: items.filter((s) => s.status.kind === 'held' || s.status.kind === 'changed').length,
-                    outside: items.filter((s) => s.gateway === 'none').length,
-                  },
-          };
-        },
-        o,
-      ),
+    policies: (o) => answer('policies', () => policies.current, o),
+    addDraftRule: (rule, opts) => answer('addDraftRule', () => once(opts.idempotencyKey, JSON.stringify(rule), () => addDraftRule(rule, opts.ifVersion))),
+    mcpServers: (o) => answer('mcpServers', (): McpPage => ({ items: [...mcp], unknownServers: team ? 'hold' : null }), o),
+    decideMcpServer: (d, opts) => answer('decideMcpServer', () => once(opts.idempotencyKey, JSON.stringify(d), () => decideMcp(d, opts.ifVersion))),
+    promptChecks: (o) => answer('promptChecks', () => ({ status: 'planned' as const }), o),
     secrets: (o) =>
       answer(
         'secrets',

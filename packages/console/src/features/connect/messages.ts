@@ -22,5 +22,5 @@ export const m = {
   streaming: '● streaming',
   firstCaption: 'The first decisions from the new machine',
   goToConsole: 'Go to the console ›',
-  inviteLater: 'Invite teammates from the "Get set up" card on Overview, when you want.',
+  inviteLater: 'Invite teammates from the "Get set up" card on the Inbox, when you want.',
 } as const;

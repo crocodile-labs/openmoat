@@ -1,5 +1,5 @@
-// "Get set up" (Console-Overview, Console-EmptyMachines, Console-Overview-Personal):
-// five steps, the first one not done marked as the current step.
+// "Get set up" (Console-EmptyMachines, and on the Inbox until set-up is done): five
+// steps, the first one not done marked as the current step.
 
 import { Link } from 'react-router';
 import type { ReactNode } from 'react';

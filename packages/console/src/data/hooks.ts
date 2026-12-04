@@ -12,16 +12,16 @@ import { hashKey, useMutation, useQuery, useQueryClient } from '@tanstack/react-
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ConsoleData } from './ConsoleData';
 import type {
-  AgentView,
   ApprovalAnswer,
   Decision,
   DecisionFilter,
+  DraftRuleInput,
   FindingMark,
   FindingType,
   FindingView,
+  McpDecisionInput,
   Protection,
   Range,
-  SessionView,
 } from './types';
 
 export const ConsoleDataContext = createContext<ConsoleData | null>(null);
@@ -41,7 +41,7 @@ export type CacheScope = readonly unknown[];
 export const CacheScopeContext = createContext<CacheScope>([]);
 
 /** The names of the console's mutations, for their `mutationKey`. */
-export type ConsoleMutation = 'mark-reviewed' | 'revoke-machine' | 'answer-approval';
+export type ConsoleMutation = 'mark-reviewed' | 'revoke-machine' | 'answer-approval' | 'add-draft-rule' | 'decide-mcp';
 
 /** The console's query and mutation keys under one cache scope. */
 export function consoleKeys(scope: CacheScope = []) {
@@ -50,20 +50,23 @@ export function consoleKeys(scope: CacheScope = []) {
     /** Every key of this scope starts with this: invalidate or remove it to drop the workspace's data. */
     all: () => all,
     shell: () => [...all, 'shell'] as const,
-    overview: (range: Range) => [...all, 'overview', range] as const,
+    inbox: () => [...all, 'inbox'] as const,
     findings: (view: FindingView, type: FindingType | 'all') => [...all, 'findings', view, type] as const,
     findingsAll: () => [...all, 'findings'] as const,
     analytics: (range: Range) => [...all, 'analytics', range] as const,
+    usage: (range: Range) => [...all, 'usage', range] as const,
     machines: (search: string, protection: Protection | 'all') => [...all, 'machines', search, protection] as const,
     machine: (id: string) => [...all, 'machine', id] as const,
-    agents: (view: AgentView) => [...all, 'agents', view] as const,
-    sessions: (view: SessionView) => [...all, 'sessions', view] as const,
+    fleet: () => [...all, 'fleet'] as const,
+    inventory: () => [...all, 'inventory'] as const,
+    sessions: (range: Range) => [...all, 'sessions', range] as const,
     session: (id: string) => [...all, 'session', id] as const,
     decisions: (filter: DecisionFilter, limit: number) => [...all, 'decisions', filter, limit] as const,
     liveSummary: () => [...all, 'live-summary'] as const,
     approvals: () => [...all, 'approvals'] as const,
     policies: () => [...all, 'policies'] as const,
     mcp: () => [...all, 'mcp'] as const,
+    promptChecks: () => [...all, 'prompt-checks'] as const,
     secrets: () => [...all, 'secrets'] as const,
     search: (q: string) => [...all, 'search', q] as const,
     enrolment: () => [...all, 'enrolment'] as const,
@@ -87,10 +90,10 @@ export function useShellInfo() {
   return useQuery({ queryKey: keys.shell(), queryFn: ({ signal }) => data.shell({ signal }) });
 }
 
-export function useOverview(range: Range) {
+export function useInbox() {
   const data = useConsoleData();
   const keys = useConsoleKeys();
-  return useQuery({ queryKey: keys.overview(range), queryFn: ({ signal }) => data.overview({ range }, { signal }) });
+  return useQuery({ queryKey: keys.inbox(), queryFn: ({ signal }) => data.inbox({ signal }) });
 }
 
 export function useFindings(view: FindingView, type: FindingType | 'all') {
@@ -124,6 +127,24 @@ export function useAnalytics(range: Range) {
   return useQuery({ queryKey: keys.analytics(range), queryFn: ({ signal }) => data.analytics({ range }, { signal }) });
 }
 
+export function useUsage(range: Range) {
+  const data = useConsoleData();
+  const keys = useConsoleKeys();
+  return useQuery({ queryKey: keys.usage(range), queryFn: ({ signal }) => data.usage({ range }, { signal }) });
+}
+
+export function useFleet() {
+  const data = useConsoleData();
+  const keys = useConsoleKeys();
+  return useQuery({ queryKey: keys.fleet(), queryFn: ({ signal }) => data.fleet({ signal }) });
+}
+
+export function useInventory() {
+  const data = useConsoleData();
+  const keys = useConsoleKeys();
+  return useQuery({ queryKey: keys.inventory(), queryFn: ({ signal }) => data.inventory({ signal }) });
+}
+
 export function useMachines(search: string, protection: Protection | 'all') {
   const data = useConsoleData();
   const keys = useConsoleKeys();
@@ -152,16 +173,10 @@ export function useRevokeMachine() {
   });
 }
 
-export function useAgents(view: AgentView) {
+export function useSessions(range: Range) {
   const data = useConsoleData();
   const keys = useConsoleKeys();
-  return useQuery({ queryKey: keys.agents(view), queryFn: ({ signal }) => data.agents({ view }, { signal }) });
-}
-
-export function useSessions(view: SessionView) {
-  const data = useConsoleData();
-  const keys = useConsoleKeys();
-  return useQuery({ queryKey: keys.sessions(view), queryFn: ({ signal }) => data.sessions({ view }, { signal }) });
+  return useQuery({ queryKey: keys.sessions(range), queryFn: ({ signal }) => data.sessions({ range }, { signal }), placeholderData: (previous) => previous });
 }
 
 export function useSession(id: string) {
@@ -221,7 +236,7 @@ export function useApprovals() {
   return useQuery({ queryKey: keys.approvals(), queryFn: ({ signal }) => data.approvals({ signal }) });
 }
 
-function newIdempotencyKey(): string {
+export function newIdempotencyKey(): string {
   return globalThis.crypto.randomUUID();
 }
 
@@ -249,6 +264,7 @@ export function useAnswerApproval() {
     onSettled: () =>
       Promise.all([
         client.invalidateQueries({ queryKey: keys.approvals() }),
+        client.invalidateQueries({ queryKey: keys.inbox() }),
         client.invalidateQueries({ queryKey: keys.shell() }),
       ]),
   });
@@ -260,10 +276,68 @@ export function usePolicies() {
   return useQuery({ queryKey: keys.policies(), queryFn: ({ signal }) => data.policies({ signal }) });
 }
 
+/** What adding a rule sends: the rule, the draft version the person saw, and the key of this one add. */
+export interface AddDraftRule {
+  readonly rule: DraftRuleInput;
+  readonly ifVersion: number;
+  readonly idempotencyKey: string;
+}
+
+/** Adds a rule to the team bundle's draft against the version the person saw. */
+export function useAddDraftRule() {
+  const data = useConsoleData();
+  const keys = useConsoleKeys();
+  const client = useQueryClient();
+  return useMutation({
+    mutationKey: keys.mutation('add-draft-rule'),
+    mutationFn: ({ rule, ifVersion, idempotencyKey }: AddDraftRule) => data.addDraftRule(rule, { ifVersion, idempotencyKey }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.policies() }),
+  });
+}
+
+/** Reloads the policies, after a conflict: "Review" shows the draft as it is now. */
+export function useReloadPolicies() {
+  const keys = useConsoleKeys();
+  const client = useQueryClient();
+  return () => client.invalidateQueries({ queryKey: keys.policies() });
+}
+
 export function useMcpServers() {
   const data = useConsoleData();
   const keys = useConsoleKeys();
   return useQuery({ queryKey: keys.mcp(), queryFn: ({ signal }) => data.mcpServers({ signal }) });
+}
+
+/** What one team decision on a server sends. */
+export interface DecideMcp {
+  readonly decision: McpDecisionInput;
+  readonly ifVersion: number;
+  readonly idempotencyKey: string;
+}
+
+/** Records the team's decision on one MCP server (Cloud); machines still accept it themselves. */
+export function useDecideMcp() {
+  const data = useConsoleData();
+  const keys = useConsoleKeys();
+  const client = useQueryClient();
+  return useMutation({
+    mutationKey: keys.mutation('decide-mcp'),
+    mutationFn: ({ decision, ifVersion, idempotencyKey }: DecideMcp) => data.decideMcpServer(decision, { ifVersion, idempotencyKey }),
+    onSettled: () => Promise.all([client.invalidateQueries({ queryKey: keys.mcp() }), client.invalidateQueries({ queryKey: keys.inbox() })]),
+  });
+}
+
+/** Reloads the MCP servers, after a conflict. */
+export function useReloadMcp() {
+  const keys = useConsoleKeys();
+  const client = useQueryClient();
+  return () => client.invalidateQueries({ queryKey: keys.mcp() });
+}
+
+export function usePromptChecks() {
+  const data = useConsoleData();
+  const keys = useConsoleKeys();
+  return useQuery({ queryKey: keys.promptChecks(), queryFn: ({ signal }) => data.promptChecks({ signal }) });
 }
 
 export function useSecrets() {

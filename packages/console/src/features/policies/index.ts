@@ -1,1 +1,1 @@
-export { default } from './PoliciesPage';
+export { default, NewRulePage } from './PoliciesPage';

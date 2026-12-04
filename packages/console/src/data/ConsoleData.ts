@@ -6,6 +6,9 @@
 // Rules for an implementation:
 // - Return the shapes of ./types.ts. Strings are shown as text, never as markup.
 // - Never put a call's text in `CallText.text` unless the machine sent full text.
+// - Put a protocol v1.1 field (taint, sessions, usage, identities, shadow) in only when
+//   the machine sent it; leave it `null` or absent otherwise. Never send a zero for a
+//   count the agent did not report.
 // - Reject with a `ConsoleDataError`, so every screen can say what happened.
 // - Honour `signal`: a screen that is left aborts its requests.
 // - One instance serves one workspace. Cloud builds one per organisation, bound to its
@@ -17,8 +20,6 @@
 //   answer, so a retry or a double submit creates nothing twice.
 
 import type {
-  AgentView,
-  AgentsPage,
   Analytics,
   ApprovalAnswer,
   ApprovalOutcome,
@@ -26,26 +27,31 @@ import type {
   Decision,
   DecisionFilter,
   DecisionsPage,
+  DraftRuleInput,
   Enrolment,
   FindingMark,
   FindingType,
   FindingView,
   FindingsPage,
+  FleetHealth,
+  Inbox,
+  InventoryPage,
   LiveSummary,
   MachineDetail,
   MachinesPage,
+  McpDecisionInput,
   McpPage,
-  Overview,
+  Millis,
   Policies,
+  PromptCheckStatus,
   Protection,
   Range,
   SearchHit,
   SecretsPage,
   SessionDetail,
-  SessionView,
   SessionsPage,
-  Millis,
   ShellInfo,
+  UsageReport,
 } from './types';
 
 export interface RequestOptions {
@@ -62,12 +68,19 @@ export interface CreateOptions {
   readonly idempotencyKey: string;
 }
 
+/** What a change to a versioned resource sends besides its input. */
+export interface EditOptions extends CreateOptions {
+  /** The version the person saw; refuse with a `conflict` if it changed since. */
+  readonly ifVersion: number;
+}
+
 /** Stops a subscription. */
 export type Unsubscribe = () => void;
 
 export interface ConsoleData {
   shell(opts?: RequestOptions): Promise<ShellInfo>;
-  overview(q: { readonly range: Range }, opts?: RequestOptions): Promise<Overview>;
+  /** What needs a person now, highest priority first, and this week's numbers. */
+  inbox(opts?: RequestOptions): Promise<Inbox>;
   findings(q: { readonly view: FindingView; readonly type: FindingType | 'all' }, opts?: RequestOptions): Promise<FindingsPage>;
   /**
    * Marks findings as reviewed. A mark with `ifVersion` is refused with a `conflict` if
@@ -75,6 +88,8 @@ export interface ConsoleData {
    */
   markReviewed(marks: readonly FindingMark[]): Promise<void>;
   analytics(q: { readonly range: Range }, opts?: RequestOptions): Promise<Analytics>;
+  /** Tokens per model, person and agent, from agents that report usage (group `usage`). */
+  usage(q: { readonly range: Range }, opts?: RequestOptions): Promise<UsageReport>;
   machines(q: { readonly search: string; readonly protection: Protection | 'all' }, opts?: RequestOptions): Promise<MachinesPage>;
   machine(id: string, opts?: RequestOptions): Promise<MachineDetail>;
   /**
@@ -82,8 +97,9 @@ export interface ConsoleData {
    * keeps enforcing its own policy; Cloud only (`capabilities.revokeMachines`).
    */
   revokeMachine(id: string): Promise<void>;
-  agents(q: { readonly view: AgentView }, opts?: RequestOptions): Promise<AgentsPage>;
-  sessions(q: { readonly view: SessionView }, opts?: RequestOptions): Promise<SessionsPage>;
+  fleet(opts?: RequestOptions): Promise<FleetHealth>;
+  inventory(opts?: RequestOptions): Promise<InventoryPage>;
+  sessions(q: { readonly range: Range }, opts?: RequestOptions): Promise<SessionsPage>;
   session(id: string, opts?: RequestOptions): Promise<SessionDetail>;
   /** A page of decisions, newest first. */
   decisions(q: { readonly filter: DecisionFilter; readonly cursor: string | null; readonly limit: number }, opts?: RequestOptions): Promise<DecisionsPage>;
@@ -99,7 +115,20 @@ export interface ConsoleData {
    */
   answerApproval(answer: ApprovalAnswer, opts?: CreateOptions): Promise<ApprovalOutcome>;
   policies(opts?: RequestOptions): Promise<Policies>;
+  /**
+   * Adds a rule to the team bundle's draft (Cloud, `capabilities.policyDrafts`), against
+   * the draft's version: a stale one is refused with a `conflict`. The draft is signed
+   * and rolled out elsewhere; nothing reaches a machine here.
+   */
+  addDraftRule(rule: DraftRuleInput, opts: EditOptions): Promise<{ readonly serial: number; readonly version: number }>;
   mcpServers(opts?: RequestOptions): Promise<McpPage>;
+  /**
+   * Records the team's decision on a server (Cloud, `capabilities.teamAllowlist`), against
+   * its version. It changes the team's allowlist only: each machine still pins the server
+   * and accepts a changed definition itself (`openmoat mcp accept`).
+   */
+  decideMcpServer(decision: McpDecisionInput, opts: EditOptions): Promise<{ readonly version: number; readonly at: Millis }>;
+  promptChecks(opts?: RequestOptions): Promise<PromptCheckStatus>;
   secrets(opts?: RequestOptions): Promise<SecretsPage>;
   search(query: string, opts?: RequestOptions): Promise<readonly SearchHit[]>;
   enrolment(opts?: RequestOptions): Promise<Enrolment>;

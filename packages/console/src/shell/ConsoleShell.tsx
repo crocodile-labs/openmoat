@@ -1,21 +1,22 @@
-// The console's frame (Console-* boards, Acct-1-1-SeatBanner): the sidebar with its five
-// sections and the "Find…" box, and the 60px top bar with the workspace switcher and the
-// person's initials. Local mode has no workspace switcher and no team-only entries.
+// The console's frame (Console-* and CloudV2 boards, Acct-1-1-SeatBanner): the sidebar
+// with its five collapsible groups (Home first, with the Inbox) and the "Find…" box, and
+// the 60px top bar with the workspace switcher and the person's initials. Local mode has
+// no workspace switcher and no team-only entries.
 //
 // `<main key={location.pathname}>` remounts the screen on every path change: each screen
 // starts fresh (its filters, its selection, its focus), and in Cloud a switch to another
 // workspace's address never keeps the previous one's screen state.
 
 import { useIsFetching } from '@tanstack/react-query';
-import { Fragment, useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { useConsoleKeys, useShellInfo } from '../data/hooks';
 import { useConsoleConfig, usePath } from '../lib/config';
 import { Icon, Logo } from './Logo';
 import { shell } from './messages';
-import { navFor } from './nav';
-import type { ExtraNavItem, NavEntry } from './nav';
+import { navFor, sectionOf } from './nav';
+import type { ExtraNavItem, NavEntry, NavSection, NavSectionId } from './nav';
 import { ShellPalette } from './ShellPalette';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 import type { Workspace } from './WorkspaceSwitcher';
@@ -43,19 +44,69 @@ export interface ConsoleShellProps {
   readonly children: ReactNode;
 }
 
-function NavItem({ entry, badge }: { readonly entry: NavEntry; readonly badge: number }) {
+function NavItem({ entry, badge, badgeLabel }: { readonly entry: NavEntry; readonly badge: number; readonly badgeLabel: (n: number) => string }) {
   const to = usePath();
   return (
-    <NavLink to={to(entry.path)} end={entry.path === ''} className="nav-item">
-      <Icon d={entry.icon} />
+    <NavLink to={to(entry.path)} end={entry.path === '' || entry.path === 'analytics'} className={entry.sub ? 'nav-item nav-sub' : 'nav-item'}>
+      {!entry.sub && <Icon d={entry.icon} />}
       <span className="nav-label">{entry.label}</span>
       {badge > 0 && (
-        <span className="nav-badge" aria-label={shell.waitingBadge(badge)}>
+        <span className="nav-badge" aria-label={badgeLabel(badge)}>
           {badge}
         </span>
       )}
     </NavLink>
   );
+}
+
+/**
+ * A collapsible group of the sidebar (the Cloud v2 boards): its header is a button that
+ * opens and closes it; a closed group lists nothing and shows the sum of its entries'
+ * badges. The group of the page on screen opens by itself.
+ */
+function NavGroup({ section, open, onToggle, badges }: { readonly section: NavSection; readonly open: boolean; readonly onToggle: () => void; readonly badges: Readonly<Record<string, number>> }) {
+  const id = useId();
+  const sum = section.entries.reduce((n, e) => n + (badges[e.id] ?? 0), 0);
+  return (
+    <>
+      <button type="button" className="nav-sec nav-group" aria-expanded={open} aria-controls={id} onClick={onToggle}>
+        <svg className="nav-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M9 6l6 6-6 6" />
+        </svg>
+        <span className="grow">{section.name}</span>
+        {!open && sum > 0 && (
+          <span className="nav-badge" aria-label={shell.groupBadge(sum)}>
+            {sum}
+          </span>
+        )}
+      </button>
+      <div id={id} className={open ? 'nav-entries' : 'nav-entries closed'}>
+        {open &&
+          section.entries.map((e) => (
+            <NavItem key={e.id} entry={e} badge={badges[e.id] ?? 0} badgeLabel={e.id === 'inbox' ? shell.inboxBadge : shell.waitingBadge} />
+          ))}
+      </div>
+    </>
+  );
+}
+
+/** The open groups: the current page's group always, and those the person opened. */
+function useOpenGroups(sections: readonly NavSection[], current: NavSectionId | null) {
+  const [open, setOpen] = useState<ReadonlySet<NavSectionId>>(() => new Set(current ? [current] : []));
+  // Open the current page's group when the page changes (React's "adjusting state" pattern).
+  const [seen, setSeen] = useState(current);
+  if (seen !== current) {
+    setSeen(current);
+    if (current !== null && !open.has(current)) setOpen(new Set([...open, current]));
+  }
+  const toggle = (id: NavSectionId): void =>
+    setOpen((was) => {
+      const next = new Set(was);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  return { isOpen: (id: NavSectionId) => open.has(id) && sections.some((s) => s.id === id), toggle };
 }
 
 function useTheme(theme: 'light' | 'dark' | undefined, onChange: ((t: 'light' | 'dark') => void) | undefined) {
@@ -73,7 +124,7 @@ function useTheme(theme: 'light' | 'dark' | undefined, onChange: ((t: 'light' | 
 }
 
 export function ConsoleShell({ workspace, workspaces = [], onSwitchWorkspace, user, extraNav = [], topBarStart, theme, onThemeChange, children }: ConsoleShellProps) {
-  const { mode } = useConsoleConfig();
+  const { mode, base } = useConsoleConfig();
   const info = useShellInfo();
   const keys = useConsoleKeys();
   // Only this workspace's requests: a host's other queries on the same client do not count.
@@ -83,7 +134,9 @@ export function ConsoleShell({ workspace, workspaces = [], onSwitchWorkspace, us
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [current, toggleTheme] = useTheme(theme, onThemeChange);
   const sections = navFor(mode, extraNav);
-  const waiting = info.data?.approvalsWaiting ?? 0;
+  const badges = { approvals: info.data?.approvalsWaiting ?? 0, inbox: info.data?.inbox ?? 0 };
+  const path = location.pathname.slice(base.length).replace(/^\/+|\/+$/g, '');
+  const groups = useOpenGroups(sections, sectionOf(sections, path));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -123,12 +176,7 @@ export function ConsoleShell({ workspace, workspaces = [], onSwitchWorkspace, us
           <kbd className="kbd">{shell.findKey}</kbd>
         </button>
         {sections.map((s) => (
-          <Fragment key={s.id}>
-            <p className="nav-sec">{s.name}</p>
-            {s.entries.map((e) => (
-              <NavItem key={e.id} entry={e} badge={e.id === 'approvals' ? waiting : 0} />
-            ))}
-          </Fragment>
+          <NavGroup key={s.id} section={s} open={collapsed || groups.isOpen(s.id)} onToggle={() => groups.toggle(s.id)} badges={badges} />
         ))}
       </nav>
       <div className="app-body">

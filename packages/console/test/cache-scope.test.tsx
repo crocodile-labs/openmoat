@@ -41,8 +41,8 @@ describe('cache scope', () => {
     await waitFor(() => {
       expect(qc.getQueryState(a.shell())?.status).toBe('success');
       expect(qc.getQueryState(b.shell())?.status).toBe('success');
-      expect(qc.getQueryState(a.overview('7d'))?.status).toBe('success');
-      expect(qc.getQueryState(b.overview('7d'))?.status).toBe('success');
+      expect(qc.getQueryState(a.inbox())?.status).toBe('success');
+      expect(qc.getQueryState(b.inbox())?.status).toBe('success');
     });
 
     const all = qc.getQueryCache().getAll();
@@ -56,8 +56,8 @@ describe('cache scope', () => {
     // The same screens asked the same questions, each into its own entry, with its own answer.
     expect(qc.getQueryData<{ enrolCommand: string | null }>(a.shell())?.enrolCommand).toBe('openmoat cloud enrol acme-labs');
     expect(qc.getQueryData<{ enrolCommand: string | null }>(b.shell())?.enrolCommand).toBeNull();
-    expect(qc.getQueryData<{ workspace: string }>(a.overview('7d'))?.workspace).toBe('team');
-    expect(qc.getQueryData<{ workspace: string }>(b.overview('7d'))?.workspace).toBe('personal');
+    expect(qc.getQueryData<{ workspace: string }>(a.inbox())?.workspace).toBe('team');
+    expect(qc.getQueryData<{ workspace: string }>(b.inbox())?.workspace).toBe('personal');
   });
 
   it('without a scope the two would share entries: the leak the scope prevents', async () => {
@@ -69,7 +69,7 @@ describe('cache scope', () => {
     await waitFor(() => expect(qc.getQueryState(consoleKeys().shell())?.status).toBe('success'));
     // One entry for both: whichever answered last is what both workspaces show.
     expect(qc.getQueryCache().findAll({ queryKey: consoleKeys().shell() })).toHaveLength(1);
-    expect(qc.getQueryCache().findAll({ queryKey: consoleKeys().overview('7d') })).toHaveLength(1);
+    expect(qc.getQueryCache().findAll({ queryKey: consoleKeys().inbox() })).toHaveLength(1);
   });
 
   it('a mutation carries the scope in its key and invalidates only its own workspace; revoke and e-mail still work', async () => {
@@ -202,7 +202,7 @@ describe('the source scan', () => {
     // The scan is not empty: it saw the console's queries and mutations.
     const hooks = readFileSync(join(SRC, 'data', 'hooks.ts'), 'utf8');
     expect(hooks.match(/\buseQuery\(/g)?.length ?? 0).toBeGreaterThan(10);
-    expect(hooks.match(/\buseMutation\(/g)?.length ?? 0).toBe(3);
+    expect(hooks.match(/\buseMutation\(/g)?.length ?? 0).toBe(5);
   });
 
   it('the key prefix and the unscoped factory appear only in the factory itself', () => {

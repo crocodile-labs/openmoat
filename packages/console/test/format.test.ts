@@ -1,13 +1,16 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { axisTop } from '../src/components/charts/CountBars';
 import {
   formatAgo,
+  formatChange,
   formatCompact,
   formatCount,
   formatCountdown,
   formatDuration,
+  formatHoursMinutes,
   formatMillis,
+  formatMinSec,
+  formatTokens,
   formatWhen,
   percent,
   shortId,
@@ -36,7 +39,19 @@ describe('formatting, as the boards write it', () => {
     expect(formatWhen(at('2026-11-30T15:02:00Z'), now)).toBe('Mon 15:02');
     expect(formatWhen(at('2026-11-20T09:12:00Z'), now)).toBe('20 Nov 09:12');
     expect(shortId('4f2a91c0-5d1b-4c8e-a7f3-0b6e2d9c7c1e')).toBe('4f2a91c0-…-7c1e');
-    expect(axisTop(29804)).toBe(30000);
+  });
+
+  it('writes the v2 boards’ times, tokens and changes', () => {
+    expect(formatMinSec(38_000)).toBe('38 s');
+    expect(formatMinSec(112_000)).toBe('1m 52s');
+    expect(formatHoursMinutes(139 * 60_000)).toBe('2 h 19 m');
+    expect(formatHoursMinutes(52 * 60_000)).toBe('52 m');
+    expect(formatTokens(412_600_000)).toBe('412.6M');
+    expect(formatTokens(96_200_000)).toBe('96.2M');
+    expect(formatTokens(1_210_000)).toBe('1.21M');
+    expect(formatTokens(84_000)).toBe('84k');
+    expect(formatChange(0.08)).toBe('+8%');
+    expect(formatChange(-0.031)).toBe('−3%');
   });
 
   it('gives the em dash for values that are not numbers', () => {

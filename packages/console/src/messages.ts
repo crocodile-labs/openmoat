@@ -1,9 +1,42 @@
 // The words the shared components and more than one screen use. A screen's own words
 // are in its features/<screen>/messages.ts, the shell's in shell/messages.ts.
 
-import type { Protection, Taint, Verdict } from './data/types';
+import type { FleetIssueKind, HookState, InboxPriority, Protection, Taint, TaintKind, ToolKind, Verdict } from './data/types';
 
 export const common = {
+  /** A tool kind in words, as the taint chain and the approvals' metadata line name it. */
+  toolKind: {
+    shell: 'shell',
+    'fs.read': 'file read',
+    'fs.write': 'file write',
+    net: 'network',
+    fetch: 'fetch',
+    'web.search': 'web search',
+    'tool.unknown': 'other tool',
+    'env.read': 'environment read',
+    'env.set': 'environment change',
+    mcp: 'MCP call',
+  } satisfies Record<ToolKind, string>,
+  taintKind: {
+    secret_read: 'secret read',
+    untrusted_content: 'untrusted content read',
+    injected_input: 'input repeated from fetched content',
+  } satisfies Record<TaintKind, string>,
+  priority: { p1: 'P1', p2: 'P2', p3: 'P3' } satisfies Record<InboxPriority, string>,
+  priorityLabel: { p1: 'Priority 1: now', p2: 'Priority 2: today', p3: 'Priority 3: when there is time' } satisfies Record<InboxPriority, string>,
+  hook: { pinned: 'pinned ✓', drift: 'drift', 'not-trusted': 'not trusted yet', missing: 'missing' } satisfies Record<HookState, string>,
+  fleetIssue: {
+    unprotected: 'Unprotected agent',
+    'not-trusted': 'Hook not trusted yet',
+    drift: 'Files drifted from the lock',
+    outdated: 'Outdated version',
+    silent: 'Silent over 48 h',
+  } satisfies Record<FleetIssueKind, string>,
+  /** Usage the agent did not report: never shown as zero (ADR-153 §5). */
+  notReported: 'not reported',
+  optIn: 'if the agent reports usage (opt-in)',
+  ruleHidden: 'rule id not shown',
+  hours: (n: number) => `${n} h`,
   verdict: {
     allow: '✓ allow',
     defer: '→ defer',
@@ -77,6 +110,33 @@ export const errors = {
     body: 'The rest of the console still works. Your machines are not affected.',
   },
   reload: 'Reload the screen',
+} as const;
+
+/** Answering one held call (`AnswerControls`), on Approvals and in the inbox. */
+export const answering = {
+  approve: 'Approve once',
+  decline: 'Decline',
+  approveShort: 'Approve',
+  confirm: {
+    question: (machine: string, time: string) => `Let this exact call run once on ${machine}? The approval works once, within ${time}.`,
+    approve: 'Yes, approve once',
+    cancel: 'Cancel',
+    declineQuestion: (machine: string) => `Decline this call on ${machine}? The agent is told it was declined.`,
+    decline: 'Yes, decline',
+  },
+  result: {
+    approved: (machine: string) => `Approved once. ${machine} checked the approval; the call runs once and the agent continues.`,
+    partial: (given: number, required: number) => `Your approval is recorded: ${given} of ${required}. The call runs when the last approver answers.`,
+    declined: (machine: string) => `Declined. ${machine} tells the agent the call was declined. Nothing ran.`,
+    notAccepted: 'Approval not accepted by the machine.',
+    ruleNotRemote: (machine: string, remote: string, heldBy: string, person: string) =>
+      ` ${machine} lets only ${remote} be approved remotely, and this call was held by ${heldBy}. It stays held for ${person}. Nothing ran.`,
+    expired: (person: string) => ` The request expired before the answer arrived. It stays held for ${person}. Nothing ran.`,
+    used: ' This request was already answered. Nothing else ran.',
+    approverNotAllowed: (machine: string, person: string) => ` ${machine} does not take approvals from you. It stays held for ${person}. Nothing ran.`,
+    digestMismatch: (person: string) => ` The call changed since it was held, so the machine refused the answer. It stays held for ${person}. Nothing ran.`,
+    failed: 'The answer did not reach the machine. Nothing ran; the call is still held. Try again, or answer on the machine.',
+  },
 } as const;
 
 /** An edit refused because someone else changed the same thing first (`ConflictNotice`). */

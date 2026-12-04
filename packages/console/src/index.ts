@@ -14,14 +14,14 @@ export { NAV, navFor } from './shell/nav';
 export type { ExtraNavItem, NavEntry, NavSection, NavSectionId } from './shell/nav';
 
 export { ConsoleDataError, conflictOf, errorKind } from './data/ConsoleData';
-export type { ConflictDetails, ConsoleData, ConsoleDataErrorKind, CreateOptions, RequestOptions, Unsubscribe } from './data/ConsoleData';
+export type { ConflictDetails, ConsoleData, ConsoleDataErrorKind, CreateOptions, EditOptions, RequestOptions, Unsubscribe } from './data/ConsoleData';
 export type * from './data/types';
 export { createSampleData, SAMPLE_START } from './data/sample/createSampleData';
 export type { SampleData, SampleOptions, SampleScenario } from './data/sample/createSampleData';
 export { CacheScopeContext, ConsoleDataContext, consoleKeys } from './data/hooks';
 export type { CacheScope, ConsoleKeys, ConsoleMutation } from './data/hooks';
 
-export { CLOUD_CAPABILITIES, LOCAL_CAPABILITIES, ConsoleConfigContext } from './lib/config';
+export { CLOUD_CAPABILITIES, CLOUD_ONLY, LOCAL_CAPABILITIES, ConsoleConfigContext, capabilitiesFor } from './lib/config';
 export type { ConsoleAction, ConsoleCapabilities, ConsoleConfig, ConsoleMode } from './lib/config';
 
 // The screens themselves are in '@openmoat/console/screens', so this entry keeps each

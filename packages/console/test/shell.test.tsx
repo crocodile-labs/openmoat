@@ -7,39 +7,113 @@ import { ConsoleApp, navFor } from '../src';
 import type { Workspace } from '../src';
 import { ACME, MAYA, NORTHWIND, renderConsole, sample } from './helpers';
 
-const TEAM_ONLY = ['Members', 'API keys', 'SSO', 'Billing', 'Organisation', 'Policy library', 'Audit export', 'Activity log'];
+const TEAM_ONLY = [
+  'Cases',
+  'Machine approvals',
+  'Policy rollout',
+  'Policy library',
+  'Members',
+  'Roles',
+  'Groups',
+  'Service accounts',
+  'API keys',
+  'Agent access',
+  'SSO',
+  'Access reviews',
+  'Evidence',
+  'Audit export',
+  'Billing',
+  'Organisation',
+  'Activity log',
+];
+
+/** Opens every closed group of the sidebar. */
+async function openAll(nav: HTMLElement, user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  for (const b of within(nav).queryAllByRole('button', { expanded: false })) await user.click(b);
+}
 
 describe('the shell', () => {
   it('local mode: one machine, no team-only entries and no workspace switcher', async () => {
+    const user = userEvent.setup();
     renderConsole({ mode: 'local', data: sample({ scenario: 'personal' }) });
     const nav = screen.getByRole('navigation', { name: 'Console' });
+    await openAll(nav, user);
     for (const label of TEAM_ONLY) expect(within(nav).queryByRole('link', { name: label })).toBeNull();
     expect(within(nav).queryByText('Identity & access')).toBeNull();
     expect(within(nav).queryByText('Settings')).toBeNull();
     expect(within(nav).getByRole('link', { name: 'Machines' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Workspace:/ })).toBeNull();
-    expect(await screen.findByText('Everything your agents did on your machines today.')).toBeTruthy();
+    expect(await screen.findByText(/on this machine need you$/)).toBeTruthy();
   });
 
-  it('Cloud mode: the five sections, team entries and the workspace switcher', async () => {
+  it('Cloud mode: the boards’ order, Inbox first, team entries and the workspace switcher', async () => {
+    const user = userEvent.setup();
     renderConsole();
     const nav = screen.getByRole('navigation', { name: 'Console' });
+    expect(within(nav).getByRole('link', { name: 'Inbox' }).getAttribute('aria-current')).toBe('page');
+    await openAll(nav, user);
     for (const label of TEAM_ONLY) expect(within(nav).getByRole('link', { name: label })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Workspace: Acme Labs/ })).toBeTruthy();
-    expect(within(nav).getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBe('page');
-    expect(await within(nav).findByLabelText('2 waiting')).toBeTruthy();
+    expect(within(nav).getAllByRole('button', { expanded: true }).map((b) => b.textContent)).toEqual(['Home', 'Observe', 'Control', 'Identity & access', 'Settings']);
+    const labels = within(nav)
+      .getAllByRole('link')
+      .map((a) => a.querySelector('.nav-label')?.textContent);
+    expect(labels.slice(0, 18)).toEqual([
+      'Inbox',
+      'Findings',
+      'Cases',
+      'Analytics',
+      'Usage',
+      'Machines',
+      'Machine approvals',
+      'Fleet health',
+      'Agents',
+      'Sessions',
+      'Live activity',
+      'Approvals',
+      'Policies',
+      'Policy rollout',
+      'Policy library',
+      'Prompt checks',
+      'MCP servers',
+      'Secrets',
+    ]);
+    expect(await within(nav).findByLabelText('3 waiting')).toBeTruthy();
+  });
+
+  it('groups open and close; only the current page’s opens by itself, and a closed one sums its badges', async () => {
+    const user = userEvent.setup();
+    renderConsole();
+    const nav = screen.getByRole('navigation', { name: 'Console' });
+    const home = within(nav).getByRole('button', { name: /^Home/ });
+    const control = within(nav).getByRole('button', { name: /^Control/ });
+    expect(home.getAttribute('aria-expanded')).toBe('true');
+    expect(control.getAttribute('aria-expanded')).toBe('false');
+    expect(within(nav).queryByRole('link', { name: /^Approvals/ })).toBeNull();
+    expect(await within(control).findByLabelText('3 waiting in this group')).toBeTruthy();
+    await user.click(control);
+    expect(control.getAttribute('aria-expanded')).toBe('true');
+    expect(within(nav).getByRole('link', { name: /^Approvals/ })).toBeTruthy();
+    await user.click(home);
+    expect(within(nav).queryByRole('link', { name: /^Inbox/ })).toBeNull();
+    // Going to a page in a closed group opens it.
+    await user.click(within(nav).getByRole('link', { name: /^Approvals/ }));
+    expect(control.getAttribute('aria-expanded')).toBe('true');
   });
 
   it('Cloud mode mounts the host’s extra routes and nav entries inside the shell', async () => {
+    const user = userEvent.setup();
     renderConsole({
       route: '/members',
       extraRoutes: [{ path: 'members', element: <h1>Members page of the host</h1> }],
-      extraNav: [{ section: 'settings', id: 'usage', label: 'Usage', path: 'usage', icon: 'M4 4h16v16H4z', after: 'billing' }],
+      extraNav: [{ section: 'settings', id: 'plan-usage', label: 'Plan usage', path: 'plan-usage', icon: 'M4 4h16v16H4z', after: 'billing' }],
     });
     expect(await screen.findByRole('heading', { name: 'Members page of the host' })).toBeTruthy();
     const nav = screen.getByRole('navigation', { name: 'Console' });
+    expect(within(nav).getByRole('button', { name: /^Identity & access/ }).getAttribute('aria-expanded')).toBe('true');
+    await openAll(nav, user);
     const links = within(nav).getAllByRole('link').map((a) => a.textContent);
-    expect(links.indexOf('Usage')).toBe(links.indexOf('Billing') + 1);
+    expect(links.indexOf('Plan usage')).toBe(links.indexOf('Billing') + 1);
   });
 
   it('local mode ignores extra routes: a team page is not part of the local console', async () => {
@@ -51,7 +125,7 @@ describe('the shell', () => {
   it('navFor keeps team-only entries out of local mode', () => {
     const local = navFor('local').flatMap((s) => s.entries.map((e) => e.label));
     for (const label of TEAM_ONLY) expect(local).not.toContain(label);
-    expect(navFor('local').map((s) => s.id)).toEqual(['overview', 'observe', 'control']);
+    expect(navFor('local').map((s) => s.id)).toEqual(['home', 'observe', 'control']);
   });
 });
 
@@ -151,8 +225,8 @@ describe('the workspace switcher', () => {
     expect(await screen.findByRole('button', { name: 'Workspace: Maya' })).toBeTruthy();
     expect(screen.queryByRole('list', { name: 'Workspaces' })).toBeNull();
     const navNow = screen.getByRole('navigation', { name: 'Console' });
-    expect(within(navNow).getByRole('link', { name: 'Overview' }).getAttribute('href')).toBe('/~maya/');
-    expect(await screen.findByText('Everything your agents did on your machines today.')).toBeTruthy();
+    expect(within(navNow).getByRole('link', { name: /^Inbox/ }).getAttribute('href')).toBe('/~maya/');
+    expect(await screen.findByText('4 things for you · Personal workspace')).toBeTruthy();
   });
 });
 

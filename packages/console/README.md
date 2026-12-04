@@ -1,9 +1,10 @@
 # @openmoat/console
 
 OpenMoat's console: the sidebar and top bar, and the screens that show what your machines
-decided (Overview, Findings, Analytics, Machines, Agents, Sessions, Live activity,
-Approvals, Policies, MCP servers, Secrets) and the "connect your first machine" panel.
-One code base, two modes (ADR-151):
+decided and what needs a person: the Inbox (the first page), Findings, Analytics
+(Activity and Usage), Machines, Fleet health, Agents, Sessions (each with its replay),
+Live activity, Approvals, Policies (with New rule), Prompt checks, MCP servers, Secrets,
+and the "connect your first machine" panel. One code base, two modes (ADR-151):
 
 - **local**: the console of `openmoat serve`, for one machine. Read-only, no team pages.
 - **cloud**: OpenMoat Cloud, for an organisation's machines. The Cloud app adds its own
@@ -25,8 +26,8 @@ pnpm --filter @openmoat/console dev      # the playground on http://127.0.0.1:51
 
 The playground runs the whole console on sample data. Its bar at the bottom right
 switches between Cloud and local mode, between a team, a personal workspace and an
-organisation with no machines yet, and makes every request fail, so you can compare each
-screen and each state with its board.
+organisation with no machines yet, turns Slack on (for the approvals' Slack preview), and
+makes every request fail, so you can compare each screen and each state with its board.
 
 ## Use it
 
@@ -58,7 +59,7 @@ section shows the whole embedding):
   workspaces={workspaces}
   user={{ name: 'Maya R.', initials: 'MR' }}
   extraRoutes={[{ path: 'members', element: <MembersPage /> }]}
-  extraNav={[{ section: 'settings', id: 'usage', label: 'Usage', path: 'usage', icon: 'M4 4h16v16H4z' }]}
+  extraNav={[{ section: 'settings', id: 'plan-usage', label: 'Plan usage', path: 'plan-usage', icon: 'M4 4h16v16H4z' }]}
   onAction={(action) => runHostAction(action)}
 />
 ```
@@ -71,9 +72,12 @@ section shows the whole embedding):
   id when the person follows its link in the same tab, before the navigation (to
   remember the last workspace on this device, say).
 - `capabilities` turns on what the host's API supports: `answerApprovals`,
-  `markFindings`, `exportData`, `policyDrafts`, `revokeMachines`, `slack`. Local mode
-  starts with all of them off (`openmoat serve` is read-only); Cloud mode with all but
-  Slack on.
+  `markFindings`, `exportData`, `policyDrafts`, `revokeMachines`, and the Cloud-only
+  `slack` (the Slack preview on Approvals), `teamAllowlist` (the team's MCP allowlist),
+  `markMcpApproved` ("Mark as approved for the team"), `rolloutLinks` (links to the
+  policy rollout page) and `cases`. Local mode starts with all of them off
+  (`openmoat serve` is read-only) and keeps the Cloud-only ones off whatever the host
+  passes (`CLOUD_ONLY`, `capabilitiesFor`); Cloud mode starts with all but Slack on.
 - `onAction` carries out what the console offers but the host does (a CSV download, the
   policy editor, e-mailing a machine's person): `ConsoleAction` lists them.
 - `@openmoat/console/screens` exports each screen and `ConnectPanel`, for a host that
@@ -140,32 +144,61 @@ function WorkspaceConsole() {
 
 ## Edits and creates
 
-- **Versions.** A resource that people can edit carries a `version`. Today that is a
-  finding: `Finding.version`, which the console sends back as `ifVersion` when it marks
-  the finding reviewed (`markReviewed([{ id, ifVersion }])`). If someone changed it first,
+- **Versions.** A resource that people can edit carries a `version`: a finding
+  (`Finding.version`, sent back as `ifVersion` by `markReviewed([{ id, ifVersion }])`),
+  the team bundle's draft (`Policies.draft.version`, sent with each new rule:
+  `addDraftRule(rule, { ifVersion, idempotencyKey })`) and the team's decision on an MCP
+  server (`McpServer.team.version`, sent by `decideMcpServer(decision, { ifVersion,
+  idempotencyKey })`). If someone changed it first,
   the `ConsoleData` rejects with `new ConsoleDataError('conflict', message, { changedBy,
   changedAt, version, id })`, and nothing is saved. The screen then shows
   `ConflictNotice`: "Lena W. changed this 2 min ago. Your change was not saved.", with
   **Review** (reload and drop the change) and **Keep mine** (send it again against
   `version`, the version now). A host's own edit pages (the policy editor, member roles)
   can use the same `ConflictNotice` and `conflictOf(error)`.
-- **Idempotency keys.** A create carries an `idempotencyKey`. Today that is an answer to a
-  held call: `answerApproval(answer, { idempotencyKey })`, with one key per call and
-  answer, reused by a retry or a second click. The service answers a repeat of a key
-  with its first answer, and refuses the key with a different request.
+- **Idempotency keys.** A create carries an `idempotencyKey`: an answer to a held call
+  (`answerApproval(answer, { idempotencyKey })`, one key per call and answer), a new
+  rule and an MCP decision (one key per thing the person means to do and version it was
+  sent against), each reused by a retry or a second click. The service answers a repeat
+  of a key with its first answer, and refuses the key with a different request.
 
 The console's other changes need neither: revoking a machine's token
-(`revokeMachine`, Cloud only) gives the same result however often it is sent, and the
-policy draft actions (`policy-new-rule`, `policy-view-diff`, `policy-download`) and
-e-mailing a machine's person are carried out by the host through `onAction`, so the
-host's own editor sends their versions. The MCP screen only shows servers and their
-commands; it changes nothing.
+(`revokeMachine`, Cloud only) gives the same result however often it is sent, and
+viewing or downloading the draft (`policy-view-diff`, `policy-download`), exports,
+e-mails and cases are carried out by the host through `onAction`.
+
+**A team decision is not a machine's.** A new rule goes into the draft; nothing reaches
+a machine until the draft is signed and rolled out (ADR-155). "Mark as approved for the
+team" on a changed MCP tool records the team's view; each machine keeps holding the
+tool until someone runs `openmoat mcp accept` there, and the screen says so.
+
+## Protocol v1.1 on screen
+
+Each v1.1 addition (ADR-153) is sent only when the machine turned its group on, so the
+console shows what is there and says what is not:
+
+- **Taint** (`SessionDetail.taint`): `null` when the group is off ("this machine does
+  not send taint steps"). Each step is a kind and a rule id; the chain never shows a
+  path, URL, host or call text, and a rule id outside the protocol's shape is not shown.
+- **Usage** (`SessionDetail.usage`, `UsageReport`): token counts are `null` when not
+  reported and read "not reported", never 0. Only Claude Code reports tokens; Codex and
+  Cursor name the model. A model name outside the `ModelName` shape is not shown.
+- **Identities**: repositories and MCP servers are keyed hashes (`repo#a41c9e`,
+  `mcp#3fa2…`), with a name only where the machine shares names.
+- **Shadow rules** (`Decision.shadow`): what a bundle's shadow rule would have decided,
+  under the call it matched.
+- **Files written**: a count and the writes' keyed hashes; names only as the call text of
+  a full-text machine.
 
 ## Rules for a `ConsoleData`
 
 - Return the shapes of `src/data/types.ts`. The console shows every string as text.
 - Put a call's text in `CallText` only when the machine sent full text (ADR-152 §5);
   otherwise give the keyed hash, which the console shows as `cmd#5be1c0…`.
+- Put a v1.1 field in only when the machine sent it; leave it `null` otherwise, and
+  never send a 0 for a count the agent did not report.
+- `Decision.why` is the deciding rule's title from the policy you hold, never text from
+  the call.
 - `answerApproval` relays one answer for one held call, with exactly the request id and
   call digest it was given; return what the machine said. The machine decides.
 - Reject with a `ConsoleDataError` (`offline`, `unauthorised`, `forbidden`, `not-found`,

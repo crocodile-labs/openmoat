@@ -1,16 +1,16 @@
-// One held call (Console-Approvals). An answer names exactly this request id and this
-// call digest, read from the card's own data when it was drawn, and nothing else; the
-// machine checks it (ADR-152 §7). Approving or declining takes a second, confirming
-// click on a button in a different place, so one stray or hijacked click cannot answer.
+// One held call with its full context (Approvals-Fast): who, which machine, which agent
+// and session, which rule from which bundle, the call (text only from a full-text
+// machine), what the machine itself checks, and how the same call went before. The
+// answer is `AnswerControls`: exactly this request id and digest, after a second click.
 
-import { useEffect, useRef, useState } from 'react';
-import { Banner } from '../../components/Banner';
+import { useRef } from 'react';
+import { AnswerControls } from '../../components/AnswerControls';
 import { Button } from '../../components/Button';
 import { Pill, RuleTag } from '../../components/Pill';
-import { useAnswerApproval } from '../../data/hooks';
-import type { Approval, ApprovalOutcome } from '../../data/types';
+import type { Approval } from '../../data/types';
 import { useConsoleConfig } from '../../lib/config';
 import { cx } from '../../lib/cx';
+import { keyed } from '../../lib/ids';
 import { formatCountdown } from '../../lib/format';
 import { common } from '../../messages';
 import { m } from './messages';
@@ -30,75 +30,97 @@ function CallText({ text }: { readonly text: string }) {
   );
 }
 
-function outcomeText(o: ApprovalOutcome, answer: 'approve' | 'decline', a: Approval): { tone: 'ok' | 'bad'; strong?: string; text: string } {
-  const r = m.result;
-  if (o.status === 'accepted') {
-    if (answer === 'decline') return { tone: 'ok', text: r.declined(a.machine) };
-    if (o.approvers.given < o.approvers.required) return { tone: 'ok', text: r.partial(o.approvers.given, o.approvers.required) };
-    return { tone: 'ok', text: r.approved(a.machine) };
-  }
-  const why = (() => {
-    switch (o.reason) {
-      case 'rule-not-remote':
-        return r.ruleNotRemote(o.machine, o.remoteRules.join(', '), o.heldBy.join(', '), o.person);
-      case 'expired':
-        return r.expired(o.person);
-      case 'used':
-        return r.used;
-      case 'approver-not-allowed':
-        return r.approverNotAllowed(o.machine, o.person);
-      case 'digest-mismatch':
-        return r.digestMismatch(o.person);
-    }
-  })();
-  return { tone: 'bad', strong: r.notAccepted, text: why };
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .map((p) => p[0] ?? '')
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
 }
 
 export function ApprovalCard({ approval, now, onAnswer }: { readonly approval: Approval; readonly now: number; readonly onAnswer: (a: Approval) => void }) {
-  const { capabilities } = useConsoleConfig();
-  const answer = useAnswerApproval();
-  const [confirming, setConfirming] = useState<'approve' | 'decline' | null>(null);
-  const [sent, setSent] = useState<'approve' | 'decline' | null>(null);
-  const confirmRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (confirming !== null) confirmRef.current?.focus();
-  }, [confirming]);
+  const { mode, capabilities, onAction } = useConsoleConfig();
+  const caseAfter = useRef(false);
   const left = approval.expiresAt - now;
   const expired = left <= 0;
-  const meta = m.meta(approval.machine, approval.agent, approval.person);
+  const ctx = approval.context;
+  const rule = approval.rules[0] ?? '';
+  const call = ctx?.call ?? null;
   const given = approval.approvers.given;
-
-  const send = (choice: 'approve' | 'decline'): void => {
-    setConfirming(null);
-    setSent(choice);
-    onAnswer(approval);
-    answer.mutate({ id: approval.id, digest: approval.digest, answer: choice });
-  };
-
-  const result = sent && answer.data ? outcomeText(answer.data, sent, approval) : null;
-  const done = answer.data?.status === 'accepted' || answer.data?.status === 'refused';
-
+  const head = m.headline(approval.agent);
+  const remote = m.check.remote(rule);
+  const bound = m.check.bound(call === null ? keyed('cmd', approval.digest) : keyed('cmd', call));
   return (
     <article className="card col approval" aria-label={`${approval.machine}: ${approval.rules.join(', ')}`}>
       <div className="row approval-head">
-        <Pill tone="warn">
-          {common.verdict.review}
-        </Pill>
+        <Pill tone="warn">{common.verdict.review}</Pill>
         {approval.rules.map((r) => (
           <RuleTag key={r}>{r}</RuleTag>
         ))}
-        <span className="small faint">
-          <span className="mono ink">{meta.machine}</span>
-          {meta.rest}
+        <span className="strong approval-headline">
+          {head.agent}
+          {head.on}
+          <span className="mono">{approval.machine}</span>
+          {head.rest}
         </span>
-        <span className={cx('mono small push', expired ? 'faint' : 'review-text')}>{expired ? m.expiredNow : m.expiresIn(formatCountdown(left))}</span>
+        <span className={cx('mono small push', expired ? 'faint' : 'review-text')}>{expired ? m.expiredNow : m.left(formatCountdown(left))}</span>
       </div>
+      <dl className="kv approval-kv">
+        <div>
+          <dt>{m.kv.who}</dt>
+          <dd className="row">
+            <span className="avatar sm" aria-hidden="true">
+              {initials(approval.person)}
+            </span>
+            {approval.person}
+            {ctx?.group != null && m.kv.group(ctx.group)}
+          </dd>
+        </div>
+        <div>
+          <dt>{m.kv.machine}</dt>
+          <dd>
+            <span className="mono">{approval.machine}</span>
+            {ctx && (ctx.os !== null || ctx.openmoatVersion !== null) && ` · ${m.kv.machineLine(ctx.os, ctx.openmoatVersion)}`}
+          </dd>
+        </div>
+        <div>
+          <dt>{m.kv.agent}</dt>
+          <dd>
+            {approval.agent}
+            {ctx?.session != null && (
+              <>
+                {' · '}
+                <span className="mono">{keyed('sess', ctx.session, 4)}</span>
+                {m.kv.session(ctx.sessionCalls)}
+              </>
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt>{m.kv.rule}</dt>
+          <dd>
+            <span className="mono">{approval.rules.join(', ')}</span>
+            {ctx?.bundle != null && m.kv.bundle(ctx.bundle.name, ctx.bundle.serial)}
+          </dd>
+        </div>
+        <div>
+          <dt>{m.kv.call}</dt>
+          <dd>
+            <span className="mono">{call === null ? m.toolKind(approval.toolKind) : keyed('cmd', call)}</span> <span className="sm">{call === null ? '' : m.kv.keyedHash}</span>
+          </dd>
+        </div>
+      </dl>
       {approval.text ? (
-        <>
+        <div className="col">
+          <div className="row">
+            <span className="lbl">{m.fullText}</span>
+            <Pill tone="info">{m.fullTextShared(approval.machine)}</Pill>
+          </div>
           <CallText text={approval.text.text} />
           {approval.text.cut && <p className="small faint">{m.textCut}</p>}
           {approval.text.redacted && <p className="small faint">{m.textRedacted}</p>}
-        </>
+        </div>
       ) : (
         <div className="bn info">
           <span>
@@ -107,59 +129,87 @@ export function ApprovalCard({ approval, now, onAnswer }: { readonly approval: A
         </div>
       )}
       {approval.reason !== null && <p className="approval-reason">{approval.reason}</p>}
-      {confirming !== null && (
-        <div className="bn warn approval-confirm" role="alertdialog" aria-label={confirming === 'approve' ? m.approve : m.decline}>
-          <span>{confirming === 'approve' ? m.confirm.question(approval.machine, formatCountdown(left)) : m.confirm.declineQuestion(approval.machine)}</span>
-          <span className="row push">
-            <Button variant="secondary" onClick={() => setConfirming(null)}>
-              {m.confirm.cancel}
-            </Button>
-            <Button ref={confirmRef} variant={confirming === 'approve' ? 'primary' : 'danger'} onClick={() => send(confirming)}>
-              {confirming === 'approve' ? m.confirm.approve : m.confirm.decline}
-            </Button>
-          </span>
+      <div className="grid2">
+        <div className="col">
+          <span className="lbl">{m.check.title}</span>
+          <ul className="tick">
+            <li>
+              {remote.before}
+              <span className="mono">{remote.rule}</span>
+              {remote.after}
+            </li>
+            <li>
+              {bound.before}
+              <span className="mono">{bound.call}</span>
+              {bound.after}
+            </li>
+            <li>{m.check.recheck}</li>
+          </ul>
         </div>
-      )}
-      {result && (
-        <Banner tone={result.tone} role="alert">
-          <span>
-            {result.strong !== undefined && <strong>{result.strong}</strong>}
-            {result.text}
-          </span>
-        </Banner>
-      )}
-      {answer.isError && (
-        <Banner tone="bad" role="alert">
-          <span>{m.result.failed}</span>
-        </Banner>
-      )}
-      <div className="row">
-        {capabilities.answerApprovals ? (
-          <>
-            <Button pending={answer.isPending && sent === 'approve'} disabled={expired || answer.isPending || done || confirming !== null} onClick={() => setConfirming('approve')}>
-              {m.approve}
-            </Button>
-            <Button variant="secondary" className="decline" pending={answer.isPending && sent === 'decline'} disabled={expired || answer.isPending || done || confirming !== null} onClick={() => setConfirming('decline')}>
-              {m.decline}
-            </Button>
-          </>
-        ) : (
-          <span className="small faint">
-            {m.answerOnMachine} <span className="mono">{m.allowLast}</span>
-          </span>
-        )}
-        <span className="small faint push">
-          {approval.approvers.required <= 1 ? (
-            m.oneApprover(approval.machine)
+        <div className="col">
+          <span className="lbl">{m.history.title}</span>
+          {ctx?.history ? (
+            <div className="row">
+              <span>
+                <b>{ctx.history.approved}</b> <span className="sm">{m.history.approved}</span>
+              </span>
+              <span>
+                <b>{ctx.history.declined}</b> <span className="sm">{m.history.declined}</span>
+              </span>
+            </div>
           ) : (
-            <>
-              {m.approvers(approval.machine, approval.approvers.required)}
-              <strong className="ink">{m.approversGiven(given.length, approval.approvers.required)}</strong>
-              {given.length > 0 && m.approvedBy(given.join(', '))}
-            </>
+            <span className="sm">{m.history.none}</span>
           )}
-        </span>
+        </div>
       </div>
+      {capabilities.answerApprovals ? (
+        <AnswerControls
+          key={approval.id}
+          target={approval}
+          now={now}
+          shortcuts
+          onSent={() => onAnswer(approval)}
+          onAsk={() => {
+            caseAfter.current = false;
+          }}
+          onDeclined={() => {
+            // The case opens only once the machine took the decline the person confirmed.
+            if (caseAfter.current) onAction({ type: 'open-case', from: { approval: approval.id } });
+          }}
+          extra={
+            capabilities.cases
+              ? (ask, busy) => (
+                  <Button
+                    variant="secondary"
+                    disabled={busy}
+                    onClick={() => {
+                      ask('decline');
+                      caseAfter.current = true;
+                    }}
+                  >
+                    {m.declineAndCase}
+                  </Button>
+                )
+              : undefined
+          }
+          note={<span className="sm push">{mode === 'cloud' ? m.firstWins : m.firstWinsLocal}</span>}
+        />
+      ) : (
+        <span className="small faint">
+          {m.answerOnMachine} <span className="mono">{m.allowLast}</span>
+        </span>
+      )}
+      <span className="small faint">
+        {approval.approvers.required <= 1 ? (
+          m.oneApprover(approval.machine)
+        ) : (
+          <>
+            {m.approvers(approval.machine, approval.approvers.required)}
+            <strong className="ink">{m.approversGiven(given.length, approval.approvers.required)}</strong>
+            {given.length > 0 && m.approvedBy(given.join(', '))}
+          </>
+        )}
+      </span>
     </article>
   );
 }

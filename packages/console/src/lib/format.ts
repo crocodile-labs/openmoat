@@ -48,6 +48,39 @@ export function formatDuration(ms: number): string {
   return `${Math.floor(h / 24)} d`;
 }
 
+/** A short wait in minutes and seconds, as the boards write an approval time: "38 s", "1m 52s", "12m 05s". */
+export function formatMinSec(ms: number): string {
+  if (!Number.isFinite(ms) || ms < 0) return NONE;
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60);
+  if (m >= 60) return formatDuration(ms);
+  return `${m}m ${String(s % 60).padStart(2, '0')}s`;
+}
+
+/** A length as hours and minutes: "2 h 19 m", "52 m". */
+export function formatHoursMinutes(ms: number): string {
+  if (!Number.isFinite(ms) || ms < 0) return NONE;
+  const total = Math.round(ms / 60_000);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return h > 0 ? `${h} h ${String(m).padStart(2, '0')} m` : `${m} m`;
+}
+
+/** Tokens as the usage boards write them: 412_600_000 → "412.6M", 84_000 → "84k". */
+export function formatTokens(n: number): string {
+  if (!Number.isFinite(n)) return NONE;
+  if (Math.abs(n) >= 999_950) return `${(n / 1_000_000).toFixed(n >= 100_000_000 ? 1 : 2).replace(/\.?0+$/, '')}M`;
+  return formatCompact(n);
+}
+
+/** A fraction as a signed percentage: 0.08 → "+8%", -0.031 → "−3%". */
+export function formatChange(fraction: number): string {
+  if (!Number.isFinite(fraction)) return NONE;
+  const p = Math.round(fraction * 100);
+  return `${p > 0 ? '+' : p < 0 ? '−' : ''}${Math.abs(p)}%`;
+}
+
 /** How long ago `then` was, at `now`: "12 s ago", "5 min ago", "26 h ago". A time in the future reads "just now". */
 export function formatAgo(then: number, now: number): string {
   if (!Number.isFinite(then) || !Number.isFinite(now)) return NONE;

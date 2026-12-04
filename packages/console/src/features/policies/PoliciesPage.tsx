@@ -1,6 +1,7 @@
 // Policies (Console-Policies): the team bundle, its draft, and its deny and review rules.
 
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
+import { Banner } from '../../components/Banner';
 import { Button } from '../../components/Button';
 import { PageHeader } from '../../components/PageHeader';
 import { Pill, ToBuild } from '../../components/Pill';
@@ -11,12 +12,14 @@ import { useConsoleConfig, usePath } from '../../lib/config';
 import { formatCount } from '../../lib/format';
 import { common } from '../../messages';
 import { m } from './messages';
+import { RuleNewDialog } from './RuleNewDialog';
 
 function RuleCard({ rule }: { readonly rule: PolicyRule }) {
   return (
     <div className="rule-card col">
       <div className="row">
         <span className="rule-title grow">{rule.title}</span>
+        {rule.shadow && <Pill tone="grey">{m.shadowTag}</Pill>}
         {rule.newInDraft && <Pill tone="ok">{m.newInDraft}</Pill>}
       </div>
       <span className="mono small">{rule.match.join(' · ')}</span>
@@ -49,12 +52,21 @@ function Group({ title, sub, rules }: { readonly title: string; readonly sub: st
   );
 }
 
-export default function PoliciesPage() {
+/** The `policies/new` route: Policies with the new-rule dialog open over it (Rule-New). */
+export function NewRulePage() {
+  return <PoliciesPage newRule />;
+}
+
+/** Policies; with `newRule`, the new-rule dialog open over it. */
+export default function PoliciesPage({ newRule = false }: { readonly newRule?: boolean }) {
   const { mode, capabilities, onAction } = useConsoleConfig();
   const q = usePolicies();
   const to = usePath();
+  const location = useLocation();
+  const added = (location.state as { added?: unknown } | null)?.added;
   const p = q.data;
   const local = mode === 'local';
+  const canAdd = capabilities.policyDrafts && p?.draft != null;
   return (
     <div className="page page-snug">
       <PageHeader
@@ -68,10 +80,20 @@ export default function PoliciesPage() {
                 {m.library}
               </Link>
             )}
-            {capabilities.policyDrafts && <Button onClick={() => onAction({ type: 'policy-new-rule' })}>{m.newRule}</Button>}
+            {canAdd && (
+              <Link className="btn" to={to('policies/new')}>
+                {m.newRule}
+              </Link>
+            )}
           </>
         }
       />
+      {typeof added === 'string' && (
+        <Banner tone="ok" role="status">
+          <span>{added}</span>
+        </Banner>
+      )}
+      {newRule && p && (p.draft && capabilities.policyDrafts ? <RuleNewDialog draft={p.draft} bundle={p.bundle?.name ?? ''} /> : <Banner tone="warn" role="alert"><span>{m.newRuleForm.noDraft}</span></Banner>)}
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
       {q.isPending && (
         <>
@@ -133,6 +155,7 @@ export default function PoliciesPage() {
           )}
           <Group title={m.deny.title} sub={local ? m.deny.subLocal : m.deny.sub} rules={p.deny} />
           <Group title={m.review.title} sub={local ? m.review.subLocal : m.review.sub} rules={p.review} />
+          {p.narrow !== undefined && p.narrow.length > 0 && <Group title={m.narrow.title} sub={m.narrow.sub} rules={p.narrow} />}
           {!local && (
             <p className="sm">
               {m.footnote.hosting} <span className="mono">{m.footnote.command}</span> {m.footnote.are} <ToBuild />

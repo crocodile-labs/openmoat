@@ -30,6 +30,7 @@ function Playground() {
   const [mode, setMode] = useState<ConsoleMode>('cloud');
   const [scenario, setScenario] = useState<SampleScenario>(() => (new URLSearchParams(window.location.search).get('workspace') === 'maya' ? 'personal' : 'team'));
   const [failing, setFailing] = useState(false);
+  const [slack, setSlack] = useState(false);
   const data = useMemo(() => createSampleData({ scenario: mode === 'local' ? 'personal' : scenario }), [mode, scenario]);
   data.failWith(failing ? 'offline' : null);
   const personal = mode === 'cloud' && scenario === 'personal';
@@ -55,12 +56,16 @@ function Playground() {
         <label>
           <input type="checkbox" checked={failing} onChange={(e) => setFailing(e.target.checked)} /> Requests fail
         </label>
+        <label>
+          <input type="checkbox" checked={slack} disabled={mode === 'local'} onChange={(e) => setSlack(e.target.checked)} /> Slack connected
+        </label>
       </div>
       <BrowserRouter>
         <ConsoleApp
           key={`${mode}-${scenario}`}
           data={data}
           mode={mode}
+          capabilities={{ slack }}
           clock={data.now}
           user={{ name: 'Maya R.', initials: 'MR' }}
           topBarStart="Sample data"

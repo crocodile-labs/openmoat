@@ -34,7 +34,7 @@ function Steps({ connected }: { readonly connected: boolean }) {
   );
 }
 
-/** The panel; `home` is where "Go to the console" leads (the console's Overview by default). */
+/** The panel; `home` is where "Go to the console" leads (the console's Inbox by default). */
 export function ConnectPanel({ home }: { readonly home?: string }) {
   const q = useEnrolment();
   const to = usePath();

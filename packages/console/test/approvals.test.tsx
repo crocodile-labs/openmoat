@@ -6,15 +6,22 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ApprovalOutcome } from '../src';
 import { renderConsole, sample } from './helpers';
 
+/** Chooses the waiting call of `machine` in the list, and returns its card. */
+async function openCard(machine: string) {
+  const list = await screen.findByRole('navigation', { name: 'Held calls waiting' });
+  await userEvent.setup().click(within(list).getByRole('button', { name: new RegExp(machine) }));
+  return screen.findByRole('article', { name: new RegExp(machine) });
+}
+
 async function firstCard() {
-  return screen.findByRole('article', { name: /lena-air/ });
+  return openCard('lena-air');
 }
 
 describe('answering a held call', () => {
   it('sends exactly the card’s request id and digest, once, after confirming', async () => {
     const user = userEvent.setup();
     const data = sample();
-    const [held] = (await data.approvals()).waiting;
+    const held = (await data.approvals()).waiting.find((a) => a.machine === 'lena-air');
     if (!held) throw new Error('the sample has held calls');
     const answer = vi.spyOn(data, 'answerApproval');
     renderConsole({ route: '/approvals', data });
@@ -52,7 +59,7 @@ describe('answering a held call', () => {
     const refused: ApprovalOutcome = { status: 'refused', reason: 'rule-not-remote', machine: 'sam-thinkpad', person: 'Sam', remoteRules: ['runs-later'], heldBy: ['git-internals'] };
     vi.spyOn(data, 'answerApproval').mockResolvedValue(refused);
     renderConsole({ route: '/approvals', data });
-    const card = await screen.findByRole('article', { name: /sam-thinkpad/ });
+    const card = await openCard('sam-thinkpad');
     await user.click(within(card).getByRole('button', { name: 'Approve once' }));
     await user.click(within(card).getByRole('button', { name: 'Yes, approve once' }));
     const alert = await within(card).findByRole('alert');
@@ -71,7 +78,7 @@ describe('answering a held call', () => {
   it('an expired request cannot be answered from a stale page', async () => {
     const data = sample();
     const page = await data.approvals();
-    const [held] = page.waiting;
+    const held = page.waiting.find((a) => a.machine === 'lena-air');
     if (!held) throw new Error('the sample has held calls');
     const answer = vi.spyOn(data, 'answerApproval');
     vi.spyOn(data, 'approvals').mockResolvedValue({ ...page, waiting: [{ ...held, expiresAt: data.now() - 1000 }] });
@@ -88,7 +95,7 @@ describe('answering a held call', () => {
   it('under metadata only, the card says the call is not shown', async () => {
     const data = sample();
     const page = await data.approvals();
-    const [held] = page.waiting;
+    const held = page.waiting.find((a) => a.machine === 'lena-air');
     if (!held) throw new Error('the sample has held calls');
     vi.spyOn(data, 'approvals').mockResolvedValue({ ...page, waiting: [{ ...held, text: null, reason: null }] });
     renderConsole({ route: '/approvals', data });
