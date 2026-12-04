@@ -1,0 +1,440 @@
+//! `openmoat cloud enrol`, `status` and `leave`, and the Cloud sink (ADR-152,
+//! ADR-153), against a fake OpenMoat Cloud on loopback: the device flow's
+//! every ending, what is kept and where, what the sink sends once a person
+//! accepted it, and leaving. Like the delivery tests, these need a sandbox
+//! that lets them bind a port.
+
+use std::collections::VecDeque;
+use std::io::Write as _;
+use std::net::TcpListener;
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::Duration;
+
+use serde_json::{Value, json};
+
+use crate::common::{OK, Sandbox, bash_payload, output, stdout, text};
+use crate::hosts::dir_of;
+use openmoat_hosts::Host;
+
+/// A made-up machine token, built at run time.
+fn machine_token() -> String {
+    ["mt", &"Zq9".repeat(14)].join("_")
+}
+
+/// A made-up organisation key.
+fn org_key() -> String {
+    "4b".repeat(32)
+}
+
+/// One request the fake received.
+#[derive(Debug, Clone)]
+struct Got {
+    path: String,
+    authorization: Option<String>,
+    body: Value,
+}
+
+/// A fake Cloud: answers the device flow from `polls`, accepts leave and
+/// decision batches, and keeps every request.
+struct FakeCloud {
+    port: u16,
+    got: Arc<Mutex<Vec<Got>>>,
+}
+
+impl FakeCloud {
+    fn start(polls: Vec<Value>) -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let got = Arc::new(Mutex::new(Vec::new()));
+        let kept = got.clone();
+        let polls = Arc::new(Mutex::new(VecDeque::from(polls)));
+        thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { return };
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(20)))
+                    .unwrap();
+                let Some((head, body)) = read(&mut stream) else {
+                    continue;
+                };
+                let path = head.split(' ').nth(1).unwrap_or_default().to_owned();
+                let authorization = head.lines().find_map(|l| {
+                    l.strip_prefix("Authorization: ")
+                        .map(|v| v.trim().to_owned())
+                });
+                let body: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+                kept.lock().unwrap().push(Got {
+                    path: path.clone(),
+                    authorization,
+                    body,
+                });
+                let answer = match path.as_str() {
+                    "/v1/enrol/start" => json!({
+                        "v": "1.1", "device_code": "d".repeat(24), "user_code": "KQ7M-4TXD",
+                        "verification_uri": "https://app.openmoat.example/device",
+                        "expires_in": 30, "interval": 1
+                    }),
+                    "/v1/enrol/poll" => {
+                        let status = polls
+                            .lock()
+                            .unwrap()
+                            .pop_front()
+                            .unwrap_or(json!("expired"));
+                        json!({ "v": "1.1", "status": status })
+                    }
+                    _ => json!({}),
+                };
+                let text = answer.to_string();
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\
+                     Connection: close\r\n\r\n{text}",
+                    text.len()
+                );
+            }
+        });
+        Self { port, got }
+    }
+
+    fn api(&self) -> String {
+        format!("http://127.0.0.1:{}", self.port)
+    }
+
+    fn got(&self, path: &str) -> Vec<Got> {
+        self.got
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|g| g.path == path)
+            .cloned()
+            .collect()
+    }
+}
+
+fn read(stream: &mut impl std::io::Read) -> Option<(String, Vec<u8>)> {
+    let mut buf = Vec::new();
+    let mut chunk = [0u8; 8192];
+    let end = loop {
+        if let Some(at) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+            break at + 4;
+        }
+        let n = stream.read(&mut chunk).ok()?;
+        if n == 0 {
+            return None;
+        }
+        buf.extend_from_slice(&chunk[..n]);
+    };
+    let head = String::from_utf8_lossy(&buf[..end]).into_owned();
+    let length: usize = head
+        .lines()
+        .find_map(|l| l.strip_prefix("Content-Length: "))
+        .and_then(|v| v.trim().parse().ok())
+        .unwrap_or(0);
+    while buf.len() < end + length {
+        let n = stream.read(&mut chunk).ok()?;
+        if n == 0 {
+            break;
+        }
+        buf.extend_from_slice(&chunk[..n]);
+    }
+    Some((head, buf[end..].to_vec()))
+}
+
+fn enrolled() -> Value {
+    json!({ "enrolled": {
+        "org": "acme-labs", "machine": "m_01hx", "token": machine_token(),
+        "api": "https://api.openmoat.example"
+    } })
+}
+
+/// `cloud enrol acme-labs` as a person, the key in a file, answering `answer`.
+fn enrol(sb: &Sandbox, cloud: &FakeCloud, answer: &str) -> std::process::Output {
+    let key = sb.home.join("org.key");
+    std::fs::write(&key, format!("{}\n", org_key())).unwrap();
+    let api = cloud.api();
+    let key = key.to_string_lossy().into_owned();
+    let mut cmd = sb.command();
+    cmd.args([
+        "cloud",
+        "enrol",
+        "acme-labs",
+        "--no-browser",
+        "--api",
+        &api,
+        "--org-key",
+        &key,
+    ])
+    .env("MOAT_ASSUME_TTY", "1");
+    output(&mut cmd, Some(answer))
+}
+
+fn delivery(sb: &Sandbox) -> std::path::PathBuf {
+    sb.home.join(".moat/delivery")
+}
+
+fn status(sb: &Sandbox) -> Value {
+    let out = sb.moat(&["cloud", "status", "--format", "json"]);
+    assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
+    serde_json::from_str(&stdout(&out)).unwrap()
+}
+
+/// The three screens, and neither the token nor the key in them.
+fn check_screens(out: &std::process::Output) {
+    let shown = text(out);
+    assert_eq!(out.status.code(), Some(OK), "{shown}");
+    for line in [
+        "Your code   KQ7M-4TXD",
+        "Check that the browser shows the same code",
+        "What Cloud receives",
+        "Metadata only (default)",
+        "Full text: off",
+        "Protocol v1.1 extras: off",
+        "is enrolled in acme-labs",
+        "Sends           metadata only · full text off",
+        "Stop any time   openmoat cloud leave",
+        "Run `openmoat doctor --accept` to start sending.",
+    ] {
+        assert!(shown.contains(line), "missing `{line}`: {shown}");
+    }
+    assert!(!shown.contains(&machine_token()), "the token is shown");
+    assert!(!shown.contains(&org_key()), "the key is shown");
+}
+
+/// What enrol kept: owner-only under delivery/, which agents cannot read,
+/// and a sink with metadata only.
+fn check_kept(sb: &Sandbox) {
+    for name in ["cloud.token", "cloud-org.key", "cloud.enrolment.json"] {
+        let path = delivery(sb).join(name);
+        assert!(path.is_file(), "{}", path.display());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+            assert_eq!(mode & 0o077, 0, "{name} is readable by others: {mode:o}");
+        }
+    }
+    let yaml = std::fs::read_to_string(sb.home.join(".moat/delivery.yaml")).unwrap();
+    assert!(
+        yaml.contains("share: []") && yaml.contains("full_text: false"),
+        "{yaml}"
+    );
+}
+
+/// Nothing is sent before a person accepts the sink; `doctor --accept` names
+/// what it sends, and each group a later change turns on or off.
+fn accept(sb: &Sandbox) {
+    let before = status(sb);
+    assert_eq!(before["enrolled"], true);
+    assert_eq!(before["sink"]["accepted"], false, "{before}");
+    assert_eq!(before["sink"]["share"], json!([]));
+    let out = sb.moat_approving(&["doctor", "--accept"]);
+    assert!(text(&out).contains("re-pinned"), "{}", text(&out));
+    assert!(
+        text(&out).contains("Cloud delivery: metadata only · full text off →"),
+        "doctor --accept names what the sink sends: {}",
+        text(&out)
+    );
+    assert_eq!(status(sb)["sink"]["accepted"], true);
+    let path = sb.home.join(".moat/delivery.yaml");
+    let yaml = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, yaml.replace("share: []", "share: [sessions]")).unwrap();
+    let out = sb.moat_approving(&["doctor", "--accept"]);
+    assert!(
+        text(&out).contains("  + sessions: when each session started and ended"),
+        "{}",
+        text(&out)
+    );
+    std::fs::write(&path, &yaml).unwrap();
+    let out = sb.moat_approving(&["doctor", "--accept"]);
+    assert!(text(&out).contains("  - sessions:"), "{}", text(&out));
+}
+
+/// A batch with at least one event, once one arrives (the guard's answer
+/// starts a run too; whichever sends, the fake has it).
+fn first_batch_with_events(cloud: &FakeCloud) -> Option<Got> {
+    let with_events = |b: &Got| {
+        b.body["events"]["metadata_only"]
+            .as_array()
+            .is_some_and(|e| !e.is_empty())
+    };
+    let started = std::time::Instant::now();
+    loop {
+        let found = cloud.got("/v1/decisions").into_iter().find(with_events);
+        if found.is_some() || started.elapsed() > Duration::from_secs(20) {
+            return found;
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+}
+
+/// The sink sends metadata only, with the machine token.
+fn send(sb: &Sandbox, cloud: &FakeCloud) {
+    let project = sb.project();
+    let command = "cat /srv/acme/payroll-2026.csv";
+    sb.guard(
+        Host::ClaudeCode.id(),
+        &bash_payload("s-cloud", &project, command),
+    );
+    let out = sb.moat_as_person(&["audit", "deliver", "flush"]);
+    assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
+    let batch = first_batch_with_events(cloud)
+        .unwrap_or_else(|| panic!("no batch with the call: {}", text(&out)));
+    assert_eq!(
+        batch.body["events"]["metadata_only"][0]["call"]["agent"],
+        Host::ClaudeCode.id()
+    );
+    let bearer = format!("Bearer {}", machine_token());
+    assert_eq!(batch.authorization.as_deref(), Some(bearer.as_str()));
+    let raw = batch.body.to_string();
+    for needle in [
+        "payroll",
+        "/srv/acme",
+        "s-cloud",
+        &machine_token(),
+        &org_key(),
+    ] {
+        assert!(!raw.contains(needle), "the batch carries `{needle}`: {raw}");
+    }
+}
+
+/// Leaving tells Cloud, takes the sink out and deletes what enrol kept; the
+/// lock is intact again.
+fn leave(sb: &Sandbox, cloud: &FakeCloud) {
+    let out = sb.moat_as_person(&["cloud", "leave"]);
+    let shown = text(&out);
+    assert_eq!(out.status.code(), Some(OK), "{shown}");
+    assert!(
+        shown.contains("told: this machine's token is revoked"),
+        "{shown}"
+    );
+    let left = &cloud.got("/v1/machines/leave")[0];
+    assert_eq!(left.body["machine"], "m_01hx");
+    let bearer = format!("Bearer {}", machine_token());
+    assert_eq!(left.authorization.as_deref(), Some(bearer.as_str()));
+    assert!(!delivery(sb).join("cloud.token").exists());
+    assert!(!delivery(sb).join("cloud-org.key").exists());
+    assert!(!sb.home.join(".moat/delivery.yaml").exists());
+    assert_eq!(status(sb)["enrolled"], false);
+    let out = sb.guard(
+        Host::ClaudeCode.id(),
+        &bash_payload("s2", &sb.project(), "git status"),
+    );
+    assert!(!text(&out).contains("kernel-integrity"), "{}", text(&out));
+}
+
+/// Enrol, accept, send, leave: the whole path a person takes.
+// coverage: ASI09
+#[test]
+fn enrol_accept_send_and_leave() {
+    let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);
+    let cloud = FakeCloud::start(vec![json!("pending"), enrolled()]);
+    check_screens(&enrol(&sb, &cloud, "\n"));
+    // The start names the organisation, at this build's protocol version.
+    let start = &cloud.got("/v1/enrol/start")[0].body;
+    assert_eq!(start["org"], "acme-labs");
+    assert_eq!(start["v"], "1.1");
+    check_kept(&sb);
+    accept(&sb);
+    send(&sb, &cloud);
+    leave(&sb, &cloud);
+}
+
+#[test]
+fn a_refused_or_expired_sign_in_changes_nothing() {
+    for (polls, says) in [
+        (
+            vec![json!("pending"), json!("denied")],
+            "refused in the browser",
+        ),
+        (vec![json!("expired")], "expired"),
+    ] {
+        let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);
+        let cloud = FakeCloud::start(polls);
+        let out = enrol(&sb, &cloud, "\n");
+        assert_ne!(out.status.code(), Some(OK), "{}", text(&out));
+        assert!(text(&out).contains(says), "{}", text(&out));
+        assert!(!sb.home.join(".moat/delivery.yaml").exists());
+        assert!(!delivery(&sb).join("cloud.token").exists());
+    }
+}
+
+#[test]
+fn slow_down_is_followed_and_the_sign_in_completes() {
+    let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);
+    let cloud = FakeCloud::start(vec![json!({ "slow_down": { "interval": 2 } }), enrolled()]);
+    let out = enrol(&sb, &cloud, "y\n");
+    assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
+    assert_eq!(cloud.got("/v1/enrol/poll").len(), 2);
+}
+
+/// Saying no at the privacy screen keeps nothing and revokes the token.
+#[test]
+fn no_at_the_privacy_screen_keeps_nothing() {
+    let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);
+    let cloud = FakeCloud::start(vec![enrolled()]);
+    let out = enrol(&sb, &cloud, "n\n");
+    assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
+    assert!(text(&out).contains("nothing was kept"), "{}", text(&out));
+    assert!(!sb.home.join(".moat/delivery.yaml").exists());
+    assert!(!delivery(&sb).join("cloud.token").exists());
+    assert_eq!(
+        cloud.got("/v1/machines/leave").len(),
+        1,
+        "the token is revoked"
+    );
+}
+
+#[test]
+fn enrol_and_leave_refuse_without_a_terminal() {
+    let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);
+    for args in [
+        &["cloud", "enrol", "acme-labs", "--no-browser"][..],
+        &["cloud", "leave"],
+    ] {
+        let out = sb.moat(args);
+        assert_ne!(out.status.code(), Some(OK), "{args:?}: {}", text(&out));
+        assert!(
+            text(&out).contains("must be run by a person"),
+            "{}",
+            text(&out)
+        );
+    }
+}
+
+#[test]
+fn status_says_when_the_machine_is_not_enrolled() {
+    let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);
+    let json = status(&sb);
+    assert_eq!(json["enrolled"], false);
+    assert_eq!(json["sink"], Value::Null);
+    let out = sb.moat(&["cloud", "status"]);
+    assert!(stdout(&out).contains("not enrolled"), "{}", text(&out));
+}
+
+/// An org key that is not 64 hex digits is refused before any request.
+#[test]
+fn a_bad_organisation_key_is_refused_before_any_request() {
+    let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);
+    let cloud = FakeCloud::start(vec![enrolled()]);
+    let key = sb.home.join("org.key");
+    std::fs::write(&key, "not a key\n").unwrap();
+    let api = cloud.api();
+    let key = key.to_string_lossy().into_owned();
+    let mut cmd = sb.command();
+    cmd.args([
+        "cloud",
+        "enrol",
+        "acme-labs",
+        "--no-browser",
+        "--api",
+        &api,
+        "--org-key",
+        &key,
+    ])
+    .env("MOAT_ASSUME_TTY", "1");
+    let out = output(&mut cmd, Some("y\n"));
+    assert_ne!(out.status.code(), Some(OK), "{}", text(&out));
+    assert!(text(&out).contains("organisation key"), "{}", text(&out));
+    assert!(cloud.got("/v1/enrol/start").is_empty());
+}

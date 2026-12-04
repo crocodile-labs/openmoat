@@ -90,6 +90,8 @@ pub(super) fn run(report: &mut Report, home: &Home, binary: &Path, state: &State
             writeln!(report.out, "  {d}")?;
         }
     }
+    // What a changed delivery.yaml sends OpenMoat Cloud (ADR-153 decision 2).
+    super::cloud_share::show(&mut report.out, home, lock.as_ref())?;
     // Re-pinning over drift accepts every changed file: the gate asks (ADR-117).
     let pass = crate::gate::pass(home, COMMAND)?;
     if let Some(accepted) = &accepted {

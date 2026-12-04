@@ -26,6 +26,7 @@ mod claude_code_plugin;
 mod cli;
 mod cline;
 mod closed_pipe;
+mod cloud;
 mod codex;
 mod config_change;
 mod continue_cli;

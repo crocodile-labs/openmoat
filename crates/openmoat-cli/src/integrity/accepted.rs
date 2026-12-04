@@ -1,4 +1,6 @@
-//! The policy as a person last accepted it, kept beside the lock.
+//! The policy as a person last accepted it, kept beside the lock; and
+//! `delivery.yaml` the same way, so `doctor --accept` can name what a change
+//! to the Cloud sink shares ([`previous_delivery`]).
 //!
 //! The lock pins the policy by its digest, which says that the file changed but
 //! not how. Re-pinning over a changed policy (`openmoat doctor --accept`, `init`
@@ -35,22 +37,47 @@ pub fn path(home: &Home) -> PathBuf {
 /// cannot be written reads as none, and the next re-pin over a changed policy
 /// says the previous version is unknown and asks for more.
 pub fn record(home: &Home, lock: &Lock) {
-    let policy = home.policy_path();
-    let copy = path(home);
-    let pinned = ReadOnce::from(&policy).ok().filter(|file| {
+    keep(lock, &home.policy_path(), &path(home));
+    keep(lock, &home.delivery_config_path(), &delivery_path(home));
+}
+
+/// The copy of `home`'s last accepted `delivery.yaml`, which `doctor --accept`
+/// compares a changed one with to name the Cloud sink's groups (ADR-153
+/// decision 2).
+pub fn delivery_path(home: &Home) -> PathBuf {
+    home.root().join(DELIVERY_FILE)
+}
+
+/// The copy's file name for `delivery.yaml`.
+const DELIVERY_FILE: &str = "delivery.accepted.yaml";
+
+/// `delivery.yaml` as last accepted under `lock`, as [`previous`] reads the
+/// policy's copy.
+pub fn previous_delivery(home: &Home, lock: &Lock) -> Option<String> {
+    let pinned = lock.pinned_digest(&home.delivery_config_path())?;
+    let bytes = fs::read(delivery_path(home)).ok()?;
+    if sha256_hex(&bytes) != pinned {
+        return None;
+    }
+    String::from_utf8(bytes).ok()
+}
+
+/// Copy `source` to `copy` when `lock` pins its bytes; remove `copy` otherwise.
+fn keep(lock: &Lock, source: &std::path::Path, copy: &std::path::Path) {
+    let pinned = ReadOnce::from(source).ok().filter(|file| {
         file.regular
             && lock
-                .pinned_digest(&policy)
+                .pinned_digest(source)
                 .is_some_and(|digest| sha256_hex(&file.contents) == digest)
     });
     match pinned {
         Some(file) => {
-            if write_private(&copy, &file.contents).is_err() {
-                let _ = fs::remove_file(&copy);
+            if write_private(copy, &file.contents).is_err() {
+                let _ = fs::remove_file(copy);
             }
         }
         None => {
-            let _ = fs::remove_file(&copy);
+            let _ = fs::remove_file(copy);
         }
     }
 }

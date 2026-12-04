@@ -18,6 +18,7 @@ use rows::Report;
 
 mod accept;
 mod bundle;
+mod cloud_share;
 mod foreign_hooks;
 mod hook_failures;
 mod hooks;
