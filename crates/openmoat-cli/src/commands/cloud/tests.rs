@@ -228,7 +228,10 @@ fn status_with_a_revoked_token_says_so_and_names_the_next_step() {
         last_success_ms: Some(1_000),
         ..Default::default()
     };
-    state.pause(crate::delivery::http_error(crate::delivery::UNAUTHORIZED), 2_000);
+    state.pause(
+        crate::delivery::http_error(crate::delivery::UNAUTHORIZED),
+        2_000,
+    );
     sink_state(&home, &state);
     let shown = super::status::shown(&home, 5_000).unwrap();
     assert!(!shown.contains('✓'), "{shown}");

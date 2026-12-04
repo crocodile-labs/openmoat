@@ -99,7 +99,9 @@ pub fn read_answer() -> io::Result<String> {
         Ok(tty) => {
             io::BufReader::new(tty).read_line(&mut line)?;
         }
-        Err(error) => eprintln!("openmoat: no controlling terminal to read the answer from: {error}"),
+        Err(error) => {
+            eprintln!("openmoat: no controlling terminal to read the answer from: {error}")
+        }
     }
     Ok(line)
 }

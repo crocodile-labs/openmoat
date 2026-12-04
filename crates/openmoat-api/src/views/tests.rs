@@ -505,6 +505,9 @@ fn the_enrolment_command_is_two_lines_never_a_chain() {
     let lines: Vec<&str> = enrolment["command"].as_str().unwrap().lines().collect();
     assert_eq!(
         lines,
-        ["openmoat cloud enrol <organisation>", "openmoat doctor --accept"]
+        [
+            "openmoat cloud enrol <organisation>",
+            "openmoat doctor --accept"
+        ]
     );
 }
