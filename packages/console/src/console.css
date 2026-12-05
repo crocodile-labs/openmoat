@@ -18,37 +18,40 @@
   height: 100vh;
 }
 
-/* ---- the inbox's set-up card and "no machines yet" (Console-EmptyMachines) ---- */
-.setup-card {
+/* ---- the inbox's "Get set up" list (F-3-2, F-3-3): a numbered step per row ---- */
+.setup-list {
+  margin: 0;
+  padding: 0 var(--space-4);
+  list-style: none;
+}
+.setup-list > li {
   display: flex;
   align-items: center;
-  gap: 20px;
-  padding: 14px 18px;
+  gap: var(--space-3);
+  min-height: 48px;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line-soft);
 }
-.setup-summary {
-  width: 190px;
+.setup-list > li:last-child {
+  border-bottom: 0;
+}
+.setup-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
-  gap: 6px;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--line-2);
+  border-radius: 50%;
+  color: var(--quiet);
+  font-size: var(--text-meta);
+  font-weight: 600;
 }
-.setup-card > .setup-steps {
-  flex: 1;
-}
-.setup-aside {
-  align-items: flex-end;
-  flex: none;
-  gap: 6px;
-}
-.empty-hero {
-  padding: 24px 48px;
-}
-.empty-title.lg {
-  font-size: 22px;
-  letter-spacing: -0.01em;
-}
-.empty-command {
-  width: 620px;
-  max-width: 100%;
-  text-align: left;
+.setup-list > li.done .setup-mark {
+  border-color: var(--button);
+  background: var(--button);
+  color: var(--on-button);
 }
 
 /* ---- Live activity: the verdict counts that filter the stream ---- */
@@ -613,6 +616,13 @@
 .pstate > .act {
   margin-top: 8px;
 }
+/* "You don't have access" (st_noperm()): a little tighter, its line narrower */
+.pstate.compact {
+  padding: 36px 24px;
+}
+.pstate.compact .sub {
+  max-width: 380px;
+}
 .skel-rows > div {
   display: flex;
   align-items: center;
@@ -999,6 +1009,11 @@ p.sub-2 {
   padding: 14px;
   border-radius: 8px;
   background: var(--bg-2);
+}
+/* a quieter, smaller line in a table cell ("What happens next", F-3-5) */
+.sm-quiet {
+  font-size: var(--text-sm);
+  color: var(--quiet);
 }
 /* the inbox's held calls: one tight table inside the approvals row (F-5-1) */
 .held-box {

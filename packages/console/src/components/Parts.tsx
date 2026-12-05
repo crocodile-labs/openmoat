@@ -169,6 +169,17 @@ export function CmdInline({ command }: { readonly command: string }) {
   );
 }
 
+/** A button that copies a command (the boards' "Copy" beside a set-up step): its label, then "Copied". */
+export function CopyButton({ command, label }: { readonly command: string; readonly label: string }) {
+  const [done, copy] = useCopied();
+  return (
+    <button type="button" className="btn2" aria-label={parts.copyCommand(command)} aria-live="polite" onClick={() => copy(command)}>
+      <Icon name={done ? 'check' : 'copy'} size={16} />
+      {done ? common.copied : label}
+    </button>
+  );
+}
+
 /** Commands in the light box, a `$` per line, and Copy (`cmd()`): copies the commands only. */
 export function CmdBox({ lines, label }: { readonly lines: readonly string[]; readonly label?: string }) {
   const [done, copy] = useCopied();
@@ -324,9 +335,9 @@ export function LoadingRows({ rows = 4 }: { readonly rows?: number }) {
 }
 
 /** A centred state: icon, title, one sentence and the next step (`empty_state()`). */
-export function StateBlock({ icon, tone = 'grey', title, body, action }: { readonly icon: IconName; readonly tone?: PartTone; readonly title: string; readonly body: ReactNode; readonly action?: ReactNode }) {
+export function StateBlock({ icon, tone = 'grey', title, body, action, compact = false }: { readonly icon: IconName; readonly tone?: PartTone; readonly title: string; readonly body: ReactNode; readonly action?: ReactNode; readonly compact?: boolean }) {
   return (
-    <div className="pstate">
+    <div className={cx('pstate', compact && 'compact')}>
       <IconTile icon={icon} tone={tone} large />
       <h2 className="st">{title}</h2>
       <p className="sub">{body}</p>
@@ -345,6 +356,7 @@ export function NoAccess({ page, permission }: { readonly page: string; readonly
   return (
     <div className="card flush">
       <StateBlock
+        compact
         icon="lock"
         title={parts.noAccess.title(page)}
         body={

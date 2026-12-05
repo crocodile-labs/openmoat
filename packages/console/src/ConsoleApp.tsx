@@ -16,7 +16,8 @@ import { QueryClient, QueryClientProvider, hashKey } from '@tanstack/react-query
 import { Suspense, lazy, useMemo, useState } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
 import { Link, Outlet, Route, Routes, useLocation, useParams, useResolvedPath } from 'react-router';
-import { NoAccess, StateBlock, TopBarActions } from './components/Parts';
+import { NoAccess, StateBlock, TopBarActions, useTrail } from './components/Parts';
+import type { Crumb } from './components/Parts';
 import { EmptyState, ErrorBoundary, SkeletonBlock } from './components/States';
 import type { ConsoleData } from './data/ConsoleData';
 import { errorKind } from './data/ConsoleData';
@@ -70,6 +71,20 @@ export interface ExtraRoute {
   /** Relative to the console's mount point, as React Router writes it ("members", "billing/*"). */
   readonly path: string;
   readonly element: ReactNode;
+  /**
+   * The top bar's breadcrumb after the workspace, for a page under another (F-6-3:
+   * `[{ text: 'Members', to: 'members' }, { text: 'Join requests' }]`). Each `to` is
+   * relative to the console's mount; the last crumb is the page. Left out, the nav row's
+   * name. A page can also set it while it shows with `useTrail`.
+   */
+  readonly breadcrumb?: readonly Crumb[];
+}
+
+/** An extra route's page with its breadcrumb in the top bar. */
+function WithTrail({ trail, children }: { readonly trail: readonly Crumb[]; readonly children: ReactNode }) {
+  const to = usePath();
+  useTrail(trail.map((c) => (c.to === undefined ? { text: c.text } : { text: c.text, to: to(c.to) })));
+  return <>{children}</>;
 }
 
 export interface ConsoleAppProps extends Omit<ConsoleShellProps, 'children'> {
@@ -252,6 +267,7 @@ export function ConsoleApp({ data, mode, brand, capabilities, extraRoutes = [], 
   const grantsKey = grants === undefined ? null : JSON.stringify(grants);
   const upgrade = shellProps.links?.upgrade;
   const linksKey = JSON.stringify(shellProps.links ?? {});
+  const viewer = shellProps.user?.email ?? shellProps.user?.name ?? null;
   const config = useMemo<ConsoleConfig>(
     () => ({
       mode,
@@ -266,8 +282,9 @@ export function ConsoleApp({ data, mode, brand, capabilities, extraRoutes = [], 
       accessContact: accessContact ?? null,
       upgradeHref: hostHref(upgrade),
       links: JSON.parse(linksKey) as ShellLinks,
+      viewer,
     }),
-    [mode, capabilities, clock, onAction, base, shellProps.workspace?.name, shellProps.workspace?.kind, grantsKey, hiddenKey, accessContact, upgrade, linksKey],
+    [mode, capabilities, clock, onAction, base, shellProps.workspace?.name, shellProps.workspace?.kind, grantsKey, hiddenKey, accessContact, upgrade, linksKey, viewer],
   );
   const extras = mode === 'cloud' ? extraRoutes : [];
   const g = (id: string, el: ReactNode) => <Guard id={id}>{el}</Guard>;
@@ -310,7 +327,7 @@ export function ConsoleApp({ data, mode, brand, capabilities, extraRoutes = [], 
                 <Route path="activity/:entryId" element={g('activity', <ActivityLogPage />)} />
                 <Route path="connect" element={<ConnectPage />} />
                 {extras.map((r) => (
-                  <Route key={r.path} path={r.path} element={r.element} />
+                  <Route key={r.path} path={r.path} element={r.breadcrumb === undefined ? r.element : <WithTrail trail={r.breadcrumb}>{r.element}</WithTrail>} />
                 ))}
                 <Route path="*" element={<NotFound />} />
               </Route>

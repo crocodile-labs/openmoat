@@ -139,6 +139,20 @@ section shows the whole embedding):
   `Panel`, `Kv`, `CmdBox`, `CmdInline`, `StateBlock`, `NoAccess`, `PlanGate`, `Drawer`,
   `Dialog`), put quiet actions in the top bar (`TopBarActions`, `QuietAction`) and set
   their breadcrumb (`useTrail`).
+- The list pages keep their filters in the address (`/machines?kind=ci&os=macOS%2015`,
+  `/cases?owner=Ravi%20S.`, `/activity?person=Maya%20R.&day=7d`,
+  `/sessions?rule=token-egress&risk=high`), so a filtered list can be shared and Back
+  leaves the page. `ConsoleData.machines`, `cases` and `activity` take the filters as
+  optional fields and may return `facets` (every OS, owner, rule, person, action) for the
+  choices; an implementation that ignores a filter still shows the right rows, because the
+  page applies each filter again. `SessionRow.rules` (the rule ids that held or denied in
+  the session) and `SessionsPage.myTeam` (the viewer's group) turn on the Sessions page's
+  Rule filter and "My team" view.
+- "Save current filters" on Sessions keeps a person's views in this browser only, under
+  the workspace's `cacheScope` and the person (`user.email`, else `user.name`); the page
+  says so.
+- The page title (`PageHeader`) takes focus when a navigation brings a screen in, never
+  while a modal dialog is open or the person is using a control on the page.
 
 ## Embedding in a host app (Cloud)
 
@@ -221,7 +235,7 @@ starting with one `/`, or a full URL of the same origin. Any other (`javascript:
 | `hiddenNav` | Nav row ids the role cannot use: hidden, not greyed out. Pages without a row take theirs too (`approval-settings`, `ci-runs`, `PAGES`). A deep link to one shows "You don’t have access to …", the permission it needs and who to ask (`accessContact`) |
 | `grants`, `accessContact` | The person's permissions, for the controls on a page; who a person without access asks |
 | `navBadges` | `{ [rowId]: { count, waiting? } }` for rows the host owns (Machine approvals) |
-| `extraNav`, `extraRoutes` | The host's own rows and pages |
+| `extraNav`, `extraRoutes` | The host's own rows and pages. A route's `breadcrumb` sets the top bar's trail after the workspace for a page under another: `[{ text: 'Members', to: 'members' }, { text: 'Join requests' }]` (each `to` relative to the console's mount) |
 | `machineName` | Local mode: this machine's name |
 | `topBarActions` | Quiet actions at the right of the top bar, after the page's own |
 | `topBarStart` | A quiet note after the breadcrumb ("Sample data"); the right side stays for actions |

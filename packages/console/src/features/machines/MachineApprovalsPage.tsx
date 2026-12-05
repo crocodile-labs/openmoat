@@ -79,7 +79,7 @@ export default function MachineApprovalsPage() {
               <StateBlock icon="machine" title={m.offState.title} body={m.offState.body} />
             </div>
           ) : (
-            <Panel title={m.waiting(page.waiting.length)} flush aside={<span className="meta">{m.enforcing}</span>}>
+            <Panel title={m.waiting(page.waiting.length)} flush aside={<span className="meta">{m.enforcing(page.waiting.length)}</span>}>
               <table className="tbl">
                 <caption className="sr-only">{m.caption}</caption>
                 <thead>

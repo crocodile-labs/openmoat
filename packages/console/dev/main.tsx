@@ -71,6 +71,7 @@ function Playground() {
             <option value="team">Acme Labs (team)</option>
             <option value="personal">Maya (personal)</option>
             <option value="empty">No machines yet</option>
+            <option value="enrolled">Enrolled, not sending yet</option>
           </select>
         </label>
         <label>

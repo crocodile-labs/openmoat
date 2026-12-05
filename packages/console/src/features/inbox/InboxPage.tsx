@@ -11,7 +11,6 @@ import { AnswerControls, canRelay } from '../../components/AnswerControls';
 import { CmdBox, CmdInline, IconTile, KpiStrip, LoadingRows, Panel, RowsCard, Seg, StateBlock, TopBarActions, QuietAction } from '../../components/Parts';
 import type { PartTone } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
-import { CommandBox } from '../../components/CommandBox';
 import { ErrorState } from '../../components/States';
 import { useInbox, useShellInfo } from '../../data/hooks';
 import type { Inbox, InboxCall, InboxItem, Protection } from '../../data/types';
@@ -39,6 +38,7 @@ const KIND_ICON: Record<InboxItem['kind'], IconName> = {
   case: 'case',
   'join-request': 'userplus',
   'four-eyes': 'shield',
+  enrolled: 'machine',
 };
 
 /** Two names, or the first two and how many more. */
@@ -140,7 +140,7 @@ function TeamRow({ item, now }: { readonly item: InboxItem; readonly now: number
         <Row
           item={item}
           title={it.mcpChanged(1)}
-          meta={it.mcpChangedSub(serverLabel(item.server), keyed('tool', item.tool, 4), hexPrefix(item.pinned), hexPrefix(item.seen))}
+          meta={it.mcpChangedSub(serverLabel(item.server), keyed('tool', item.tool, 4), hexPrefix(item.pinned), hexPrefix(item.seen), item.holding)}
           action={<Link className="btn2" to={to('mcp')}>{a.compare}</Link>}
         />
       );
@@ -195,6 +195,8 @@ function TeamRow({ item, now }: { readonly item: InboxItem; readonly now: number
     }
     case 'outdated':
       return <Row item={item} title={it.outdated(item.machines.length, p)} meta={it.outdatedSub(item.from, item.to, names(item.machines))} action={<CmdInline command={m.commands.upgrade} />} />;
+    case 'enrolled':
+      return <Row item={item} title={it.enrolled(item.machine)} meta={it.enrolledSub(formatAgo(item.enrolledAt, now))} sub={<CmdBox lines={[m.commands.accept]} />} />;
     case 'case':
       return (
         <Row
@@ -346,38 +348,51 @@ function YourAgents({ inbox, local }: { readonly inbox: Inbox; readonly local: b
   );
 }
 
-function NoMachines() {
-  const { mode } = useConsoleConfig();
-  const info = useShellInfo();
-  const to = usePath();
+/** "No machines yet" (F-3-2, F-3-3): the enrol commands, the install command, the guide and an invite. */
+function NoMachines({ enrol, invite }: { readonly enrol: string | null; readonly invite: string | null }) {
   const p = useProduct();
   const e = m.noMachines;
-  const enrol = info.data?.enrolCommand ?? null;
   const guide = docsHref(useBrand().docsUrl, e.guidePage);
   return (
-    <section className="card empty empty-hero" aria-labelledby="om-no-machines">
-      <IconTile icon="machine" tone="info" large />
-      <h2 className="empty-title lg" id="om-no-machines">
-        {e.title}
-      </h2>
-      <p className="sub">{e.body(p)}</p>
-      {enrol !== null && <CommandBox label={e.enrol} lines={[{ command: enrol }]} className="empty-command" />}
-      <div className="row">
-        {mode === 'cloud' && (
-          <Link className="btn2" to={to('members')}>
-            {e.invite}
-          </Link>
-        )}
-        {guide !== null && (
-          <a className="btn" href={guide} target="_blank" rel="noreferrer">
-            {e.guide}
-          </a>
-        )}
+    <section className="card" aria-labelledby="om-no-machines">
+      <div className="col g12">
+        <div className="row g10">
+          <IconTile icon="machine" />
+          <h2 className="st" id="om-no-machines">
+            {e.title}
+          </h2>
+        </div>
+        <p className="m0">{e.body(p)}</p>
+        {enrol !== null && <CmdBox label={e.enrol} lines={[enrol, m.commands.accept]} />}
+        <div className="col g6">
+          <span className="row-title">{e.notInstalled(p)}</span>
+          <CmdBox label={e.installLabel} lines={[e.install]} />
+        </div>
+        <div className="row g16">
+          {guide !== null && (
+            <a href={guide} target="_blank" rel="noreferrer">
+              {e.guide}
+            </a>
+          )}
+          {invite !== null && <Link to={invite}>{e.invite}</Link>}
+        </div>
       </div>
-      <p className="sm faint">
-        {e.notInstalled(p)} <span className="mono">{e.install}</span>
-      </p>
     </section>
+  );
+}
+
+/** "Recent decisions" before the first one (F-3-2): where they will appear, and how to watch them live. */
+function RecentDecisionsEmpty() {
+  const r = m.recent;
+  return (
+    <Panel title={r.title}>
+      <p className="sub">{r.none}</p>
+      <p className="meta m0">
+        {r.watchBefore}
+        <span className="mono">{r.watch}</span>
+        {r.watchAfter}
+      </p>
+    </Panel>
   );
 }
 
@@ -386,9 +401,10 @@ export default function InboxPage() {
   const q = useInbox();
   const now = useNow(1000);
   const to = usePath();
+  const info = useShellInfo();
   const [show, setShow] = useState<'all' | 'mine'>('all');
-  const [setupHidden, setSetupHidden] = useState(false);
   const inbox = q.data;
+  const enrol = info.data?.enrolCommand ?? null;
   const local = mode === 'local';
   const personal = local || inbox?.workspace === 'personal';
   const items = inbox ? inbox.items.filter((i) => visible(i, capabilities, local)) : [];
@@ -398,7 +414,8 @@ export default function InboxPage() {
   const settingUp = !local && inbox !== undefined && (noMachines || inbox.setup.firstDecisionAt === null || (!personal && inbox.setup.joined === 0));
   const sub = !inbox ? '' : noMachines ? m.subEmpty : local ? m.subLocal(items.length) : personal ? m.subPersonal(items.length) : m.sub(items.length);
   const machine = inbox?.agents[0]?.machine ?? '';
-  const invite = hostHref(links.invite);
+  const invite = mode === 'cloud' ? hostHref(links.invite) : null;
+  const inviteTeammates = mode === 'cloud' ? (invite ?? to('members')) : null;
 
   const list = (
     <RowsCard label={local ? m.listLocal : personal ? m.listPersonal : m.list}>
@@ -419,7 +436,7 @@ export default function InboxPage() {
 
   return (
     <div className="page">
-      {mode === 'cloud' && (
+      {mode === 'cloud' && !noMachines && (
         <TopBarActions>
           <QuietAction icon="shield" to={to('connect')}>
             {m.protect}
@@ -431,6 +448,12 @@ export default function InboxPage() {
           <h1 className="h1">{m.title}</h1>
           <p className="sub">{inbox ? sub : <span className="skel short" />}</p>
         </div>
+        {noMachines && mode === 'cloud' && (
+          <Link className="btn" to={to('connect')}>
+            <Icon name="shield" size={16} />
+            {m.protect}
+          </Link>
+        )}
         {inbox && !personal && !noMachines && (
           <Seg
             label={m.filter}
@@ -449,8 +472,31 @@ export default function InboxPage() {
           <LoadingRows rows={5} />
         </div>
       )}
-      {inbox && settingUp && !setupHidden && <SetupCard setup={inbox.setup} personal={personal} now={now} onHide={() => setSetupHidden(true)} />}
-      {inbox && noMachines && <NoMachines />}
+      {inbox && noMachines && (
+        <>
+          <div className="split side-400">
+            <div className="split-main">
+              <NoMachines enrol={enrol} invite={inviteTeammates} />
+            </div>
+            <div className="split-side">
+              {!local && <SetupCard setup={inbox.setup} personal={personal} now={now} enrol={enrol} />}
+              <RecentDecisionsEmpty />
+            </div>
+          </div>
+          {personal && invite !== null && (
+            <section className="card row g12" aria-label={m.inviteTeam}>
+              <span className="accent-text row">
+                <Icon name="users" size={18} />
+              </span>
+              <span className="grow">{m.invite}</span>
+              <Link className="btn2" to={invite}>
+                {m.inviteTeam}
+              </Link>
+            </section>
+          )}
+        </>
+      )}
+      {inbox && settingUp && !noMachines && <SetupCard setup={inbox.setup} personal={personal} now={now} enrol={enrol} />}
       {inbox && !noMachines && (
         <>
           {!local && <WeekStrip inbox={inbox} />}
@@ -465,6 +511,7 @@ export default function InboxPage() {
                     {invite !== null && (
                       <div className="mt12">
                         <Link className="btn2" to={invite}>
+                          <Icon name="userplus" size={16} />
                           {m.inviteButton}
                         </Link>
                       </div>
