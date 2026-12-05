@@ -2,7 +2,21 @@
 # them; `pnpm -w check` and `pnpm -w build` run each package's script through Turborepo
 # (turbo.json). sdk/js is a member so the other packages can depend on it, but its tests
 # and its npm release stay as they were: scripts/ci/sdk-js.sh and release.yml.
+# spec/facts is the facts files as a package (`@openmoat/facts`, ADR-160), so a package
+# imports `@openmoat/facts/brand.json` instead of a path out of its own folder.
 packages:
   - packages/*
   - apps/*
   - sdk/js
+  - spec/facts
+
+# Supply-chain settings (ADR-159).
+# No dependency runs an install script (preinstall, install, postinstall) unless it is
+# named here; none needs one today. A package that does is added by name in a reviewed
+# pull request.
+onlyBuiltDependencies: []
+# Resolve only versions published at least 7 days ago (in minutes), so a hijacked
+# release is usually caught and pulled before it can enter the lockfile.
+minimumReleaseAge: 10080
+# `pnpm add` writes exact versions, as CONTRIBUTING.md asks.
+saveExact: true
