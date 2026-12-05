@@ -214,11 +214,6 @@ export function activeEntry(sections: readonly NavSection[], path: string): { re
   return best;
 }
 
-/** The section of a console path ("sessions/abc" is in Observe, "" in Home). */
-export function sectionOf(sections: readonly NavSection[], path: string): NavSectionId | null {
-  return activeEntry(sections, path)?.section ?? null;
-}
-
 /** A section's rows on screen: a child row only while it or its parent is the page. */
 export function visibleEntries(section: NavSection, activeId: string | null): NavEntry[] {
   const out: NavEntry[] = [];
