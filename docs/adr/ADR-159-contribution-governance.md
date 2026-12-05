@@ -47,8 +47,8 @@ Terms used below:
    - A `facts` job runs on every pull request, documentation-only ones included: Python
      only, under 30 seconds: `check-versions.py`, `changelog-check.py` and
      `check-facts.py` (ADR-160). The `required` aggregator needs it.
-   - `cargo deny check` and `zizmor --min-severity medium .github/workflows` run in the
-     `lint` job, at pinned versions. `deny.toml` refuses crates from any registry but
+   - `cargo deny check` and `zizmor --min-severity medium .github/workflows` join the
+     `lint` job at pinned versions once each has run clean on this repository (planned). `deny.toml` refuses crates from any registry but
      crates.io and from any git source.
    - Dependabot covers npm with the same 7-day cooldown as Cargo; `pnpm-workspace.yaml`
      installs nothing published in the last 7 days (`minimumReleaseAge`) and runs no
@@ -77,5 +77,5 @@ Terms used below:
 ## Tests
 
 `scripts/ci/test_check_facts.py` and `scripts/ci/test_dco_check.py` (the sign-off match
-of `scripts/ci/dco-check.py`, which the DCO job runs); the `cargo deny` and zizmor checks
-are the jobs themselves.
+of `scripts/ci/dco-check.py`, which the DCO job runs); the `cargo deny` and zizmor checks,
+once added, are the jobs themselves.

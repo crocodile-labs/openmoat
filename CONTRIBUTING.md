@@ -75,7 +75,7 @@ is pushed to `main` directly.
 | `changes` | `ubuntu-latest` | `code=false` when a pull request changes documentation only (`*.md`, `docs/**`, `LICENSE*`, `changelog.d/**`); `true` on a push, a run by hand and any error |
 | `facts` | `ubuntu-latest` | always, documentation-only pull requests included; Python only: `scripts/ci/check-versions.py`, `scripts/changelog-check.py`, `scripts/ci/check-facts.py`, and the tests of `check-facts.py` and `dco-check.py` (ADR-160) |
 | `dco` | `ubuntu-latest` | on a pull request: `scripts/ci/dco-check.py`, every commit has a `Signed-off-by:` matching its author ("Developer Certificate of Origin" below); no secrets |
-| `lint` | `ubuntu-latest` | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings`, `cargo deny check` (`deny.toml`) and `zizmor --min-severity medium .github/workflows` |
+| `lint` | `ubuntu-latest` | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings`; planned, once each has run clean on this repository: `cargo deny check` (`deny.toml`) and `zizmor --min-severity medium .github/workflows` |
 | `test` | `ubuntu-latest`, `macos-15`, `windows-latest` | `cargo test --workspace --all-features --locked`; Linux installs bubblewrap first |
 | `js` | `ubuntu-latest` | `pnpm install --frozen-lockfile` and `pnpm -w check`, when a pull request changes `packages/**`, `apps/**`, `spec/facts/**`, the root `package.json`, `pnpm-*` or `turbo.json`; always on a push and a run by hand |
 | `required` | `ubuntu-latest` | fails when any job above failed or was cancelled; a skipped job is fine |
@@ -156,7 +156,7 @@ and names the commits. Squash-merging keeps the sign-offs in the merged commit's
 - Comments explain *why*. Code says *what*.
 - A new dependency needs a sentence in the PR on why the standard library or an
   existing dependency does not cover it. `cargo deny check` (`deny.toml`) checks licences
-  and advisories.
+  and advisories; run it locally until it joins the `lint` job (planned, ADR-159).
 - Workflows pin every action to a commit SHA, check out with `persist-credentials: false`,
   pass expressions to `run:` blocks through `env:`, and give tokens only the permissions
   they use.

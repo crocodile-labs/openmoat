@@ -47,11 +47,41 @@ jobs:
             [ "$status" = 1 ] && code=false
             # js=false only when no file is a JavaScript package or the workspace's own files.
             status=0
-            printf '%s\n' "$files" | grep -qE '^packages/|^apps/|^package\.json$|^pnpm-|^turbo\.json$' || status=$?
+            printf '%s\n' "$files" | grep -qE '^packages/|^apps/|^spec/facts/|^package\.json$|^pnpm-|^turbo\.json$' || status=$?
             [ "$status" = 1 ] && js=false
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "js=$js" >> "$GITHUB_OUTPUT"
+
+  # Always runs, documentation-only pull requests included: hand-copied facts, release
+  # version strings and changelog fragments (ADR-159, ADR-160). Python only, no cargo.
+  facts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 scripts/ci/check-versions.py
+      - run: python3 scripts/changelog-check.py
+      - run: python3 scripts/ci/check-facts.py
+      - run: python3 -m unittest discover -s scripts/ci -p 'test_*_check*.py'
+
+  # Every commit of a pull request is signed off by its author (DCO, ADR-159). No
+  # secrets and no write token: it reads the pull request's own commits.
+  dco:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/ci/dco-check.py "$BASE" "$HEAD"
 
   lint:
     needs: changes
@@ -115,7 +145,7 @@ jobs:
 
   # The one required check: fails when any job failed or was cancelled; skipped is fine.
   required:
-    needs: [changes, lint, test, js]
+    needs: [changes, facts, dco, lint, test, js]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

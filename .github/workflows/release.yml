@@ -233,6 +233,8 @@ jobs:
     needs: [plan, host]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # Publishes only after the release environment is approved (ADR-159).
+    environment: release
     permissions: {}
     env:
       VERSION: ${{ needs.plan.outputs.tag }}

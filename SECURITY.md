@@ -148,7 +148,7 @@ opt-in second factor (`openmoat gate setup`: a code from an authenticator app, s
 and rate-limited) on every command that widens or re-pins the policy, with each such
 change recorded in the signed audit log (ADR-117); a pure core
 with no I/O and no `unsafe`; dependency, licence and source auditing with `cargo deny`
-(crates.io only, no git dependencies) on every pull request; JavaScript dependencies
+(crates.io only, no git dependencies), configured and planned for every pull request; JavaScript dependencies
 pinned to exact versions, installed only after 7 days on npm and with their install
 scripts off (`pnpm-workspace.yaml`); releases published only from the reviewed `release`
 environment, with build attestations (ADR-159).

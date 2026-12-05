@@ -1,12 +1,51 @@
-# Default owner for everything.
-*                               @iamdotk
+# Code owners (GOVERNANCE.md "Roles", ADR-159). The layout follows the four roles; each
+# path names @iamdotk until the teams @crocodile-labs/maintainers, security-owners,
+# protocol-owners and release-owners exist. The last matching line wins.
+*                                           @iamdotk
 
-# Trusted core and anything that changes what is allowed: two-maintainer review
-# once a second maintainer exists (see GOVERNANCE in CONTRIBUTING.md).
-/crates/openmoat-core/              @iamdotk
-/crates/openmoat-core/policies/     @iamdotk
-/tests/conformance/             @iamdotk
-/SECURITY.md                    @iamdotk
-/.github/workflows/             @iamdotk
-# The scripts the workflows run.
-/scripts/ci/                    @iamdotk
+# Security-critical (security owners): two approvals once a second maintainer exists.
+/crates/openmoat-core/                      @iamdotk
+/crates/openmoat-hosts/                     @iamdotk
+/crates/openmoat-proxy/                     @iamdotk
+/crates/openmoat-audit/                     @iamdotk
+/crates/openmoat-api/                       @iamdotk
+/crates/openmoat-cli/src/commands/guard.rs  @iamdotk
+/crates/openmoat-cli/src/commands/guard/    @iamdotk
+/crates/openmoat-cli/src/guard_relay*       @iamdotk
+/crates/openmoat-cli/src/sandbox*           @iamdotk
+/crates/openmoat-cli/src/commands/run*      @iamdotk
+/crates/openmoat-cli/src/gate*              @iamdotk
+/crates/openmoat-cli/src/integrity*         @iamdotk
+/crates/openmoat-cli/src/key_file*          @iamdotk
+/crates/openmoat-cli/src/audit_key*         @iamdotk
+/crates/openmoat-cli/src/audit_signing*     @iamdotk
+/crates/openmoat-cli/src/proxy_ca*          @iamdotk
+/crates/openmoat-cli/src/delivery*          @iamdotk
+/crates/openmoat-cli/src/cloud*             @iamdotk
+/crates/openmoat-cli/src/commands/cloud*    @iamdotk
+/crates/openmoat-cli/src/commands/serve*    @iamdotk
+/tests/conformance/                         @iamdotk
+/fuzz/                                      @iamdotk
+
+# The protocol, the schemas, the frozen compatibility corpus and the facts (protocol owners).
+/crates/openmoat-protocol/                  @iamdotk
+/spec/                                      @iamdotk
+
+# What CI runs, what a release builds and signs, which dependencies enter (release owners).
+/.github/                                   @iamdotk
+/scripts/ci/                                @iamdotk
+/scripts/install.sh                         @iamdotk
+/scripts/install.ps1                        @iamdotk
+/dist-workspace.toml                        @iamdotk
+/deny.toml                                  @iamdotk
+/Cargo.lock                                 @iamdotk
+/fuzz/Cargo.lock                            @iamdotk
+/pnpm-lock.yaml                             @iamdotk
+/pnpm-workspace.yaml                        @iamdotk
+/rust-toolchain.toml                        @iamdotk
+
+# What OpenMoat Cloud renders, and the governance files (maintainers).
+/packages/console/src/shell/                @iamdotk
+/SECURITY.md                                @iamdotk
+/GOVERNANCE.md                              @iamdotk
+/LICENSE*                                   @iamdotk
