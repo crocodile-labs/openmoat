@@ -23,9 +23,10 @@ How a decision is made and kept:
 
 ## Roles
 
-Each role is a team in the `crocodile-labs` GitHub organisation, and `.github/CODEOWNERS`
-names the team, not a person, so adding or removing someone never rewrites it
-(ADR-159). Today the one maintainer is in every team.
+Each role becomes a team in the `crocodile-labs` GitHub organisation, and `.github/CODEOWNERS`
+then names the team, not a person, so adding or removing someone never rewrites it
+(ADR-159). Until the teams are created, `.github/CODEOWNERS` keeps the same layout and
+names the one maintainer on every path.
 
 | Role (team) | Owns | What its review is for |
 |---|---|---|
