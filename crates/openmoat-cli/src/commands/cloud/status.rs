@@ -33,14 +33,22 @@ struct Status {
     sink: Option<SinkStatus>,
 }
 
+/// What the Cloud sink sends: full call text or metadata, and the share groups.
+#[derive(Debug, Serialize)]
+struct SinkSends {
+    full_text: bool,
+    share: Vec<&'static str>,
+    share_names: bool,
+}
+
 /// The Cloud sink, and its progress.
 #[derive(Debug, Serialize)]
 struct SinkStatus {
     /// A person accepted `delivery.yaml` as it is: the sink may send.
     accepted: bool,
-    full_text: bool,
-    share: Vec<&'static str>,
-    share_names: bool,
+    /// What the sink sends; flattened, so the JSON keeps its fields at this level.
+    #[serde(flatten)]
+    sends: SinkSends,
     last_sent_ms: Option<i64>,
     delivered: u64,
     last_error: Option<String>,
@@ -106,9 +114,11 @@ fn build(
         key_mode: record.map(|r| r.key_mode),
         sink: sink.map(|s| SinkStatus {
             accepted,
-            full_text: s.full_text,
-            share: s.share.groups().map(Group::name).collect(),
-            share_names: s.share.names().is_some(),
+            sends: SinkSends {
+                full_text: s.full_text,
+                share: s.share.groups().map(Group::name).collect(),
+                share_names: s.share.names().is_some(),
+            },
             last_sent_ms: state.last_success_ms,
             delivered: state.delivered,
             last_error: state.last_error.clone(),

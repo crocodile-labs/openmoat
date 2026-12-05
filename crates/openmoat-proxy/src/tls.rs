@@ -66,9 +66,10 @@ pub enum TlsError {
     /// No root certificate to verify upstream hosts with.
     #[error("no trusted root certificates found on this system to verify upstream hosts")]
     NoRoots,
-    /// rcgen could not make a certificate.
+    /// rcgen could not make a certificate. Holds rcgen's error message only, never
+    /// certificate or key material.
     #[error("making a certificate: {0}")]
-    Certificate(String),
+    Generate(String),
     /// rustls refused a configuration.
     #[error("TLS configuration: {0}")]
     Config(String),
@@ -76,7 +77,7 @@ pub enum TlsError {
 
 impl TlsError {
     fn rcgen(e: &rcgen::Error) -> Self {
-        Self::Certificate(e.to_string())
+        Self::Generate(e.to_string())
     }
 
     fn config(e: &rustls::Error) -> Self {
