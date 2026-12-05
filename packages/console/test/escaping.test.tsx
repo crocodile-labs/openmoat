@@ -41,7 +41,8 @@ describe('text from data is escaped', () => {
       waiting: [{ ...held, text: { text: HOSTILE, cut: false, redacted: false }, reason: HOSTILE, machine: HOSTILE }],
     });
     const { container } = renderConsole({ route: '/approvals', data });
-    expect((await screen.findAllByText(HOSTILE)).length).toBeGreaterThan(1);
+    expect((await screen.findAllByText(HOSTILE)).length).toBeGreaterThan(0);
+    expect(screen.getAllByText((t) => t.includes(HOSTILE)).length).toBeGreaterThan(1);
     expect(container.querySelector('img')).toBeNull();
   });
 
@@ -51,7 +52,7 @@ describe('text from data is escaped', () => {
     const hashed = page.items.find((d) => d.call.shown === 'hash' && d.toolKind === 'shell');
     if (!hashed || hashed.call.shown !== 'hash') throw new Error('the sample has metadata-only calls');
     renderConsole({ route: '/live', data });
-    expect(await screen.findByText(`cmd#${hashed.call.hash.slice(0, 6)}…`)).toBeTruthy();
+    expect((await screen.findAllByText(`cmd#${hashed.call.hash.slice(0, 6)}`)).length).toBeGreaterThan(0);
     expect(screen.queryByText(hashed.call.hash)).toBeNull();
   });
 });

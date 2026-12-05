@@ -13,6 +13,9 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import type { ConsoleData } from './ConsoleData';
 import type {
   ApprovalAnswer,
+  ApprovalSettingsInput,
+  CaseStatus,
+  ResolveCaseInput,
   Decision,
   DecisionFilter,
   DraftRuleInput,
@@ -41,7 +44,17 @@ export type CacheScope = readonly unknown[];
 export const CacheScopeContext = createContext<CacheScope>([]);
 
 /** The names of the console's mutations, for their `mutationKey`. */
-export type ConsoleMutation = 'mark-reviewed' | 'revoke-machine' | 'answer-approval' | 'add-draft-rule' | 'decide-mcp';
+export type ConsoleMutation =
+  | 'mark-reviewed'
+  | 'revoke-machine'
+  | 'answer-approval'
+  | 'add-draft-rule'
+  | 'decide-mcp'
+  | 'save-approval-settings'
+  | 'set-machine-approval'
+  | 'decide-machine'
+  | 'add-case-note'
+  | 'resolve-case';
 
 /** The console's query and mutation keys under one cache scope. */
 export function consoleKeys(scope: CacheScope = []) {
@@ -70,6 +83,19 @@ export function consoleKeys(scope: CacheScope = []) {
     secrets: () => [...all, 'secrets'] as const,
     search: (q: string) => [...all, 'search', q] as const,
     enrolment: () => [...all, 'enrolment'] as const,
+    protection: (id: string) => [...all, 'protection', id] as const,
+    approvalSettings: () => [...all, 'approval-settings'] as const,
+    machineApprovals: () => [...all, 'machine-approvals'] as const,
+    cases: (status: CaseStatus | 'all') => [...all, 'cases', status] as const,
+    casesAll: () => [...all, 'cases'] as const,
+    case: (id: string) => [...all, 'case', id] as const,
+    evidence: () => [...all, 'evidence'] as const,
+    audit: () => [...all, 'audit'] as const,
+    activity: (search: string) => [...all, 'activity', search] as const,
+    activityEntry: (id: string) => [...all, 'activity-entry', id] as const,
+    ciRuns: () => [...all, 'ci-runs'] as const,
+    library: () => [...all, 'library'] as const,
+    rollout: () => [...all, 'rollout'] as const,
     mutation: (name: ConsoleMutation) => [...all, 'mutation', name] as const,
   };
 }
@@ -167,6 +193,18 @@ export function useThisMachine(enabled: boolean) {
     queryFn: ({ signal }) => data.machines({ search: '', protection: 'all' }, { signal }),
     enabled,
     select: (page) => page.items[0]?.name ?? null,
+  });
+}
+
+/** The local console's one machine, whole (its name, its OS, whether it sends full text). */
+export function useThisMachineFacts(enabled: boolean) {
+  const data = useConsoleData();
+  const keys = useConsoleKeys();
+  return useQuery({
+    queryKey: keys.machines('', 'all'),
+    queryFn: ({ signal }) => data.machines({ search: '', protection: 'all' }, { signal }),
+    enabled,
+    select: (page) => page.items[0] ?? null,
   });
 }
 
@@ -381,4 +419,151 @@ export function useEnrolment() {
     queryFn: ({ signal }) => data.enrolment({ signal }),
     refetchInterval: (query) => (query.state.data?.connected ? false : 2000),
   });
+}
+
+export function useMachineProtection(id: string) {
+  const data = useConsoleData();
+  const keys = useConsoleKeys();
+  return useQuery({ queryKey: keys.protection(id), queryFn: ({ signal }) => data.machineProtection(id, { signal }) });
+}
+
+// ---- Cloud's pages: each read only where its capability is on ----
+
+export function useApprovalSettings() {
+  const data = useConsoleData();
+  const keys = useConsoleKeys();
+  return useQuery({ queryKey: keys.approvalSettings(), queryFn: ({ signal }) => data.approvalSettings({ signal }) });
+}
+
+/** Saves who may answer, against the version the person saw. */
+export function useSaveApprovalSettings() {
+  const data = useConsoleData();
+  const keys = useConsoleKeys();
+  const client = useQueryClient();
+  return useMutation({
+    mutationKey: keys.mutation('save-approval-settings'),
+    mutationFn: ({ input, ifVersion, idempotencyKey }: { readonly input: ApprovalSettingsInput; readonly ifVersion: number; readonly idempotencyKey: string }) =>
+      data.saveApprovalSettings(input, { ifVersion, idempotencyKey }),
+    onSettled: () => client.invalidateQueries({ queryKey: keys.approvalSettings() }),
+  });
+}
+
+/** Reloads the settings, after a conflict: "Review" shows what changed. */
+export function useReloadApprovalSettings() {
+  const keys = useConsoleKeys();
+  const client = useQueryClient();
+  return () => client.invalidateQueries({ queryKey: keys.approvalSettings() });
+}
+
+export function useMachineApprovals() {
+  const data = useConsoleData();
+  const keys = useConsoleKeys();
+  return useQuery({ queryKey: keys.machineApprovals(), queryFn: ({ signal }) => data.machineApprovals({ signal }) });
+}
+
+export function useSetMachineApproval() {
+  const data = useConsoleData();
+  const keys = useConsoleKeys();
+  const client = useQueryClient();
+  return useMutation({
+    mutationKey: keys.mutation('set-machine-approval'),
+    mutationFn: ({ required, ifVersion, idempotencyKey }: { readonly required: boolean; readonly ifVersion: number; readonly idempotencyKey: string }) =>
+      data.setMachineApproval(required, { ifVersion, idempotencyKey }),
+    onSettled: () => client.invalidateQueries({ queryKey: keys.machineApprovals() }),
+  });
+}
+
+/** Approves or rejects one waiting machine; the same decision is sent with the same key. */
+export function useDecideMachine() {
+  const data = useConsoleData();
+  const keys = useConsoleKeys();
+  const client = useQueryClient();
+  const sent = useRef(new Map<string, string>());
+  return useMutation({
+    mutationKey: keys.mutation('decide-machine'),
+    mutationFn: (input: { readonly id: string; readonly decision: 'approve' | 'reject' }) => {
+      const intent = `${input.id}:${input.decision}`;
+      const idempotencyKey = sent.current.get(intent) ?? newIdempotencyKey();
+      sent.current.set(intent, idempotencyKey);
+      return data.decideMachine(input, { idempotencyKey });
+    },
+    onSettled: () => Promise.all([client.invalidateQueries({ queryKey: keys.machineApprovals() }), client.invalidateQueries({ queryKey: keys.shell() })]),
+  });
+}
+
+export function useCases(status: CaseStatus | 'all') {
+  const data = useConsoleData();
+  const keys = useConsoleKeys();
+  return useQuery({ queryKey: keys.cases(status), queryFn: ({ signal }) => data.cases({ status }, { signal }), placeholderData: (previous) => previous });
+}
+
+export function useCase(id: string) {
+  const data = useConsoleData();
+  const keys = useConsoleKeys();
+  return useQuery({ queryKey: keys.case(id), queryFn: ({ signal }) => data.case(id, { signal }) });
+}
+
+export function useAddCaseNote(id: string) {
+  const data = useConsoleData();
+  const keys = useConsoleKeys();
+  const client = useQueryClient();
+  return useMutation({
+    mutationKey: keys.mutation('add-case-note'),
+    mutationFn: ({ text, idempotencyKey }: { readonly text: string; readonly idempotencyKey: string }) => data.addCaseNote({ id, text }, { idempotencyKey }),
+    onSettled: () => client.invalidateQueries({ queryKey: keys.case(id) }),
+  });
+}
+
+export function useResolveCase() {
+  const data = useConsoleData();
+  const keys = useConsoleKeys();
+  const client = useQueryClient();
+  return useMutation({
+    mutationKey: keys.mutation('resolve-case'),
+    mutationFn: ({ input, ifVersion, idempotencyKey }: { readonly input: ResolveCaseInput; readonly ifVersion: number; readonly idempotencyKey: string }) =>
+      data.resolveCase(input, { ifVersion, idempotencyKey }),
+    onSettled: (_r, _e, v) => Promise.all([client.invalidateQueries({ queryKey: keys.case(v.input.id) }), client.invalidateQueries({ queryKey: keys.casesAll() })]),
+  });
+}
+
+export function useEvidence() {
+  const data = useConsoleData();
+  const keys = useConsoleKeys();
+  return useQuery({ queryKey: keys.evidence(), queryFn: ({ signal }) => data.evidence({ signal }) });
+}
+
+export function useAudit() {
+  const data = useConsoleData();
+  const keys = useConsoleKeys();
+  return useQuery({ queryKey: keys.audit(), queryFn: ({ signal }) => data.audit({ signal }) });
+}
+
+export function useActivity(search: string) {
+  const data = useConsoleData();
+  const keys = useConsoleKeys();
+  return useQuery({ queryKey: keys.activity(search), queryFn: ({ signal }) => data.activity({ search }, { signal }), placeholderData: (previous) => previous });
+}
+
+export function useActivityEntry(id: string | null) {
+  const data = useConsoleData();
+  const keys = useConsoleKeys();
+  return useQuery({ queryKey: keys.activityEntry(id ?? ''), queryFn: ({ signal }) => data.activityEntry(id ?? '', { signal }), enabled: id !== null });
+}
+
+export function useCiRuns() {
+  const data = useConsoleData();
+  const keys = useConsoleKeys();
+  return useQuery({ queryKey: keys.ciRuns(), queryFn: ({ signal }) => data.ciRuns({ signal }) });
+}
+
+export function useLibrary() {
+  const data = useConsoleData();
+  const keys = useConsoleKeys();
+  return useQuery({ queryKey: keys.library(), queryFn: ({ signal }) => data.library({ signal }) });
+}
+
+export function useRollout() {
+  const data = useConsoleData();
+  const keys = useConsoleKeys();
+  return useQuery({ queryKey: keys.rollout(), queryFn: ({ signal }) => data.rollout({ signal }) });
 }

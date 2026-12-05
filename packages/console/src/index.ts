@@ -20,7 +20,7 @@ export type {
   WorkspaceMarkTone,
 } from './shell/ConsoleShell';
 export { WorkspaceMark } from './shell/WorkspaceMenu';
-export { NAV, PLANS, navFor, planRank } from './shell/nav';
+export { NAV, PAGES, PLANS, entryById, navFor, planRank } from './shell/nav';
 export type { ExtraNavItem, NavAvailability, NavEntry, NavOptions, NavSection, NavSectionId, PlanName } from './shell/nav';
 export { BRAND_TOKENS, BrandLogo, defaultBrand, resolveBrand } from './brand';
 export type { BrandColor, BrandLink, BrandLogoImage, ConsoleBrand, ResolvedBrand } from './brand';
@@ -31,14 +31,14 @@ export type { ConflictDetails, ConsoleData, ConsoleDataErrorKind, CreateOptions,
 export type * from './data/types';
 export { createSampleData, SAMPLE_START } from './data/sample/createSampleData';
 export type { SampleData, SampleOptions, SampleScenario } from './data/sample/createSampleData';
-export { createLocalData, filterParams, kindOfStatus } from './data/local/createLocalData';
+export { createLocalData, filterParams, kindOfStatus, protectionOf } from './data/local/createLocalData';
 export type { LocalDataOptions } from './data/local/createLocalData';
 export { readToken } from './data/local/token';
 export type { TokenPage } from './data/local/token';
 export { CacheScopeContext, ConsoleDataContext, consoleKeys } from './data/hooks';
 export type { CacheScope, ConsoleKeys, ConsoleMutation } from './data/hooks';
 
-export { CLOUD_CAPABILITIES, CLOUD_ONLY, LOCAL_CAPABILITIES, ConsoleConfigContext, capabilitiesFor } from './lib/config';
+export { CLOUD_CAPABILITIES, CLOUD_ONLY, LOCAL_CAPABILITIES, ConsoleConfigContext, capabilitiesFor, hostHref } from './lib/config';
 export type { ConsoleAction, ConsoleCapabilities, ConsoleConfig, ConsoleMode } from './lib/config';
 
 // The screens themselves are in '@openmoat/console/screens', so this entry keeps each
@@ -55,7 +55,11 @@ export type { CommandPaletteProps, PaletteGroup, PaletteItem } from './component
 export { DataTable } from './components/DataTable';
 export type { Column, DataTableProps } from './components/DataTable';
 export { DefinitionList } from './components/DefinitionList';
-export { Chips, RangeGroup, SearchBox, Tabs } from './components/Filters';
+export { SearchBox } from './components/Filters';
+export { VerdictBar } from './components/charts/VerdictBar';
+export { Callout, CmdBox, CmdInline, Dialog, Drawer, IconTile, KpiStrip, Kv, LoadingRows, NoAccess, Panel, Person, PlanGate, QuietAction, RowsCard, Seg, StateBlock, TabsFilter, TabsLine, TopBarActions, useTrail } from './components/Parts';
+export type { Crumb, KpiCell, PartTone, SegChoice } from './components/Parts';
+export { useProduct } from './brand';
 export { ConflictNotice } from './components/ConflictNotice';
 export type { ConflictNoticeProps } from './components/ConflictNotice';
 export { KpiTile } from './components/KpiTile';

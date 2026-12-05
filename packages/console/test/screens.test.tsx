@@ -1,4 +1,5 @@
-// Every screen's four states: loading (skeletons), data, empty and error.
+// Every screen's states (the Final boards, chapter 5): loading (skeleton rows), the data,
+// empty, and error; and the detail screens' not-found.
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { pendingData, renderConsole, sample } from './helpers';
@@ -8,29 +9,38 @@ interface Case {
   readonly title: string;
   /** Text the board shows once the data is there. */
   readonly data: string | RegExp;
-  /** Text shown with no data (the "empty" sample organisation). */
-  readonly empty: string | RegExp;
+  /** Text shown with no data (the "empty" sample organisation); `null`: the page has no empty state. */
+  readonly empty: string | RegExp | null;
 }
 
 const CASES: readonly Case[] = [
-  { route: '/', title: 'Inbox', data: 'calls waiting for approval', empty: 'No machines yet' },
-  { route: '/findings', title: 'Findings', data: 'SSH key read attempted', empty: /Nothing needs review/ },
-  { route: '/analytics', title: 'Analytics · Activity', data: 'Top rules triggered', empty: 'No decisions in this range yet.' },
-  { route: '/analytics/usage', title: 'Analytics · Usage', data: 'Which agents report usage', empty: 'No agent has reported usage yet.' },
-  { route: '/machines', title: 'Machines', data: 'dev-linux-04', empty: /No machine matches/ },
+  { route: '/', title: 'Inbox', data: /calls? waiting for approval/, empty: 'No machines yet' },
+  { route: '/findings', title: 'Findings', data: 'SSH key read attempted', empty: 'No findings this week' },
+  { route: '/analytics', title: 'Analytics', data: 'Top rules triggered', empty: 'No calls checked yet' },
+  { route: '/analytics/usage', title: 'Usage', data: 'Token split', empty: 'No machine shares usage' },
+  { route: '/ci', title: 'CI runs', data: 'Start in two steps', empty: 'No merge-check runs yet' },
+  { route: '/machines', title: 'Machines', data: 'dev-linux-04', empty: 'No machine reports yet' },
+  { route: '/machine-approvals', title: 'Machine approvals', data: 'lena-mini', empty: 'No machine is waiting.' },
   { route: '/fleet', title: 'Fleet health', data: 'brew upgrade openmoat', empty: 'Every machine is healthy' },
-  { route: '/agents', title: 'Agent inventory', data: 'settings.json', empty: /No agent matches/ },
-  { route: '/sessions', title: 'Sessions', data: /· claude-sonnet-4-5/, empty: /No session matches/ },
-  { route: '/live', title: 'Live activity', data: 'echo Y3VybCBldmlsLmNvbQ== | base64 -d | sh', empty: /No decision matches yet/ },
+  { route: '/agents', title: 'Agents', data: /settings\.json/, empty: 'No agents found yet' },
+  { route: '/sessions', title: 'Sessions', data: 'claude-sonnet-4-5', empty: 'No sessions in the last 24 hours' },
+  { route: '/live', title: 'Live activity', data: 'echo Y3VybCBldmlsLmNvbQ== | base64 -d | sh', empty: 'Quiet right now' },
   { route: '/approvals', title: 'Approvals', data: /curl -X POST https:\/\/hooks\.example\.dev\/ingest/, empty: 'Nothing is waiting for you' },
-  { route: '/policies', title: 'Policies', data: 'No package publishing', empty: 'No rules of this kind yet.' },
+  { route: '/approvals/settings', title: 'Approval settings', data: 'Nobody approves their own call', empty: null },
+  { route: '/policies', title: 'Policies', data: 'No package publishing', empty: 'No team rules yet' },
+  { route: '/policy-library', title: 'Policy library', data: 'Look-alike package names', empty: null },
+  { route: '/policy-rollout', title: 'Policy rollout', data: 'Publish acme v14', empty: 'Nothing published yet' },
   { route: '/prompt-checks', title: 'Prompt checks', data: 'UserPromptSubmit', empty: 'beforeSubmitPrompt' },
-  { route: '/mcp', title: 'MCP governance', data: 'postgres-mcp', empty: 'No MCP server on your machines yet.' },
-  { route: '/secrets', title: 'Secrets', data: 'moat-secret:stripe:placeholder', empty: /No brokered secret yet/ },
+  { route: '/mcp', title: 'MCP servers', data: 'postgres-mcp', empty: 'No MCP servers yet' },
+  { route: '/secrets', title: 'Secrets', data: 'Brokered on your machines', empty: 'No brokered secrets yet' },
+  { route: '/cases', title: 'Cases', data: 'Token sent to unknown host', empty: 'No open cases' },
+  { route: '/evidence', title: 'Evidence', data: 'Boundary protection', empty: 'No reports yet' },
+  { route: '/audit', title: 'Audit export', data: 'gap: 160 events skipped', empty: 'No checkpoint yet.' },
+  { route: '/activity', title: 'Activity log', data: 'member.role.changed', empty: 'No entries match' },
 ];
 
 describe.each(CASES)('$route', ({ route, title, data, empty }) => {
-  it('shows skeletons shaped like its rows while loading', async () => {
+  it('shows skeleton rows while loading', async () => {
     const { container } = renderConsole({ route, data: pendingData() });
     expect(await screen.findByRole('heading', { level: 1, name: new RegExp(`^${title}`) })).toBeTruthy();
     expect(container.querySelectorAll('.skel').length).toBeGreaterThan(0);
@@ -41,9 +51,9 @@ describe.each(CASES)('$route', ({ route, title, data, empty }) => {
     expect((await screen.findAllByText(data)).length).toBeGreaterThan(0);
   });
 
-  it('says so when there is nothing yet', async () => {
+  it.runIf(empty !== null)('says so when there is nothing yet', async () => {
     renderConsole({ route, data: sample({ scenario: 'empty' }) });
-    expect((await screen.findAllByText(empty)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(empty ?? '')).length).toBeGreaterThan(0);
   });
 
   it('says what happened, that machines still enforce, and offers a retry', async () => {
@@ -66,24 +76,47 @@ describe('detail screens', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Claude Code session on sam-thinkpad' })).toBeTruthy();
     expect(screen.getByText('412 calls checked · 7 held · 2 denied · metadata only')).toBeTruthy();
     expect(screen.getAllByText('Secret-bearing data to an unknown host').length).toBeGreaterThan(0);
-    expect(screen.getByText('Taint chain')).toBeTruthy();
-    expect(screen.getByText('Full text off: sam-thinkpad shares hashes only')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Taint chain' })).toBeTruthy();
+    expect(screen.getByText('Full text: not shared by sam-thinkpad')).toBeTruthy();
   });
 
-  it('a silent machine: what silent means and how to check delivery', async () => {
-    renderConsole({ route: '/machines/ravi-mbp' });
-    expect(await screen.findByText(/Silent does not mean unprotected/)).toBeTruthy();
-    expect(screen.getByText('openmoat audit deliver status')).toBeTruthy();
+  it('a machine: agents, policy, MCP servers and what it shares; its Protection tab', async () => {
+    renderConsole({ route: '/machines/maya-mbp' });
+    expect(await screen.findByRole('heading', { level: 1, name: 'maya-mbp' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Agents and their protection' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'What it shares' }).textContent).toContain('Cloud-held organisation key');
+    expect(screen.getByRole('link', { name: 'Protection' }).getAttribute('href')).toBe('/machines/maya-mbp/protection');
   });
 
-  it('a machine that does not exist: not found, with a retry', async () => {
+  it('a machine that does not exist: not found', async () => {
     renderConsole({ route: '/machines/nope' });
-    expect(await screen.findByText('This page does not exist', {}, { timeout: 5000 })).toBeTruthy();
+    expect(await screen.findByText('This machine isn’t in Acme Labs', {}, { timeout: 5000 })).toBeTruthy();
   });
 
   it('a session that does not exist: not found', async () => {
     renderConsole({ route: `/sessions/${'0'.repeat(64)}` });
     expect(await screen.findByText('This page does not exist', {}, { timeout: 5000 })).toBeTruthy();
+  });
+
+  it('a case: its timeline, its evidence and Resolve', async () => {
+    renderConsole({ route: '/cases/CASE-41' });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Token sent to unknown host' })).toBeTruthy();
+    expect(screen.getByText('Case opened from finding')).toBeTruthy();
+    expect(screen.getByText('✓ chain verified')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Resolve case' })).toBeTruthy();
+  });
+
+  it('a case that does not exist: not found', async () => {
+    renderConsole({ route: '/cases/CASE-1' });
+    expect(await screen.findByText('This case doesn’t exist', {}, { timeout: 5000 })).toBeTruthy();
+  });
+
+  it('a log entry: the change as a diff and its place in the chain', async () => {
+    renderConsole({ route: '/activity/a-4807' });
+    const entry = await screen.findByRole('dialog', { name: 'Entry' });
+    expect(await screen.findByText('- Developer')).toBeTruthy();
+    expect(entry.textContent).toContain('+ Approver');
+    expect(entry.textContent).toContain('✓ intact');
   });
 
   it('the connect panel waits, then shows the first decisions', async () => {
@@ -93,7 +126,6 @@ describe('detail screens', () => {
     // Two lines, never `&&`: enrol exits 0 after a "no", so a chain would still re-pin.
     expect([...box.querySelectorAll('.code-line')].map((l) => l.textContent)).toEqual(['$ openmoat cloud enrol acme-labs', '$ openmoat doctor --accept']);
     expect(box.textContent).not.toContain('&&');
-    // `doctor --accept` is itself the yes: the step names no `(y/N)` question.
     expect(screen.getByText(/you accept on the machine; nothing is sent before/)).toBeTruthy();
     expect(screen.queryByText(/\(y\/N\)/)).toBeNull();
     expect(screen.getByText('Waiting for maya-mbp…')).toBeTruthy();

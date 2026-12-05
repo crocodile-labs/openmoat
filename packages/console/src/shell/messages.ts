@@ -50,6 +50,8 @@ export const shell = {
     billing: 'Billing',
     organisation: 'Organisation',
     activity: 'Activity log',
+    approvalSettings: 'Approval settings',
+    ciRuns: 'CI runs',
   },
   waitingBadge: (n: number) => `${n} waiting`,
   countBadge: (n: number) => `${n}`,

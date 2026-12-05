@@ -33,6 +33,25 @@ export const ICON = {
   approvals: 'M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6zM9 12l2 2 4-4',
   members:
     'M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM21 19v-1a4 4 0 0 0-3-3.9M15.5 3.1a3.5 3.5 0 0 1 0 6.8',
+  // The pages' own icons (the boards' inbox rows, states and buttons).
+  mcp: 'M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4',
+  agents: 'M4 5h16v14H4zM8 10l2 2-2 2M12 14h4',
+  rollout: 'M4 12h12M12 6l6 6-6 6M20 4v16',
+  fleet: 'M3 12h4l3-8 4 16 3-8h4',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  alert: 'M12 4l9 16H3zM12 10v4M12 17v.5',
+  info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8v.5',
+  x: 'M6 6l12 12M18 6L6 18',
+  ext: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
+  refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',
+  mail: 'M3 5h18v14H3zM3 6l9 7 9-7',
+  evidence: 'M6 3h9l4 4v14H6zM9 13l2 2 4-4',
+  library: 'M4 4h4v16H4zM10 4h4v16h-4zM16 5l4 1-3 15-4-1z',
+  analytics: 'M4 20V11M10 20V5M16 20v-6M21 20H3',
+  usage: 'M4 19h16M7 15l4-4 3 3 5-6',
+  live: 'M3 12h3l2-5 3 10 2-5h8',
+  prompt: 'M4 5h16v11H8l-4 4zM8 10h8',
+  ci: 'M6 3v12M18 9v12M6 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM18 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM6 15c0-4 12-2 12-6',
 } as const;
 
 export type IconName = keyof typeof ICON;

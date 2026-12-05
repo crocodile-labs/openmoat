@@ -1,245 +1,171 @@
-// Analytics · Usage (Analytics-Usage): tokens per day, model, person and agent, from the
-// agents that report them, on machines that turned on the usage group (ADR-153 §5). A
-// count an agent does not report is "not reported", never zero; OpenMoat reads no prompt.
+// Usage (F-5-9): tokens, opt-in per machine (`share: usage`, ADR-153). An agent or a count
+// that was not reported reads "not reported", never 0; with nothing shared at all the
+// page says how to turn it on.
 
 import { useState } from 'react';
-import { Link } from 'react-router';
-import { Banner } from '../../components/Banner';
-import { Card } from '../../components/Card';
-import { StackMeter } from '../../components/charts/Meters';
-import { StackBars } from '../../components/charts/StackBars';
-import { DataTable } from '../../components/DataTable';
-import { Chips, RangeGroup } from '../../components/Filters';
-import { KpiSkeleton, KpiTile } from '../../components/KpiTile';
-import { PageHeader } from '../../components/PageHeader';
+import { useProduct } from '../../brand';
+import { ShareBar } from '../../components/charts/VerdictBar';
+import { KpiStrip, LoadingRows, Panel, QuietAction, Seg, StateBlock, TopBarActions, useTrail } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
-import { EmptyState, ErrorState, SkeletonBlock } from '../../components/States';
+import { ErrorState } from '../../components/States';
 import { useUsage } from '../../data/hooks';
-import type { Range, UsageBreakdown, UsageReport, UsageRow } from '../../data/types';
-import { useConsoleConfig, usePath } from '../../lib/config';
-import { isModelName } from '../../lib/ids';
-import { formatCount, formatTokens, formatWeekday } from '../../lib/format';
+import type { Range, TokenCounts, UsageReport } from '../../data/types';
+import { usePath } from '../../lib/config';
+import { formatCount, formatTokens } from '../../lib/format';
 import { common } from '../../messages';
-import { m } from './messages';
-import { RANGES } from './AnalyticsPage';
+import { shell } from '../../shell/messages';
+import { m as all } from './messages';
 
-const u = m.usage;
+const m = all.usage;
 
-/** A token count, or "not reported" when the agent did not report it: never a zero it did not send. */
-function Tokens({ n }: { readonly n: number | null }) {
-  return n === null ? <span className="faint not-reported">{common.notReported}</span> : <span className="mono">{formatTokens(n)}</span>;
+/** A token count, or "not reported" when nothing in the set reported it (never 0). */
+export function tokens(n: number | null): string {
+  return n === null ? common.notReported : formatTokens(n);
 }
 
-function share(part: number | null, whole: number): string {
-  return part === null || whole <= 0 ? common.none : `${Math.round((part / whole) * 100)}%`;
+function total(t: TokenCounts): number | null {
+  const parts = [t.input, t.output, t.cached, t.reasoning].filter((x): x is number => x !== null);
+  return parts.length === 0 ? null : parts.reduce((a, b) => a + b, 0);
 }
 
-function Kpis({ r, range }: { readonly r: UsageReport; readonly range: Range }) {
-  const t = r.totals;
-  const k = u.kpi;
-  const reported = [t.input, t.output, t.cached].filter((x): x is number => x !== null);
-  const total = reported.length === 0 ? null : reported.reduce((n, x) => n + x, 0);
-  const inputAll = (t.input ?? 0) + (t.cached ?? 0);
-  return (
-    <div className="grid5">
-      <KpiTile label={k.total} value={<Tokens n={total} />} foot={k.totalFoot(m.rangeWords[range])} />
-      <KpiTile label={k.input} value={<Tokens n={t.input} />} foot={k.inputFoot} />
-      <KpiTile label={k.output} value={<Tokens n={t.output} />} foot={k.outputFoot} />
-      <KpiTile label={k.cached} value={<Tokens n={t.cached} />} foot={t.cached === null ? undefined : k.cachedFoot(share(t.cached, inputAll))} />
-      <KpiTile label={k.reasoning} value={<Tokens n={t.reasoning} />} foot={k.reasoningFoot} />
-    </div>
-  );
+/** Whether any machine shares usage at all. */
+export function anyUsage(u: UsageReport): boolean {
+  return u.agents.some((a) => a.tokens || a.model) || total(u.totals) !== null;
 }
 
-function Split({ r }: { readonly r: UsageReport }) {
-  const t = r.totals;
-  const s = u.split;
-  const rows = [
-    { key: 'cached', label: s.cached, value: t.cached, tone: 'info' as const },
-    { key: 'input', label: s.input, value: t.input, tone: 'ok' as const },
-    { key: 'output', label: s.output, value: t.output, tone: 'warn' as const },
-    { key: 'reasoning', label: s.reasoning, value: t.reasoning, tone: 'grey' as const },
+function Split({ t }: { readonly t: TokenCounts }) {
+  const sum = total(t) ?? 0;
+  const rows: [string, number | null][] = [
+    [m.split.cached, t.cached],
+    [m.split.input, t.input],
+    [m.split.output, t.output],
+    [m.split.reasoning, t.reasoning],
   ];
-  const whole = rows.reduce((n, x) => n + (x.value ?? 0), 0);
-  const words = rows.map((x) => `${x.label} ${x.value === null ? common.notReported : `${formatTokens(x.value)} (${share(x.value, whole)})`}`).join(', ');
   return (
-    <Card title={s.title} className="col split-card">
-      <StackMeter label={s.label(words)} parts={rows.map((x) => ({ key: x.key, value: x.value ?? 0, tone: x.tone }))} className="tall" />
-      <ul className="plain-list col">
-        {rows.map((x) => (
-          <li key={x.key} className="row split-row">
-            <span className={`key-dot seg-${x.tone}`} aria-hidden="true" />
-            <span className="grow">{x.label}</span>
-            <Tokens n={x.value} />
-            <span className="sm split-share">{x.value === null ? '' : share(x.value, whole)}</span>
-          </li>
-        ))}
+    <Panel title={m.split.title}>
+      <ul className="plain-list col g12">
+        {rows.map(([name, v]) => {
+          const share = v === null || sum === 0 ? null : v / sum;
+          return (
+            <li key={name} className="col g4">
+              <span className="row">
+                <span className="grow">{name}</span>
+                <b className="num">{tokens(v)}</b>
+                <span className="meta num share-label">{share === null ? '' : `${Math.round(share * 100)}%`}</span>
+              </span>
+              {share !== null && <ShareBar share={share} />}
+            </li>
+          );
+        })}
       </ul>
-    </Card>
-  );
-}
-
-function AgentsTable({ r }: { readonly r: UsageReport }) {
-  const a = u.agents;
-  return (
-    <Card title={a.title} sub={a.sub} flush className="col">
-      <DataTable
-        caption={a.caption}
-        rows={r.agents}
-        rowKey={(x) => x.agent}
-        columns={[
-          { key: 'agent', header: a.agent, cell: (x) => <span className="strong">{x.agent}</span> },
-          { key: 'model', header: a.model, cell: (x) => (x.model ? <Pill tone="ok">{a.yes}</Pill> : <Pill tone="grey">{common.notReported}</Pill>) },
-          { key: 'tokens', header: a.tokens, cell: (x) => (x.tokens ? <Pill tone="ok">{a.yes}</Pill> : <Pill tone="grey">{common.notReported}</Pill>) },
-          { key: 'machines', header: a.machines, className: 'n mono', cell: (x) => formatCount(x.machines) },
-        ]}
-      />
-    </Card>
-  );
-}
-
-function ByCard({ r }: { readonly r: UsageReport }) {
-  const to = usePath();
-  const [by, setBy] = useState<UsageBreakdown>('model');
-  const b = u.by;
-  const rows = r.by[by];
-  return (
-    <section className="card card-flush col" aria-labelledby="om-usage-by">
-      <div className="row card-bar">
-        <h2 className="h2" id="om-usage-by">
-          {b.title}
-        </h2>
-        <span className="push">
-          <Chips label={b.label} size="small" value={by} onChange={setBy} choices={(['model', 'person', 'agent', 'ci'] as const).map((v) => ({ value: v, label: b.choice[v] }))} />
-        </span>
-      </div>
-      {by === 'ci' && rows.length === 0 ? (
-        <EmptyState
-          icon="machine"
-          tone="info"
-          title={b.ciEmpty}
-          body={b.ciEmptyBody(r.ci.runners, r.ci.runs)}
-          action={
-            <Link className="btn2" to={to('agents')}>
-              {b.ciAgents}
-            </Link>
-          }
-        />
-      ) : (
-        <DataTable<UsageRow>
-          caption={b.caption}
-          rows={rows}
-          rowKey={(x) => x.name}
-          empty={u.empty}
-          columns={[
-            {
-              key: 'name',
-              header: b.name[by],
-              // A model name is shown only in its shape (ModelName); anything else is not a model.
-              cell: (x) => (by === 'model' ? <span className="mono">{isModelName(x.name) ? x.name : common.none}</span> : x.name),
-            },
-            { key: 'sessions', header: b.sessions, className: 'n mono', cell: (x) => formatCount(x.sessions) },
-            { key: 'input', header: b.input, className: 'n', cell: (x) => <Tokens n={x.input} /> },
-            { key: 'output', header: b.output, className: 'n', cell: (x) => <Tokens n={x.output} /> },
-            { key: 'cached', header: b.cached, className: 'n', cell: (x) => <Tokens n={x.cached} /> },
-          ]}
-        />
-      )}
-    </section>
+    </Panel>
   );
 }
 
 export function UsagePage() {
-  const { mode, workspaceName } = useConsoleConfig();
-  const [range, setRange] = useState<Range>('7d');
-  const q = useUsage(range);
+  const p = useProduct();
   const to = usePath();
-  const r = q.data;
-  const c = u.chart;
-  const reporting = r ? r.agents.filter((x) => x.tokens).length : 0;
-  const total = r ? r.days.reduce((n, d) => n + d.input + d.output + d.cached, 0) : 0;
+  const [range, setRange] = useState<Range>('7d');
+  const [by, setBy] = useState<'model' | 'person' | 'agent'>('model');
+  const q = useUsage(range);
+  const u = q.data;
+  useTrail([{ text: shell.nav.analytics, to: to('analytics') }, { text: m.title }]);
+  const reporting = u?.agents.filter((a) => a.tokens).length ?? 0;
+  const k = m.kpi;
   return (
     <div className="page">
-      <PageHeader
-        title={u.title}
-        sub={mode === 'local' || workspaceName === null ? u.subLocal : u.sub(workspaceName)}
-        help={{ topic: u.help }}
-        actions={
-          <>
-            <RangeGroup label={m.range} choices={RANGES} value={range} onChange={setRange} />
-            <Link className="btn2" to={to('analytics')}>
-              {u.activity}
-            </Link>
-          </>
-        }
-      />
-      <Banner tone="info" className="usage-banner">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z" />
-        </svg>
-        <b>{u.banner}</b>
-        <Pill tone="grey">{u.opt}</Pill>
-        {r && r.agents.length > 0 && <span className="sm push">{u.reporting(reporting, r.agents.length)}</span>}
-      </Banner>
-      {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
-      {q.isPending && (
+      <TopBarActions>
+        <QuietAction icon="analytics" to={to('analytics')}>
+          {m.activity}
+        </QuietAction>
+      </TopBarActions>
+      <div className="page-top">
+        <div className="col grow">
+          <h1 className="h1">{m.title}</h1>
+          <p className="sub">{m.sub(p)}</p>
+        </div>
+        <div className="row">
+          {u && anyUsage(u) && <Pill tone="grey">{m.reporting(reporting, u.agents.length)}</Pill>}
+          <Seg label={all.range} value={range} onChange={setRange} choices={(['24h', '7d', '30d'] as const).map((r) => ({ value: r, label: all.ranges[r] }))} />
+        </div>
+      </div>
+      {q.isError ? (
+        <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+      ) : !u ? (
+        <div className="card flush">
+          <LoadingRows rows={6} />
+        </div>
+      ) : !anyUsage(u) ? (
+        <div className="card flush">
+          <StateBlock icon="usage" title={m.empty.title} body={m.empty.body} />
+        </div>
+      ) : (
         <>
-          <div className="grid5">
-            {Array.from({ length: 5 }, (_, i) => (
-              <KpiSkeleton key={i} />
-            ))}
-          </div>
-          <div className="grid-wide">
-            <SkeletonBlock lines={6} />
-            <SkeletonBlock lines={5} />
-          </div>
-        </>
-      )}
-      {r && r.agents.length === 0 && (
-        <section className="card">
-          <EmptyState icon="clock" tone="info" title={u.empty} body={u.emptyBody} />
-        </section>
-      )}
-      {r && r.agents.length > 0 && (
-        <>
-          <Kpis r={r} range={range} />
-          <div className="grid-wide">
-            <Card
-              title={c.title}
-              aside={
-                <span className="legend" aria-hidden="true">
-                  <span>
-                    <span className="key info" />
-                    {c.cached}
-                  </span>
-                  <span>
-                    <span className="key" />
-                    {c.input}
-                  </span>
-                  <span>
-                    <span className="key warn" />
-                    {c.output}
-                  </span>
-                </span>
-              }
-            >
-              <StackBars
-                label={c.label(formatTokens(total))}
-                bucketHeader={c.day}
-                format={formatTokens}
-                series={[
-                  { key: 'cached', label: c.cached, tone: 'info' },
-                  { key: 'input', label: c.input, tone: 'ok' },
-                  { key: 'output', label: c.output, tone: 'warn' },
-                ]}
-                buckets={r.days.map((d) => ({ key: String(d.start), label: formatWeekday(d.start), values: { cached: d.cached, input: d.input, output: d.output } }))}
-              />
-            </Card>
-            <Split r={r} />
-          </div>
-          <div className="grid2">
-            <AgentsTable r={r} />
-            <ByCard r={r} />
+          <KpiStrip
+            label={k.total}
+            cells={[
+              { value: tokens(total(u.totals)), label: k.total, sub: all.rangeWords[range] },
+              { value: tokens(u.totals.input), label: k.input, sub: k.inputFoot },
+              { value: tokens(u.totals.output), label: k.output, sub: k.outputFoot },
+              { value: tokens(u.totals.cached), label: k.cached, ...(u.totals.cached !== null && u.totals.input !== null && u.totals.input + u.totals.cached > 0 ? { sub: k.cachedFoot(`${Math.round((u.totals.cached / (u.totals.input + u.totals.cached)) * 100)}%`) } : {}) },
+              { value: tokens(u.totals.reasoning), label: k.reasoning, sub: k.reasoningFoot },
+            ]}
+          />
+          <div className="split side-340">
+            <div className="split-main">
+              <Panel
+                title={m.by.title}
+                flush
+                aside={<Seg label={m.by.label} value={by} onChange={setBy} choices={(['model', 'person', 'agent'] as const).map((b) => ({ value: b, label: m.by.choice[b] }))} />}
+              >
+                <table className="tbl dense">
+                  <caption className="sr-only">{m.by.caption}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">{m.by.name[by]}</th>
+                      <th scope="col" className="n">{m.by.sessions}</th>
+                      <th scope="col" className="n">{m.by.input}</th>
+                      <th scope="col" className="n">{m.by.output}</th>
+                      <th scope="col" className="n">{m.by.cached}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {u.by[by].map((r) => (
+                      <tr key={r.name}>
+                        <td className={by === 'model' ? 'mono small strong' : undefined}>{r.name}</td>
+                        <td className="n">{formatCount(r.sessions)}</td>
+                        <td className="n">{tokens(r.input)}</td>
+                        <td className="n">{tokens(r.output)}</td>
+                        <td className="n">{tokens(r.cached)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </Panel>
+              {u.by.ci.length === 0 && u.ci.runners > 0 && (
+                <div className="card flush">
+                  <StateBlock icon="machine" title={m.ci.title} body={m.ci.body(u.ci.runners, u.ci.runs)} />
+                </div>
+              )}
+              <Panel title={m.agents.title} flush>
+                <table className="tbl dense">
+                  <caption className="sr-only">{m.agents.caption}</caption>
+                  <tbody>
+                    {u.agents.map((a) => (
+                      <tr key={a.agent}>
+                        <th scope="row" className="th-plain">
+                          {a.agent}
+                        </th>
+                        <td>{a.tokens ? <Pill tone="ok">{m.agents.reported}</Pill> : <span className="meta">{common.notReported}</span>}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </Panel>
+            </div>
+            <div className="split-side">
+              <Split t={u.totals} />
+            </div>
           </div>
         </>
       )}

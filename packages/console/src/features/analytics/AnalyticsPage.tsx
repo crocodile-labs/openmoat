@@ -1,207 +1,188 @@
-// Analytics · Activity (Analytics-Activity): what OpenMoat checked, stopped and held,
-// per day, per rule and by severity. The charts that were on the old Overview live here.
+// Analytics (F-5-8): calls checked, denied and held, the approval median, the prompt load
+// (`openmoat audit stats`), the top rules and severity. The chart has its numbers in a
+// table too. The CSV holds counts and rule ids only (Cloud, `exportData`).
 
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { Button } from '../../components/Button';
-import { Card } from '../../components/Card';
-import { StackMeter } from '../../components/charts/Meters';
+import { useProduct } from '../../brand';
 import { StackBars } from '../../components/charts/StackBars';
-import { DataTable } from '../../components/DataTable';
-import { Chips, RangeGroup } from '../../components/Filters';
-import { KpiSkeleton, KpiTile } from '../../components/KpiTile';
-import { PageHeader } from '../../components/PageHeader';
-import { VerdictPill } from '../../components/Pill';
-import { EmptyState, ErrorState, SkeletonBlock } from '../../components/States';
+import { Button } from '../../components/Button';
+import { Callout, KpiStrip, LoadingRows, Panel, QuietAction, Seg, StateBlock, TopBarActions } from '../../components/Parts';
+import { Pill, VerdictPill } from '../../components/Pill';
+import { ErrorState } from '../../components/States';
 import { useAnalytics } from '../../data/hooks';
-import type { Analytics, Range, RuleActivity, RuleBreakdown } from '../../data/types';
+import type { Analytics, Range, RuleBreakdown } from '../../data/types';
 import { useConsoleConfig, usePath } from '../../lib/config';
-import { formatChange, formatCount, formatMinSec, formatWeekday } from '../../lib/format';
+import { formatChange, formatCount, formatDuration, formatWeekday } from '../../lib/format';
 import { common } from '../../messages';
-import { m } from './messages';
+import { m as all } from './messages';
 
-const a = m.activity;
-export const RANGES = (['24h', '7d', '30d'] as const).map((value) => ({ value, label: m.ranges[value] }));
+const m = all.activity;
+const SEV_TONE = { high: 'bad', medium: 'warn', low: 'grey', info: 'grey' } as const;
 
-function Kpis({ x }: { readonly x: Analytics }) {
-  const to = usePath();
-  const k = a.kpi;
-  const share = x.checked > 0 ? `${((x.held / x.checked) * 100).toFixed(1)}%` : '0%';
-  const drifted = x.machines - x.inPolicy;
+function Kpis({ a }: { readonly a: Analytics }) {
+  const k = m.kpi;
+  const share = a.checked === 0 ? 0 : (a.held / a.checked) * 100;
   return (
-    <div className="grid6">
-      <KpiTile label={k.checked} value={formatCount(x.checked)} foot={x.checkedChange === null ? undefined : k.checkedFoot(formatChange(x.checkedChange))} />
-      <KpiTile label={k.denied} value={formatCount(x.denied)} foot={k.deniedFoot(x.deniedRules)} tone="bad" />
-      <KpiTile label={k.held} value={formatCount(x.held)} foot={k.heldFoot(share)} tone="warn" />
-      <KpiTile
-        label={k.median}
-        value={x.medianAnswerMs === null ? common.none : formatMinSec(x.medianAnswerMs)}
-        foot={x.medianAnswerChangeMs === null ? undefined : k.medianFoot(`${x.medianAnswerChangeMs < 0 ? '−' : '+'}${formatMinSec(Math.abs(x.medianAnswerChangeMs))}`)}
-      />
-      <KpiTile label={k.load} value={x.reviewsPerActiveHour === null ? common.none : x.reviewsPerActiveHour.toFixed(1)} foot={k.loadFoot} />
-      <KpiTile
-        label={k.inPolicy}
-        value={`${formatCount(x.inPolicy)} / ${formatCount(x.machines)}`}
-        foot={drifted > 0 ? <Link to={to('fleet')}>{k.drifted(drifted)}</Link> : k.allInPolicy}
-      />
-    </div>
+    <KpiStrip
+      label={k.checked}
+      cells={[
+        { value: formatCount(a.checked), label: k.checked, ...(a.checkedChange !== null ? { sub: k.checkedFoot(formatChange(a.checkedChange)) } : {}) },
+        { value: formatCount(a.denied), label: k.denied, sub: k.deniedFoot(a.deniedRules) },
+        { value: formatCount(a.held), label: k.held, sub: k.heldFoot(`${share.toFixed(1)}%`) },
+        {
+          value: a.medianAnswerMs === null ? common.none : formatDuration(a.medianAnswerMs),
+          label: k.median,
+          ...(a.medianAnswerChangeMs !== null ? { sub: k.medianFoot(`${a.medianAnswerChangeMs < 0 ? '−' : '+'}${formatDuration(Math.abs(a.medianAnswerChangeMs))}`) } : {}),
+        },
+        { value: a.reviewsPerActiveHour === null ? common.none : a.reviewsPerActiveHour.toFixed(1), label: k.load, sub: k.loadFoot },
+        { value: `${formatCount(a.inPolicy)} / ${formatCount(a.machines)}`, label: k.inPolicy, sub: a.inPolicy < a.machines ? k.drifted(a.machines - a.inPolicy) : k.allInPolicy },
+      ]}
+    />
   );
 }
 
-function RulesTable({ x }: { readonly x: Analytics }) {
-  const to = usePath();
+function TopRules({ a }: { readonly a: Analytics }) {
   const [by, setBy] = useState<RuleBreakdown>('agent');
-  const columns = x.columns[by];
-  const r = a.rules;
+  const cols = a.columns[by].slice(0, 4);
   return (
-    <section className="card card-flush" aria-labelledby="om-top-rules">
-      <div className="row card-bar">
-        <h2 className="h2" id="om-top-rules">
-          {r.title}
-        </h2>
-        <span className="push">
-          <Chips label={r.by} size="small" value={by} onChange={setBy} choices={(['agent', 'person', 'model', 'repository'] as const).map((v) => ({ value: v, label: r.breakdown[v] }))} />
-        </span>
-      </div>
-      <DataTable<RuleActivity>
-        caption={r.caption}
-        rows={x.rules}
-        rowKey={(row) => row.rule}
-        empty={a.empty}
-        columns={[
-          {
-            key: 'rule',
-            header: r.rule,
-            cell: (row) => (
-              <Link to={to('policies')} title={r.edit}>
-                <span className="mono">{row.rule}</span>
-              </Link>
-            ),
-          },
-          { key: 'verdict', header: r.verdict, cell: (row) => <VerdictPill verdict={row.verdict} /> },
-          { key: 'hits', header: r.hits, className: 'n mono', cell: (row) => formatCount(row.hits) },
-          ...columns.map((c) => ({ key: `c:${c}`, header: <span className={by === 'model' || by === 'repository' ? 'mono' : undefined}>{c}</span>, className: 'n mono', cell: (row: RuleActivity) => formatCount(row.by[by][c] ?? 0) })),
-        ]}
-      />
-      {(by === 'model' || by === 'repository') && <p className="sm table-note">{by === 'model' ? r.modelNote : r.repoNote}</p>}
-    </section>
-  );
-}
-
-function Severity({ x }: { readonly x: Analytics }) {
-  const s = a.severity;
-  const tone = { high: 'bad', medium: 'warn', low: 'info', info: 'grey' } as const;
-  return (
-    <Card title={s.title} className="col severity-card">
-      <ul className="plain-list col">
-        {x.severity.map((row) => {
-          const share = x.checked > 0 ? `${((row.count / x.checked) * 100).toFixed(1)}%` : '0%';
-          return (
-            <li key={row.level} className="col severity-row">
-              <div className="row">
-                <span className="strong">{s.level[row.level]}</span>
-                <span className="sm push mono">{formatCount(row.count)}</span>
-              </div>
-              <StackMeter
-                label={s.bar(s.level[row.level], formatCount(row.count), share)}
-                parts={[
-                  { key: 'v', value: row.count, tone: tone[row.level] },
-                  { key: 'rest', value: Math.max(0, x.checked - row.count), tone: 'grey' },
-                ]}
-                className="thin"
-              />
-              <span className="sm">{row.level === 'info' ? s.info : row.rules.join(', ')}</span>
-            </li>
-          );
-        })}
-      </ul>
-    </Card>
+    <Panel
+      title={m.rules.title}
+      flush
+      aside={<Seg label={m.rules.by} value={by} onChange={setBy} choices={(['agent', 'model', 'person', 'repository'] as const).map((b) => ({ value: b, label: m.rules.breakdown[b] }))} />}
+    >
+      <table className="tbl dense">
+        <caption className="sr-only">{m.rules.caption}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{m.rules.rule}</th>
+            <th scope="col">{m.rules.verdict}</th>
+            <th scope="col" className="n">
+              {m.rules.hits}
+            </th>
+            {cols.map((c) => (
+              <th key={c} scope="col" className="n">
+                {c}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {a.rules.map((r) => (
+            <tr key={r.rule}>
+              <td className="mono small strong">{r.rule}</td>
+              <td>
+                <VerdictPill verdict={r.verdict} />
+              </td>
+              <td className="n">{formatCount(r.hits)}</td>
+              {cols.map((c) => (
+                <td key={c} className="n">
+                  {formatCount(r.by[by][c] ?? 0)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {by === 'model' && (
+        <p className="meta m0 pad-row">
+          {m.rules.modelNote}
+        </p>
+      )}
+    </Panel>
   );
 }
 
 export default function AnalyticsPage() {
-  const { mode, capabilities, onAction, workspaceName } = useConsoleConfig();
-  const [range, setRange] = useState<Range>('7d');
-  const q = useAnalytics(range);
+  const { mode, capabilities, workspaceName, workspaceKind, onAction } = useConsoleConfig();
+  const p = useProduct();
   const to = usePath();
-  const x = q.data;
-  const c = a.chart;
+  const [range, setRange] = useState<Range>('7d');
+  const [exported, setExported] = useState(false);
+  const q = useAnalytics(range);
+  const a = q.data;
+  const team = mode === 'cloud' && workspaceKind === 'team';
   return (
     <div className="page">
-      <PageHeader
-        title={a.title}
-        sub={mode === 'local' || workspaceName === null ? a.subLocal : a.sub(workspaceName)}
-        help={{ topic: a.help }}
-        actions={
-          <>
-            <RangeGroup label={m.range} choices={RANGES} value={range} onChange={setRange} />
-            <Link className="btn2" to={to('analytics/usage')}>
-              {a.usage}
-            </Link>
-            {capabilities.exportData && (
-              <Button variant="secondary" onClick={() => onAction({ type: 'export', screen: 'analytics' })}>
-                {a.export}
-              </Button>
-            )}
-          </>
-        }
-      />
-      {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
-      {q.isPending && (
-        <>
-          <div className="grid6">
-            {Array.from({ length: 6 }, (_, i) => (
-              <KpiSkeleton key={i} />
-            ))}
-          </div>
-          <SkeletonBlock lines={6} />
-          <div className="grid-wide">
-            <SkeletonBlock lines={7} />
-            <SkeletonBlock lines={5} />
-          </div>
-        </>
+      {team && (
+        <TopBarActions>
+          <QuietAction icon="usage" to={to('analytics/usage')}>
+            {m.usage}
+          </QuietAction>
+          {capabilities.ciRuns && (
+            <QuietAction icon="ci" to={to('ci')}>
+              {m.ci}
+            </QuietAction>
+          )}
+        </TopBarActions>
       )}
-      {x && x.checked === 0 && (
-        <section className="card">
-          <EmptyState icon="clock" tone="info" title={a.empty} body={a.emptyBody} />
-        </section>
+      <div className="page-top">
+        <div className="col grow">
+          <h1 className="h1">{m.title}</h1>
+          <p className="sub">{mode === 'local' ? m.subLocal(p) : m.sub(p, workspaceName ?? '')}</p>
+        </div>
+        <div className="row">
+          <Seg label={all.range} value={range} onChange={setRange} choices={(['24h', '7d', '30d'] as const).map((r) => ({ value: r, label: all.ranges[r] }))} />
+          {capabilities.exportData && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                onAction({ type: 'export', screen: 'analytics' });
+                setExported(true);
+              }}
+            >
+              {m.export}
+            </Button>
+          )}
+        </div>
+      </div>
+      {exported && (
+        <Callout tone="allow" role="status">
+          {m.exported}
+        </Callout>
       )}
-      {x && x.checked > 0 && (
+      {q.isError ? (
+        <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+      ) : !a ? (
+        <div className="card flush">
+          <LoadingRows rows={6} />
+        </div>
+      ) : a.checked === 0 ? (
+        <div className="card flush">
+          <StateBlock icon="analytics" title={m.empty.title} body={m.empty.body} action={mode === 'cloud' ? <Link to={to('connect')}>{m.empty.action}</Link> : undefined} />
+        </div>
+      ) : (
         <>
-          <Kpis x={x} />
-          <Card
-            title={c.title(m.rangeWords[range])}
-            aside={
-              <span className="legend" aria-hidden="true">
-                <span>
-                  <span className="key" />
-                  {c.allow}
-                </span>
-                <span>
-                  <span className="key warn" />
-                  {c.review}
-                </span>
-                <span>
-                  <span className="key bad" />
-                  {c.deny}
-                </span>
-              </span>
-            }
-          >
-            <StackBars
-              label={c.label(formatCount(x.checked))}
-              bucketHeader={c.day}
-              series={[
-                { key: 'allow', label: c.allow, tone: 'ok' },
-                { key: 'review', label: c.review, tone: 'warn' },
-                { key: 'deny', label: c.deny, tone: 'bad' },
-              ]}
-              buckets={x.days.map((d) => ({ key: String(d.start), label: formatWeekday(d.start), values: { allow: d.allow, review: d.review, deny: d.deny } }))}
-            />
-          </Card>
-          <div className="grid-wide">
-            <RulesTable x={x} />
-            <Severity x={x} />
+          <Kpis a={a} />
+          <div className="split">
+            <div className="split-main">
+              <Panel title={m.chart.title(all.rangeWords[range])}>
+                <StackBars
+                  label={m.chart.label(formatCount(a.checked))}
+                  bucketHeader={m.chart.day}
+                  series={[
+                    { key: 'allow', label: m.chart.allow, tone: 'ok' },
+                    { key: 'review', label: m.chart.review, tone: 'warn' },
+                    { key: 'deny', label: m.chart.deny, tone: 'bad' },
+                  ]}
+                  buckets={a.days.map((d) => ({ key: String(d.start), label: formatWeekday(d.start), values: { allow: d.allow, review: d.review, deny: d.deny } }))}
+                />
+              </Panel>
+              <TopRules a={a} />
+            </div>
+            <div className="split-side">
+              <Panel title={m.severity.title}>
+                <ul className="plain-list">
+                  {a.severity.map((s) => (
+                    <li key={s.level} className="row list-line">
+                      <Pill tone={SEV_TONE[s.level]}>{m.severity.level[s.level]}</Pill>
+                      <b className="num">{formatCount(s.count)}</b>
+                      <span className="meta trunc">{s.level === 'info' ? m.severity.info : s.rules.join(', ')}</span>
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+            </div>
           </div>
         </>
       )}

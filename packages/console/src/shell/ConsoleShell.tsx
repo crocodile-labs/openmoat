@@ -15,9 +15,11 @@
 // another organisation's scope always starts it afresh.
 
 import { useIsFetching } from '@tanstack/react-query';
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 import { useBrand } from '../brand';
+import { PageChromeContext } from '../components/Parts';
+import type { Crumb } from '../components/Parts';
 import { useConsoleKeys, useShellInfo, useThisMachine } from '../data/hooks';
 import { cx } from '../lib/cx';
 import { useConsoleConfig, useNow, usePath } from '../lib/config';
@@ -172,6 +174,10 @@ export function ConsoleShell(props: ConsoleShellProps) {
   const [themeNow, chooseTheme] = useTheme(theme, onThemeChange);
   const wsMenu = useMenu();
   const newMenu = useMenu();
+  // A page's quiet actions render into this slot; its trail replaces the nav row's name.
+  const [slot, setSlot] = useState<HTMLSpanElement | null>(null);
+  const [trail, setTrail] = useState<readonly Crumb[] | null>(null);
+  const chrome = useMemo(() => ({ slot, setTrail }), [slot]);
   const local = mode === 'local';
   const thisMachine = useThisMachine(local && machineName === undefined);
   const machine = local ? (machineName ?? thisMachine.data ?? shell.local.fallbackName) : null;
@@ -400,9 +406,11 @@ export function ConsoleShell(props: ConsoleShellProps) {
   const crumbs: { readonly text: string; readonly to: string | null }[] = [];
   if (machine !== null) crumbs.push({ text: machine, to: to('') });
   else if (workspace) crumbs.push({ text: workspace.name, to: to('') });
-  if (active) crumbs.push({ text: active.entry.label, to: null });
+  if (trail !== null) for (const c of trail) crumbs.push({ text: c.text, to: c.to ?? null });
+  else if (active) crumbs.push({ text: active.entry.label, to: null });
 
   return (
+    <PageChromeContext.Provider value={chrome}>
     <div ref={rootRef} className="x app-shell" data-collapsed={collapsed || undefined}>
       {collapsed ? rail : sidebar}
       <div className="app-body">
@@ -429,6 +437,7 @@ export function ConsoleShell(props: ConsoleShellProps) {
           </nav>
           <div className="top-actions" role="group" aria-label={shell.pageActions}>
             {topBarStart}
+            <span ref={setSlot} className="row page-actions" />
             {topBarActions}
           </div>
         </header>
@@ -438,5 +447,6 @@ export function ConsoleShell(props: ConsoleShellProps) {
       </div>
       <ShellPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} sections={sections} />
     </div>
+    </PageChromeContext.Provider>
   );
 }

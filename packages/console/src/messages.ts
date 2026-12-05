@@ -1,7 +1,7 @@
 // The words the shared components and more than one screen use. A screen's own words
 // are in its features/<screen>/messages.ts, the shell's in shell/messages.ts.
 
-import type { FleetIssueKind, HookState, InboxPriority, Protection, Taint, TaintKind, ToolKind, Verdict } from './data/types';
+import type { FleetIssueKind, HookState, InboxPriority, Protection, TaintKind, ToolKind, Verdict } from './data/types';
 
 export const common = {
   /** A tool kind in words, as the taint chain and the approvals' metadata line name it. */
@@ -34,9 +34,7 @@ export const common = {
   } satisfies Record<FleetIssueKind, string>,
   /** Usage the agent did not report: never shown as zero (ADR-153 §5). */
   notReported: 'not reported',
-  optIn: 'if the agent reports usage (opt-in)',
   ruleHidden: 'rule id not shown',
-  hours: (n: number) => `${n} h`,
   verdict: {
     allow: '✓ allow',
     defer: '→ defer',
@@ -55,12 +53,6 @@ export const common = {
     'hook-only': 'Hook only',
     none: 'Not protected',
   } satisfies Record<Protection, string>,
-  taint: {
-    clean: 'clean',
-    untrusted: 'untrusted content',
-    private: 'private data',
-    'private-untrusted': 'private data + untrusted',
-  } satisfies Record<Taint, string>,
   pathNotSent: 'path not sent',
   none: '—',
   copy: 'Copy',
@@ -69,13 +61,8 @@ export const common = {
   toBuild: 'to build',
   learnMore: (topic: string) => `Learn more: ${topic}`,
   loading: 'Loading',
-  live: '● live',
-  retry: 'Try again',
   chartTable: 'Show as a table',
   chartChart: 'Show as a chart',
-  events: (n: string) => `${n} events`,
-  ruleCount: (n: string, verdict: string) => `${n} ${verdict}`,
-  emptyTable: 'Nothing to show.',
 } as const;
 
 /** What a failed request means for the person, and the one next step (Console-States). */
@@ -83,7 +70,7 @@ export const errors = {
   label: 'Could not load this page',
   offline: {
     title: 'This console cannot reach its data',
-    body: 'Your machines are not affected. OpenMoat keeps checking every call on each machine, with or without this console.',
+    body: 'Your machines are not affected: each keeps checking every call, with or without this console.',
   },
   unauthorised: {
     title: 'You are signed out',
@@ -103,7 +90,7 @@ export const errors = {
   },
   server: {
     title: 'Something went wrong on our side',
-    body: 'Your machines are not affected. OpenMoat keeps checking every call on each machine.',
+    body: 'Your machines are not affected: each keeps checking every call.',
   },
   crashed: {
     title: 'This screen stopped working',
@@ -137,6 +124,35 @@ export const answering = {
     digestMismatch: (person: string) => ` The call changed since it was held, so the machine refused the answer. It stays held for ${person}. Nothing ran.`,
     failed: 'The answer did not reach the machine. Nothing ran; the call is still held. Try again, or answer on the machine.',
   },
+} as const;
+
+/** The words of the Final parts (`components/Parts.tsx`). */
+export const parts = {
+  command: 'Command to copy',
+  commands: 'Commands to copy',
+  copyCommand: (command: string) => `Copy ${command}`,
+  close: 'Close',
+  verdictShare: (allowed: number, held: number, denied: number) => `${allowed} allowed, ${held} held, ${denied} denied`,
+  noAccess: {
+    title: (page: string) => `You don’t have access to ${page}`,
+    ask: (who: string | null, workspace: string | null) => `Ask ${who ?? 'an administrator'}${workspace !== null ? ` of ${workspace}` : ''}`,
+    safe: '. Your machines are not affected.',
+    back: 'Back to Inbox',
+  },
+  plan: {
+    title: (feature: string, plan: string) => `${feature} is on ${plan}`,
+    compare: 'Compare plans',
+  },
+  notInLocal: {
+    title: 'This page is in Cloud only',
+    body: 'The local console shows this machine, read-only. Team pages are in the Cloud console.',
+  },
+  /** A value the machine did not send: never "none" or 0 (ADR-157 §2, finding D10). */
+  notReportedMachine: 'not reported by this machine',
+  /** The same, in the local console: this machine did not record it. */
+  notRecorded: 'not recorded on this machine',
+  /** How a person answers a held call until the console can relay an answer (ADR-152 §7). */
+  allowLast: 'openmoat allow --last',
 } as const;
 
 /** An edit refused because someone else changed the same thing first (`ConflictNotice`). */

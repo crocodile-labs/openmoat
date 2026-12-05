@@ -9,18 +9,16 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { Banner } from '../../components/Banner';
 import { Button } from '../../components/Button';
-import { CommandBox } from '../../components/CommandBox';
 import { ConflictNotice } from '../../components/ConflictNotice';
 import { DataTable } from '../../components/DataTable';
-import { Tabs } from '../../components/Filters';
-import { PageHeader } from '../../components/PageHeader';
+import { CmdBox, IconTile, LoadingRows, Seg, StateBlock } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
 import type { Tone } from '../../components/Pill';
-import { ErrorState, SkeletonBlock } from '../../components/States';
+import { ErrorState } from '../../components/States';
 import { conflictOf } from '../../data/ConsoleData';
 import { newIdempotencyKey, useDecideMcp, useMcpServers, useReloadMcp } from '../../data/hooks';
 import type { McpDecisionInput, McpServer } from '../../data/types';
-import { useConsoleConfig, useNow, usePath } from '../../lib/config';
+import { useCan, useConsoleConfig, useNow, usePath } from '../../lib/config';
 import { MCP_ACCEPT, digestLabel, hexPrefix, keyed, serverLabel } from '../../lib/ids';
 import { formatAgo, formatCount, formatHm } from '../../lib/format';
 import { common } from '../../messages';
@@ -116,26 +114,25 @@ function resultText(input: McpDecisionInput, server: string, person: string | nu
 
 function PendingCard({ s, onAsk, busy }: { readonly s: McpServer; readonly onAsk: (p: Ask) => void; readonly busy: boolean }) {
   const { capabilities } = useConsoleConfig();
+  const can = useCan();
   const now = useNow(30_000);
   const label = serverLabel(s.server);
   return (
     <section className="card col mcp-card" aria-label={label}>
       <div className="row">
-        <span className="inbox-icon warn" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4" />
-          </svg>
-        </span>
-        <div className="col grow">
-          <span className="mono strong">{label}</span>
+        <IconTile icon="mcp" />
+        <div className="col grow g0">
+          <span className="row">
+            <span className="mono strong">{label}</span>
+            <Pill tone="warn">{m.pending}</Pill>
+          </span>
           {s.added && (
-            <span className="sm">
+            <span className="meta">
               {s.server.name !== null ? m.sharedBy(s.added.machine) : m.hashOnly(s.added.machine)}
               <span className="mono">{s.launch === null ? common.none : keyed('cmd', s.launch)}</span>
             </span>
           )}
         </div>
-        <Pill tone="warn">{m.pending}</Pill>
       </div>
       <dl className="kv">
         {s.added && (
@@ -161,9 +158,9 @@ function PendingCard({ s, onAsk, busy }: { readonly s: McpServer; readonly onAsk
           <dd>{s.reaches === null ? common.none : s.reaches === 'any' ? m.kv.anyHost : <span className="mono">{`${keyed('host', s.reaches.host, 4)}…`}</span>}</dd>
         </div>
       </dl>
-      {capabilities.teamAllowlist && (
+      {capabilities.teamAllowlist && can('mcp.govern') && (
         <div className="row">
-          <Button disabled={busy} onClick={() => onAsk({ input: { server: s.server.id, decision: 'allow', scope: 'org' }, label: m.allowOrg, explain: m.confirm.allowOrg })}>
+          <Button variant="secondary" disabled={busy} onClick={() => onAsk({ input: { server: s.server.id, decision: 'allow', scope: 'org' }, label: m.allowOrg, explain: m.confirm.allowOrg })}>
             {m.allowOrg}
           </Button>
           <Button variant="secondary" disabled={busy} onClick={() => onAsk({ input: { server: s.server.id, decision: 'allow', scope: 'person' }, label: m.allowPerson, explain: m.confirm.allowPerson })}>
@@ -180,6 +177,7 @@ function PendingCard({ s, onAsk, busy }: { readonly s: McpServer; readonly onAsk
 
 function ChangeCard({ s, onAsk, busy }: { readonly s: McpServer; readonly onAsk: (p: Ask) => void; readonly busy: boolean }) {
   const { mode, capabilities } = useConsoleConfig();
+  const can = useCan();
   const c = s.change;
   if (!c) return null;
   const label = serverLabel(s.server);
@@ -187,12 +185,12 @@ function ChangeCard({ s, onAsk, busy }: { readonly s: McpServer; readonly onAsk:
   return (
     <section className="card col mcp-card" aria-label={`${ch.title}: ${label}`}>
       <div className="row">
-        <h2 className="h2">{ch.title}</h2>
+        <h2 className="st">{ch.title}</h2>
         <Pill tone="warn" className="push">
           {ch.holding(c.holding)}
         </Pill>
       </div>
-      <span className="sm mono">{ch.line(label, `${keyed('tool', c.tool, 4)}…`, hexPrefix(c.pinned), hexPrefix(c.seen), formatHm(c.at))}</span>
+      <span className="meta mono">{ch.line(label, `${keyed('tool', c.tool, 4)}…`, hexPrefix(c.pinned), hexPrefix(c.seen), formatHm(c.at))}</span>
       {mode === 'cloud' && (
         <div className="row">
           <span>
@@ -207,12 +205,12 @@ function ChangeCard({ s, onAsk, busy }: { readonly s: McpServer; readonly onAsk:
         </div>
       )}
       <span className="sm">{mode === 'cloud' ? ch.hashNote : ch.hashNoteLocal}</span>
-      {mode === 'cloud' && capabilities.markMcpApproved && s.team !== null && (
+      {mode === 'cloud' && capabilities.markMcpApproved && can('mcp.govern') && s.team !== null && (
         <div className="row">
-          <Button variant="danger" disabled={busy} onClick={() => onAsk({ input: { server: s.server.id, decision: 'keep-blocked' }, label: ch.keepBlocked, explain: m.confirm.keepBlocked })}>
+          <Button variant="secondary" disabled={busy} onClick={() => onAsk({ input: { server: s.server.id, decision: 'keep-blocked' }, label: ch.keepBlocked, explain: m.confirm.keepBlocked })}>
             {ch.keepBlocked}
           </Button>
-          <Button variant="secondary" disabled={busy} onClick={() => onAsk({ input: { server: s.server.id, decision: 'approve-change' }, label: ch.markApproved, explain: m.confirm.approveChange })}>
+          <Button disabled={busy} onClick={() => onAsk({ input: { server: s.server.id, decision: 'approve-change' }, label: ch.markApproved, explain: m.confirm.approveChange })}>
             {ch.markApproved}
           </Button>
         </div>
@@ -223,8 +221,8 @@ function ChangeCard({ s, onAsk, busy }: { readonly s: McpServer; readonly onAsk:
         </p>
       ) : (
         <div className="col accept-note" data-testid="accept-note">
-          <span className="sm">{ch.acceptHere}</span>
-          <CommandBox lines={[{ command: acceptCommand(s) }]} label={ch.acceptHere} />
+          <span className="meta">{ch.acceptHere}</span>
+          <CmdBox lines={[acceptCommand(s)]} label={ch.acceptHere} />
         </div>
       )}
     </section>
@@ -235,14 +233,15 @@ function ServerTable({ items }: { readonly items: readonly McpServer[] }) {
   const { mode } = useConsoleConfig();
   const t = m.table;
   return (
-    <section className="card card-flush" aria-labelledby="om-allowlist">
-      <div className="row card-bar">
-        <h2 className="h2" id="om-allowlist">
+    <section className="card flush" aria-labelledby="om-allowlist">
+      <div className="card-head">
+        <h2 className="st" id="om-allowlist">
           {mode === 'cloud' ? t.titleCloud : t.titleLocal}
         </h2>
-        <span className="sm push">{mode === 'cloud' ? t.sub : t.subLocal}</span>
+        <span className="meta push">{mode === 'cloud' ? t.sub : t.subLocal}</span>
       </div>
       <DataTable<McpServer>
+        className="dense"
         caption={t.caption}
         rows={items}
         rowKey={(s) => s.server.id}
@@ -300,79 +299,89 @@ export default function McpPage() {
   const changeCards =
     changes.length === 0 ? (
       <section className="card col">
-        <h2 className="h2">{m.changed.title}</h2>
-        <p className="sm">{m.changed.none}</p>
-        <p className="sm accept-note" data-testid="accept-note">
+        <h2 className="st">{m.changed.title}</h2>
+        <p className="meta">{m.changed.none}</p>
+        <p className="meta accept-note" data-testid="accept-note">
           {m.changed.acceptNote} <span className="mono">{MCP_ACCEPT}</span> {m.changed.acceptNoteEnd}
         </p>
       </section>
     ) : (
       changes.map((s) => <ChangeCard key={s.server.id} s={s} onAsk={ask(s)} busy={busy} />)
     );
-  const left = !team ? (
-    changeCards
-  ) : tab === 'pending' ? (
-    pending.length === 0 ? (
-      <section className="card">
-        <p className="sm">{m.noPending}</p>
-      </section>
-    ) : (
-      pending.map((s) => <PendingCard key={s.server.id} s={s} onAsk={ask(s)} busy={busy} />)
-    )
-  ) : tab === 'allowed' ? (
-    <ServerTable items={allowed} />
-  ) : tab === 'blocked' ? (
-    <ServerTable items={blocked} />
-  ) : (
-    changeCards
-  );
-  const right = !team ? (
-    <ServerTable items={items} />
-  ) : tab === 'changes' ? (
-    <ServerTable items={allowed} />
-  ) : (
-    <>
-      {changeCards}
-      {tab === 'pending' && <ServerTable items={allowed} />}
-    </>
-  );
+  let body;
+  if (!team) {
+    body = (
+      <>
+        {changeCards}
+        <ServerTable items={items} />
+      </>
+    );
+  } else if (tab === 'pending') {
+    body = (
+      <>
+        {pending.length === 0 ? (
+          <section className="card">
+            <p className="meta">{m.noPending}</p>
+          </section>
+        ) : (
+          <div className="mcp-pending">
+            {pending.map((s) => (
+              <PendingCard key={s.server.id} s={s} onAsk={ask(s)} busy={busy} />
+            ))}
+          </div>
+        )}
+        {changeCards}
+        <ServerTable items={allowed} />
+      </>
+    );
+  } else if (tab === 'changes') {
+    body = changeCards;
+  } else {
+    body = <ServerTable items={tab === 'allowed' ? allowed : blocked} />;
+  }
   return (
-    <div className="page page-snug">
-      <PageHeader
-        title={team ? m.title : m.titleLocal}
-        sub={team ? m.sub : m.subLocal}
-        help={{ topic: m.help, page: 'solutions/mcp-servers/' }}
-        actions={
+    <div className="page">
+      <div className="page-top">
+        <div className="col grow">
+          <h1 className="h1">{team ? m.title : m.titleLocal}</h1>
+          <p className="sub">{team ? m.sub : m.subLocal}</p>
+        </div>
+        {team && (
           <Link className="btn2" to={to('agents')}>
             {m.importFromMachines}
           </Link>
-        }
-      />
+        )}
+      </div>
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
       {q.isPending && (
-        <div className="grid2">
-          <SkeletonBlock lines={7} />
-          <SkeletonBlock lines={7} />
+        <div className="card flush">
+          <LoadingRows rows={6} />
         </div>
       )}
-      {page && (
+      {page && items.length === 0 && (
+        <div className="card flush">
+          <StateBlock icon="mcp" title={m.emptyTitle} body={m.emptyBody} />
+        </div>
+      )}
+      {page && items.length > 0 && (
         <>
           {team && (
-            <div className="row">
-              <Tabs
+            <div className="bar-tools">
+              <Seg
                 label={m.tabs}
                 value={tab}
                 onChange={setTab}
                 choices={[
-                  { value: 'pending', label: m.tab.pending, count: <span className="pill warn xs">{formatCount(pending.length)}</span> },
+                  { value: 'pending', label: m.tab.pending, count: formatCount(pending.length) },
                   { value: 'allowed', label: m.tab.allowed, count: formatCount(allowed.length) },
                   { value: 'blocked', label: m.tab.blocked, count: formatCount(blocked.length) },
                   { value: 'changes', label: m.tab.changes, count: formatCount(changes.length) },
                 ]}
               />
+              <span className="grow" />
               {page.unknownServers !== null && (
-                <span className="sm push">
-                  {m.unknown} <b>{m.unknownValue[page.unknownServers]}</b>
+                <span className="meta">
+                  {m.unknown} {m.unknownValue[page.unknownServers]}
                 </span>
               )}
             </div>
@@ -385,10 +394,7 @@ export default function McpPage() {
               </span>
             </Banner>
           )}
-          <div className="grid2 mcp-grid">
-            <div className="col">{left}</div>
-            <div className="col">{right}</div>
-          </div>
+          {body}
         </>
       )}
     </div>

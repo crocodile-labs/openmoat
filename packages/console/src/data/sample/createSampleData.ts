@@ -39,6 +39,7 @@ import type {
   Verdict,
 } from '../types';
 import { LATEST, RULE_TITLES, STREAM_TEMPLATES, TOOL_KINDS, buildFixtures, dayAt } from './fixtures';
+import { createCloudSample } from './cloudSample';
 import { createRandom } from './random';
 
 /** Which organisation the sample shows. */
@@ -57,6 +58,10 @@ export interface SampleOptions {
   readonly streamEvery?: number;
   /** The enrolment panel connects this long after the sample starts. */
   readonly connectAfter?: number;
+  /** The held calls' machines take an answer relayed from the console (ADR-152 §7, PLANNED); default: none does. */
+  readonly relay?: boolean;
+  /** An Admin turned "Show an estimate of time saved" on (F-6-22); default off. */
+  readonly hoursSaved?: boolean;
 }
 
 export interface SampleData extends ConsoleData {
@@ -113,7 +118,7 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
   const decisions = empty ? [] : fx.decisions.filter((d) => mine(d.machine));
   const findings = empty ? [] : fx.findings.filter((f) => mine(f.decision.machine));
   const sessions = empty ? [] : fx.sessions.filter((s) => mine(s.machine));
-  const approvals = empty ? [] : fx.approvals.filter((a) => mine(a.machine));
+  const approvals = empty ? [] : fx.approvals.filter((a) => mine(a.machine)).map((a) => (options.relay ? { ...a, relay: true } : a));
   const answered = empty ? [] : [...fx.answered];
   const mcp: McpServer[] = empty ? [] : team ? fx.mcp.map((s) => ({ ...s })) : fx.mcp.filter((s) => s.team?.decision === 'allowed' && s.server.name !== null).map((s) => ({ ...s, team: null, added: null }));
   const policies: { current: Policies } = {
@@ -128,6 +133,7 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
   const revoked = new Set<string>();
   const withRevoked = (m: Machine): Machine => (revoked.has(m.id) ? { ...m, status: 'revoked' } : m);
   const listeners = new Set<(d: Decision) => void>();
+  const cloud = createCloudSample({ start, now, empty, personal, machines });
 
   /** Waits the sample's delay, then answers or fails. */
   async function answer<T>(method: Method, make: () => T, opts?: RequestOptions): Promise<T> {
@@ -212,6 +218,7 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
           person: a.person,
           call: a.context?.call ?? a.digest,
           expiresAt: a.expiresAt,
+          ...(a.relay ? { relay: true } : {}),
         })),
       });
     }
@@ -234,7 +241,11 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
     if (silent.length > 0) items.push({ id: 'silent', kind: 'silent', priority: 'p2', mine: false, machines: silent.map((m) => ({ name: m.name, person: m.person })), since: Math.min(...silent.map((m) => m.lastReportAt)) });
     const outdated = outdatedMachines();
     if (outdated.length > 0) items.push({ id: 'outdated', kind: 'outdated', priority: 'p3', mine: outdated.some((m) => m.name === 'maya-mbp'), machines: outdated.map((m) => m.name), from: outdated.map((m) => m.version).sort()[0] ?? LATEST, to: LATEST });
-    if (team) items.push({ id: 'case-41', kind: 'case', priority: 'p3', mine: false, caseId: 'CASE-41', rule: 'token-egress', machine: 'maya-mbp', assignee: 'Lena W.', openedAt: dayAt(start, 3, '10:12') });
+    if (team) {
+      items.push({ id: 'join:priya', kind: 'join-request', priority: 'p1', mine: false, person: 'Priya N.', email: 'priya@acme.example', domain: 'acme.example', at: now() - 2 * 3_600_000 });
+      items.push({ id: 'four-eyes:sso', kind: 'four-eyes', priority: 'p3', mine: false, by: 'Lena W.', change: 'disabling SSO', expiresAt: now() + 47 * 3_600_000 });
+      items.push({ id: 'case-41', kind: 'case', priority: 'p3', mine: false, caseId: 'CASE-41', rule: 'token-egress', machine: 'maya-mbp', assignee: 'Ravi S.', openedAt: dayAt(start, 3, '10:12') });
+    }
     return items.sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]);
   }
 
@@ -254,7 +265,7 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
         ? { from: monday, stopped: 0, answered: 0, medianAnswerMs: null, inPolicy: 0, machines: 0 }
         : personal
           ? { from: monday, stopped: 9, answered: 4, medianAnswerMs: 38_000, inPolicy, machines: machines.length }
-          : { from: monday, stopped: 47, answered: 38, medianAnswerMs: 112_000, inPolicy: inPolicy + 8, machines: 16 },
+          : { from: monday, stopped: 47, answered: 38, medianAnswerMs: 112_000, inPolicy: inPolicy + 8, machines: 16, hoursSaved: options.hoursSaved ? 31 : null },
       bundle: policies.current.bundle ? { name: policies.current.bundle.name, serial: policies.current.bundle.serial } : null,
       agents: personal ? inventory.map((a) => ({ name: a.agent, machine: a.machine, protection: a.protection })) : [],
     };
@@ -388,7 +399,7 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
       (f) => (type === 'all' || f.type === type) && (view === 'all' || (view === 'needs-review') === needs(f.id, f.status)),
     );
     const needsReview = all.filter((f) => needs(f.id, f.status)).length;
-    const extra = personal ? 0 : 14;
+    const extra = personal || empty ? 0 : 14;
     return {
       items,
       counts: { needsReview, reviewed: all.length - needsReview + extra, all: all.length + extra },
@@ -676,6 +687,18 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
             lastEventAt: silent ? dayAt(start, 2, '11:58') : m.lastReportAt,
             lastInventoryAt: silent ? dayAt(start, 2, '09:00') : start - 5 * 60_000,
             token: { hint: `om_mach_…${m.name.length.toString(16)}f1`, valid: !revoked.has(m.id) },
+            revoked: revoked.has(m.id) ? { by: 'You', at: now() } : null,
+            policy: {
+              bundle: m.team === null ? null : { name: m.team.name, serial: m.team.serial, accepted: m.team.behind === 0, keyHint: '…Q3vX' },
+              lock: m.status === 'lock-drift' ? 'drift' : silent ? null : 'matches',
+              localAllows: silent ? null : 2,
+            },
+            shares: { fullText: m.fullText, groups: ['decisions', 'inventory', 'local_state'], usage: false },
+            keyMode: 'cloud-held',
+            mcp: mcp
+              .filter((s) => s.machines > 0)
+              .slice(0, 3)
+              .map((s) => ({ server: s.server, pin: s.pin?.definition ?? null, tools: s.pin?.tools ?? null, changed: s.state === 'changed' ? 1 : 0 })),
           };
         },
         o,
@@ -781,5 +804,22 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
       ),
     search: (q, o) => answer('search', () => searchHits(q), o),
     enrolment: (o) => answer('enrolment', enrolment, o),
+    machineProtection: (id, o) => answer('machineProtection', () => cloud.protection(id), o),
+    approvalSettings: (o) => answer('approvalSettings', cloud.settings, o),
+    saveApprovalSettings: (input, opts) => answer('saveApprovalSettings', () => once(opts.idempotencyKey, JSON.stringify(input), () => cloud.saveSettings(input, opts.ifVersion))),
+    machineApprovals: (o) => answer('machineApprovals', cloud.machineApprovals, o),
+    setMachineApproval: (required, opts) => answer('setMachineApproval', () => once(opts.idempotencyKey, String(required), () => cloud.setRequired(required, opts.ifVersion))),
+    decideMachine: (input, opts) => answer('decideMachine', () => once(opts.idempotencyKey, JSON.stringify(input), () => cloud.decideMachine(input.id, input.decision))),
+    cases: (q, o) => answer('cases', () => cloud.casesPage(q.status), o),
+    case: (id, o) => answer('case', () => cloud.caseDetail(id), o),
+    addCaseNote: (input, opts) => answer('addCaseNote', () => once(opts.idempotencyKey, JSON.stringify(input), () => cloud.addNote(input.id, input.text))),
+    resolveCase: (input, opts) => answer('resolveCase', () => once(opts.idempotencyKey, JSON.stringify(input), () => cloud.resolve(input, opts.ifVersion))),
+    evidence: (o) => answer('evidence', cloud.evidence, o),
+    audit: (o) => answer('audit', cloud.audit, o),
+    activity: (q, o) => answer('activity', () => cloud.activity(q.search), o),
+    activityEntry: (id, o) => answer('activityEntry', () => cloud.activityEntry(id), o),
+    ciRuns: (o) => answer('ciRuns', cloud.ciRuns, o),
+    library: (o) => answer('library', cloud.library, o),
+    rollout: (o) => answer('rollout', cloud.rollout, o),
   };
 }

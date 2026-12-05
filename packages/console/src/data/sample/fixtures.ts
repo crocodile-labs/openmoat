@@ -23,13 +23,14 @@ import type {
   ToolKind,
   Verdict,
 } from '../types';
+import release from '@openmoat/facts/release.json';
 import type { Random } from './random';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 
-/** The newest OpenMoat release in the sample: machines below it are outdated. */
-export const LATEST = '0.32.0';
+/** The newest release, from the facts (ADR-160): machines below it are outdated. */
+export const LATEST: string = release.version;
 
 /** The time `days` days before `now`'s day, at "HH:MM" or "HH:MM:SS" local time. */
 export function dayAt(now: number, days: number, hms: string): number {

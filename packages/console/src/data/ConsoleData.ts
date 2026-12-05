@@ -20,10 +20,25 @@
 //   answer, so a retry or a double submit creates nothing twice.
 
 import type {
+  ActivityEntryDetail,
+  ActivityPage,
   Analytics,
   ApprovalAnswer,
   ApprovalOutcome,
+  ApprovalSettings,
+  ApprovalSettingsInput,
   ApprovalsPage,
+  AuditPage,
+  CaseDetail,
+  CaseStatus,
+  CasesPage,
+  CiRunsPage,
+  EvidencePage,
+  LibraryPage,
+  MachineApprovals,
+  MachineProtection,
+  ResolveCaseInput,
+  RolloutPage,
   Decision,
   DecisionFilter,
   DecisionsPage,
@@ -132,6 +147,37 @@ export interface ConsoleData {
   secrets(opts?: RequestOptions): Promise<SecretsPage>;
   search(query: string, opts?: RequestOptions): Promise<readonly SearchHit[]>;
   enrolment(opts?: RequestOptions): Promise<Enrolment>;
+  /**
+   * A machine's sandbox and confine state (F-5-18, inventory and `share: local_state`).
+   * A protection the machine did not report is `null`, never "off".
+   */
+  machineProtection(id: string, opts?: RequestOptions): Promise<MachineProtection>;
+
+  // ---- Cloud only: each behind its capability, never asked for in local mode ----
+
+  /** Who may answer held calls (`approvalSettings`). */
+  approvalSettings(opts?: RequestOptions): Promise<ApprovalSettings>;
+  /** Saves who may answer against the version the person saw; a stale one is a `conflict`. */
+  saveApprovalSettings(input: ApprovalSettingsInput, opts: EditOptions): Promise<{ readonly version: number }>;
+  /** Machines waiting before they report, and recent decisions (`machineApprovals`). */
+  machineApprovals(opts?: RequestOptions): Promise<MachineApprovals>;
+  /** Turns approval for new machines on or off. Protection never waits on it. */
+  setMachineApproval(required: boolean, opts: EditOptions): Promise<{ readonly version: number }>;
+  /** Lets one waiting machine report, or refuses its reports; it enforces either way. */
+  decideMachine(input: { readonly id: string; readonly decision: 'approve' | 'reject' }, opts: CreateOptions): Promise<void>;
+  cases(q: { readonly status: CaseStatus | 'all' }, opts?: RequestOptions): Promise<CasesPage>;
+  case(id: string, opts?: RequestOptions): Promise<CaseDetail>;
+  /** Adds a person's note to a case's timeline. */
+  addCaseNote(input: { readonly id: string; readonly text: string }, opts: CreateOptions): Promise<void>;
+  /** Resolves a case against the version the person saw. */
+  resolveCase(input: ResolveCaseInput, opts: EditOptions): Promise<{ readonly version: number }>;
+  evidence(opts?: RequestOptions): Promise<EvidencePage>;
+  audit(opts?: RequestOptions): Promise<AuditPage>;
+  activity(q: { readonly search: string }, opts?: RequestOptions): Promise<ActivityPage>;
+  activityEntry(id: string, opts?: RequestOptions): Promise<ActivityEntryDetail>;
+  ciRuns(opts?: RequestOptions): Promise<CiRunsPage>;
+  library(opts?: RequestOptions): Promise<LibraryPage>;
+  rollout(opts?: RequestOptions): Promise<RolloutPage>;
 }
 
 /**

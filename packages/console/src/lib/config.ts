@@ -2,14 +2,20 @@
 // the clock, and where the console is mounted.
 
 import { createContext, useContext, useEffect, useState } from 'react';
-import type { FleetIssueKind } from '../data/types';
+import type { AuditSinkId, FleetIssueKind } from '../data/types';
+import type { ShellLinks } from '../shell/types';
 
 /** `local`: `openmoat serve`, one machine. `cloud`: OpenMoat Cloud, an organisation's machines. */
 export type ConsoleMode = 'local' | 'cloud';
 
 /** What this console may do besides reading. A host turns on what its API supports. */
 export interface ConsoleCapabilities {
-  /** Relay answers to held calls (ADR-152 §7). */
+  /**
+   * Relay answers to held calls (ADR-152 §7, PLANNED): Approve and Decline, each with a
+   * second confirming click, on a call whose machine takes a relayed answer
+   * (`Approval.relay`). Off, and for every other call, the console shows the machine's
+   * own command, `openmoat allow --last`. Off by default until the relay is built.
+   */
   readonly answerApprovals: boolean;
   /** Mark findings as reviewed. */
   readonly markFindings: boolean;
@@ -19,7 +25,7 @@ export interface ConsoleCapabilities {
   readonly policyDrafts: boolean;
   /** Revoke a machine's token (Cloud only). */
   readonly revokeMachines: boolean;
-  /** Approvals and alerts in Slack: the approval's Slack preview shows only when it is connected. */
+  /** Approvals and alerts in Slack are connected: Approvals' list of channels says so. */
   readonly slack: boolean;
   /** The team's MCP allowlist (Cloud): allow or block a server for the organisation or one person. */
   readonly teamAllowlist: boolean;
@@ -29,6 +35,20 @@ export interface ConsoleCapabilities {
   readonly rolloutLinks: boolean;
   /** Cloud's cases: open one from a session or a declined approval, and list open ones in the inbox. */
   readonly cases: boolean;
+  /** Who may answer held calls, and the safeguards (F-5-4, ADR-152 §7). */
+  readonly approvalSettings: boolean;
+  /** Approve machines before they report (F-5-12, migration 0018). */
+  readonly machineApprovals: boolean;
+  /** The policy library: add OpenMoat's stricter rules to the team draft (F-5-22). */
+  readonly policyLibrary: boolean;
+  /** Auditor reports and packs (F-5-27). */
+  readonly evidence: boolean;
+  /** Audit export, SIEM streams and checkpoints (F-5-28). */
+  readonly auditExport: boolean;
+  /** The console's own activity log (F-5-29, F-5-30). */
+  readonly activityLog: boolean;
+  /** The merge check's results from CI (F-5-31, ADR-153). */
+  readonly ciRuns: boolean;
 }
 
 /** `openmoat serve` is read-only (ADR-066): a local console changes nothing. */
@@ -43,14 +63,37 @@ export const LOCAL_CAPABILITIES: ConsoleCapabilities = {
   markMcpApproved: false,
   rolloutLinks: false,
   cases: false,
+  approvalSettings: false,
+  machineApprovals: false,
+  policyLibrary: false,
+  evidence: false,
+  auditExport: false,
+  activityLog: false,
+  ciRuns: false,
 };
 
 /**
  * What only OpenMoat Cloud has: Slack, the team's MCP allowlist and its approval mark,
- * policy rollout and cases. Local mode keeps them off whatever the host passes, so the
- * local console never offers a Cloud page or decision.
+ * policy rollout and its library, cases, machine approvals, approval settings, evidence,
+ * audit export, the activity log and CI runs. Local mode keeps them off whatever the
+ * host passes, so the local console never offers a Cloud page or decision.
  */
-export const CLOUD_ONLY: readonly (keyof ConsoleCapabilities)[] = ['slack', 'teamAllowlist', 'markMcpApproved', 'rolloutLinks', 'cases', 'revokeMachines'];
+export const CLOUD_ONLY: readonly (keyof ConsoleCapabilities)[] = [
+  'slack',
+  'teamAllowlist',
+  'markMcpApproved',
+  'rolloutLinks',
+  'cases',
+  'revokeMachines',
+  'answerApprovals',
+  'approvalSettings',
+  'machineApprovals',
+  'policyLibrary',
+  'evidence',
+  'auditExport',
+  'activityLog',
+  'ciRuns',
+];
 
 /** The capabilities a console runs with: the mode's defaults, the host's choices, and local mode's limits. */
 export function capabilitiesFor(mode: ConsoleMode, chosen: Partial<ConsoleCapabilities> = {}): ConsoleCapabilities {
@@ -61,8 +104,9 @@ export function capabilitiesFor(mode: ConsoleMode, chosen: Partial<ConsoleCapabi
   return out;
 }
 
+/** Cloud's defaults: every page on but Slack and the approval relay, which are not built yet. */
 export const CLOUD_CAPABILITIES: ConsoleCapabilities = {
-  answerApprovals: true,
+  answerApprovals: false,
   markFindings: true,
   exportData: true,
   policyDrafts: true,
@@ -72,6 +116,13 @@ export const CLOUD_CAPABILITIES: ConsoleCapabilities = {
   markMcpApproved: true,
   rolloutLinks: true,
   cases: true,
+  approvalSettings: true,
+  machineApprovals: true,
+  policyLibrary: true,
+  evidence: true,
+  auditExport: true,
+  activityLog: true,
+  ciRuns: true,
 };
 
 /**
@@ -80,9 +131,26 @@ export const CLOUD_CAPABILITIES: ConsoleCapabilities = {
  */
 export type ConsoleAction =
   | { readonly type: 'export'; readonly screen: 'analytics' | 'findings' | 'inventory' }
+  /** Export the decisions, checkpoints or the activity log for a range (F-5-28, F-5-29). */
+  | { readonly type: 'export-audit'; readonly what: 'decisions' | 'checkpoints' | 'activity'; readonly format: 'jsonl' | 'csv'; readonly days: 30 | 90 | 365 }
+  /** Connect a SIEM stream (Business+, F-5-28). */
+  | { readonly type: 'connect-sink'; readonly sink: AuditSinkId }
+  /** Generate an auditor report: the PDF, or the pack that verifies offline (F-5-27). */
+  | { readonly type: 'evidence-report'; readonly kind: 'pdf' | 'pack'; readonly period: string; readonly frameworks: readonly string[] }
+  | { readonly type: 'evidence-download'; readonly report: string }
+  | { readonly type: 'evidence-share' }
+  /** Add a library rule or setting to the team's draft (F-5-22). */
+  | { readonly type: 'library-add'; readonly id: string }
+  /** Policy rollout (F-5-24): open the next stage, or publish a new serial with an older one's rules. */
+  | { readonly type: 'rollout-next-stage'; readonly serial: number }
+  | { readonly type: 'rollout-republish'; readonly from: number }
+  | { readonly type: 'rollout-remind'; readonly machine: string }
+  /** A new case (F-5-26), from the New menu or the Cases page. */
+  | { readonly type: 'new-case' }
+  /** Run the session's chain check against its signed checkpoint (F-5-7). */
+  | { readonly type: 'verify-session'; readonly session: string }
   | { readonly type: 'policy-view-diff'; readonly serial: number }
   | { readonly type: 'policy-download'; readonly serial: number }
-  | { readonly type: 'email-person'; readonly machine: string; readonly person: string }
   /** E-mail each affected machine's person their machines and the one fix (Cloud). */
   | { readonly type: 'email-fixes'; readonly issues: readonly FleetIssueKind[] }
   /** Open a case (Cloud, `cases`) about a session or a declined held call. */
@@ -97,6 +165,28 @@ export interface ConsoleConfig {
   readonly base: string;
   /** The workspace's name in Cloud ("Acme Labs"), for page lines; `null` in local mode. */
   readonly workspaceName: string | null;
+  /** The workspace's kind in Cloud; the local console is one person's (`personal`). */
+  readonly workspaceKind: 'team' | 'personal';
+  /**
+   * What the person's role allows, as the host's permission names (`mcp.govern`,
+   * `policies.edit`…); `null`: the host did not say, so every control shows. A screen
+   * hides the controls of a permission the person lacks; the host still checks each
+   * request.
+   */
+  readonly permissions: readonly string[] | null;
+  /** Nav rows and pages the role cannot use (`hiddenNav`): a deep link shows "no access". */
+  readonly hidden: readonly string[];
+  /** Who a person without access asks ("Maya R. (Owner) or Lena W. (Admin)"); `null`: "an administrator". */
+  readonly accessContact: string | null;
+  /** The plans page, for "Compare plans" in a plan's state; `null` hides the link. */
+  readonly upgradeHref: string | null;
+  /** The host's own pages a screen links to, each checked to stay in the host's origin (`hostHref`). */
+  readonly links: ShellLinks;
+}
+
+/** A host's link as a same-origin path, or `null` (an absolute or protocol-relative address is dropped). */
+export function hostHref(href: string | undefined): string | null {
+  return href !== undefined && href.startsWith('/') && !href.startsWith('//') ? href : null;
 }
 
 export const ConsoleConfigContext = createContext<ConsoleConfig>({
@@ -106,10 +196,22 @@ export const ConsoleConfigContext = createContext<ConsoleConfig>({
   clock: () => Date.now(),
   base: '',
   workspaceName: null,
+  workspaceKind: 'personal',
+  permissions: null,
+  hidden: [],
+  accessContact: null,
+  upgradeHref: null,
+  links: {},
 });
 
 export function useConsoleConfig(): ConsoleConfig {
   return useContext(ConsoleConfigContext);
+}
+
+/** Whether the person's role allows `permission` (true when the host did not say). */
+export function useCan(): (permission: string) => boolean {
+  const { permissions } = useConsoleConfig();
+  return (p) => permissions === null || permissions.includes(p);
 }
 
 /** A console path ("machines/lena-air") as a link target under the mount point. */

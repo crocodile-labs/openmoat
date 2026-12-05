@@ -1,23 +1,31 @@
-// Live activity (Console-Live): every decision as machines make it. New rows are tinted
-// for a moment; Pause keeps the table still and counts what arrives meanwhile.
+// Live activity (F-5-15; local F-10-5): every decision as machines make it. New rows are
+// tinted for a moment; Pause keeps the table still and counts what arrives meanwhile.
+// The local console says whether it shows keyed hashes (the default) or each call's
+// masked text (`openmoat serve --full-text`).
 
 import { useState } from 'react';
 import { Button } from '../../components/Button';
-import { DataTable } from '../../components/DataTable';
-import { Chips } from '../../components/Filters';
-import { PageHeader } from '../../components/PageHeader';
-import { RuleTag, VerdictPill } from '../../components/Pill';
+import { Callout, CmdInline, LoadingRows, Seg, StateBlock } from '../../components/Parts';
+import { VerdictPill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
-import { useLiveDecisions, useLiveSummary } from '../../data/hooks';
+import { useLiveDecisions, useLiveSummary, useThisMachineFacts } from '../../data/hooks';
 import type { Decision, ToolFilter, Verdict } from '../../data/types';
-import { VERDICT_TONE, callLabel, toolLabel } from '../../lib/calls';
+import { VERDICT_TONE, callLabel } from '../../lib/calls';
 import { useConsoleConfig } from '../../lib/config';
+import { cx } from '../../lib/cx';
 import { formatClock, formatCount, formatMillis } from '../../lib/format';
+import { keyed } from '../../lib/ids';
 import { common } from '../../messages';
 import { m } from './messages';
 
 const ROWS = 11;
 const VERDICTS: readonly Verdict[] = ['deny', 'review', 'defer', 'allow'];
+
+/** A call as the stream shows it: text from a full-text machine, a keyed hash, or "path not sent". */
+function callCell(d: Decision): string {
+  if (d.call.shown === 'hash' && d.toolKind !== 'fs.read' && d.toolKind !== 'fs.write') return keyed('cmd', d.call.hash);
+  return callLabel(d.call, d.toolKind);
+}
 
 export default function LivePage() {
   const { mode } = useConsoleConfig();
@@ -26,86 +34,97 @@ export default function LivePage() {
   const [verdicts, setVerdicts] = useState<readonly Verdict[]>([]);
   const summary = useLiveSummary();
   const live = useLiveDecisions({ verdicts, tools }, ROWS, paused);
+  const machine = useThisMachineFacts(mode === 'local');
   const s = summary.data;
-  const toggleVerdict = (v: Verdict): void => setVerdicts((list) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]));
+  const toggle = (v: Verdict): void => setVerdicts((list) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]));
   const query = verdicts.length === 0 ? m.queryAll : verdicts.map((v) => `verdict:${v}`).join(' OR ');
+  const fullText = machine.data?.fullText === true;
 
   return (
-    <div className="page page-snug">
-      <PageHeader
-        title={m.title}
-        sub={mode === 'local' ? m.subLocal : m.sub}
-        help={{ topic: m.help }}
-        actions={
-          <>
-            <span className={paused ? 'live-badge paused' : 'live-badge'} role="status">
-              <span className="dot" aria-hidden="true" />
-              {paused ? m.paused(formatCount(live.missed)) : m.streaming(s ? formatCount(s.perMinute) : common.none)}
-            </span>
-            <Button variant="secondary" aria-pressed={paused} onClick={() => setPaused((p) => !p)}>
-              {paused ? m.resume : m.pause}
-            </Button>
-          </>
-        }
-      />
+    <div className="page">
+      <div className="page-top">
+        <div className="col grow">
+          <h1 className="h1">{m.title}</h1>
+          <p className="sub">{mode === 'local' ? m.subLocal : m.sub}</p>
+        </div>
+        <div className="row">
+          <span className="meta row g6" role="status">
+            {!paused && <span className="dot-live" aria-hidden="true" />}
+            {paused ? m.paused(formatCount(live.missed)) : m.streaming(s ? formatCount(s.perMinute) : common.none)}
+          </span>
+          <Button variant="secondary" aria-pressed={paused} onClick={() => setPaused((p) => !p)}>
+            {paused ? m.resume : m.pause}
+          </Button>
+        </div>
+      </div>
+      {mode === 'local' && machine.data !== undefined && (
+        <Callout tone={fullText ? 'review' : 'info'}>
+          <b>{fullText ? m.fullText.title : m.metadataOnly.title}.</b> {fullText ? m.fullText.body : m.metadataOnly.body}
+        </Callout>
+      )}
+      {paused && live.missed > 0 && <Callout icon="stop">{m.pausedNote(formatCount(live.missed))}</Callout>}
+      <div className="bar-tools">
+        <span className="search" aria-label={m.queryLabel}>
+          <span className="mono small">{query}</span>
+        </span>
+        <Seg label={m.toolLabel} value={tools} onChange={setTools} choices={(['all', 'shell', 'file', 'fetch', 'mcp'] as const).map((t) => ({ value: t, label: m.tools[t] }))} />
+        <span className="grow" />
+        <div role="group" aria-label={m.verdictLabel} className="row g6">
+          {VERDICTS.map((v) => (
+            <button key={v} type="button" className={cx('pill', VERDICT_TONE[v], 'verdict-chip')} aria-pressed={verdicts.includes(v)} onClick={() => toggle(v)}>
+              {common.verdict[v]} {s ? formatCount(s.today[v]) : ''}
+            </button>
+          ))}
+          <span className="meta">{m.today}</span>
+        </div>
+      </div>
       {live.isError ? (
         <ErrorState error={live.error} onRetry={() => void live.refetch()} />
+      ) : live.isPending ? (
+        <div className="card flush">
+          <LoadingRows rows={8} />
+        </div>
+      ) : live.items.length === 0 ? (
+        <div className="card flush">
+          <StateBlock icon="live" title={m.quiet.title} body={m.quiet.body} />
+        </div>
       ) : (
-        <section className="card card-flush">
-          <div className="col toolbar toolbar-stack">
-            <div className="search search-query" aria-hidden="true">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                <circle cx="11" cy="11" r="7" />
-                <path d="M20 20l-3.5-3.5" />
-              </svg>
-              <span className="mono query-text">{query}</span>
-              <span className="query-hint">{m.queryHint}</span>
-            </div>
-            <div className="row">
-              <Chips label={m.toolLabel} strong size="small" value={tools} onChange={setTools} choices={(['all', 'shell', 'file', 'fetch', 'mcp'] as const).map((t) => ({ value: t, label: m.tools[t] }))} />
-              <span className="toolbar-sep" aria-hidden="true" />
-              <div role="group" aria-label={m.verdictLabel} className="chips">
-                {VERDICTS.map((v) => (
-                  <button key={v} type="button" className={`pill ${VERDICT_TONE[v]} verdict-chip`} aria-pressed={verdicts.includes(v)} onClick={() => toggleVerdict(v)}>
-                    {common.verdict[v]} {s ? formatCount(s.today[v]) : ''}
-                  </button>
-                ))}
-              </div>
-              <span className="sm push">{m.today}</span>
-            </div>
-          </div>
-          <DataTable<Decision>
-            caption={m.caption}
-            density="compact"
-            rows={live.isPending ? undefined : live.items}
-            loading={live.isPending}
-            skeletonRows={ROWS}
-            rowKey={(d) => d.id}
-            empty={m.empty}
-            rowClassName={(d) => (live.freshIds.has(d.id) ? 'row-fresh' : undefined)}
-            columns={[
-              { key: 'time', header: m.cols.time, className: 'mono small faint nowrap', cell: (d) => formatClock(d.at) },
-              { key: 'verdict', header: m.cols.verdict, cell: (d) => <VerdictPill verdict={d.verdict} fixed /> },
-              {
-                key: 'machine',
-                header: m.cols.machine,
-                className: 'nowrap',
-                cell: (d) => (
-                  <>
-                    <span className="mono">{d.machine}</span> <span className="faint">· {d.agent}</span>
-                  </>
-                ),
-              },
-              { key: 'tool', header: m.cols.tool, className: 'mono small', cell: (d) => toolLabel(d) },
-              { key: 'call', header: m.cols.call, className: 'mono small clip', cell: (d) => callLabel(d.call, d.toolKind) },
-              { key: 'rule', header: m.cols.rule, cell: (d) => <RuleTag>{d.rules.join(', ')}</RuleTag> },
-              { key: 'check', header: m.cols.check, className: 'mono small faint', cell: (d) => formatMillis(d.checkMs) },
-            ]}
-          />
-        </section>
+        <div className="card flush">
+          <table className="tbl dense">
+            <caption className="sr-only">{m.caption}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{m.cols.time}</th>
+                <th scope="col">{m.cols.verdict}</th>
+                <th scope="col">{m.cols.machine}</th>
+                <th scope="col">{m.cols.tool}</th>
+                <th scope="col">{m.cols.call}</th>
+                <th scope="col">{m.cols.rule}</th>
+                <th scope="col">{m.cols.check}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {live.items.map((d) => (
+                <tr key={d.id} className={live.freshIds.has(d.id) ? 'row-fresh' : undefined}>
+                  <td className="meta num nowrap">{formatClock(d.at)}</td>
+                  <td>
+                    <VerdictPill verdict={d.verdict} fixed />
+                  </td>
+                  <td className="nowrap">
+                    {d.machine} <span className="meta">· {d.agent}</span>
+                  </td>
+                  <td className="meta">{common.toolKind[d.toolKind]}</td>
+                  <td className="mono small clip">{callCell(d)}</td>
+                  <td className="mono small">{d.rules.join(', ') || common.none}</td>
+                  <td className="meta num">{formatMillis(d.checkMs)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
-      <p className="sm">
-        <span className="mono">{m.hash}</span> {m.footnote} <span className="mono">{m.watch}</span>
+      <p className="meta m0">
+        {m.footnote} <CmdInline command={m.watch} />
       </p>
     </div>
   );

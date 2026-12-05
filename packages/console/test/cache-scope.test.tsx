@@ -73,25 +73,21 @@ describe('cache scope', () => {
     expect(qc.getQueryCache().findAll({ queryKey: consoleKeys().inbox() })).toHaveLength(1);
   });
 
-  it('a mutation carries the scope in its key and invalidates only its own workspace; revoke and e-mail still work', async () => {
+  it('a mutation carries the scope in its key and invalidates only its own workspace; revoke still works', async () => {
     const user = userEvent.setup();
     const qc = client();
     const team = sample();
     const other = sample();
     const revoke = vi.spyOn(team, 'revokeMachine');
-    const onAction = vi.fn();
-    const viewA = mount(team, { queryClient: qc, cacheScope: ['org', 'a'], route: '/machines/ravi-mbp', onAction });
+    const viewA = mount(team, { queryClient: qc, cacheScope: ['org', 'a'], route: '/machines/ravi-mbp' });
     mount(other, { queryClient: qc, cacheScope: ['org', 'b'], route: '/machines/ravi-mbp' });
     const a = within(viewA.container);
     await waitFor(() => expect(qc.getQueryState(consoleKeys(['org', 'b']).machine('ravi-mbp'))?.status).toBe('success'));
 
-    await user.click(await a.findByRole('button', { name: 'E-mail Ravi' }));
-    expect(onAction).toHaveBeenCalledWith({ type: 'email-person', machine: 'ravi-mbp', person: 'Ravi S.' });
-
-    await user.click(a.getByRole('button', { name: 'Revoke token' }));
-    await user.click(within(a.getByRole('alertdialog', { name: 'Revoke token' })).getByRole('button', { name: 'Yes, revoke the token' }));
+    await user.click(await a.findByRole('button', { name: 'Revoke token…' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Revoke ravi-mbp’s token?' })).getByRole('button', { name: 'Revoke token' }));
     await waitFor(() => expect(revoke).toHaveBeenCalledWith('ravi-mbp'));
-    expect(await a.findByText("ravi-mbp's token is revoked. Its events are refused from now on.")).toBeTruthy();
+    expect(await a.findByText(/Revoked by You/)).toBeTruthy();
 
     const mutations = qc.getMutationCache().getAll();
     expect(mutations.map((m) => m.options.mutationKey)).toEqual([consoleKeys(['org', 'a']).mutation('revoke-machine')]);
@@ -254,7 +250,10 @@ describe('the source scan', () => {
     // The scan is not empty: it saw the console's queries and mutations.
     const hooks = readFileSync(join(SRC, 'data', 'hooks.ts'), 'utf8');
     expect(hooks.match(/\buseQuery\(/g)?.length ?? 0).toBeGreaterThan(10);
-    expect(hooks.match(/\buseMutation\(/g)?.length ?? 0).toBe(5);
+    // One mutation hook per mutation name.
+    const names = /export type ConsoleMutation =([^;]*);/.exec(hooks)?.[1]?.match(/'[^']+'/g)?.length ?? 0;
+    expect(names).toBeGreaterThan(5);
+    expect(hooks.match(/\buseMutation\(/g)?.length ?? 0).toBe(names);
   });
 
   it('the key prefix and the unscoped factory appear only in the factory itself', () => {

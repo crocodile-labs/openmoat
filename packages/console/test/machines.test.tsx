@@ -1,5 +1,5 @@
 // A machine's token is revoked with one call for exactly that machine, after a
-// confirming click, and only in Cloud mode; e-mailing its person is the host's to do.
+// confirming dialog, and only in Cloud mode with `machines.manage` (F-5-10, F-5-11).
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -11,36 +11,49 @@ describe('one machine', () => {
     const data = sample();
     const revoke = vi.spyOn(data, 'revokeMachine');
     renderConsole({ route: '/machines/ravi-mbp', data });
-    await user.click(await screen.findByRole('button', { name: 'Revoke token' }));
+    await user.click(await screen.findByRole('button', { name: 'Revoke token…' }));
     expect(revoke).not.toHaveBeenCalled();
-    const confirm = screen.getByRole('alertdialog', { name: 'Revoke token' });
-    expect(confirm.textContent).toContain("Revoke ravi-mbp's token?");
-    await user.click(within(confirm).getByRole('button', { name: 'Yes, revoke the token' }));
+    const dialog = screen.getByRole('dialog', { name: 'Revoke ravi-mbp’s token?' });
+    expect(dialog.textContent).toContain('It keeps protecting with its last accepted policy');
+    await user.click(within(dialog).getByRole('button', { name: 'Revoke token' }));
     await waitFor(() => expect(revoke).toHaveBeenCalledTimes(1));
     expect(revoke).toHaveBeenCalledWith('ravi-mbp');
-    expect(await screen.findByText("ravi-mbp's token is revoked. Its events are refused from now on.")).toBeTruthy();
-    expect(await screen.findByText(/· revoked$/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Revoke token' })).toBeNull();
+    expect(await screen.findByText(/Revoked by You/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Revoke token…' })).toBeNull();
   });
 
-  it('hands e-mailing the person to the host', async () => {
+  it('Cancel revokes nothing', async () => {
     const user = userEvent.setup();
-    const onAction = vi.fn();
-    renderConsole({ route: '/machines/ravi-mbp', onAction });
-    await user.click(await screen.findByRole('button', { name: 'E-mail Ravi' }));
-    expect(onAction).toHaveBeenCalledWith({ type: 'email-person', machine: 'ravi-mbp', person: 'Ravi S.' });
+    const data = sample();
+    const revoke = vi.spyOn(data, 'revokeMachine');
+    renderConsole({ route: '/machines/ravi-mbp', data });
+    await user.click(await screen.findByRole('button', { name: 'Revoke token…' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(revoke).not.toHaveBeenCalled();
   });
 
-  it('the local console has neither', async () => {
+  it('the local console cannot revoke', async () => {
     renderConsole({ route: '/machines/maya-mbp', mode: 'local', data: sample({ scenario: 'personal' }) });
-    expect(await screen.findByRole('heading', { name: 'maya-mbp' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Revoke token' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /E-mail/ })).toBeNull();
+    expect(await screen.findByRole('heading', { level: 1, name: 'maya-mbp' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Revoke token…' })).toBeNull();
   });
 
-  it('without the capability, Cloud mode does not offer to revoke', async () => {
+  it('without the capability or the permission, Cloud does not offer to revoke', async () => {
     renderConsole({ route: '/machines/ravi-mbp', capabilities: { revokeMachines: false } });
-    expect(await screen.findByRole('button', { name: 'E-mail Ravi' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Revoke token' })).toBeNull();
+    expect(await screen.findByRole('heading', { level: 1, name: 'ravi-mbp' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Revoke token…' })).toBeNull();
+  });
+
+  it('without machines.manage, no revoke either', async () => {
+    renderConsole({ route: '/machines/ravi-mbp', grants: ['policies.edit'] });
+    expect(await screen.findByRole('heading', { level: 1, name: 'ravi-mbp' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Revoke token…' })).toBeNull();
+  });
+
+  it('a silent machine: what silent means and how to check delivery', async () => {
+    renderConsole({ route: '/machines/ravi-mbp' });
+    expect(await screen.findByText(/Silent does not mean unprotected/)).toBeTruthy();
+    expect(screen.getByText('openmoat audit deliver status')).toBeTruthy();
   });
 });

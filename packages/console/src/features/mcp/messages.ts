@@ -1,9 +1,9 @@
 export const m = {
-  title: 'MCP governance',
+  title: 'MCP servers',
   titleLocal: 'MCP servers',
   help: 'the MCP gateway',
-  sub: 'Which MCP servers your agents may use · display names only where a machine shares them',
-  subLocal: "The MCP servers this machine's agents load, and the definitions it pinned",
+  sub: 'Which MCP servers your agents may use · names show only where a machine shares them',
+  subLocal: 'This machine’s pins, read-only · accept a changed definition at its terminal',
   importFromMachines: 'See agents',
   tabs: 'Servers',
   tab: { pending: 'Pending', allowed: 'Allowlist', blocked: 'Blocked', changes: 'Changes' },
@@ -77,5 +77,6 @@ export const m = {
   org: 'the organisation',
   person: (name: string) => `${name} only`,
   empty: 'No MCP server on your machines yet.',
-  emptyTab: 'Nothing here.',
+  emptyTitle: 'No MCP servers yet',
+  emptyBody: 'Servers appear when a machine’s agents use one.',
 } as const;

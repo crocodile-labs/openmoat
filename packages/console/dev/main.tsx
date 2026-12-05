@@ -50,8 +50,8 @@ function Playground() {
   const [mode, setMode] = useState<ConsoleMode>('cloud');
   const [scenario, setScenario] = useState<SampleScenario>(() => (new URLSearchParams(window.location.search).get('workspace') === 'maya' ? 'personal' : 'team'));
   const [failing, setFailing] = useState(false);
-  const [slack, setSlack] = useState(false);
-  const data = useMemo(() => createSampleData({ scenario: mode === 'local' ? 'personal' : scenario }), [mode, scenario]);
+  const [relay, setRelay] = useState(false);
+  const data = useMemo(() => createSampleData({ scenario: mode === 'local' ? 'personal' : scenario, relay }), [mode, scenario, relay]);
   data.failWith(failing ? 'offline' : null);
   const personal = mode === 'cloud' && scenario === 'personal';
   return (
@@ -77,22 +77,23 @@ function Playground() {
           <input type="checkbox" checked={failing} onChange={(e) => setFailing(e.target.checked)} /> Requests fail
         </label>
         <label>
-          <input type="checkbox" checked={slack} disabled={mode === 'local'} onChange={(e) => setSlack(e.target.checked)} /> Slack connected
+          <input type="checkbox" checked={relay} disabled={mode === 'local'} onChange={(e) => setRelay(e.target.checked)} /> Approval relay (planned)
         </label>
       </div>
       <BrowserRouter>
         <ConsoleApp
-          key={`${mode}-${scenario}`}
+          key={`${mode}-${scenario}-${String(relay)}`}
           data={data}
           mode={mode}
-          capabilities={{ slack }}
+          capabilities={{ answerApprovals: relay }}
           clock={data.now}
           user={{ name: 'Maya R.', initials: 'MR', email: 'maya@acme.example' }}
           machineName="maya-mbp"
           topBarStart="Sample data"
           bellCount={5}
           onOpenNotifications={() => window.alert('The host app opens its notifications panel.')}
-          links={{ upgrade: '/?page=plans', settings: '/?page=settings', invite: '/?page=invite', newWorkspace: '/?page=new-workspace', newCase: '/?page=new-case', signOut: '/?page=signed-out' }}
+          links={{ upgrade: '/?page=plans', settings: '/?page=settings', invite: '/?page=invite', newWorkspace: '/?page=new-workspace', newCase: '/?page=new-case', signOut: '/?page=signed-out', joinRequests: '/?page=join-requests', pendingChanges: '/?page=pending-changes', machineTokens: '/?page=tokens' }}
+          accessContact="Maya R. (Owner), Lena W. or Arjun K. (Admins)"
           onSsoStepUp={(id) => window.alert(`The host app asks for ${id}'s company sign-in.`)}
           navBadges={{ 'machine-approvals': { count: 2, waiting: true } }}
           cacheScope={['org', `${mode}-${scenario}`]}

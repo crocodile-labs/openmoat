@@ -41,6 +41,24 @@ export interface NavEntry {
   readonly capability?: keyof ConsoleCapabilities;
   /** Set by `navFor`: the plan to show as a tag, when the workspace's plan is below `plan`. */
   readonly planTag?: PlanName;
+  /** The host's permission the page needs, named in its "no access" state. */
+  readonly permission?: string;
+}
+
+/**
+ * The pages that have no nav row of their own, with what they need: Approval settings
+ * (under Approvals) and CI runs (from Analytics). A host hides one with `hiddenNav`, as
+ * it hides a row; a deep link then shows "no access".
+ */
+export const PAGES: readonly NavEntry[] = [
+  { id: 'approval-settings', label: shell.nav.approvalSettings, path: 'approvals/settings', icon: '', availability: 'team', capability: 'approvalSettings', permission: 'org.settings.manage' },
+  { id: 'ci-runs', label: shell.nav.ciRuns, path: 'ci', icon: '', availability: 'team', capability: 'ciRuns' },
+];
+
+/** A row or a page by its id, from the whole list (before any filter). */
+export function entryById(id: string): NavEntry | null {
+  for (const s of NAV) for (const e of s.entries) if (e.id === id) return e;
+  return PAGES.find((p) => p.id === id) ?? null;
 }
 
 export interface NavSection {
@@ -88,7 +106,7 @@ export const NAV: readonly NavSection[] = [
     entries: [
       { id: 'inbox', label: n.inbox, path: '', icon: I.inbox, availability: 'everywhere' },
       { id: 'findings', label: n.findings, path: 'findings', icon: I.findings, availability: 'everywhere' },
-      { id: 'cases', label: n.cases, path: 'cases', icon: I.cases, availability: 'team', capability: 'cases' },
+      { id: 'cases', label: n.cases, path: 'cases', icon: I.cases, availability: 'team', capability: 'cases', permission: 'cases.view' },
       { id: 'analytics', label: n.analytics, path: 'analytics', icon: I.analytics, availability: 'everywhere' },
       { id: 'usage', label: n.usage, path: 'analytics/usage', icon: I.usage, availability: 'team', sub: true },
     ],
@@ -98,7 +116,7 @@ export const NAV: readonly NavSection[] = [
     name: shell.sections.observe,
     entries: [
       { id: 'machines', label: n.machines, path: 'machines', icon: I.machines, availability: 'everywhere' },
-      { id: 'machine-approvals', label: n.machineApprovals, path: 'machine-approvals', icon: I.machineApprovals, availability: 'team' },
+      { id: 'machine-approvals', label: n.machineApprovals, path: 'machine-approvals', icon: I.machineApprovals, availability: 'team', capability: 'machineApprovals', permission: 'machines.manage' },
       { id: 'fleet', label: n.fleet, path: 'fleet', icon: I.fleet, availability: 'everywhere' },
       { id: 'agents', label: n.agents, path: 'agents', icon: I.agents, availability: 'everywhere' },
       { id: 'sessions', label: n.sessions, path: 'sessions', icon: I.sessions, availability: 'everywhere' },
@@ -109,10 +127,10 @@ export const NAV: readonly NavSection[] = [
     id: 'control',
     name: shell.sections.control,
     entries: [
-      { id: 'approvals', label: n.approvals, path: 'approvals', icon: ICON.approvals, availability: 'everywhere' },
+      { id: 'approvals', label: n.approvals, path: 'approvals', icon: ICON.approvals, availability: 'everywhere', permission: 'approvals.answer' },
       { id: 'policies', label: n.policies, path: 'policies', icon: I.policies, availability: 'everywhere' },
-      { id: 'policy-rollout', label: n.policyRollout, path: 'policy-rollout', icon: I.rollout, availability: 'team', capability: 'rolloutLinks' },
-      { id: 'policy-library', label: n.policyLibrary, path: 'policy-library', icon: I.library, availability: 'team' },
+      { id: 'policy-rollout', label: n.policyRollout, path: 'policy-rollout', icon: I.rollout, availability: 'team', capability: 'rolloutLinks', permission: 'policies.publish' },
+      { id: 'policy-library', label: n.policyLibrary, path: 'policy-library', icon: I.library, availability: 'team', capability: 'policyLibrary' },
       { id: 'prompt-checks', label: n.promptChecks, path: 'prompt-checks', icon: I.prompt, availability: 'everywhere' },
       { id: 'mcp', label: n.mcp, path: 'mcp', icon: I.mcp, availability: 'everywhere' },
       { id: 'secrets', label: n.secrets, path: 'secrets', icon: ICON.lock, availability: 'everywhere' },
@@ -136,11 +154,11 @@ export const NAV: readonly NavSection[] = [
     id: 'settings',
     name: shell.sections.settings,
     entries: [
-      { id: 'evidence', label: n.evidence, path: 'evidence', icon: I.evidence, availability: 'cloud' },
-      { id: 'audit', label: n.audit, path: 'audit', icon: I.audit, availability: 'cloud' },
+      { id: 'evidence', label: n.evidence, path: 'evidence', icon: I.evidence, availability: 'cloud', capability: 'evidence', permission: 'evidence.export' },
+      { id: 'audit', label: n.audit, path: 'audit', icon: I.audit, availability: 'cloud', capability: 'auditExport', permission: 'audit.export' },
       { id: 'billing', label: n.billing, path: 'billing', icon: I.billing, availability: 'cloud' },
       { id: 'organisation', label: n.organisation, path: 'organisation', icon: I.org, availability: 'cloud' },
-      { id: 'activity', label: n.activity, path: 'activity', icon: I.activity, availability: 'cloud' },
+      { id: 'activity', label: n.activity, path: 'activity', icon: I.activity, availability: 'cloud', capability: 'activityLog', permission: 'audit.read' },
     ],
   },
 ];

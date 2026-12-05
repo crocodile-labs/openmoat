@@ -16,6 +16,11 @@ export function useBrand(): ResolvedBrand {
   return useContext(BrandContext) ?? DEFAULT;
 }
 
+/** The product's name as the brand gives it, for a screen's own words ("This week OpenMoat…"). */
+export function useProduct(): string {
+  return useBrand().productName;
+}
+
 /** The brand's mark (the host's node, or its checked image), for a host's own pages. */
 export function BrandLogo() {
   return <>{useBrand().logo}</>;

@@ -23,8 +23,7 @@ async function firstFinding(data: ConsoleData) {
 async function markFirst(title: string) {
   const user = userEvent.setup();
   await user.click((await screen.findAllByRole('checkbox', { name: `Select: ${title}` }))[0] as HTMLElement);
-  await user.click(screen.getByRole('button', { name: /Mark 1 as reviewed/ }));
-  await user.click(screen.getByRole('menuitem', { name: 'Mark the selected findings as reviewed' }));
+  await user.click(screen.getByRole('button', { name: 'Mark reviewed' }));
   return user;
 }
 

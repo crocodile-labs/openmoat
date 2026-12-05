@@ -1,143 +1,235 @@
-// One machine (Console-States, middle card): its state, and for a silent machine what
-// that means and how to check delivery on it. In Cloud mode: e-mail its person (the
-// host does it, through onAction) and revoke its token, after a confirming click.
+// One machine (F-5-11; local: `machines/local`): its agents and their protection, its
+// policy, lock and bundle serial, its MCP servers, what it shares and with which key, and
+// its last report. Revoking its token is Cloud only, behind a confirming dialog. Its
+// Protection tab is ProtectionPage (F-5-18).
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { Banner } from '../../components/Banner';
+import { useProduct } from '../../brand';
 import { Button } from '../../components/Button';
-import { CommandBox } from '../../components/CommandBox';
-import { DefinitionList } from '../../components/DefinitionList';
+import { Callout, CmdBox, Kv, LoadingRows, Panel, StateBlock, TabsLine, useTrail } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
-import { ErrorState, SkeletonBlock } from '../../components/States';
-import { useMachine, useRevokeMachine } from '../../data/hooks';
-import type { MachineDetail } from '../../data/types';
-import { useConsoleConfig, useNow, usePath } from '../../lib/config';
-import { formatDuration, formatWhen } from '../../lib/format';
-import { common } from '../../messages';
-import { PROTECTION_TONE, STATUS_TONE, TeamCell } from './MachinesPage';
+import { ErrorState } from '../../components/States';
+import { errorKind } from '../../data/ConsoleData';
+import { useInventory, useMachine } from '../../data/hooks';
+import type { Machine, MachineDetail } from '../../data/types';
+import { useCan, useConsoleConfig, useNow, usePath } from '../../lib/config';
+import { formatAgo, formatDay } from '../../lib/format';
+import { serverLabel } from '../../lib/ids';
+import { common, parts } from '../../messages';
+import { shell } from '../../shell/messages';
+import { LATEST_RELEASE } from '../../lib/release';
+import { PROTECTION_TONE, RevokeDialog, STATUS_TONE } from './MachinesPage';
 import { m } from './messages';
 
 const d = m.detail;
 
-function CloudActions({ detail }: { readonly detail: MachineDetail }) {
-  const { capabilities, onAction } = useConsoleConfig();
-  const revoke = useRevokeMachine();
-  const [confirming, setConfirming] = useState(false);
-  const yes = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (confirming) yes.current?.focus();
-  }, [confirming]);
-  const { machine, token } = detail;
-  const canRevoke = capabilities.revokeMachines && token.valid && !revoke.isSuccess;
+/** The tabs of a machine's pages (Overview · Protection · MCP servers · Sessions). */
+export function MachineTabs({ id, current }: { readonly id: string; readonly current: 'overview' | 'protection' }) {
+  const to = usePath();
+  const base = `machines/${encodeURIComponent(id)}`;
   return (
-    <>
-      {confirming && (
-        <div className="bn bad" role="alertdialog" aria-label={d.revoke}>
-          <span className="grow">{d.revokeQuestion(machine.name)}</span>
-          <Button variant="secondary" onClick={() => setConfirming(false)}>
-            {d.cancel}
-          </Button>
-          <Button
-            ref={yes}
-            variant="danger"
-            onClick={() => {
-              setConfirming(false);
-              revoke.mutate(machine.id);
-            }}
-          >
-            {d.revokeYes}
-          </Button>
-        </div>
-      )}
-      {revoke.isSuccess && (
-        <Banner tone="ok" role="status">
-          <span>{d.revoked(machine.name)}</span>
-        </Banner>
-      )}
-      {revoke.isError && (
-        <Banner tone="bad" role="alert">
-          <span>{d.revokeFailed}</span>
-        </Banner>
-      )}
+    <TabsLine
+      label={d.tabs}
+      current={current}
+      items={[
+        { id: 'overview', label: d.tab.overview, to: to(base) },
+        { id: 'protection', label: d.tab.protection, to: to(`${base}/protection`) },
+        { id: 'mcp', label: d.tab.mcp, to: to('mcp') },
+        { id: 'sessions', label: d.tab.sessions, to: to('sessions') },
+      ]}
+    />
+  );
+}
+
+/** The header of a machine's pages: its name, its line, Sessions and Revoke. */
+export function MachineHead({ detail, onRevoke }: { readonly detail: MachineDetail; readonly onRevoke?: () => void }) {
+  const p = useProduct();
+  const to = usePath();
+  const now = useNow(30_000);
+  const x = detail.machine;
+  const latest = x.version === LATEST_RELEASE ? null : LATEST_RELEASE;
+  return (
+    <div className="page-top">
+      <div className="col grow">
+        <h1 className="h1">{x.name}</h1>
+        <p className="sub">{d.sub(x.person, x.os, m.kind[x.kind ?? 'workstation'], p, x.version, latest, formatAgo(x.lastReportAt, now))}</p>
+      </div>
       <div className="row">
-        {machine.person !== 'CI' && (
-          <Button variant="secondary" onClick={() => onAction({ type: 'email-person', machine: machine.id, person: machine.person })}>
-            {d.email(machine.person)}
-          </Button>
-        )}
-        {canRevoke && (
-          <Button variant="danger-outline" pending={revoke.isPending} disabled={confirming} onClick={() => setConfirming(true)}>
+        <Link className="btn2" to={to('sessions')}>
+          {d.sessions}
+        </Link>
+        {onRevoke !== undefined && (
+          <Button variant="danger-outline" onClick={onRevoke}>
             {d.revoke}
           </Button>
         )}
       </div>
-    </>
+    </div>
+  );
+}
+
+/** A machine's page frame: the trail, loading, not found and errors. */
+export function useMachinePage(): { readonly id: string; readonly q: ReturnType<typeof useMachine> } {
+  const { machineId = '' } = useParams();
+  const q = useMachine(machineId);
+  const to = usePath();
+  useTrail([{ text: shell.nav.machines, to: to('machines') }, { text: q.data?.machine.name ?? machineId }]);
+  return { id: machineId, q };
+}
+
+export function MachineNotFound() {
+  const { workspaceName } = useConsoleConfig();
+  const to = usePath();
+  return (
+    <div className="card flush">
+      <StateBlock icon="search" title={d.notFound.title(workspaceName ?? '')} body={d.notFound.body} action={<Link to={to('machines')}>{d.notFound.all}</Link>} />
+    </div>
+  );
+}
+
+function Agents({ machine }: { readonly machine: Machine }) {
+  const inv = useInventory();
+  const rows = inv.data?.items.filter((r) => r.machine === machine.name);
+  return (
+    <Panel title={d.agents} flush>
+      {!rows ? (
+        <LoadingRows rows={2} />
+      ) : (
+        <table className="tbl dense">
+          <caption className="sr-only">{d.agents}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{d.agentCols.agent}</th>
+              <th scope="col">{d.agentCols.protection}</th>
+              <th scope="col" className="n">{d.agentCols.score}</th>
+              <th scope="col">{d.agentCols.hook}</th>
+              <th scope="col" className="n">{d.agentCols.other}</th>
+              <th scope="col" className="n">{d.agentCols.mcp}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id}>
+                <td className="strong">{r.version === null ? r.agent : `${r.agent} ${r.version}`}</td>
+                <td>
+                  <Pill tone={PROTECTION_TONE[r.protection]}>{common.protection[r.protection]}</Pill>
+                </td>
+                <td className="n">{r.score ?? common.none}</td>
+                <td>
+                  <Pill tone={r.hook === 'pinned' ? 'ok' : r.hook === 'missing' ? 'bad' : 'warn'}>{common.hook[r.hook]}</Pill>
+                </td>
+                <td className="n">{r.otherHooks}</td>
+                <td className="n">{r.mcp.servers}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Panel>
+  );
+}
+
+function Overview({ detail }: { readonly detail: MachineDetail }) {
+  const to = usePath();
+  const now = useNow(30_000);
+  const x = detail.machine;
+  const pol = detail.policy;
+  const sh = detail.shares;
+  return (
+    <div className="split side-400">
+      <div className="split-main">
+        <Agents machine={x} />
+        {detail.mcp !== undefined && (
+          <Panel title={d.mcp} flush aside={<Link className="meta" to={to('mcp')}>{d.governance}</Link>}>
+            <table className="tbl dense">
+              <caption className="sr-only">{d.mcp}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{d.mcpCols.server}</th>
+                  <th scope="col">{d.mcpCols.pin}</th>
+                  <th scope="col" className="n">{d.mcpCols.tools}</th>
+                  <th scope="col">{d.mcpCols.state}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {detail.mcp.map((s) => (
+                  <tr key={s.server.id}>
+                    <td className="mono small strong">{serverLabel(s.server)}</td>
+                    <td className="mono small">{s.pin === null ? <span className="meta">{d.builtIn}</span> : `${s.pin.slice(0, 13)}…`}</td>
+                    <td className="n">{s.tools ?? common.none}</td>
+                    <td>{s.changed > 0 ? <Pill tone="warn">{d.changed(s.changed)}</Pill> : <Pill tone="ok">{d.matches}</Pill>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Panel>
+        )}
+        {x.status === 'silent' && (
+          <Panel title={d.check}>
+            <Callout tone="info">{d.silentNote}</Callout>
+            <div className="mt12">
+              <CmdBox lines={d.commands} />
+            </div>
+          </Panel>
+        )}
+      </div>
+      <div className="split-side">
+        <Panel title={d.policy}>
+          <Kv
+            rows={[
+              [d.teamPolicy, pol?.bundle ? <>{`${pol.bundle.name} v${pol.bundle.serial}`} <Pill tone={pol.bundle.accepted ? 'ok' : 'warn'}>{pol.bundle.accepted ? d.accepted : d.pending}</Pill></> : common.none],
+              [d.serial, pol?.bundle ? d.serialLine(pol.bundle.serial, pol.bundle.keyHint) : common.none],
+              [d.lock, pol?.lock === undefined || pol.lock === null ? <span className="meta">{parts.notReportedMachine}</span> : <Pill tone={pol.lock === 'matches' ? 'ok' : 'bad'}>{pol.lock === 'matches' ? d.lockMatches : d.lockDrift}</Pill>],
+              [d.machinePolicy, pol?.localAllows === undefined || pol.localAllows === null ? common.none : d.localAllows(pol.localAllows)],
+            ]}
+          />
+        </Panel>
+        <Panel title={d.shares}>
+          <Kv
+            rows={[
+              [d.fullText, sh === undefined ? <Pill tone={x.fullText ? 'info' : 'grey'}>{x.fullText ? d.on : d.off}</Pill> : sh.fullText ? <><Pill tone="info">{d.on}</Pill> <span className="meta">{d.fullTextOn}</span></> : <Pill tone="grey">{d.off}</Pill>],
+              ...(sh === undefined ? [] : ([[d.groups, sh.groups.join(' · ')], [d.usage, sh.usage ? d.on : <span key="u" className="meta">{d.usageOff}</span>]] as const)),
+              ...(detail.keyMode === undefined || detail.keyMode === null ? [] : ([[d.keyMode, d.keys[detail.keyMode]]] as const)),
+              [d.lastReport, d.lastReportLine(formatAgo(x.lastReportAt, now), detail.token.hint)],
+            ]}
+          />
+        </Panel>
+      </div>
+    </div>
   );
 }
 
 export default function MachineDetailPage() {
-  const { machineId = '' } = useParams();
-  const { mode } = useConsoleConfig();
-  const q = useMachine(machineId);
-  const now = useNow(30_000);
-  const to = usePath();
-  const back = (
-    <Link className="back" to={to('machines')}>
-      {d.back}
-    </Link>
-  );
+  const { mode, capabilities } = useConsoleConfig();
+  const can = useCan();
+  const { id, q } = useMachinePage();
+  const [revoking, setRevoking] = useState(false);
+  const detail = q.data;
   if (q.isError) {
+    return <div className="page">{errorKind(q.error) === 'not-found' ? <MachineNotFound /> : <ErrorState error={q.error} onRetry={() => void q.refetch()} />}</div>;
+  }
+  if (!detail) {
     return (
       <div className="page">
-        {back}
-        <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+        <div className="card flush">
+          <LoadingRows rows={8} />
+        </div>
       </div>
     );
   }
-  if (!q.data) {
-    return (
-      <div className="page">
-        {back}
-        <SkeletonBlock lines={8} className="state-card" />
-      </div>
-    );
-  }
-  const { machine, lastEventAt, lastInventoryAt, token } = q.data;
-  const silent = machine.status === 'silent';
+  const canRevoke = mode === 'cloud' && capabilities.revokeMachines && can('machines.manage') && detail.token.valid;
+  const revoked = detail.revoked ?? null;
   return (
     <div className="page">
-      {back}
-      <section className="card state-card machine-card" aria-labelledby="om-machine">
-        <p className="lbl">{d.crumb(machine.name)}</p>
-        <div className="row">
-          <h1 className="mono machine-name" id="om-machine" tabIndex={-1}>
-            {machine.name}
-          </h1>
-          <Pill tone={STATUS_TONE[machine.status]}>{silent ? d.silentFor(formatDuration(now - machine.lastReportAt)) : m.status[machine.status]}</Pill>
-        </div>
-        <DefinitionList
-          items={[
-            { term: d.person, detail: machine.person },
-            { term: d.os, detail: machine.os },
-            { term: d.agents, detail: machine.agents.map((a) => a.name).join(', ') },
-            { term: d.protection, detail: <Pill tone={PROTECTION_TONE[machine.protection]}>{common.protection[machine.protection]}</Pill> },
-            { term: d.team, detail: <TeamCell machine={machine} /> },
-            { term: d.version, detail: machine.version, mono: true },
-            { term: d.lastEvent, detail: lastEventAt === null ? common.none : formatWhen(lastEventAt, now) },
-            { term: d.lastInventory, detail: lastInventoryAt === null ? common.none : formatWhen(lastInventoryAt, now) },
-            { term: d.token, detail: `${token.hint} · ${token.valid ? d.valid : d.revokedToken}`, mono: true },
-          ]}
-        />
-        {silent && (
-          <>
-            <div className="bn info prose">{d.silentNote}</div>
-            <p className="small">{d.check}</p>
-            <CommandBox lines={d.commands.map((command) => ({ command }))} />
-          </>
-        )}
-        {mode === 'cloud' && <CloudActions detail={q.data} />}
-      </section>
+      <MachineHead detail={detail} {...(canRevoke ? { onRevoke: () => setRevoking(true) } : {})} />
+      <MachineTabs id={id} current="overview" />
+      {revoked !== null && (
+        <Callout icon="lock">{d.revoked(revoked.by, formatDay(revoked.at))}</Callout>
+      )}
+      {detail.machine.status === 'revoked' && revoked === null && <Pill tone={STATUS_TONE.revoked}>{m.status.revoked}</Pill>}
+      <Overview detail={detail} />
+      {revoking && <RevokeDialog machine={detail.machine} onClose={() => setRevoking(false)} />}
     </div>
   );
 }

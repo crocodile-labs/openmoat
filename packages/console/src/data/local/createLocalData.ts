@@ -6,7 +6,7 @@
 
 import { ConsoleDataError } from '../ConsoleData';
 import type { ConsoleData, ConsoleDataErrorKind, RequestOptions, Unsubscribe } from '../ConsoleData';
-import type { Decision, DecisionFilter, DecisionsPage } from '../types';
+import type { Decision, DecisionFilter, DecisionsPage, InventoryPage, MachineProtection, MachinesPage } from '../types';
 
 export interface LocalDataOptions {
   /** The run's token, from the link `openmoat serve` opened (`readToken`). */
@@ -134,5 +134,51 @@ export function createLocalData(options: LocalDataOptions): ConsoleData {
     secrets: (opts) => get('secrets', {}, opts),
     search: (query, opts) => get('search', { q: query.slice(0, 200) }, opts),
     enrolment: (opts) => get('enrolment', {}, opts),
+    // The API has no protection endpoint: the agents' own sandboxes come from the
+    // inventory it has; every other row reads "not recorded on this machine", and the
+    // page names the command that shows it at the terminal (`openmoat status`).
+    machineProtection: async (_id, opts) => protectionOf(await get<InventoryPage>('inventory', {}, opts), await get<MachinesPage>('machines', { search: '', protection: 'all' }, opts)),
+    approvalSettings: cloudOnly,
+    saveApprovalSettings: refuse,
+    machineApprovals: cloudOnly,
+    setMachineApproval: refuse,
+    decideMachine: refuse,
+    cases: cloudOnly,
+    case: cloudOnly,
+    addCaseNote: refuse,
+    resolveCase: refuse,
+    evidence: cloudOnly,
+    audit: cloudOnly,
+    activity: cloudOnly,
+    activityEntry: cloudOnly,
+    ciRuns: cloudOnly,
+    library: cloudOnly,
+    rollout: cloudOnly,
+  };
+}
+
+const CLOUD_ONLY_PAGE = 'This page is in the Cloud console only; the local console shows this machine.';
+
+/** A Cloud page's read: the local console never offers one, and the API has none. */
+function cloudOnly(): Promise<never> {
+  return Promise.reject(new ConsoleDataError('not-found', CLOUD_ONLY_PAGE));
+}
+
+/**
+ * This machine's protection from what the local API has: which agents run in their own
+ * OS sandbox (the inventory's tier). Everything else is `null`: not reported, never off.
+ */
+export function protectionOf(inventory: InventoryPage, machines: MachinesPage): MachineProtection {
+  const os = machines.items[0]?.os.toLowerCase() ?? '';
+  const present = inventory.items.filter((r) => r.protection !== 'none' || r.hook !== 'missing');
+  return {
+    sandbox: present.length === 0 ? null : { on: present.filter((r) => r.protection === 'hook-and-os-sandbox').map((r) => r.agent), off: present.filter((r) => r.protection !== 'hook-and-os-sandbox').map((r) => r.agent) },
+    sandboxedStart: null,
+    strict: null,
+    managedHooks: null,
+    proxy: null,
+    decoys: null,
+    gate: null,
+    agentAccount: os === '' ? null : os.startsWith('windows') ? null : 'not-applicable',
   };
 }

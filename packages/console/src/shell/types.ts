@@ -64,6 +64,14 @@ export interface ShellLinks {
   readonly notifications?: string;
   /** A new case (F-5-26). */
   readonly newCase?: string;
+  /** The join requests to answer (F-6-3), for the inbox's "asked to join" row. */
+  readonly joinRequests?: string;
+  /** The changes waiting for a second admin (F-6-10), for the inbox's four-eyes row. */
+  readonly pendingChanges?: string;
+  /** Tokens and enrol keys (F-6-21), a quiet action on Machines. */
+  readonly machineTokens?: string;
+  /** Slack approvals (F-6-19), named on Approvals. */
+  readonly slack?: string;
 }
 
 /** A just-in-time role the person holds for a while (Enterprise, `rbac.jit`). */

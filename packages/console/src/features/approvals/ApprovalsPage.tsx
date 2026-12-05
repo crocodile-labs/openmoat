@@ -1,165 +1,238 @@
-// Approvals (Approvals-Fast): the waiting held calls on the left, the chosen one with its
-// full context in the middle, and on the right either the Slack preview of the same
-// request (only when the host says Slack is connected) or where else calls are answered.
+// Approvals (F-5-3; local F-10-3): answer a held call with its full context. The console
+// relays an answer only where the relay is on and the call's machine takes it (ADR-152
+// §7, PLANNED, `canRelay`), with a second confirming click; every other call shows its
+// machine's own command, `openmoat allow --last`. A deny never waits, so it is never here.
 
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Tabs } from '../../components/Filters';
-import { PageHeader } from '../../components/PageHeader';
-import { Pill, ToBuild } from '../../components/Pill';
-import { EmptyState, ErrorState, SkeletonBlock } from '../../components/States';
+import { useProduct } from '../../brand';
+import { AnswerControls, canRelay } from '../../components/AnswerControls';
+import { Callout, CmdBox, Kv, LoadingRows, Panel, Person, QuietAction, Seg, StateBlock, TopBarActions } from '../../components/Parts';
+import { Pill, VerdictPill } from '../../components/Pill';
+import { ErrorState } from '../../components/States';
 import { useApprovals } from '../../data/hooks';
-import type { AnsweredApproval, Approval, ApprovalsPage as Page } from '../../data/types';
-import { useConsoleConfig, useNow, usePath } from '../../lib/config';
-import { cx } from '../../lib/cx';
+import type { AnsweredApproval, Approval } from '../../data/types';
+import { hostHref, useConsoleConfig, useNow, usePath } from '../../lib/config';
+import { formatCountdown, formatHm } from '../../lib/format';
 import { keyed } from '../../lib/ids';
-import { formatCount, formatCountdown, formatHm } from '../../lib/format';
-import { ApprovalCard } from './ApprovalCard';
+import { common, parts } from '../../messages';
+import { Icon } from '../../shell/icons';
 import { m } from './messages';
 
-type Tab = 'waiting' | 'answered' | 'expired';
+type View = 'waiting' | 'answered' | 'expired';
 
-function AnsweredRow({ a }: { readonly a: AnsweredApproval }) {
-  const approved = a.outcome === 'approved';
+function ListItem({ a, on, now, onPick }: { readonly a: Approval; readonly on: boolean; readonly now: number; readonly onPick: () => void }) {
+  const { capabilities } = useConsoleConfig();
   return (
-    <li className="row list-row">
-      <span className={cx('strong', approved ? 'allow-text' : 'deny-text')} role="img" aria-label={approved ? m.answered.approvedLabel : m.answered.declinedLabel}>
-        {approved ? m.answered.approved : m.answered.declined}
-      </span>
-      <span className="mono small grow clip">{a.text ?? a.toolKind}</span>
-      <span className="small faint">{m.answered.by(a.channel === 'terminal' ? m.answered.terminal : a.by, formatHm(a.at))}</span>
+    <li>
+      <button type="button" className="approval-item" aria-current={on || undefined} onClick={onPick}>
+        <span className="row">
+          <span className="mono strong">{a.rules[0] ?? common.none}</span>
+          <span className="grow" />
+          <span className="meta num review-text">{formatCountdown(a.expiresAt - now)}</span>
+        </span>
+        <span className="meta">{`${a.machine} · ${a.agent}`}</span>
+        <span className="row g6">
+          <span className="meta grow">{a.person}</span>
+          {canRelay(capabilities.answerApprovals, a) ? <Pill tone="info">{m.relay}</Pill> : <Pill tone="grey">{m.atMachine}</Pill>}
+        </span>
+      </button>
     </li>
   );
 }
 
-/** The left column: each waiting call, its rule, time left and where; one is chosen. */
-function WaitingList({ waiting, chosen, onChoose, now }: { readonly waiting: readonly Approval[]; readonly chosen: string | null; readonly onChoose: (id: string) => void; readonly now: number }) {
-  return (
-    <nav className="col waiting-list" aria-label={m.list}>
-      <span className="lbl">{m.waitingCount(waiting.length)}</span>
-      <ul className="plain-list col">
-        {waiting.map((a) => {
-          const left = a.expiresAt - now;
-          return (
-            <li key={a.id}>
-              <button type="button" className={cx('waiting-item col', a.id === chosen && 'on')} aria-current={a.id === chosen || undefined} onClick={() => onChoose(a.id)}>
-                <span className="row">
-                  <span className="mono strong">{a.rules.join(', ')}</span>
-                  <span className={cx('mono small push', left > 0 ? 'review-text' : 'faint')}>{left > 0 ? formatCountdown(left) : m.expiredNow}</span>
-                </span>
-                <span className="small">
-                  <span className="mono">{a.machine}</span> · {a.agent}
-                </span>
-                <span className="sm">{a.person}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
-  );
-}
-
-/** What the same request looks like in Slack: a picture of the message, never a second place to click. */
-function SlackPreview({ a }: { readonly a: Approval }) {
-  const { workspaceName } = useConsoleConfig();
-  const s = m.slack;
-  const call = a.context?.call ?? null;
-  const rc = s.ruleCall(a.rules.join(', '), call === null ? m.toolKind(a.toolKind) : keyed('cmd', call));
-  return (
-    <>
-      <section className="col" aria-label={s.title}>
-        <div className="row">
-          <span className="lbl">{s.title}</span>
-          <Pill tone="info">{s.relayed}</Pill>
-        </div>
-        <figure className="slack-preview col" aria-label={s.previewLabel}>
-          <div className="row slack-channel">
-            {s.channel}
-            {workspaceName !== null && <span className="sm">{workspaceName}</span>}
-          </div>
-          <div className="col slack-message">
-            <div className="row">
-              <b>{s.app}</b>
-              <span className="slack-tag">{s.appTag}</span>
-              <span className="sm">{formatHm(a.createdAt)}</span>
-            </div>
-            <span>
-              <b>{s.held}</b>
-              {s.heldLine(a.agent)}
-              <span className="mono">{a.machine}</span>
-              {s.heldPerson(a.person)}
-            </span>
-            <span className="slack-quote sm">
-              <span>
-                <span className="mono">{rc.rule}</span> · <span className="mono">{rc.call}</span>
-              </span>{' '}
-              <span>{s.expires(formatHm(a.expiresAt))}</span>
-            </span>
-            <span className="row" aria-hidden="true">
-              <span className="btn btn-sm inert">{s.approve}</span>
-              <span className="btn2 btn-sm inert">{s.decline}</span>
-              <span className="btn2 btn-sm inert">{s.open}</span>
-            </span>
-            <span className="sm">{s.fine}</span>
-          </div>
-        </figure>
-      </section>
-      <section className="card col" aria-label={s.never}>
-        <span className="lbl">{s.never}</span>
-        <ul className="tick xl">
-          <li>{s.neverText}</li>
-          <li>{s.neverPower}</li>
-        </ul>
-      </section>
-    </>
-  );
-}
-
-function Channels({ page }: { readonly page: Page }) {
-  const { capabilities } = useConsoleConfig();
+function Channels({ telegram }: { readonly telegram: number }) {
+  const { mode, capabilities, links } = useConsoleConfig();
   const c = m.channels;
+  const local = mode === 'local';
+  const slack = hostHref(links.slack);
+  const rows: [ReactNode, ReactNode][] = local
+    ? [
+        [c.terminalLocal, <Pill key="t" tone="ok">{c.on}</Pill>],
+        [c.telegram, <span key="g" className="meta">{c.telegramLocal}</span>],
+        [c.console, <span key="c" className="meta">{c.readOnly}</span>],
+      ]
+    : [
+        [c.terminal, <span key="t" className="meta">{c.on}</span>],
+        [c.agent, <span key="a" className="meta">{c.on}</span>],
+        [c.telegram, <span key="g" className="meta">{telegram > 0 ? c.onMachines(telegram) : c.notConnected}</span>],
+        [c.console, <span key="c" className="meta">{c.whenSupported}</span>],
+        [
+          slack === null ? c.slack : <Link key="l" to={slack}>{c.slack}</Link>,
+          <span key="s" className="meta">{capabilities.slack ? c.connected : c.notConnected}</span>,
+        ],
+      ];
   return (
-    <>
-      <section className="card col side-card" aria-labelledby="om-channels">
-        <h2 className="h2" id="om-channels">
-          {c.title}
-        </h2>
-        <ul className="plain-list">
-          <li className="row list-row">
-            <span className="grow">{c.terminal}</span>
-            <span className="mono small faint">{m.allowLast}</span>
-          </li>
-          <li className="row list-row">
-            <span className="grow">{c.telegram}</span>
-            {page.telegramMachines > 0 ? <Pill tone="ok">{c.telegramOn(page.telegramMachines)}</Pill> : <ToBuild />}
-          </li>
-          <li className="row list-row">
-            <span className="grow">{c.console}</span>
-            {capabilities.answerApprovals ? <Pill tone="ok">{c.consoleOn}</Pill> : <ToBuild />}
-          </li>
-          <li className="row list-row">
-            <span className="grow">{c.slack}</span>
-            {capabilities.slack ? <Pill tone="ok">{c.consoleOn}</Pill> : <ToBuild />}
-          </li>
-        </ul>
-      </section>
-      <section className="card col side-card" aria-labelledby="om-answered">
-        <h2 className="h2" id="om-answered">
-          {m.answered.title}
-        </h2>
-        {page.answered.length === 0 ? (
-          <p className="sm">{m.answered.none}</p>
-        ) : (
-          <ul className="plain-list">
-            {page.answered.slice(0, 3).map((a) => (
-              <AnsweredRow key={a.id} a={a} />
-            ))}
-          </ul>
-        )}
-      </section>
-      <p className="sm">{m.footnote}</p>
-    </>
+    <Panel title={c.title}>
+      <Kv keyWidth={local ? 120 : 170} rows={rows} />
+    </Panel>
+  );
+}
+
+/** The detail of one held call, with how it is answered. */
+function Detail({ a, now }: { readonly a: Approval; readonly now: number }) {
+  const { mode, capabilities, onAction } = useConsoleConfig();
+  const p = useProduct();
+  const to = usePath();
+  const local = mode === 'local';
+  const ctx = a.context;
+  const rule = a.rules[0] ?? common.none;
+  const call = ctx?.call ? keyed('cmd', ctx.call) : keyed('cmd', a.digest);
+  const session = ctx?.session ? keyed('sess', ctx.session, 4) : null;
+  const relay = canRelay(capabilities.answerApprovals, a);
+  const sessionLink = ctx?.session ? to(`sessions/${ctx.session}`) : null;
+  return (
+    <section className="card panel-pad" aria-labelledby={`om-held-${a.id}`}>
+      <div className="row">
+        <VerdictPill verdict="review" />
+        <span className="mono strong">{rule}</span>
+        <span className="grow" />
+        <span className="meta row g4 review-text">
+          <Icon name="clock" size={14} />
+          <span className="num">{m.left(formatCountdown(a.expiresAt - now))}</span>
+        </span>
+      </div>
+      <h2 className="st title-dialog mt8 mb8" id={`om-held-${a.id}`}>
+        {m.headline(a.agent, a.machine)}
+      </h2>
+      <Kv
+        rows={[
+          ...(local ? [] : ([[m.kv.who, <Person key="w" name={a.person} {...(ctx?.group ? { sub: m.kv.group(ctx.group) } : {})} />]] as const)),
+          [m.kv.machine, m.kv.machineLine(a.machine, ctx?.os ?? null, ctx?.openmoatVersion ?? null, p)],
+          [m.kv.agent, m.kv.session(a.agent, session ?? common.none, ctx?.sessionCalls ?? null)],
+          [
+            m.kv.rule,
+            <>
+              <span className="mono">{rule}</span>
+              {ctx?.bundle ? m.kv.bundle(ctx.bundle.name, ctx.bundle.serial) : ''}
+            </>,
+          ],
+          [
+            m.kv.call,
+            <>
+              <span className="mono">{call}</span> <span className="meta">{local ? m.kv.toolKind(common.toolKind[a.toolKind]) : m.kv.keyedHash}</span>
+            </>,
+          ],
+        ]}
+      />
+      {a.text !== null ? (
+        <div className="mt16">
+          <div className="row mb8">
+            <span className="lbl">{m.fullText}</span>
+            <span className="meta">{m.fullTextShared(a.machine)}</span>
+          </div>
+          <pre className="diff-box pre-wrap">
+            {a.text.text}
+          </pre>
+          {a.text.cut && <p className="meta">{m.textCut}</p>}
+          {a.text.redacted && <p className="meta">{m.textRedacted}</p>}
+        </div>
+      ) : (
+        <p className="meta note-8">{local ? m.noText : m.noTextCloud}</p>
+      )}
+      {!local && (
+        <div className="row g16 stretch mt16">
+          <div className="card grow">
+            <span className="lbl">{m.check.title}</span>
+            <ul className="small check-list">
+              {relay && <li>{m.check.remote(rule)}</li>}
+              <li>{m.check.bound(call)}</li>
+              <li>{m.check.recheck}</li>
+            </ul>
+          </div>
+          <div className="card approval-side">
+            <span className="lbl">{m.history.title}</span>
+            {ctx?.history ? (
+              <div className="row g16 mt6">
+                <span>
+                  <b className="num">{ctx.history.approved}</b> <span className="meta">{m.history.approved}</span>
+                </span>
+                <span>
+                  <b className="num">{ctx.history.declined}</b> <span className="meta">{m.history.declined}</span>
+                </span>
+              </div>
+            ) : (
+              <p className="meta">{m.history.none}</p>
+            )}
+          </div>
+        </div>
+      )}
+      {local ? (
+        <div className="col answer-local">
+          <span className="strong">{m.fallback.local}</span>
+          <CmdBox lines={[parts.allowLast]} />
+          <span className="meta">{m.fallback.localNote}</span>
+        </div>
+      ) : a.own === true ? (
+        <div className="mt16">
+          <Callout icon="lock">{m.own}</Callout>
+        </div>
+      ) : relay ? (
+        <div className="mt16">
+          <AnswerControls
+            target={{ id: a.id, digest: a.digest, machine: a.machine, person: a.person, expiresAt: a.expiresAt }}
+            now={now}
+            shortcuts
+            extra={
+              capabilities.cases
+                ? (ask: (choice: 'approve' | 'decline') => void, busy: boolean) => (
+                    <button
+                      type="button"
+                      className="btn2 quiet"
+                      disabled={busy}
+                      onClick={() => {
+                        ask('decline');
+                        onAction({ type: 'open-case', from: { approval: a.id } });
+                      }}
+                    >
+                      {m.declineAndCase}
+                    </button>
+                  )
+                : undefined
+            }
+            note={<p className="meta m0">{m.keys}</p>}
+          />
+        </div>
+      ) : (
+        <div className="answer-at-machine">
+          <h3 className="st title-sm">{m.fallback.title(a.machine)}</h3>
+          <p className="sub sub-2">{m.fallback.body(a.machine, a.agent)}</p>
+          <CmdBox lines={[parts.allowLast]} />
+          <div className="row mt14">
+            {sessionLink !== null && (
+              <Link className="btn2" to={sessionLink}>
+                {m.openSession}
+              </Link>
+            )}
+            {capabilities.cases && (
+              <button type="button" className="btn2" onClick={() => onAction({ type: 'open-case', from: { approval: a.id } })}>
+                {m.openCase}
+              </button>
+            )}
+            <span className="grow" />
+            <span className="meta">{m.fallback.declining}</span>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function AnsweredList({ items, expiredOnly }: { readonly items: readonly AnsweredApproval[]; readonly expiredOnly: boolean }) {
+  const shown = items.filter((x) => (expiredOnly ? x.outcome === 'expired' : x.outcome !== 'expired'));
+  if (shown.length === 0) return <p className="meta m0 pad-row">{m.empty.answered}</p>;
+  return (
+    <ul className="rows">
+      {shown.map((x) => (
+        <li key={x.id} className="mid">
+          <span className="meta num">{formatHm(x.at)}</span>
+          <span className="grow trunc mono small">{x.text ?? common.toolKind[x.toolKind]}</span>
+          <Pill tone={x.outcome === 'approved' ? 'ok' : 'grey'}>{m.answered[x.outcome]}</Pill>
+          {x.outcome !== 'expired' && <span className="meta">{m.answered.by(x.by, m.answered.channel[x.channel])}</span>}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -168,91 +241,137 @@ export default function ApprovalsPage() {
   const q = useApprovals();
   const now = useNow(1000);
   const to = usePath();
-  const [tab, setTab] = useState<Tab>('waiting');
-  const [chosen, setChosen] = useState<string | null>(null);
-  // Calls answered here stay on screen with their result after the list reloads.
-  const [kept, setKept] = useState<readonly Approval[]>([]);
+  const [view, setView] = useState<View>('waiting');
+  const [picked, setPicked] = useState<string | null>(null);
   const page = q.data;
-  const waiting = page ? [...page.waiting, ...kept.filter((k) => !page.waiting.some((w) => w.id === k.id))] : [];
-  const keep = (a: Approval): void => setKept((list) => (list.some((x) => x.id === a.id) ? list : [...list, a]));
-  const current = waiting.find((a) => a.id === chosen) ?? waiting[0] ?? null;
+  const local = mode === 'local';
+  const waiting = page?.waiting ?? [];
+  const current = waiting.find((a) => a.id === picked) ?? waiting[0];
+
+  const empty = (
+    <div className="card flush">
+      <StateBlock icon="approvals" title={m.empty.title} body={local ? m.empty.bodyLocal : m.empty.body} />
+    </div>
+  );
+
+  const header = (
+    <div className="page-top">
+      <div className="col grow">
+        <h1 className="h1">{m.title}</h1>
+        <p className="sub">{m.sub}</p>
+      </div>
+    </div>
+  );
+  const settings = !local && capabilities.approvalSettings && (
+    <TopBarActions>
+      <QuietAction icon="settings" to={to('approvals/settings')}>
+        {m.settingsAction}
+      </QuietAction>
+    </TopBarActions>
+  );
+
+  if (q.isError) {
+    return (
+      <div className="page">
+        {header}
+        <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+      </div>
+    );
+  }
+  if (!page) {
+    return (
+      <div className="page">
+        {settings}
+        {header}
+        <div className="card flush">
+          <LoadingRows rows={4} />
+        </div>
+      </div>
+    );
+  }
+
+  if (local) {
+    return (
+      <div className="page">
+        {header}
+        <div>
+          <Seg
+            label={m.list}
+            value={view}
+            onChange={setView}
+            choices={[
+              { value: 'waiting', label: m.waitingCount(waiting.length) },
+              { value: 'answered', label: m.answeredToday },
+              { value: 'expired', label: m.expired },
+            ]}
+          />
+        </div>
+        {view === 'waiting' ? (waiting.length === 0 ? empty : waiting.map((a) => <Detail key={a.id} a={a} now={now} />)) : (
+          <div className="card flush">
+            {view === 'expired' && page.expired > 0 && (
+              <div className="pad16">
+                <Callout icon="clock">{m.expiredNote(page.expired)}</Callout>
+              </div>
+            )}
+            <AnsweredList items={page.answered} expiredOnly={view === 'expired'} />
+          </div>
+        )}
+        <Channels telegram={page.telegramMachines} />
+      </div>
+    );
+  }
 
   return (
     <div className="page">
-      <PageHeader
-        title={m.title}
-        sub={m.sub}
-        help={{ topic: m.help }}
-        actions={
-          mode === 'cloud' ? (
-            <Link className="btn2" to={to('organisation')}>
-              {m.whoCanApprove}
-            </Link>
-          ) : undefined
-        }
-      />
-      <Tabs
-        label={m.tabs}
-        value={tab}
-        onChange={setTab}
-        choices={[
-          { value: 'waiting', label: m.waiting, count: page ? <span className="pill warn xs">{formatCount(page.waiting.length)}</span> : undefined },
-          { value: 'answered', label: m.answeredToday, count: page ? formatCount(page.answeredToday) : undefined },
-          { value: 'expired', label: m.expired, count: page ? formatCount(page.expired) : undefined },
-        ]}
-      />
-      {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
-      {q.isPending && (
-        <div className="grid-fast">
-          <SkeletonBlock lines={6} />
-          <SkeletonBlock lines={10} />
-          <SkeletonBlock lines={6} />
-        </div>
-      )}
-      {page && tab === 'waiting' && (
-        <div className="grid-fast">
-          {current === null ? (
-            <section className="card fast-empty">
-              <EmptyState
-                dashed
-                icon="shield"
-                tone="ok"
-                title={m.empty.title}
-                body={m.empty.body}
-                action={
-                  <button type="button" className="link-button strong" onClick={() => setTab('answered')}>
-                    {m.empty.link}
-                  </button>
-                }
+      {settings}
+      {header}
+      <div className="split">
+        <div className="split-side">
+          <section className="card flush" aria-labelledby="om-waiting">
+            <div className="card-head">
+              <h2 className="st grow" id="om-waiting">
+                {m.waitingCount(waiting.length)}
+              </h2>
+              <Seg
+                label={m.list}
+                value={view === 'expired' ? 'answered' : view}
+                onChange={setView}
+                choices={[
+                  { value: 'waiting', label: m.waiting },
+                  { value: 'answered', label: m.answeredToday },
+                ]}
               />
-            </section>
-          ) : (
-            <>
-              <WaitingList waiting={waiting} chosen={current.id} onChoose={setChosen} now={now} />
-              <ApprovalCard key={current.id} approval={current} now={now} onAnswer={keep} />
-            </>
-          )}
-          <div className="col">{capabilities.slack && current !== null ? <SlackPreview a={current} /> : <Channels page={page} />}</div>
+            </div>
+            {view === 'waiting' ? (
+              waiting.length === 0 ? (
+                <p className="meta m0 pad-row">
+                  {m.empty.title}
+                </p>
+              ) : (
+                <ul className="plain-list approval-list">
+                  {waiting.map((a) => (
+                    <ListItem key={a.id} a={a} now={now} on={a.id === current?.id} onPick={() => setPicked(a.id)} />
+                  ))}
+                </ul>
+              )
+            ) : (
+              <>
+                {page.expired > 0 && (
+                  <div className="pad12">
+                    <Callout icon="clock">{m.expiredNote(page.expired)}</Callout>
+                  </div>
+                )}
+                <AnsweredList items={page.answered} expiredOnly={false} />
+              </>
+            )}
+          </section>
+          <Channels telegram={page.telegramMachines} />
         </div>
-      )}
-      {page && tab === 'answered' && (
-        <section className="card" aria-label={m.answered.title}>
-          {page.answered.length === 0 ? (
-            <p className="sm">{m.answered.none}</p>
-          ) : (
-            <ul className="plain-list">
-              {page.answered.map((a) => (
-                <AnsweredRow key={a.id} a={a} />
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
-      {page && tab === 'expired' && (
-        <section className="card">
-          <p className="sm">{m.expiredBody(page.expired)}</p>
-        </section>
-      )}
+        <div className="split-main">
+          {current === undefined ? empty : <Detail key={current.id} a={current} now={now} />}
+          <p className="meta">{m.denyNote}</p>
+        </div>
+      </div>
     </div>
   );
 }

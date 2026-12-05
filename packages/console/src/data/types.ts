@@ -127,6 +127,8 @@ export interface InboxCall {
   /** The call's keyed hash. */
   readonly call: string;
   readonly expiresAt: Millis;
+  /** The machine takes an answer relayed from the console (ADR-152 §7); absent: answer at the machine. */
+  readonly relay?: boolean;
 }
 
 interface InboxBase {
@@ -151,7 +153,11 @@ export type InboxItem =
   | (InboxBase & { readonly kind: 'outdated'; readonly machines: readonly string[]; readonly from: string; readonly to: string })
   | (InboxBase & { readonly kind: 'unprotected'; readonly agents: readonly { readonly agent: string; readonly machine: string }[] })
   | (InboxBase & { readonly kind: 'drift'; readonly machines: readonly string[] })
-  | (InboxBase & { readonly kind: 'case'; readonly caseId: string; readonly rule: string; readonly machine: string; readonly assignee: string; readonly openedAt: Millis });
+  | (InboxBase & { readonly kind: 'case'; readonly caseId: string; readonly rule: string; readonly machine: string; readonly assignee: string; readonly openedAt: Millis })
+  /** Someone asked to join the team (Cloud; answered on the host's join-requests page, F-6-3). */
+  | (InboxBase & { readonly kind: 'join-request'; readonly person: string; readonly email: string; readonly domain: string | null; readonly at: Millis })
+  /** A change that needs a second admin (Cloud four-eyes; the host's pending change, F-6-11). */
+  | (InboxBase & { readonly kind: 'four-eyes'; readonly by: string; readonly change: string; readonly expiresAt: Millis });
 
 export type InboxKind = InboxItem['kind'];
 
@@ -170,6 +176,12 @@ export interface Inbox {
     readonly medianAnswerMs: number | null;
     readonly inPolicy: number;
     readonly machines: number;
+    /**
+     * An estimate of the hours the checks saved, shown as a fifth number only when an
+     * Admin turned "Show an estimate of time saved" on (F-6-22, off by default); `null`
+     * or absent otherwise.
+     */
+    readonly hoursSaved?: number | null;
   };
   /** The team bundle machines run, for "all on acme v13"; `null` without one. */
   readonly bundle: { readonly name: string; readonly serial: number } | null;
@@ -289,7 +301,11 @@ export interface UsageReport {
 
 // ---- Machines ----
 
-export type MachineStatus = 'reporting' | 'silent' | 'lock-drift' | 'revoked';
+/** `waiting`: enrolled and enforcing, not reporting until an admin approves it (F-5-12). */
+export type MachineStatus = 'reporting' | 'silent' | 'lock-drift' | 'waiting' | 'revoked';
+
+/** What a machine is: CI runners and servers count as half a seat. */
+export type MachineKind = 'workstation' | 'ci' | 'server';
 
 export interface Machine {
   readonly id: string;
@@ -305,6 +321,8 @@ export interface Machine {
   readonly lastReportAt: Millis;
   readonly status: MachineStatus;
   readonly fullText: boolean;
+  /** Absent: a workstation. */
+  readonly kind?: MachineKind;
 }
 
 export interface MachinesPage {
@@ -324,6 +342,44 @@ export interface MachineDetail {
   readonly lastInventoryAt: Millis | null;
   /** The machine token: its last characters only, never the token. */
   readonly token: { readonly hint: string; readonly valid: boolean };
+  /** Who revoked the token and when (Cloud); absent while it is valid. */
+  readonly revoked?: { readonly by: string; readonly at: Millis } | null;
+  /** The policy it runs (F-5-11): the bundle's acceptance and signature, and the machine's own policy. */
+  readonly policy?: {
+    readonly bundle: { readonly name: string; readonly serial: number; readonly accepted: boolean; readonly keyHint: string | null } | null;
+    /** The lock: matches, or files drifted from it; `null` when not reported. */
+    readonly lock: 'matches' | 'drift' | null;
+    /** Rules the machine added to the default ("default v1 + 2 local allows"). */
+    readonly localAllows: number | null;
+  };
+  /** What the machine sends (ADR-153): full text, its share groups, and usage. */
+  readonly shares?: { readonly fullText: boolean; readonly groups: readonly string[]; readonly usage: boolean };
+  /** Whose key the machine's data is sealed with (ADR-156): Cloud's, or the company's own; `null` when unknown. */
+  readonly keyMode?: 'cloud-held' | 'company' | null;
+  /** The machine's MCP servers and the state of their pins. */
+  readonly mcp?: readonly { readonly server: McpServerRef; readonly pin: string | null; readonly tools: number | null; readonly changed: number }[];
+}
+
+// ---- Protection (F-5-18): sandbox and confine per machine ----
+
+/** One protection on a machine: on, off, or not for this OS; `null`: the machine did not report it. */
+export type Switch = 'on' | 'off' | 'not-applicable' | null;
+
+/** `openmoat proxy status`: the egress proxy service's state. */
+export type ProxyState = 'running' | 'stopped' | 'drift-blocked' | 'crashlooping';
+
+export interface MachineProtection {
+  /** The agents whose own OS sandbox is on, and those without it; `null`: not reported. */
+  readonly sandbox: { readonly on: readonly string[]; readonly off: readonly string[] } | null;
+  readonly sandboxedStart: Switch;
+  readonly strict: Switch;
+  readonly managedHooks: Switch;
+  /** The proxy service; `null`: not reported, `not-installed`: off. */
+  readonly proxy: { readonly state: ProxyState | 'not-installed'; readonly caTrusted: boolean } | null;
+  readonly decoys: Switch;
+  readonly gate: Switch;
+  /** The Windows agent account; `not-applicable` on other systems. */
+  readonly agentAccount: Switch;
 }
 
 // ---- Fleet health (Fleet-Health) ----
@@ -526,6 +582,13 @@ export interface Approval {
     /** How the same call (by its keyed hash) was answered in the last 30 days. */
     readonly history: { readonly approved: number; readonly declined: number } | null;
   };
+  /**
+   * The machine takes an answer relayed from the console (ADR-152 §7, PLANNED). Absent or
+   * false: the console shows the machine's own command and never an Approve button.
+   */
+  readonly relay?: boolean;
+  /** The held call is the signed-in person's own: they may never answer it. */
+  readonly own?: boolean;
 }
 
 export type AnswerChannel = 'console' | 'terminal' | 'telegram' | 'slack';
@@ -534,7 +597,8 @@ export interface AnsweredApproval {
   readonly id: string;
   readonly text: string | null;
   readonly toolKind: ToolKind;
-  readonly outcome: 'approved' | 'declined';
+  /** `expired`: nobody answered in time; the call stayed held and the agent was told no. */
+  readonly outcome: 'approved' | 'declined' | 'expired';
   readonly by: string;
   readonly channel: AnswerChannel;
   readonly at: Millis;
@@ -723,4 +787,257 @@ export interface Enrolment {
   readonly waitingFor: string | null;
   readonly connected: { readonly machine: string; readonly agents: readonly string[] } | null;
   readonly first: readonly Decision[];
+}
+
+// ==================================================================================
+// Cloud's pages (chapter 5): approval settings, machine approvals, cases, evidence,
+// audit export, the activity log, CI runs, the policy library and rollout. Each is
+// behind its capability, so the local console never asks for one.
+// ==================================================================================
+
+// ---- Approval settings (F-5-4, ADR-152 §7; tables approval_policies, approval_votes) ----
+
+export type ApproverRole = 'admin' | 'approver';
+
+export interface ApprovalSettings {
+  /** Raised by every save; a save is sent against it (`ifVersion`). */
+  readonly version: number;
+  /** Which roles may answer, and who holds each. */
+  readonly roles: readonly { readonly role: ApproverRole; readonly on: boolean; readonly people: readonly string[] }[];
+  /** Members of a group may answer; `null` on a plan without groups. */
+  readonly groups: { readonly on: boolean } | null;
+  /** The team's minimum number of different approvers; a machine can ask for more, never fewer. */
+  readonly minApprovers: 1 | 2;
+  /** What each machine allows: set on the machine, shown read-only. An empty list: answer at the machine. */
+  readonly machines: readonly { readonly id: string; readonly machine: string; readonly remoteRules: readonly string[]; readonly approvers: number | null }[];
+}
+
+/** What a save sends. Self-approval, signing and "deny is never relayed" are not settings: they always hold. */
+export interface ApprovalSettingsInput {
+  readonly roles: Readonly<Record<ApproverRole, boolean>>;
+  readonly groups: boolean;
+  readonly minApprovers: 1 | 2;
+}
+
+// ---- Machine approvals (F-5-12, migration 0018) ----
+
+/** Why a machine waits for an admin. */
+export type MachineWaitReason = 'password-sign-in' | 'personal-domain' | 'unknown-device';
+
+/** Why a machine needed no admin step. */
+export type PreApproval = 'sso' | 'verified-domain' | 'enrol-key';
+
+export interface MachineApprovals {
+  readonly version: number;
+  /** Off by default: every enrolled machine reports at once. Personal workspaces never need approval. */
+  readonly required: boolean;
+  /** Enrolled and enforcing, not reporting yet. */
+  readonly waiting: readonly { readonly id: string; readonly name: string; readonly person: string; readonly os: string; readonly reason: MachineWaitReason }[];
+  readonly recent: readonly {
+    readonly id: string;
+    readonly name: string;
+    /** `null`: the machine's person is not known. */
+    readonly person: string | null;
+    readonly outcome: 'pre-approved' | 'approved' | 'rejected';
+    readonly how: PreApproval | null;
+    /** Who approved or rejected it. */
+    readonly by: string | null;
+  }[];
+}
+
+// ---- Cases (F-5-25, F-5-26; migration 0012) ----
+
+export type CaseStatus = 'open' | 'investigating' | 'resolved';
+export type CaseSeverity = 'high' | 'medium' | 'low';
+export type CaseResolution = 'fixed' | 'benign' | 'accepted-risk';
+
+export interface CaseRow {
+  /** "CASE-41". */
+  readonly id: string;
+  readonly title: string;
+  readonly severity: CaseSeverity;
+  readonly status: CaseStatus;
+  readonly owner: string;
+  readonly openedAt: Millis;
+  readonly machines: readonly string[];
+  readonly rule: string;
+}
+
+export interface CasesPage {
+  readonly items: readonly CaseRow[];
+  readonly counts: { readonly open: number; readonly investigating: number; readonly resolved: number; readonly all: number };
+  readonly highOpen: number;
+  /** The median time to resolve over 30 days; `null` with none resolved. */
+  readonly medianResolveMs: number | null;
+  readonly oldestOpen: { readonly id: string; readonly since: Millis } | null;
+  /** The person most cases wait on, for "1 waiting on Ravi S.". */
+  readonly waitingOn: { readonly person: string; readonly cases: number } | null;
+}
+
+/** One entry of a case's timeline: decisions and answers from machines (metadata), and people's notes. */
+export type CaseEvent =
+  | { readonly kind: 'decision'; readonly at: Millis; readonly verdict: 'review' | 'deny'; readonly rule: string; readonly agent: string; readonly machine: string; readonly call: string; readonly session: string | null }
+  | { readonly kind: 'answer'; readonly at: Millis; readonly call: string; readonly outcome: 'approved' | 'declined' | 'expired'; readonly by: string | null; readonly channel: AnswerChannel; readonly afterMs: number }
+  | { readonly kind: 'opened'; readonly at: Millis; readonly by: string; readonly severity: CaseSeverity; readonly owner: string }
+  | { readonly kind: 'assigned'; readonly at: Millis; readonly to: string; readonly note: string | null }
+  | { readonly kind: 'note'; readonly at: Millis; readonly by: string; readonly text: string }
+  | { readonly kind: 'rule-change'; readonly at: Millis; readonly bundle: string; readonly serial: number; readonly rule: string };
+
+export interface CaseDetail {
+  readonly case: CaseRow;
+  /** Raised by every change; a resolve is sent against it (`ifVersion`). */
+  readonly version: number;
+  readonly assignee: string | null;
+  readonly timeline: readonly CaseEvent[];
+  /** Log entries the case cites: their chain position and the link to the one before. */
+  readonly evidence: readonly { readonly entry: number; readonly prev: string; readonly hash: string }[];
+  /** The cited entries' chain checked against the machines' checkpoints; `null` before a check. */
+  readonly chainVerified: boolean | null;
+  readonly resolution: { readonly kind: CaseResolution; readonly note: string; readonly by: string; readonly at: Millis } | null;
+}
+
+export interface ResolveCaseInput {
+  readonly id: string;
+  readonly resolution: CaseResolution;
+  readonly note: string;
+}
+
+// ---- Evidence (F-5-27; migration 0017) ----
+
+export interface EvidencePage {
+  /** The hash chain over the period: entries, gaps, and whether it verified. */
+  readonly chain: { readonly entries: number; readonly gaps: number; readonly verified: boolean };
+  readonly periods: readonly { readonly id: string; readonly label: string }[];
+  readonly frameworks: readonly { readonly id: string; readonly label: string; readonly on: boolean }[];
+  /** Controls with the evidence behind them; `counts` are one or two numbers ("36 / 28"). */
+  readonly controls: readonly { readonly id: string; readonly name: string; readonly evidence: string; readonly counts: readonly number[] }[];
+  readonly checkpoints: readonly { readonly at: Millis; readonly root: string; readonly witnesses: number }[];
+  readonly reports: readonly { readonly id: string; readonly name: string; readonly period: string; readonly by: string; readonly pages: number; readonly packBytes: number | null }[];
+  /** The workspace's plan has the full pack; otherwise a one-page summary only. */
+  readonly pack: boolean;
+}
+
+// ---- Audit export (F-5-28) ----
+
+export type AuditSinkId = 'splunk' | 'sentinel' | 'datadog' | 'otlp' | 'webhook';
+
+export interface AuditPage {
+  readonly kept: number;
+  readonly retentionDays: number;
+  readonly witnessed: { readonly done: number; readonly total: number };
+  readonly gaps: readonly { readonly machine: string; readonly skipped: number; readonly why: 'backlog-full' }[];
+  /** SIEM streams from the console: on Business+; `plan` shows the plan state. */
+  readonly siem: 'available' | 'plan';
+  readonly sinks: readonly { readonly id: AuditSinkId; readonly connected: boolean }[];
+  /** Each machine's latest checkpoint against what Cloud holds. */
+  readonly checkpoints: readonly {
+    readonly machine: string;
+    readonly at: Millis;
+    readonly witnesses: number;
+    readonly root: string;
+    readonly events: number;
+    readonly status: 'matches' | 'gap' | 'mismatch';
+    readonly skipped: number;
+  }[];
+}
+
+// ---- The activity log (F-5-29, F-5-30; migration 0007) ----
+
+export interface ActivityEntry {
+  readonly id: string;
+  /** Its position in the hash chain. */
+  readonly seq: number;
+  readonly at: Millis;
+  /** The person, or who acted without one: the system, or a break-glass sign-in. */
+  readonly actor: { readonly kind: 'person'; readonly name: string } | { readonly kind: 'system' } | { readonly kind: 'break-glass' };
+  /** A dotted action id ("member.role.changed"). */
+  readonly action: string;
+  readonly target: string;
+  readonly ip: string | null;
+  readonly before: string | null;
+  readonly after: string | null;
+}
+
+export interface ActivityPage {
+  readonly items: readonly ActivityEntry[];
+  readonly chain: { readonly entries: number; readonly intact: boolean };
+  readonly retentionDays: number;
+}
+
+export interface ActivityEntryDetail {
+  readonly entry: ActivityEntry;
+  readonly email: string | null;
+  readonly signIn: string | null;
+  readonly session: string | null;
+  readonly place: string | null;
+  readonly targetEmail: string | null;
+  readonly hash: string;
+  readonly prev: string;
+  /** The link to the entry before holds. */
+  readonly verified: boolean;
+}
+
+// ---- CI runs (F-5-31; table ci_runs, share: check_diff, ADR-153) ----
+
+export interface CiRun {
+  readonly id: string;
+  /** The repository's keyed hash. */
+  readonly repo: string;
+  readonly at: Millis;
+  readonly result: 'pass' | 'fail';
+  readonly rules: readonly { readonly rule: string; readonly result: 'pass' | 'fail' }[];
+}
+
+export interface CiRunsPage {
+  readonly items: readonly CiRun[];
+}
+
+// ---- The policy library (F-5-22) ----
+
+export interface LibraryEntry {
+  readonly id: string;
+  readonly title: string;
+  readonly text: string;
+  readonly category: RuleCategory;
+  /** A rule of the default policy, a policy setting, or a team rule to start from. */
+  readonly kind: 'rule' | 'setting' | 'template';
+  /** The rule id with its verdict, or the setting's key. */
+  readonly ref: string;
+  readonly verdict: Verdict | null;
+  /** Already on machines: by default, where a decoy is planted, or in the draft; `null` to add. */
+  readonly state: 'default' | 'where-planted' | 'in-draft' | null;
+}
+
+export interface LibraryPage {
+  readonly items: readonly LibraryEntry[];
+  /** "Default policy v1 · 6 team settings". */
+  readonly policyVersion: number;
+  readonly teamSettings: number;
+}
+
+// ---- Policy rollout (F-5-24, ADR-155) ----
+
+/** Where a machine is with a published serial: accepted, fetched and waiting for its person, not fetched, drifted or failed. */
+export type RolloutState = 'accepted' | 'pending' | 'not-fetched' | 'drifted' | 'failed';
+
+export interface RolloutPage {
+  readonly bundle: { readonly name: string; readonly serial: number; readonly keyHint: string; readonly deny: number; readonly review: number; readonly loosened: number } | null;
+  /** The serial before, for "Publish vN+2 with vN-1's rules"; `null` with none. */
+  readonly previous: number | null;
+  /** The next free serial. */
+  readonly next: number;
+  /** Who can fetch the serial: stages, or `null` where stages are off (one card). */
+  readonly stages: readonly { readonly share: number; readonly group: string | null; readonly machines: number; readonly available: boolean; readonly accepted: number | null; readonly since: Millis | null }[] | null;
+  readonly counts: Readonly<Record<RolloutState, number>>;
+  readonly machines: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly group: string | null;
+    readonly has: number | null;
+    readonly state: RolloutState;
+    readonly at: Millis | null;
+    readonly by: string | null;
+    readonly reason: 'edited' | 'key-not-trusted' | null;
+  }[];
+  readonly total: number;
 }

@@ -1,225 +1,187 @@
-// Agent inventory (Agent-Inventory): every agent install on every machine, its
-// protection score, whether OpenMoat's hook is pinned or drifted, and what else is in
-// its configuration. Each fix is a command on the machine; the console runs nothing.
+// Agents (F-5-14): every agent install, its protection score, our hook, other tools'
+// hooks, MCP count and drift; the Protection column opens the machine's Protection tab
+// (F-5-18). The agents OpenMoat installs into come from the facts (hosts.json).
 
+import hosts from '@openmoat/facts/hosts.json';
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { useProduct } from '../../brand';
 import { Button } from '../../components/Button';
-import { ScoreMeter } from '../../components/charts/Meters';
-import { DataTable } from '../../components/DataTable';
-import type { Column } from '../../components/DataTable';
-import { Tabs } from '../../components/Filters';
-import { KpiSkeleton, KpiTile } from '../../components/KpiTile';
-import { Menu } from '../../components/Menu';
-import { PageHeader } from '../../components/PageHeader';
+import { KpiStrip, LoadingRows, Panel, StateBlock } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
-import type { Tone } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
 import { Toggle } from '../../components/Toggle';
 import { useInventory } from '../../data/hooks';
-import type { HookState, InventoryRow, Protection } from '../../data/types';
-import { copyText } from '../../lib/clipboard';
+import type { Protection } from '../../data/types';
 import { useConsoleConfig, usePath } from '../../lib/config';
-import { FIX_COMMAND, hexPrefix } from '../../lib/ids';
-import { formatCount, formatDayTime } from '../../lib/format';
+import { formatCount } from '../../lib/format';
 import { common } from '../../messages';
 import { m } from './messages';
 
-type Tab = 'configs' | 'mcp' | 'hooks';
-
-const HOOK_TONE: Record<HookState, Tone> = { pinned: 'ok', drift: 'warn', 'not-trusted': 'warn', missing: 'bad' };
-const PROTECTION_TONE: Record<Protection, Tone> = { 'hook-and-os-sandbox': 'ok', 'openmoat-run': 'ok', 'hook-only': 'warn', none: 'bad' };
-
-function FilterMenu<V extends string>({ label, value, values, words, onChange }: { readonly label: string; readonly value: V | 'all'; readonly values: readonly V[]; readonly words?: (v: V) => string; readonly onChange: (v: V | 'all') => void }) {
-  const word = (v: V): string => (words ? words(v) : v);
-  return (
-    <Menu
-      label={label}
-      buttonClassName="btn2 filter-menu"
-      button={
-        <>
-          {value === 'all' ? m.filters.all(label) : m.filters.one(label, word(value))} <span aria-hidden="true">⌄</span>
-        </>
-      }
-      items={[
-        { key: 'all', label: m.filters.all(label), checked: value === 'all', onSelect: () => onChange('all') },
-        ...values.map((x) => ({ key: x, label: word(x), checked: x === value, onSelect: () => onChange(x) })),
-      ]}
-    />
-  );
-}
-
-function ManifestCell({ hash, onCopied }: { readonly hash: string | null; readonly onCopied: (short: string) => void }) {
-  if (hash === null) return <span className="mono faint">{common.none}</span>;
-  const short = hexPrefix(hash, 6);
-  return (
-    <span className="row manifest">
-      <span className="mono">{short}</span>
-      <button type="button" className="icon-btn sm" aria-label={m.copyManifest} onClick={() => void copyText(hash).then((ok) => ok && onCopied(short))}>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M8 8h12v12H8zM4 16V4h12" />
-        </svg>
-      </button>
-    </span>
-  );
-}
+const PROTECTIONS: readonly Protection[] = ['hook-and-os-sandbox', 'openmoat-run', 'hook-only', 'none'];
+const INSTALLABLE = hosts.agents.filter((a) => a.installable);
+const THROUGH = hosts.agents.filter((a) => !a.installable && a.speaks !== null);
 
 export default function AgentsPage() {
   const { mode, capabilities, onAction } = useConsoleConfig();
-  const q = useInventory();
+  const p = useProduct();
   const to = usePath();
-  const [tab, setTab] = useState<Tab>('configs');
-  const [device, setDevice] = useState<string>('all');
-  const [agent, setAgent] = useState<string>('all');
+  const q = useInventory();
+  const [device, setDevice] = useState('all');
+  const [agent, setAgent] = useState('all');
   const [protection, setProtection] = useState<Protection | 'all'>('all');
   const [driftOnly, setDriftOnly] = useState(false);
-  const [copied, setCopied] = useState<string | null>(null);
   const page = q.data;
-  const all = page?.items ?? [];
+  const all = page?.items;
+  const rows = all?.filter((r) => (device === 'all' || r.machine === device) && (agent === 'all' || r.agent === agent) && (protection === 'all' || r.protection === protection) && (!driftOnly || r.hook === 'drift'));
+  const devices = [...new Set((all ?? []).map((r) => r.machine))].sort();
+  const agents = [...new Set((all ?? []).map((r) => r.agent))].sort();
   const c = page?.counts;
-  const rows = page?.items.filter(
-    (a) => (device === 'all' || a.machine === device) && (agent === 'all' || a.agent === agent) && (protection === 'all' || a.protection === protection) && (!driftOnly || a.hook === 'drift'),
-  );
-  const machineCell: Column<InventoryRow> = { key: 'machine', header: m.cols.machine, className: 'mono', cell: (a) => a.machine };
-  const agentCell: Column<InventoryRow> = {
-    key: 'agent',
-    header: m.cols.agent,
-    cell: (a) => (
-      <>
-        <b>{a.agent}</b> {a.version !== null && <span className="sm">{a.version}</span>}
-      </>
-    ),
-  };
-  const columns: Record<Tab, readonly Column<InventoryRow>[]> = {
-    configs: [
-      machineCell,
-      agentCell,
-      {
-        key: 'config',
-        header: m.cols.config,
-        cell: (a) =>
-          a.config === null ? (
-            common.none
-          ) : (
-            <>
-              <span className="mono">{a.config.file}</span> <span className="sm">· {m.scope[a.config.scope]}</span>
-            </>
-          ),
-      },
-      { key: 'prot', header: m.cols.protection, cell: (a) => <Pill tone={PROTECTION_TONE[a.protection]}>{m.protection[a.protection]}</Pill> },
-      {
-        key: 'score',
-        header: m.cols.score,
-        cell: (a) =>
-          a.score === null ? (
-            common.none
-          ) : (
-            <span className="row score-cell">
-              <ScoreMeter value={a.score} label={m.score(a.score)} />
-              <span className="mono">{a.score}</span>
-            </span>
-          ),
-      },
-      { key: 'hook', header: m.cols.hook, cell: (a) => <Pill tone={HOOK_TONE[a.hook]}>{common.hook[a.hook]}</Pill> },
-      { key: 'other', header: m.cols.other, className: 'n mono', cell: (a) => formatCount(a.otherHooks) },
-      { key: 'mcp', header: m.cols.mcp, className: 'n mono', cell: (a) => formatCount(a.mcp.servers) },
-      { key: 'manifest', header: m.cols.manifest, cell: (a) => <ManifestCell hash={a.manifest} onCopied={setCopied} /> },
-    ],
-    mcp: [
-      machineCell,
-      agentCell,
-      { key: 'servers', header: m.cols.servers, className: 'n mono', cell: (a) => formatCount(a.mcp.servers) },
-      { key: 'pinned', header: m.cols.pinned, className: 'n mono', cell: (a) => formatCount(a.mcp.pinned) },
-      { key: 'notPinned', header: m.cols.notPinned, className: 'n mono', cell: (a) => formatCount(a.mcp.servers - a.mcp.pinned) },
-    ],
-    hooks: [
-      machineCell,
-      agentCell,
-      { key: 'hook', header: m.cols.hook, cell: (a) => <Pill tone={HOOK_TONE[a.hook]}>{common.hook[a.hook]}</Pill> },
-      { key: 'other', header: m.cols.otherHooks, className: 'n mono', cell: (a) => formatCount(a.otherHooks) },
-      {
-        key: 'fix',
-        header: m.cols.fix,
-        className: 'mono small',
-        cell: (a) => (a.hook === 'missing' ? FIX_COMMAND.unprotected : a.hook === 'not-trusted' ? FIX_COMMAND['not-trusted'] : a.hook === 'drift' ? FIX_COMMAND.drift : common.none),
-      },
-    ],
-  };
-  const k = m.kpi;
+  const cloud = mode === 'cloud';
   return (
     <div className="page">
-      <PageHeader
-        title={m.title}
-        help={{ topic: m.help }}
-        sub={page ? (page.latestInventoryAt !== null ? `${m.sub} · ${m.latest(formatDayTime(page.latestInventoryAt))}` : m.sub) : m.sub}
-        actions={
-          <>
+      <div className="page-top">
+        <div className="col grow">
+          <h1 className="h1">{m.title}</h1>
+          <p className="sub">{cloud ? m.sub : m.subLocal}</p>
+        </div>
+        {cloud && (
+          <div className="row">
             {capabilities.exportData && (
               <Button variant="secondary" onClick={() => onAction({ type: 'export', screen: 'inventory' })}>
                 {m.export}
               </Button>
             )}
-            {mode === 'cloud' && (
-              <Link className="btn" to={to('connect')}>
-                {m.protect}
-              </Link>
-            )}
+            <Link className="btn" to={to('connect')}>
+              {m.protect}
+            </Link>
+          </div>
+        )}
+      </div>
+      {c && c.installs > 0 && (
+        <KpiStrip
+          label={m.title}
+          cells={[
+            { value: formatCount(c.installs), label: m.kpi.installs, sub: m.kpi.installsFoot(c.machines) },
+            { value: formatCount(c.sandboxed), label: m.kpi.sandboxed, sub: `${Math.round((c.sandboxed / c.installs) * 100)}%` },
+            { value: formatCount(c.unprotected), label: m.kpi.unprotected, sub: m.kpi.fix(m.initFix) },
+            { value: formatCount(c.drift), label: m.kpi.drift, sub: m.kpi.fix(m.acceptFix) },
+            { value: formatCount(c.mcpServers), label: m.kpi.mcp },
+            { value: formatCount(c.hooks), label: m.kpi.hooks },
+          ]}
+        />
+      )}
+      <div className="bar-tools">
+        {cloud && (
+          <>
+            <label className="sr-only" htmlFor="om-a-device">
+              {m.filters.device}
+            </label>
+            <select id="om-a-device" className="select" value={device} onChange={(e) => setDevice(e.target.value)}>
+              <option value="all">{m.filters.all(m.filters.device)}</option>
+              {devices.map((d) => (
+                <option key={d}>{d}</option>
+              ))}
+            </select>
           </>
-        }
-      />
+        )}
+        <label className="sr-only" htmlFor="om-a-agent">
+          {m.filters.agent}
+        </label>
+        <select id="om-a-agent" className="select" value={agent} onChange={(e) => setAgent(e.target.value)}>
+          <option value="all">{m.filters.all(m.filters.agent)}</option>
+          {agents.map((a) => (
+            <option key={a}>{a}</option>
+          ))}
+        </select>
+        <label className="sr-only" htmlFor="om-a-prot">
+          {m.filters.protection}
+        </label>
+        <select id="om-a-prot" className="select" value={protection} onChange={(e) => setProtection(e.target.value as Protection | 'all')}>
+          <option value="all">{m.filters.all(m.filters.protection)}</option>
+          {PROTECTIONS.map((x) => (
+            <option key={x} value={x}>
+              {common.protection[x]}
+            </option>
+          ))}
+        </select>
+        <Toggle label={m.filters.driftOnly} checked={driftOnly} onChange={setDriftOnly} />
+        <span className="grow" />
+        <span className="meta">{m.scoreHint}</span>
+      </div>
       {q.isError ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+      ) : !rows ? (
+        <div className="card flush">
+          <LoadingRows rows={6} />
+        </div>
+      ) : all?.length === 0 ? (
+        <div className="card flush">
+          <StateBlock icon="agents" title={m.empty.title} body={m.empty.body} action={cloud ? <Link to={to('connect')}>{m.protect}</Link> : undefined} />
+        </div>
       ) : (
-        <>
-          <div className="grid4">
-            {c ? (
-              <>
-                <KpiTile label={k.installs} value={formatCount(c.installs)} foot={k.installsFoot(formatCount(c.machines))} />
-                <KpiTile label={k.sandboxed} value={formatCount(c.sandboxed)} foot={k.sandboxedFoot(c.installs > 0 ? `${Math.round((c.sandboxed / c.installs) * 100)}%` : common.none)} />
-                <KpiTile label={k.unprotected} value={formatCount(c.unprotected)} foot={k.fix(FIX_COMMAND.unprotected)} {...(c.unprotected > 0 ? { tone: 'bad' as const } : {})} />
-                <KpiTile label={k.drift} value={formatCount(c.drift)} foot={k.fix(FIX_COMMAND.drift)} {...(c.drift > 0 ? { tone: 'warn' as const } : {})} />
-              </>
-            ) : (
-              Array.from({ length: 4 }, (_, i) => <KpiSkeleton key={i} />)
-            )}
-          </div>
-          <div className="col">
-            <Tabs
-              label={m.tabs}
-              value={tab}
-              onChange={setTab}
-              choices={[
-                { value: 'configs', label: m.tab.configs, count: <span className="pill warn xs">{c ? formatCount(c.installs) : '…'}</span> },
-                { value: 'mcp', label: m.tab.mcp, count: <span className="pill grey xs">{c ? formatCount(c.mcpServers) : '…'}</span> },
-                { value: 'hooks', label: m.tab.hooks, count: <span className="pill grey xs">{c ? formatCount(c.hooks) : '…'}</span> },
-              ]}
-            />
-            <div className="row toolbar-wrap">
-              <FilterMenu label={m.filters.device} value={device} values={[...new Set(all.map((a) => a.machine))]} onChange={setDevice} />
-              <FilterMenu label={m.filters.agent} value={agent} values={[...new Set(all.map((a) => a.agent))]} onChange={setAgent} />
-              <FilterMenu<Protection> label={m.filters.protection} value={protection} values={['hook-and-os-sandbox', 'openmoat-run', 'hook-only', 'none']} words={(p) => m.protection[p]} onChange={setProtection} />
-              <Toggle label={m.filters.driftOnly} checked={driftOnly} onChange={setDriftOnly} />
-              <span className="sm push">{m.scoreHint}</span>
-            </div>
-            {copied !== null && (
-              <p className="sm allow-text" role="status">
-                {m.copied(copied)}
-              </p>
-            )}
-            <section className="card card-flush">
-              <DataTable<InventoryRow>
-                caption={tab === 'configs' ? m.caption : tab === 'mcp' ? m.captionMcp : m.captionHooks}
-                rows={rows}
-                loading={q.isPending}
-                skeletonRows={7}
-                rowKey={(a) => a.id}
-                empty={m.empty}
-                columns={columns[tab]}
-              />
-            </section>
-          </div>
-        </>
+        <div className="card flush">
+          <table className="tbl dense">
+            <caption className="sr-only">{m.caption}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{m.cols.machine}</th>
+                <th scope="col">{m.cols.agent}</th>
+                <th scope="col">{m.cols.config}</th>
+                <th scope="col">{m.cols.protection}</th>
+                <th scope="col" className="n">{m.cols.score}</th>
+                <th scope="col">{m.cols.hook}</th>
+                <th scope="col" className="n">{m.cols.other}</th>
+                <th scope="col" className="n">{m.cols.mcp}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="empty-row">
+                    {m.noMatch}
+                  </td>
+                </tr>
+              ) : (
+                rows.map((r) => (
+                  <tr key={r.id}>
+                    <td>
+                      <Link className="cell-link strong" to={to(`machines/${encodeURIComponent(cloud ? r.machine : 'local')}`)}>
+                        {r.machine}
+                      </Link>
+                    </td>
+                    <td>{r.version === null ? r.agent : `${r.agent} ${r.version}`}</td>
+                    <td className="meta">{r.config === null ? common.none : `${r.config.file} · ${m.scope[r.config.scope]}`}</td>
+                    <td>
+                      <Link to={to(`machines/${encodeURIComponent(cloud ? r.machine : 'local')}/protection`)}>{m.protection[r.protection]}</Link>
+                    </td>
+                    <td className="n">{r.score ?? common.none}</td>
+                    <td>
+                      <Pill tone={r.hook === 'pinned' ? 'ok' : r.hook === 'missing' ? 'bad' : 'warn'}>{common.hook[r.hook]}</Pill>
+                    </td>
+                    <td className="n">{r.otherHooks}</td>
+                    <td className="n">{r.mcp.servers}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       )}
+      <Panel title={m.hosts(p)}>
+        <div className="row g6 wrap">
+          {INSTALLABLE.map((h) => (
+            <span key={h.id} className="pill line">
+              {h.name}
+            </span>
+          ))}
+        </div>
+        {THROUGH.map((h) => (
+          <p key={h.id} className="meta note-10">
+            {m.hostsNote(h.name, hosts.agents.find((a) => a.id === h.speaks)?.name ?? h.speaks ?? '')}
+          </p>
+        ))}
+      </Panel>
     </div>
   );
 }

@@ -9,23 +9,16 @@ import '@fontsource/jetbrains-mono/latin-400.css';
 import '@openmoat/ui/tokens.css';
 import '@openmoat/ui/base.css';
 import '@openmoat/ui/components.css';
-import './local.css';
 
 import { StrictMode, useMemo } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import { ConsoleApp, createLocalData, readToken } from '../src';
+import { LocalStopped } from '../src/screens';
 
+/** A link without the run's token: the same page as a stopped console (F-10-6). */
 function NoToken() {
-  return (
-    <main className="local-no-token">
-      <h1>OpenMoat</h1>
-      <p>
-        This page needs the link <code>openmoat serve</code> opened, which carries the run&apos;s token. Run{' '}
-        <code>openmoat serve</code> at your terminal and open the link it prints.
-      </p>
-    </main>
-  );
+  return <LocalStopped />;
 }
 
 function Local({ token }: { readonly token: string }) {
