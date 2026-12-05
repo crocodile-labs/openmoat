@@ -10,9 +10,11 @@ use std::path::PathBuf;
 use anyhow::Result;
 use openmoat_hosts::Host;
 
+use super::row;
 use crate::canary::{self, Removed as Decoy};
 use crate::home::{Home, user_home};
 use crate::render::Deferred;
+use crate::report::Mark;
 use crate::start::{self, Removed as Shim};
 
 /// What the lock must forget, and the state files it must pin again.
@@ -34,30 +36,42 @@ pub(super) fn undo(
     for shim in shims {
         match shim {
             Shim::Deleted(path) => {
-                writeln!(out, "✔ sandboxed start  {} deleted", path.display())?;
+                let text = format!("sandboxed start  {} deleted", path.display());
+                writeln!(out, "{}", row(Mark::Ok, &text))?;
                 undone.deleted.push(path);
             }
-            Shim::Changed(path) => writeln!(
-                out,
-                "! sandboxed start  {} kept: it changed since `openmoat init` wrote it",
-                path.display()
-            )?,
+            Shim::Changed(path) => {
+                let text = format!(
+                    "sandboxed start  {} kept: it changed since `openmoat init` wrote it",
+                    path.display()
+                );
+                writeln!(out, "{}", row(Mark::Attention, &text))?;
+            }
         }
     }
     if let Some(rc) = rc {
-        writeln!(out, "✔ sandboxed start  {rc}")?;
+        writeln!(out, "{}", row(Mark::Ok, &format!("sandboxed start  {rc}")))?;
     }
     if every_agent {
         for (path, removed) in canary::remove(home, &user_home()?)? {
-            let line = match removed {
-                Decoy::Deleted => format!("✔ decoy key        {} deleted", path.display()),
-                Decoy::Changed => format!(
-                    "! decoy key        {} kept: it changed since `openmoat init` planted it",
-                    path.display()
+            let (mark, text) = match removed {
+                Decoy::Deleted => (
+                    Mark::Ok,
+                    format!("decoy key        {} deleted", path.display()),
                 ),
-                Decoy::Gone => format!("· decoy key        {} was gone already", path.display()),
+                Decoy::Changed => (
+                    Mark::Attention,
+                    format!(
+                        "decoy key        {} kept: it changed since `openmoat init` planted it",
+                        path.display()
+                    ),
+                ),
+                Decoy::Gone => (
+                    Mark::Info,
+                    format!("decoy key        {} was gone already", path.display()),
+                ),
             };
-            writeln!(out, "{line}")?;
+            writeln!(out, "{}", row(mark, &text))?;
         }
     }
     undone.rewritten = [canary::record_path(home), start::record_path(home)]

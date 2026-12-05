@@ -23,6 +23,7 @@ use crate::home::{Home, KeepMode, user_home, write_like};
 use crate::install::{self, HookLayout, HostConfig, Recorded, read_or_empty};
 use crate::integrity;
 use crate::render::Deferred;
+use crate::report::{Mark, Style};
 use crate::sandbox::backend::{SandboxBackend, Undo};
 use crate::sandbox::install as host_sandbox;
 
@@ -53,10 +54,9 @@ pub fn run(args: &UninstallArgs) -> Result<Code> {
     // Before the record forgets where each agent is: the wrapped servers point at
     // `moat mcp proxy`, which outlives the hooks only as a dangling path.
     if let Err(e) = super::mcp::unwrap_servers(&home, &hosts, &[], &mut out) {
-        writeln!(
-            out,
-            "! mcp servers      {e:#}; `openmoat mcp unwrap` restores the wrapped ones"
-        )?;
+        let text =
+            format!("mcp servers      {e:#}; `openmoat mcp unwrap` restores the wrapped ones");
+        writeln!(out, "{}", row(Mark::Attention, &text))?;
     }
     let mut undone = Vec::new();
     let mut recorded = Recorded::load(&home)?;
@@ -123,19 +123,16 @@ pub fn run(args: &UninstallArgs) -> Result<Code> {
         // it where that needs an administrator.
         let managed = crate::managed::uninstall(&home, &config);
         if let Some(line) = &managed {
-            writeln!(out, "✔ {:<16} managed hook {line}", host.display_name())?;
+            let text = format!("{:<16} managed hook {line}", host.display_name());
+            writeln!(out, "{}", row(Mark::Ok, &text))?;
         }
         if managed.is_none() && files.iter().all(|(_, done)| done.is_none()) {
             writeln!(out, "· {:<16} not set up", host.display_name())?;
         }
         for (path, done) in files {
             if let Some(done) = done {
-                writeln!(
-                    out,
-                    "✔ {:<16} {} {done}",
-                    host.display_name(),
-                    path.display()
-                )?;
+                let text = format!("{:<16} {} {done}", host.display_name(), path.display());
+                writeln!(out, "{}", row(Mark::Ok, &text))?;
                 undone.push(path);
             }
         }
@@ -171,23 +168,26 @@ pub fn run(args: &UninstallArgs) -> Result<Code> {
     // If the proxy service or the approvals listener's was installed, stop
     // and remove it alongside the hooks: leaving it behind would keep running
     // with a stale binary reference once hooks are gone.
-    for (row, job) in [
+    for (what, job) in [
         ("proxy service", &super::service::PROXY),
         ("approvals service", &super::service::APPROVALS),
     ] {
         match super::service::manager(&home, job).and_then(|m| m.uninstall()) {
-            Ok(Some(path)) => writeln!(out, "✔ {row:<16} removed: {}", path.display())?,
+            Ok(Some(path)) => {
+                let text = format!("{what:<16} removed: {}", path.display());
+                writeln!(out, "{}", row(Mark::Ok, &text))?;
+            }
             Ok(None) => {}
-            Err(e) => writeln!(
-                out,
-                "! {row:<16} {e:#}; `{}` removes it by hand",
-                job.uninstall
-            )?,
+            Err(e) => {
+                let text = format!("{what:<16} {e:#}; `{}` removes it by hand", job.uninstall);
+                writeln!(out, "{}", row(Mark::Attention, &text))?;
+            }
         }
     }
     if args.purge {
         purge(&home)?;
-        writeln!(out, "✔ state directory  {} deleted", home.root().display())?;
+        let text = format!("state directory  {} deleted", home.root().display());
+        writeln!(out, "{}", row(Mark::Ok, &text))?;
     } else if home.exists() {
         writeln!(
             out,
@@ -449,4 +449,13 @@ fn purge(home: &Home) -> Result<()> {
         root.display()
     );
     fs::remove_dir_all(root).with_context(|| format!("deleting {}", root.display()))
+}
+
+/// One line of what `uninstall` did: `✔` done (green at a terminal), `!`
+/// left for the person (yellow); `·` information stays plain.
+pub(super) fn row(mark: Mark, text: &str) -> String {
+    match mark {
+        Mark::Info | Mark::Absent => format!("{} {text}", mark.symbol()),
+        _ => Style::detect().line(mark, text),
+    }
 }

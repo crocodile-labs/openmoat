@@ -19,6 +19,7 @@ use crate::exit::Code;
 use crate::home::{Home, create_private_dir, write_private};
 use crate::integrity::{self, HookPins};
 use crate::render::Deferred;
+use crate::report::{Mark, Style};
 use crate::team::{self, Bundle, Joined, Layer, bundle};
 
 /// The checks every team command makes before it writes; the state directory.
@@ -83,7 +84,7 @@ fn join_with(home: &Home, source: &Path, staged: &Path) -> Result<Code> {
     install(home, &bundle, source)?;
     let pinned = repin(home)?;
     summary(&mut out, &bundle, "joined")?;
-    writeln!(out, "✔ lock re-pinned ({pinned} files)")?;
+    writeln!(out, "{}", done(&format!("lock re-pinned ({pinned} files)")))?;
     out.finish()?;
     Ok(Code::Ok)
 }
@@ -120,7 +121,7 @@ pub fn update(args: &TeamUpdateArgs) -> Result<Code> {
     install(&home, &bundle, &source)?;
     let pinned = repin(&home)?;
     summary(&mut out, &bundle, "updated")?;
-    writeln!(out, "✔ lock re-pinned ({pinned} files)")?;
+    writeln!(out, "{}", done(&format!("lock re-pinned ({pinned} files)")))?;
     out.finish()?;
     Ok(Code::Ok)
 }
@@ -135,11 +136,11 @@ fn current(out: &mut Deferred, joined: &Joined, bundle: &Bundle) -> Result<Optio
         joined.name
     );
     if bundle.digest() == joined.manifest_sha256 {
-        writeln!(
-            out,
-            "✔ team `{}` is current (serial {})",
+        let current = format!(
+            "team `{}` is current (serial {})",
             joined.name, joined.serial
-        )?;
+        );
+        writeln!(out, "{}", done(&current))?;
         return Ok(Some(Code::Ok));
     }
     ensure!(
@@ -177,12 +178,9 @@ pub fn leave() -> Result<Code> {
     let _ = fs::remove_dir_all(team::rules_dir(&home));
     // Every team file stays pinned, as absent: one that appears later is drift.
     let pinned = repin(&home)?;
-    writeln!(
-        out,
-        "✔ left team `{}`; its rules no longer apply",
-        joined.name
-    )?;
-    writeln!(out, "✔ lock re-pinned ({pinned} files)")?;
+    let left = format!("left team `{}`; its rules no longer apply", joined.name);
+    writeln!(out, "{}", done(&left))?;
+    writeln!(out, "{}", done(&format!("lock re-pinned ({pinned} files)")))?;
     out.finish()?;
     Ok(Code::Ok)
 }
@@ -192,7 +190,11 @@ pub fn leave() -> Result<Code> {
 fn accepted(out: &mut Deferred, what: &str, before: &Policy, after: &Policy) -> Result<bool> {
     let report = crate::widen::compare(before, after, &[])?;
     if !report.widens() && !report.unchecked() {
-        writeln!(out, "✔ {what} moves no call toward allow")?;
+        writeln!(
+            out,
+            "{}",
+            done(&format!("{what} moves no call toward allow"))
+        )?;
         return Ok(true);
     }
     writeln!(out, "{what} widens your policy:")?;
@@ -233,15 +235,15 @@ fn summary(out: &mut Deferred, bundle: &Bundle, how: &str) -> Result<()> {
     let (deny, review) = bundle.files.iter().fold((0, 0), |(d, r), f| {
         (d + f.rules.deny.len(), r + f.rules.review.len())
     });
-    writeln!(
-        out,
-        "✔ {how} team `{}` (serial {}) signed by {}: {deny} deny, {review} review rule(s) in {} \
+    let installed = format!(
+        "{how} team `{}` (serial {}) signed by {}: {deny} deny, {review} review rule(s) in {} \
          file(s)",
         m.name,
         m.serial,
         bundle.signer,
         bundle.files.len()
-    )?;
+    );
+    writeln!(out, "{}", done(&installed))?;
     let settings = serde_json::to_value(&m.settings)?;
     if let Some(map) = settings.as_object().filter(|m| !m.is_empty()) {
         for (key, value) in map {
@@ -256,4 +258,10 @@ fn summary(out: &mut Deferred, bundle: &Bundle, how: &str) -> Result<()> {
         )?;
     }
     Ok(())
+}
+
+/// A line saying what was done, `✔` first and green at a terminal; the
+/// bundle's own text in it (its name, its signer) is cleaned first.
+fn done(text: &str) -> String {
+    Style::detect().line(Mark::Ok, &crate::render::clean(text))
 }
