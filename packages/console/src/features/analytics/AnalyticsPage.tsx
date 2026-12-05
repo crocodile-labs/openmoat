@@ -131,7 +131,7 @@ export default function AnalyticsPage() {
       <PageHeader
         title={a.title}
         sub={mode === 'local' || workspaceName === null ? a.subLocal : a.sub(workspaceName)}
-        help={{ topic: a.help, href: 'https://openmoat.dev/docs/' }}
+        help={{ topic: a.help }}
         actions={
           <>
             <RangeGroup label={m.range} choices={RANGES} value={range} onChange={setRange} />

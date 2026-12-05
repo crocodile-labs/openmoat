@@ -1,0 +1,24 @@
+{
+  "name": "@openmoat/facts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "OpenMoat's facts files (ADR-160): the agents, the release, the commands and flags, the policy's rules, the brand and the local API's error codes, as JSON for the console, the site and OpenMoat Cloud to import. Generated or checked by tests; never copied.",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/crocodile-labs/openmoat.git",
+    "directory": "spec/facts"
+  },
+  "type": "module",
+  "exports": {
+    "./brand.json": "./brand.json",
+    "./cli.json": "./cli.json",
+    "./errors.json": "./errors.json",
+    "./hosts.json": "./hosts.json",
+    "./release.json": "./release.json",
+    "./rules.json": "./rules.json"
+  },
+  "files": [
+    "*.json"
+  ]
+}

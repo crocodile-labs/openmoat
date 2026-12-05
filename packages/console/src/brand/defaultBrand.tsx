@@ -1,7 +1,8 @@
-// OpenMoat's own brand: the one place its name, its mark and its links live. A host that
-// white-labels the console passes its own `brand` (see `ConsoleBrand`); every shell part
-// reads the brand from context and names no product of its own.
+// OpenMoat's own brand: its mark, and its name and links from `spec/facts/brand.json`, the
+// one source of them (ADR-160). A host passes its own `brand` (see `ConsoleBrand`); every
+// shell part reads the brand from context and names no product of its own.
 
+import facts from '@openmoat/facts/brand.json';
 import type { ConsoleBrand } from './brand';
 
 /** OpenMoat's round crocodile-in-water mark, drawn with the logo tokens. */
@@ -19,10 +20,10 @@ function OpenMoatMark() {
 }
 
 export const defaultBrand: ConsoleBrand = {
-  productName: 'OpenMoat',
+  productName: facts.product,
   logo: <OpenMoatMark />,
-  docsUrl: 'https://openmoat.dev/docs/',
-  supportUrl: 'https://github.com/crocodile-labs/openmoat/issues',
+  docsUrl: facts.urls.docs,
+  supportUrl: facts.urls.issues,
   // A host that runs a status page or has legal pages passes them; OpenMoat's own are the
   // Cloud app's to pass.
   statusUrl: null,

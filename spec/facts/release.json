@@ -1,0 +1,5 @@
+{
+  "$comment": "Generated from [workspace.package] version and its CHANGELOG.md heading by `OPENMOAT_WRITE_FACTS=1 cargo test -p openmoat --bin openmoat facts`; do not edit (ADR-160). check-versions.py checks the version too.",
+  "date": "2026-12-02",
+  "version": "0.32.0"
+}

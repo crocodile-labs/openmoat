@@ -1,0 +1,29 @@
+{
+  "$comment": "The source of OpenMoat's own name, domains, e-mails and URLs (ADR-160): edited by hand; the CLI's default API, the block message's rule page and the console's default brand are tested against it. The domains are defaults for Crocodile Labs' own Cloud, never a check: a privately hosted Cloud is reached with --api (ADR-158). null: not chosen yet.",
+  "product": "OpenMoat",
+  "cloud_product": "OpenMoat Cloud",
+  "company": "Crocodile Labs",
+  "commands": ["openmoat", "moat"],
+  "domains": {
+    "site": "openmoat.dev",
+    "app": "app.openmoat.dev",
+    "api": "api.openmoat.dev",
+    "assets": null
+  },
+  "emails": {
+    "hello": null,
+    "security": null,
+    "support": null
+  },
+  "urls": {
+    "site": "https://openmoat.dev",
+    "docs": "https://openmoat.dev/docs/",
+    "rule_page": "https://openmoat.dev/r/",
+    "repository": "https://github.com/crocodile-labs/openmoat",
+    "issues": "https://github.com/crocodile-labs/openmoat/issues",
+    "security_report": "https://github.com/crocodile-labs/openmoat/security/advisories/new",
+    "terms": null,
+    "privacy": null,
+    "status": null
+  }
+}

@@ -31,7 +31,7 @@ export default function PromptChecksPage() {
           </>
         }
         sub={m.sub}
-        help={{ topic: m.title.toLowerCase(), href: 'https://openmoat.dev/docs/' }}
+        help={{ topic: m.title.toLowerCase() }}
         actions={
           <Link className="btn2" to={to('policies')}>
             {m.back}

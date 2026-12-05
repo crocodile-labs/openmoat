@@ -31,6 +31,8 @@ mod delivery;
 mod disturbance;
 mod environment;
 mod exit;
+#[cfg(test)]
+mod facts;
 mod gate;
 mod guard_relay;
 mod hangs;

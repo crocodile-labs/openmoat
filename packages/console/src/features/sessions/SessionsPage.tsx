@@ -87,7 +87,7 @@ export default function SessionsPage() {
   const f = m.filters;
   return (
     <div className="page">
-      <PageHeader title={m.title} sub={m.sub} help={{ topic: m.help, href: 'https://openmoat.dev/docs/' }} actions={<RangeGroup label={m.range} choices={RANGES} value={range} onChange={setRange} />} />
+      <PageHeader title={m.title} sub={m.sub} help={{ topic: m.help }} actions={<RangeGroup label={m.range} choices={RANGES} value={range} onChange={setRange} />} />
       {q.isError ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : (

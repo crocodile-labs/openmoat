@@ -1,0 +1,2830 @@
+{
+  "$comment": "Generated from the clap grammar by `OPENMOAT_WRITE_FACTS=1 cargo test -p openmoat --bin openmoat facts`; do not edit (ADR-160). One entry per command path; `moat` runs the same commands.",
+  "commands": [
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "--version",
+        "-V",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--accept-widening",
+        "--decoys",
+        "--dry-run",
+        "--format",
+        "--help",
+        "--hooks-only",
+        "--hosts",
+        "--managed",
+        "--mcp-no-sandbox",
+        "--mcp-proxy",
+        "--no-mcp-proxy",
+        "--sandboxed-start",
+        "--strict",
+        "--verbose",
+        "--yes",
+        "-h",
+        "-y"
+      ],
+      "hidden": false,
+      "path": "openmoat init",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "--hosts",
+        "--purge",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat uninstall",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--all",
+        "--help",
+        "--off",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat confine",
+      "positionals": [
+        "agents"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "--off",
+        "--on",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat tips",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--event",
+        "--heartbeat",
+        "--help",
+        "--home",
+        "--host",
+        "--plugin",
+        "--relayed",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat guard",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--format",
+        "--help",
+        "--recent",
+        "--session",
+        "--since",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat show",
+      "positionals": [
+        "id"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "--host",
+        "--no-follow",
+        "--only",
+        "--recent",
+        "--session",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat watch",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--format",
+        "--help",
+        "--last",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat why",
+      "positionals": [
+        "event"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--format",
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat status",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--accept",
+        "--accept-widening",
+        "--bundle",
+        "--bundle-events",
+        "--format",
+        "--help",
+        "--verbose",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat doctor",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--always",
+        "--dir",
+        "--for",
+        "--help",
+        "--host",
+        "--last",
+        "--project",
+        "--prune",
+        "--remove",
+        "--session",
+        "--site",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat allow",
+      "positionals": [
+        "command"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--format",
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat allowed",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat secret",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--allow",
+        "--env",
+        "--file",
+        "--header",
+        "--help",
+        "--host",
+        "--tls-terminate",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat secret add",
+      "positionals": [
+        "id"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--format",
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat secret list",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat secret help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat secret help add",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat secret help list",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat secret help help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat approvals",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--credential-file",
+        "--expires",
+        "--help",
+        "--set",
+        "--token-file",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat approvals connect",
+      "positionals": [
+        "channel"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat approvals allow",
+      "positionals": [
+        "user_id"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat approvals remove",
+      "positionals": [
+        "user_id"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--format",
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat approvals status",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat approvals test",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "--service",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat approvals listen",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat approvals install",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat approvals uninstall",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat approvals wait",
+      "positionals": [
+        "seconds"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat approvals disconnect",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat approvals help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat approvals help connect",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat approvals help allow",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat approvals help remove",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat approvals help status",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat approvals help test",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat approvals help listen",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat approvals help install",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat approvals help uninstall",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat approvals help wait",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat approvals help disconnect",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat approvals help help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "--revoke",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat trust",
+      "positionals": [
+        "repo"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--format",
+        "--help",
+        "--host",
+        "--session",
+        "--since",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat replay",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--format",
+        "--help",
+        "--host",
+        "--since",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat report",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--full-text",
+        "--help",
+        "--listen",
+        "--no-open",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat serve",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--format",
+        "--help",
+        "--range",
+        "--verify",
+        "--write-notes",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat provenance",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "--listen",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat proxy",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat proxy install",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat proxy uninstall",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--format",
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat proxy status",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat proxy ca",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat proxy ca init",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat proxy ca help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat proxy ca help init",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat proxy ca help help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat proxy help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat proxy help install",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat proxy help uninstall",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat proxy help status",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat proxy help ca",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat proxy help ca init",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat proxy help help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat audit",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "--host",
+        "--session",
+        "--since",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat audit export",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--against",
+        "--anchor",
+        "--checkpoint",
+        "--format",
+        "--help",
+        "--pubkey",
+        "--require-anchor",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat audit verify",
+      "positionals": [
+        "file"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--format",
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat audit report",
+      "positionals": [
+        "files"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--format",
+        "--help",
+        "--host",
+        "--samples",
+        "--since",
+        "--until",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat audit evidence",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--format",
+        "--help",
+        "--host",
+        "--since",
+        "--until",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat audit stats",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--file",
+        "--git",
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat audit anchor",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--format",
+        "--help",
+        "--new-key",
+        "--witness",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat audit checkpoint",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat audit witness",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat audit witness add",
+      "positionals": [
+        "name",
+        "key"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat audit witness remove",
+      "positionals": [
+        "name"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--format",
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat audit witness list",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat audit witness help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat audit witness help add",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat audit witness help remove",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat audit witness help list",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat audit witness help help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat audit deliver",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--format",
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat audit deliver status",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--format",
+        "--help",
+        "--sink",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat audit deliver test",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--background",
+        "--format",
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat audit deliver flush",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat audit deliver help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat audit deliver help status",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat audit deliver help test",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat audit deliver help flush",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat audit deliver help help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat audit help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat audit help export",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat audit help verify",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat audit help report",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat audit help evidence",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat audit help stats",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat audit help anchor",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat audit help checkpoint",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat audit help witness",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat audit help witness add",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat audit help witness remove",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat audit help witness list",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat audit help deliver",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat audit help deliver status",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat audit help deliver test",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat audit help deliver flush",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat audit help help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--env",
+        "--format",
+        "--help",
+        "--isolate",
+        "--listen",
+        "--netns",
+        "--no-isolate",
+        "--no-snapshot",
+        "--print-boundary",
+        "--scrub-env",
+        "--verbose",
+        "--vm",
+        "--write",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat run",
+      "positionals": [
+        "command"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--format",
+        "--help",
+        "--list",
+        "--prune",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat snapshot",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "--patch",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat restore",
+      "positionals": [
+        "snapshot",
+        "paths"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "--port",
+        "--report",
+        "--rules",
+        "--socket",
+        "-h"
+      ],
+      "hidden": true,
+      "path": "openmoat isolated",
+      "positionals": [
+        "command"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": true,
+      "path": "openmoat vm-init",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": true,
+      "path": "openmoat credential",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat credential git",
+      "positionals": [
+        "id",
+        "operation"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat credential aws",
+      "positionals": [
+        "id"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat credential help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat credential help git",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat credential help aws",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat credential help help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat policy",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat policy edit",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat policy lint",
+      "positionals": [
+        "file"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--cwd",
+        "--format",
+        "--help",
+        "--kind",
+        "--policy",
+        "--project",
+        "-h",
+        "-p"
+      ],
+      "hidden": false,
+      "path": "openmoat policy check",
+      "positionals": [
+        "action"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--base",
+        "--format",
+        "--head",
+        "--help",
+        "--policy",
+        "--provenance",
+        "-h",
+        "-p"
+      ],
+      "hidden": false,
+      "path": "openmoat policy check-diff",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--fixtures",
+        "--format",
+        "--help",
+        "--widen",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat policy diff",
+      "positionals": [
+        "old",
+        "new"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--cwd",
+        "--format",
+        "--help",
+        "--policy",
+        "--project",
+        "-h",
+        "-p"
+      ],
+      "hidden": false,
+      "path": "openmoat policy compile",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--accept-widening",
+        "--diff",
+        "--dry-run",
+        "--help",
+        "--undo",
+        "--yes",
+        "-h",
+        "-y"
+      ],
+      "hidden": false,
+      "path": "openmoat policy upgrade",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--dry-run",
+        "--file",
+        "--help",
+        "--yes",
+        "-h",
+        "-y"
+      ],
+      "hidden": false,
+      "path": "openmoat policy migrate",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "--name",
+        "--sig",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat policy install",
+      "positionals": [
+        "pack"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "--name",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat policy trust-key",
+      "positionals": [
+        "key"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat policy remove",
+      "positionals": [
+        "name"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat policy help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat policy help edit",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat policy help lint",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat policy help check",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat policy help check-diff",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat policy help diff",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat policy help compile",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat policy help upgrade",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat policy help migrate",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat policy help install",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat policy help trust-key",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat policy help remove",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat policy help help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--calls",
+        "--format",
+        "--help",
+        "--hook",
+        "--host",
+        "--report",
+        "--scratch-dir",
+        "--verbose",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat bench",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--format",
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat demo",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat sandbox",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--format",
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat sandbox show",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat sandbox sync",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat sandbox help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat sandbox help show",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat sandbox help sync",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat sandbox help help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat mcp",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat mcp accept",
+      "positionals": [
+        "server"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "--host",
+        "--sandbox",
+        "--server",
+        "--write",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat mcp proxy",
+      "positionals": [
+        "command"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "--host",
+        "--server",
+        "--url",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat mcp remote",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--client-id",
+        "--forget",
+        "--help",
+        "--no-token",
+        "--scope",
+        "--token",
+        "--url",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat mcp login",
+      "positionals": [
+        "server"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--dry-run",
+        "--help",
+        "--no-sandbox",
+        "--sandbox",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat mcp wrap",
+      "positionals": [
+        "servers"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat mcp unwrap",
+      "positionals": [
+        "servers"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat mcp help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat mcp help accept",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat mcp help proxy",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat mcp help remote",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat mcp help login",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat mcp help wrap",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat mcp help unwrap",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat mcp help help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat hooks",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat hooks list",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat hooks accept",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat hooks help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat hooks help list",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat hooks help accept",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat hooks help help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat team",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "--signer",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat team join",
+      "positionals": [
+        "bundle"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat team update",
+      "positionals": [
+        "bundle"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat team leave",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat team help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat team help join",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat team help update",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat team help leave",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat team help help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat cloud",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--api",
+        "--help",
+        "--no-browser",
+        "--org-key",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat cloud enrol",
+      "positionals": [
+        "org"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat cloud leave",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--format",
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat cloud status",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat cloud help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat cloud help enrol",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat cloud help leave",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat cloud help status",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat cloud help help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--check",
+        "--deliver",
+        "--format",
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat inventory",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat gate",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat gate setup",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat gate status",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat gate remove",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat gate help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat gate help setup",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat gate help status",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat gate help remove",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat gate help help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat agent-account",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat agent-account setup",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat agent-account status",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat agent-account remove",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat agent-account help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat agent-account help setup",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat agent-account help status",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat agent-account help remove",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat agent-account help help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help init",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help uninstall",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help confine",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help tips",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help guard",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help show",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help watch",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help why",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help status",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help doctor",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help allow",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help allowed",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help secret",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help secret add",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help secret list",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help approvals",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help approvals connect",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help approvals allow",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help approvals remove",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help approvals status",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help approvals test",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help approvals listen",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help approvals install",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help approvals uninstall",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help approvals wait",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help approvals disconnect",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help trust",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help replay",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help report",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help serve",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help provenance",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help proxy",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help proxy install",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help proxy uninstall",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help proxy status",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help proxy ca",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help proxy ca init",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help audit",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help audit export",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help audit verify",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help audit report",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help audit evidence",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help audit stats",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help audit anchor",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help audit checkpoint",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help audit witness",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help audit witness add",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help audit witness remove",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help audit witness list",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help audit deliver",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help audit deliver status",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help audit deliver test",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help audit deliver flush",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help run",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help snapshot",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help restore",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": true,
+      "path": "openmoat help isolated",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": true,
+      "path": "openmoat help vm-init",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": true,
+      "path": "openmoat help credential",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help credential git",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help credential aws",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help policy",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help policy edit",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help policy lint",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help policy check",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help policy check-diff",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help policy diff",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help policy compile",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help policy upgrade",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help policy migrate",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help policy install",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help policy trust-key",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help policy remove",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help bench",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help demo",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help sandbox",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help sandbox show",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help sandbox sync",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help mcp",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help mcp accept",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help mcp proxy",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help mcp remote",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help mcp login",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help mcp wrap",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help mcp unwrap",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help hooks",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help hooks list",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help hooks accept",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help team",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help team join",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help team update",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help team leave",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help cloud",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help cloud enrol",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help cloud leave",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help cloud status",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help inventory",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help gate",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help gate setup",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help gate status",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help gate remove",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help agent-account",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help agent-account setup",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help agent-account status",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help agent-account remove",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help help",
+      "positionals": []
+    }
+  ]
+}

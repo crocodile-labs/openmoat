@@ -29,9 +29,9 @@ Terms used below:
    | Facts file | Source | Written by |
    |---|---|---|
    | `hosts.json` | `Host::EVERY` and each `HostSpec` | `openmoat-hosts` test `facts` |
-   | `release.json` | `[workspace.package] version`, the release's `CHANGELOG.md` date | `openmoat` (CLI) test `facts::release` |
-   | `cli.json` | the clap grammar, every subcommand path and its flags | `openmoat` (CLI) test `facts::cli` |
-   | `rules.json` | the default policy loaded through `openmoat-core`, the built-in rule ids and `policy check-diff`'s checks | `openmoat-core` test `facts` |
+   | `release.json` | `[workspace.package] version`, the release's `CHANGELOG.md` date | `openmoat` (CLI) test `facts::facts_release_json_is_the_version` |
+   | `cli.json` | the clap grammar, every subcommand path and its flags | `openmoat` (CLI) test `facts::facts_cli_json_is_the_grammar` |
+   | `rules.json` | the default policy loaded through `openmoat-core` (its rule groups and its `defaults:` ids), the built-in rule ids and `policy check-diff`'s checks | `openmoat-core` test `facts` |
    | `brand.json` | itself: the product's name, domains, e-mails and URLs | by hand |
    | `errors.json` | itself: the local API's error codes, their HTTP status, and the console error kind each maps to | by hand |
 
@@ -46,14 +46,16 @@ Terms used below:
    to crates.io, whose package cannot read a file outside the crate.
 2. **`scripts/ci/check-facts.py` refuses hand copies** in Markdown, TypeScript, TSX and
    Astro files:
-   - a count of agents ("14 agents", "fourteen agents") that is not `hosts.json`'s
+   - a count of the whole list of agents ("14 agents", "fourteen agents": ten or more,
+     since a smaller number names a part of the list) that is not `hosts.json`'s
      `count`, outside code blocks;
    - an `` `openmoat …` `` code span naming a subcommand or flag `cli.json` does not
      have;
    - an `openmoat.dev` hostname in TypeScript, TSX or Astro outside the facts import and
      a short allowlist of prose;
-   - a backticked rule-id-shaped literal in the console's sources that `rules.json` does
-     not have;
+   - a rule id in a `rule:` or `rules:` literal of the console's sources that
+     `rules.json` does not have (a team or repository rule, `team:…` or `repo:…`, is the
+     person's own and is not checked);
    - commands documented as wrong elsewhere: `cloud enrol … && … doctor --accept` on one
      line (enrolment and accepting are two steps), `team keygen` (no such command), and a
      `/device` path for enrolment (the protocol's `verification_uri` is Cloud's to give).

@@ -341,7 +341,7 @@ export default function McpPage() {
       <PageHeader
         title={team ? m.title : m.titleLocal}
         sub={team ? m.sub : m.subLocal}
-        help={{ topic: m.help, href: 'https://openmoat.dev/docs/solutions/mcp-servers/' }}
+        help={{ topic: m.help, page: 'solutions/mcp-servers/' }}
         actions={
           <Link className="btn2" to={to('agents')}>
             {m.importFromMachines}

@@ -150,7 +150,7 @@ export default function AgentsPage() {
     <div className="page">
       <PageHeader
         title={m.title}
-        help={{ topic: m.help, href: 'https://openmoat.dev/docs/' }}
+        help={{ topic: m.help }}
         sub={page ? (page.latestInventoryAt !== null ? `${m.sub} · ${m.latest(formatDayTime(page.latestInventoryAt))}` : m.sub) : m.sub}
         actions={
           <>

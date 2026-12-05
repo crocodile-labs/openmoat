@@ -163,7 +163,7 @@ export function UsagePage() {
       <PageHeader
         title={u.title}
         sub={mode === 'local' || workspaceName === null ? u.subLocal : u.sub(workspaceName)}
-        help={{ topic: u.help, href: 'https://openmoat.dev/docs/' }}
+        help={{ topic: u.help }}
         actions={
           <>
             <RangeGroup label={m.range} choices={RANGES} value={range} onChange={setRange} />

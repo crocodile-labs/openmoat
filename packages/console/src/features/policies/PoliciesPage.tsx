@@ -72,7 +72,7 @@ export default function PoliciesPage({ newRule = false }: { readonly newRule?: b
       <PageHeader
         title={m.title}
         sub={local ? m.subLocal : m.sub}
-        help={{ topic: m.help, href: 'https://openmoat.dev/docs/' }}
+        help={{ topic: m.help }}
         actions={
           <>
             {mode === 'cloud' && (

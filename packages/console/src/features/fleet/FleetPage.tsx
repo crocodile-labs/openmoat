@@ -107,7 +107,7 @@ export default function FleetPage() {
     <div className="page">
       <PageHeader
         title={m.title}
-        help={{ topic: m.help, href: 'https://openmoat.dev/docs/' }}
+        help={{ topic: m.help }}
         sub={f ? (mode === 'local' ? m.subOne(formatCount(needFix)) : m.sub(formatCount(f.machines), formatCount(needFix))) : <span className="skel short" />}
         actions={
           mode === 'cloud' ? (

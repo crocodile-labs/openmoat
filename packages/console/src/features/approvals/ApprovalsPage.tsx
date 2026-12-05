@@ -182,7 +182,7 @@ export default function ApprovalsPage() {
       <PageHeader
         title={m.title}
         sub={m.sub}
-        help={{ topic: m.help, href: 'https://openmoat.dev/docs/' }}
+        help={{ topic: m.help }}
         actions={
           mode === 'cloud' ? (
             <Link className="btn2" to={to('organisation')}>

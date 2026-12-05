@@ -4,6 +4,7 @@
 // connected. Cloud's setup flow shows it on its own page; the console has it at /connect.
 
 import { Link } from 'react-router';
+import { useBrand } from '../../brand';
 import { CommandBox } from '../../components/CommandBox';
 import { RuleTag, VerdictPill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
@@ -11,6 +12,7 @@ import { useEnrolment } from '../../data/hooks';
 import { callLabel, toolLabel } from '../../lib/calls';
 import { usePath } from '../../lib/config';
 import { cx } from '../../lib/cx';
+import { docsHref } from '../../lib/href';
 import { formatClock } from '../../lib/format';
 import { m } from './messages';
 
@@ -49,6 +51,7 @@ function Steps({ connected }: { readonly connected: boolean }) {
 /** The panel; `home` is where "Go to the console" leads (the console's Inbox by default). */
 export function ConnectPanel({ home }: { readonly home?: string }) {
   const q = useEnrolment();
+  const guide = docsHref(useBrand().docsUrl);
   const to = usePath();
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const e = q.data;
@@ -79,7 +82,16 @@ export function ConnectPanel({ home }: { readonly home?: string }) {
               <span className="sm">{m.checking}</span>
             </div>
             <span className="sm">
-              {m.noOpenMoat} <span className="mono">{m.install}</span> {m.otherSystems}
+              {m.noOpenMoat} <span className="mono">{m.install}</span>
+              {guide !== null && (
+                <>
+                  {' '}
+                  {m.otherSystems}{' '}
+                  <a href={guide} target="_blank" rel="noreferrer">
+                    {m.installGuide}
+                  </a>
+                </>
+              )}
             </span>
           </>
         ) : (

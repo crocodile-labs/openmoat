@@ -47,3 +47,13 @@ export function externalHref(href: string | null | undefined): string | null {
   if (url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) return url.href;
   return null;
 }
+
+/**
+ * `page` (`solutions/mcp-servers/`) under the brand's checked documentation address, or
+ * the start page without one; null when the brand has no documentation. Screens name a
+ * page, never a site, so a host's own brand moves every help link with it.
+ */
+export function docsHref(docsUrl: string | null, page = ''): string | null {
+  if (docsUrl === null) return null;
+  return externalHref(`${docsUrl.endsWith('/') ? docsUrl : `${docsUrl}/`}${page.replace(/^\/+/, '')}`);
+}

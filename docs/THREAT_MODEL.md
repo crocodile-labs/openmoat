@@ -2053,7 +2053,7 @@ send to it, or read from it, are defined in the `openmoat-protocol` crate (ADR-1
 **Status:** the messages of v1.0 and v1.1, their checks and their tests exist.
 `openmoat cloud enrol`, `leave` and `status` and the Cloud sink of `openmoat audit
 deliver` are built ([§8.1](#81-the-cloud-client)); the Cloud approval channel and
-`openmoat team update --from <url>` are still to be built. The table below says what the
+`openmoat team update --from <url>` are still to be built. The table below says what the <!-- check-facts: ignore (a planned flag, ADR-155) -->
 crate itself enforces; §8.1 what the client adds.
 
 Assets:

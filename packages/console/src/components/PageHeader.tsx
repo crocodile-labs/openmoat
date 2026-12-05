@@ -1,12 +1,18 @@
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
+import { useBrand } from '../brand';
+import { docsHref } from '../lib/href';
 import { common } from '../messages';
 
 export interface PageHeaderProps {
   readonly title: ReactNode;
   readonly sub?: ReactNode;
-  /** The topic of the "?" link beside the title ("verdicts and rules"). */
-  readonly help?: { readonly topic: string; readonly href: string };
+  /**
+   * The "?" link beside the title: its topic ("verdicts and rules") and the page under
+   * the brand's documentation (`solutions/mcp-servers/`; its start page when left out).
+   * No link when the brand has no documentation.
+   */
+  readonly help?: { readonly topic: string; readonly page?: string };
   readonly actions?: ReactNode;
 }
 
@@ -16,6 +22,7 @@ export interface PageHeaderProps {
  */
 export function PageHeader({ title, sub, help, actions }: PageHeaderProps) {
   const ref = useRef<HTMLHeadingElement>(null);
+  const href = docsHref(useBrand().docsUrl, help?.page);
   useEffect(() => {
     ref.current?.focus({ preventScroll: true });
   }, []);
@@ -24,8 +31,8 @@ export function PageHeader({ title, sub, help, actions }: PageHeaderProps) {
       <div className="col">
         <h1 className="h1" ref={ref} tabIndex={-1}>
           {title}
-          {help && (
-            <a className="help-link" href={help.href} aria-label={common.learnMore(help.topic)} target="_blank" rel="noreferrer">
+          {help && href !== null && (
+            <a className="help-link" href={href} aria-label={common.learnMore(help.topic)} target="_blank" rel="noreferrer">
               ?
             </a>
           )}

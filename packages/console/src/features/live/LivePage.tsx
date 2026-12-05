@@ -35,7 +35,7 @@ export default function LivePage() {
       <PageHeader
         title={m.title}
         sub={mode === 'local' ? m.subLocal : m.sub}
-        help={{ topic: m.help, href: 'https://openmoat.dev/docs/' }}
+        help={{ topic: m.help }}
         actions={
           <>
             <span className={paused ? 'live-badge paused' : 'live-badge'} role="status">

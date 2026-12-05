@@ -73,7 +73,8 @@ export const m = {
     title: 'No machines yet',
     body: 'Run this on a machine with OpenMoat installed. Each person enrols their own.',
     guide: 'Read the enrolment guide',
-    guideHref: 'https://openmoat.dev/docs/',
+    /** Under the brand's documentation; its start page. */
+    guidePage: '',
     notInstalled: 'OpenMoat not installed yet?',
     install: 'brew install crocodile-labs/tap/openmoat && openmoat init',
     enrol: 'The enrol command',

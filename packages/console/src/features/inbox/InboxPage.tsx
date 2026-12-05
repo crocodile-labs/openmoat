@@ -12,17 +12,18 @@ import { PageHeader } from '../../components/PageHeader';
 import { Pill, RuleTag } from '../../components/Pill';
 import type { Tone } from '../../components/Pill';
 import { EmptyState, ErrorState, SkeletonBlock } from '../../components/States';
+import { useBrand } from '../../brand';
 import { useInbox, useShellInfo } from '../../data/hooks';
 import type { Inbox, InboxCall, InboxItem, Protection } from '../../data/types';
 import { useConsoleConfig, useNow, usePath } from '../../lib/config';
 import { cx } from '../../lib/cx';
+import { docsHref } from '../../lib/href';
 import { FIX_COMMAND, MCP_ACCEPT, hexPrefix, keyed, serverLabel } from '../../lib/ids';
 import { formatAgo, formatCount, formatCountdown, formatDay, formatDayTime, formatMinSec, formatWeekday } from '../../lib/format';
 import { common } from '../../messages';
 import { m } from './messages';
 import { SetupCard } from './SetupCard';
 
-const DOCS = 'https://openmoat.dev/docs/';
 const k = m.kind;
 
 const ICON: Record<InboxItem['kind'], { d: string; tone: Tone }> = {
@@ -371,6 +372,7 @@ function NoMachines() {
   const to = usePath();
   const e = m.noMachines;
   const enrol = info.data?.enrolCommand ?? null;
+  const guide = docsHref(useBrand().docsUrl, e.guidePage);
   return (
     <section className="card empty empty-hero" aria-labelledby="om-no-machines">
       <span className="state-icon info lg" aria-hidden="true">
@@ -389,9 +391,11 @@ function NoMachines() {
             {e.invite}
           </Link>
         )}
-        <a className="btn" href={e.guideHref} target="_blank" rel="noreferrer">
-          {e.guide}
-        </a>
+        {guide !== null && (
+          <a className="btn" href={guide} target="_blank" rel="noreferrer">
+            {e.guide}
+          </a>
+        )}
       </div>
       <p className="sm faint">
         {e.notInstalled} <span className="mono">{e.install}</span>
@@ -422,7 +426,7 @@ export default function InboxPage() {
       <PageHeader
         title={m.title}
         sub={inbox ? sub : <span className="skel short" />}
-        help={{ topic: m.help, href: DOCS }}
+        help={{ topic: m.help }}
         actions={
           <>
             {mode === 'cloud' && (

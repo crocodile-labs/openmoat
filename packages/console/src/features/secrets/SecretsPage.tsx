@@ -39,7 +39,7 @@ export default function SecretsPage() {
   );
   return (
     <div className="page page-snug">
-      <PageHeader title={m.title} sub={m.sub} help={{ topic: m.help, href: 'https://openmoat.dev/docs/' }} actions={lock} />
+      <PageHeader title={m.title} sub={m.sub} help={{ topic: m.help }} actions={lock} />
       {q.isError ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : (

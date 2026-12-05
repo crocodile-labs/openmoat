@@ -45,7 +45,7 @@ export default function MachinesPage() {
       <PageHeader
         title={m.title}
         sub={mode === 'local' ? m.subLocal : m.sub}
-        help={{ topic: m.help, href: 'https://openmoat.dev/docs/' }}
+        help={{ topic: m.help }}
         actions={enrol !== null ? <CommandBox size="compact" copy="primary" label={m.enrol} lines={[{ command: enrol }]} extra={<ToBuild />} /> : undefined}
       />
       {q.isError ? (

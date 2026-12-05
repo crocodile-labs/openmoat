@@ -2,6 +2,7 @@
 // workspace menu, F-0-3 the collapsed rail and the loading nav, F-0-4 elevation and the
 // SSO step-up, F-0-5 the command palette, F-0-6 the New menu, local mode, white-label
 // branding, and the THREAT_MODEL's Console rows for the shell.
+import brandFacts from '@openmoat/facts/brand.json';
 import { QueryClient } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -188,7 +189,7 @@ describe('local mode (ch. 10)', () => {
     const menu = screen.getByRole('menu', { name: 'This machine' });
     expect(within(menu).getByText('This machine · read-only')).toBeTruthy();
     expect(within(menu).getByRole('group', { name: 'Appearance' })).toBeTruthy();
-    expect(within(menu).getByRole('menuitem', { name: 'Help' }).getAttribute('href')).toBe('https://openmoat.dev/docs/');
+    expect(within(menu).getByRole('menuitem', { name: 'Help' }).getAttribute('href')).toBe(brandFacts.urls.docs);
     expect(within(menu).getByText('Ctrl-C in the terminal')).toBeTruthy();
     expect(within(menu).queryByRole('group', { name: 'Workspaces' })).toBeNull();
     expect(within(menu).queryByText('Acme Labs')).toBeNull();

@@ -1,0 +1,126 @@
+{
+  "$comment": "Generated from the host specs (Host::ALL, Host::EVERY, HostSpec) by `OPENMOAT_WRITE_FACTS=1 cargo test -p openmoat-hosts --test facts`; do not edit (ADR-160). count: the supported agents, those with a hook to install.",
+  "agents": [
+    {
+      "id": "claude-code",
+      "installable": true,
+      "name": "Claude Code",
+      "own_sandbox": true,
+      "protection": "hook + OS sandbox (macOS, Linux, WSL2); hook only on native Windows",
+      "speaks": null
+    },
+    {
+      "id": "codex",
+      "installable": true,
+      "name": "Codex",
+      "own_sandbox": true,
+      "protection": "hook + OS sandbox",
+      "speaks": null
+    },
+    {
+      "id": "cursor",
+      "installable": true,
+      "name": "Cursor",
+      "own_sandbox": true,
+      "protection": "hook + OS sandbox (macOS, Linux); hook only on Windows",
+      "speaks": null
+    },
+    {
+      "id": "openclaw",
+      "installable": true,
+      "name": "OpenClaw",
+      "own_sandbox": false,
+      "protection": "hook only",
+      "speaks": null
+    },
+    {
+      "id": "copilot-cli",
+      "installable": true,
+      "name": "GitHub Copilot CLI",
+      "own_sandbox": false,
+      "protection": "hook only",
+      "speaks": null
+    },
+    {
+      "id": "pi",
+      "installable": true,
+      "name": "pi",
+      "own_sandbox": false,
+      "protection": "hook only",
+      "speaks": null
+    },
+    {
+      "id": "gemini-cli",
+      "installable": true,
+      "name": "Gemini CLI",
+      "own_sandbox": false,
+      "protection": "hook only",
+      "speaks": null
+    },
+    {
+      "id": "opencode",
+      "installable": true,
+      "name": "OpenCode",
+      "own_sandbox": false,
+      "protection": "hook only",
+      "speaks": null
+    },
+    {
+      "id": "hermes",
+      "installable": true,
+      "name": "Hermes Agent",
+      "own_sandbox": false,
+      "protection": "hook only",
+      "speaks": null
+    },
+    {
+      "id": "cline",
+      "installable": true,
+      "name": "Cline CLI",
+      "own_sandbox": false,
+      "protection": "hook only",
+      "speaks": null
+    },
+    {
+      "id": "goose",
+      "installable": true,
+      "name": "goose",
+      "own_sandbox": false,
+      "protection": "hook only",
+      "speaks": null
+    },
+    {
+      "id": "antigravity-cli",
+      "installable": true,
+      "name": "Antigravity CLI",
+      "own_sandbox": false,
+      "protection": "hook only",
+      "speaks": null
+    },
+    {
+      "id": "qwen-code",
+      "installable": true,
+      "name": "Qwen Code",
+      "own_sandbox": false,
+      "protection": "hook only",
+      "speaks": null
+    },
+    {
+      "id": "crush",
+      "installable": true,
+      "name": "Crush",
+      "own_sandbox": false,
+      "protection": "hook only",
+      "speaks": null
+    },
+    {
+      "id": "continue",
+      "installable": false,
+      "name": "Continue CLI",
+      "own_sandbox": false,
+      "protection": "not checked yet; use `openmoat run`",
+      "speaks": "claude-code"
+    }
+  ],
+  "count": 14
+}

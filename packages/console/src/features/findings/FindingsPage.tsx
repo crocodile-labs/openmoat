@@ -77,7 +77,7 @@ export default function FindingsPage() {
       <PageHeader
         title={m.title}
         sub={m.sub}
-        help={{ topic: m.help, href: 'https://openmoat.dev/docs/' }}
+        help={{ topic: m.help }}
         actions={
           <>
             {capabilities.exportData && (

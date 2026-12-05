@@ -649,9 +649,9 @@ What you will see, and what to run:
   init`, `openmoat doctor` reports Claude Code's `hook entry … is out of date` and the
   hooks keep working as before. `init` keeps your policy and backs up `settings.json`
   before it changes OpenMoat's entry.
-- **`openmoat edit` is now `openmoat policy edit`,** beside `policy lint`, `policy diff`
+- **`openmoat edit` is now `openmoat policy edit`,** beside `policy lint`, `policy diff` <!-- check-facts: ignore -->
   and `policy upgrade`. The old name is gone, with no alias; the command works as before.
-  Change scripts or notes that call `openmoat edit`.
+  Change scripts or notes that call `openmoat edit`. <!-- check-facts: ignore -->
 - **`openmoat doctor --accept` now shows what changed** in a policy edited outside
   `openmoat policy edit`: a diff against the policy as last accepted, then the
   never-widen check. A change that only narrows asks `y/N`. A change that loosens the

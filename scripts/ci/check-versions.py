@@ -9,6 +9,7 @@ changes every place below at once:
 - the `openmoat-*` entries of `[workspace.dependencies]` require that version;
 - Cargo.lock and fuzz/Cargo.lock record it for every `openmoat*` package;
 - sdk/js/package.json, the JavaScript SDK, has it as its `version` (ADR-046);
+- spec/facts/release.json has it, with the date CHANGELOG.md gives it (ADR-160);
 - README.md and docs/ROADMAP.md say "The latest release is `<version>`";
 - the sample output and the "what <version> changes" links show it, and those
   links and docs/INSTALL.md's newest upgrade note name it (`check_current`);
@@ -61,6 +62,22 @@ def check_packages(version, problems):
     package = json.loads((ROOT / "sdk/js/package.json").read_text(encoding="utf-8"))
     if package.get("version") != version:
         problems.append(f"sdk/js/package.json: version {package.get('version')!r}, workspace is {version}")
+
+
+def check_facts(version, problems):
+    """spec/facts/release.json (ADR-160) names this version and its CHANGELOG.md date."""
+    release = json.loads((ROOT / "spec/facts/release.json").read_text(encoding="utf-8"))
+    if release.get("version") != version:
+        problems.append(
+            f"spec/facts/release.json: version {release.get('version')!r}, workspace is "
+            f"{version}; run OPENMOAT_WRITE_FACTS=1 cargo test -p openmoat --bin openmoat facts"
+        )
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    dated = re.search(rf"^## \[{re.escape(version)}\] - (\d{{4}}-\d{{2}}-\d{{2}})\s*$", changelog, re.M)
+    if dated and release.get("date") != dated.group(1):
+        problems.append(
+            f"spec/facts/release.json: date {release.get('date')!r}, CHANGELOG.md says {dated.group(1)}"
+        )
 
 
 def check_docs(version, problems):
@@ -133,6 +150,7 @@ def main():
     check_manifests(version, problems)
     check_lockfiles(version, problems)
     check_packages(version, problems)
+    check_facts(version, problems)
     check_docs(version, problems)
     check_current(version, problems)
     check_changelog(version, problems)
