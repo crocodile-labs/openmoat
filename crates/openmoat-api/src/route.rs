@@ -3,6 +3,7 @@
 //! and a parameter an endpoint does not take, a value out of its range, or
 //! a token in the address is 400, before anything is read.
 
+use crate::error::ApiError;
 use crate::http::{Request, Response};
 use crate::model::{FindingType, Protection, Range, Verdict};
 
@@ -104,7 +105,7 @@ pub fn route(req: &Request) -> Result<Route, Response> {
         return endpoint(rest, req).map(Route::Api);
     }
     if req.path == "/api" || req.path.starts_with("/api/") {
-        return Err(Response::error(404, "not-found", "no such endpoint"));
+        return Err(Response::error(ApiError::NotFound, "no such endpoint"));
     }
     asset(&req.path).map(Route::Asset)
 }
@@ -127,12 +128,12 @@ fn asset(path: &str) -> Result<String, Response> {
     if plain {
         Ok(rest.to_owned())
     } else {
-        Err(Response::error(404, "not-found", "no such file"))
+        Err(Response::error(ApiError::NotFound, "no such file"))
     }
 }
 
 fn bad(message: &str) -> Response {
-    Response::error(400, "bad-request", message)
+    Response::error(ApiError::BadRequest, message)
 }
 
 /// 400 unless every parameter of `req` is one of `allowed`.
@@ -188,7 +189,7 @@ fn endpoint(rest: &str, req: &Request) -> Result<Endpoint, Response> {
         ("secrets", None) => Endpoint::Secrets,
         ("search", None) => Endpoint::Search(text(req, "q")?),
         ("enrolment", None) => Endpoint::Enrolment,
-        _ => return Err(Response::error(404, "not-found", "no such endpoint")),
+        _ => return Err(Response::error(ApiError::NotFound, "no such endpoint")),
     })
 }
 

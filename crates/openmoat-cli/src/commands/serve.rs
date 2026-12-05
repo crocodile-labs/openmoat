@@ -28,7 +28,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use anyhow::{Context as _, Result, bail};
-use openmoat_api::{Api, MAX_HEAD, Response};
+use openmoat_api::{Api, ApiError, MAX_HEAD, Response};
 use openmoat_protocol::OrgKey;
 
 use self::source::LocalSource;
@@ -173,7 +173,7 @@ impl Server {
                         io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
                     ) =>
                 {
-                    break Response::error(408, "bad-request", "the request took too long");
+                    break Response::error(ApiError::RequestTimeout, "the request took too long");
                 }
                 Err(e) => return Err(e).context("reading a request"),
             };
@@ -182,7 +182,7 @@ impl Server {
                 break response;
             }
             if head.len() >= MAX_HEAD {
-                break Response::error(431, "bad-request", "the request head is too long");
+                break Response::error(ApiError::HeadTooLarge, "the request head is too long");
             }
         };
         if matches!(response.status, 401 | 403) {

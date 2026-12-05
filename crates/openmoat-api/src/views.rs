@@ -12,6 +12,7 @@ pub(crate) mod tests;
 
 use openmoat_protocol::OrgKey;
 
+use crate::error::ApiError;
 use crate::facts::{Facts, Source, SourceError};
 use crate::http::Response;
 use crate::route::Endpoint;
@@ -68,8 +69,8 @@ impl Api {
     pub fn answer(&self, endpoint: &Endpoint, source: &dyn Source) -> Response {
         match self.value(endpoint, source) {
             Ok(Some(value)) => Response::new(200, "application/json", value),
-            Ok(None) => Response::error(404, "not-found", "nothing by that id"),
-            Err(error) => Response::error(500, "server", &error.to_string()),
+            Ok(None) => Response::error(ApiError::NotFound, "nothing by that id"),
+            Err(error) => Response::error(ApiError::Server, &error.to_string()),
         }
     }
 

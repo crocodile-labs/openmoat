@@ -134,8 +134,14 @@ export interface ConsoleData {
   enrolment(opts?: RequestOptions): Promise<Enrolment>;
 }
 
-/** Why a request failed, so a screen can say what still works and the next step. */
-export type ConsoleDataErrorKind = 'offline' | 'unauthorised' | 'forbidden' | 'not-found' | 'conflict' | 'server';
+/**
+ * Every reason a request can fail, so a screen can say what still works and the next
+ * step. Tested against `spec/facts/errors.json`'s `console_kinds` (ADR-160).
+ */
+export const CONSOLE_ERROR_KINDS = ['offline', 'unauthorised', 'forbidden', 'not-found', 'conflict', 'server'] as const;
+
+/** Why a request failed. */
+export type ConsoleDataErrorKind = (typeof CONSOLE_ERROR_KINDS)[number];
 
 /** Who changed a resource since the person loaded it, so an edit with `ifVersion` was refused. */
 export interface ConflictDetails {

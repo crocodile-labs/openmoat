@@ -15,6 +15,8 @@
 
 use std::io::{self, Write};
 
+use crate::error::ApiError;
+
 /// The longest request head read; a longer one gets 431.
 pub const MAX_HEAD: usize = 8 * 1024;
 
@@ -61,22 +63,22 @@ pub fn parse(buf: &[u8]) -> Result<Option<Request>, Response> {
     match req.parse(buf) {
         Ok(httparse::Status::Complete(_)) => {}
         Ok(httparse::Status::Partial) => return Ok(None),
-        Err(_) => return Err(Response::error(400, "bad-request", "malformed request")),
+        Err(_) => return Err(Response::error(ApiError::BadRequest, "malformed request")),
     }
     let (Some(method), Some(target)) = (req.method, req.path) else {
-        return Err(Response::error(400, "bad-request", "malformed request"));
+        return Err(Response::error(ApiError::BadRequest, "malformed request"));
     };
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
     let mut out = Request {
         method: method.to_owned(),
         path: path.to_owned(),
         query: parse_query(query)
-            .ok_or_else(|| Response::error(400, "bad-request", "malformed query"))?,
+            .ok_or_else(|| Response::error(ApiError::BadRequest, "malformed query"))?,
         ..Request::default()
     };
     for header in req.headers.iter() {
         let value = std::str::from_utf8(header.value)
-            .map_err(|_| Response::error(400, "bad-request", "a header that is not UTF-8"))?
+            .map_err(|_| Response::error(ApiError::BadRequest, "a header that is not UTF-8"))?
             .trim()
             .to_owned();
         let slot = match header.name.to_ascii_lowercase().as_str() {
@@ -96,7 +98,10 @@ pub fn parse(buf: &[u8]) -> Result<Option<Request>, Response> {
         };
         // Two of one of these could be read two ways; refuse instead.
         if slot.replace(value).is_some() {
-            return Err(Response::error(400, "bad-request", "a header given twice"));
+            return Err(Response::error(
+                ApiError::BadRequest,
+                "a header given twice",
+            ));
         }
     }
     Ok(Some(out))
@@ -121,8 +126,7 @@ pub fn check(req: &Request, port: u16) -> Result<(), Response> {
     let ours = |host: &str| names.iter().any(|n| n.eq_ignore_ascii_case(host));
     if !req.host.as_deref().is_some_and(ours) {
         return Err(Response::error(
-            403,
-            "forbidden",
+            ApiError::Forbidden,
             "the Host header does not name this server on 127.0.0.1",
         ));
     }
@@ -130,8 +134,7 @@ pub fn check(req: &Request, port: u16) -> Result<(), Response> {
         let host = origin.strip_prefix("http://").unwrap_or_default();
         if !ours(host) {
             return Err(Response::error(
-                403,
-                "forbidden",
+                ApiError::Forbidden,
                 "a request from another site",
             ));
         }
@@ -140,20 +143,18 @@ pub fn check(req: &Request, port: u16) -> Result<(), Response> {
         && !matches!(site.as_str(), "same-origin" | "none")
     {
         return Err(Response::error(
-            403,
-            "forbidden",
+            ApiError::Forbidden,
             "a request from another site",
         ));
     }
     if req.method != "GET" {
         return Err(Response::error(
-            405,
-            "bad-request",
+            ApiError::MethodNotAllowed,
             "read-only: only GET is served",
         ));
     }
     if req.has_body {
-        return Err(Response::error(400, "bad-request", "a GET with a body"));
+        return Err(Response::error(ApiError::BadRequest, "a GET with a body"));
     }
     Ok(())
 }
@@ -234,27 +235,26 @@ impl Response {
     pub fn json(status: u16, value: &impl serde::Serialize) -> Self {
         match serde_json::to_vec(value) {
             Ok(body) => Self::new(status, "application/json", body),
-            Err(_) => Self::error(500, "server", "encoding the answer"),
+            Err(_) => Self::error(ApiError::Server, "encoding the answer"),
         }
     }
 
-    /// An error, as `{"error": kind, "message": message}`.
+    /// An error, as `{"error": code, "message": message}`, with the code's status.
     #[must_use]
-    pub fn error(status: u16, kind: &str, message: &str) -> Self {
+    pub fn error(error: ApiError, message: &str) -> Self {
         let body = crate::model::ErrorBody {
-            error: kind.to_owned(),
+            error: error.code().to_owned(),
             message: message.to_owned(),
         };
         let text = serde_json::to_vec(&body).unwrap_or_default();
-        Self::new(status, "application/json", text)
+        Self::new(error.status(), "application/json", text)
     }
 
     /// 401: the token is missing or wrong. Says nothing about what is there.
     #[must_use]
     pub fn unauthorized() -> Self {
         Self::error(
-            401,
-            "unauthorised",
+            ApiError::Unauthorised,
             "this needs the token from the link `openmoat serve` opened",
         )
     }

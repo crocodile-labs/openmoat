@@ -2,6 +2,7 @@
 //! (`build.rs`, ADR-157 decision 4). The console is public code and needs
 //! no token; the data it shows comes from the API, which does.
 
+use crate::error::ApiError;
 use crate::http::Response;
 
 include!(concat!(env!("OUT_DIR"), "/console_assets.rs"));
@@ -31,5 +32,5 @@ pub fn file(path: &str) -> Response {
     if path == "index.html" {
         return Response::new(200, "text/html; charset=utf-8", NOT_BUILT);
     }
-    Response::error(404, "not-found", "no such file")
+    Response::error(ApiError::NotFound, "no such file")
 }

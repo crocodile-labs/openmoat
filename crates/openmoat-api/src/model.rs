@@ -220,7 +220,7 @@ impl VerdictCounts {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct ErrorBody {
-    /// `bad-request`, `unauthorised`, `forbidden`, `not-found` or `server`.
+    /// The error's code (`ApiError::code`): one of `spec/facts/errors.json`'s codes.
     pub error: String,
     pub message: String,
 }

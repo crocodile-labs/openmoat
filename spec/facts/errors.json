@@ -1,0 +1,14 @@
+{
+  "$comment": "The source of the local console API's error codes (ADR-160): edited by hand. openmoat-api's ApiError and the console's CONSOLE_ERROR_KINDS and kindOfStatus are tested against it. A response's body is {\"error\": code, \"message\": text}; the console maps the HTTP status to its kind. console_kinds lists every kind a screen handles, the ones no local code produces among them (offline: no answer at all; conflict: an edit against a stale version, Cloud only).",
+  "codes": [
+    { "code": "bad-request", "status": 400, "console_kind": "server", "retryable": false },
+    { "code": "unauthorised", "status": 401, "console_kind": "unauthorised", "retryable": false },
+    { "code": "forbidden", "status": 403, "console_kind": "forbidden", "retryable": false },
+    { "code": "not-found", "status": 404, "console_kind": "not-found", "retryable": false },
+    { "code": "method-not-allowed", "status": 405, "console_kind": "server", "retryable": false },
+    { "code": "request-timeout", "status": 408, "console_kind": "server", "retryable": true },
+    { "code": "head-too-large", "status": 431, "console_kind": "server", "retryable": false },
+    { "code": "server", "status": 500, "console_kind": "server", "retryable": true }
+  ],
+  "console_kinds": ["offline", "unauthorised", "forbidden", "not-found", "conflict", "server"]
+}

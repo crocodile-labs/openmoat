@@ -25,6 +25,7 @@
 #![warn(clippy::print_stdout, clippy::print_stderr)]
 
 pub mod assets;
+pub mod error;
 pub mod facts;
 pub mod http;
 pub mod model;
@@ -36,6 +37,7 @@ mod openapi;
 #[cfg(test)]
 mod tests;
 
+pub use error::ApiError;
 pub use facts::{Facts, Source, SourceError};
 pub use http::{MAX_HEAD, Request, Response};
 pub use route::{Endpoint, Route};

@@ -649,7 +649,7 @@
         "description": "The body of every error: what went wrong, for the console to say.",
         "properties": {
           "error": {
-            "description": "`bad-request`, `unauthorised`, `forbidden`, `not-found` or `server`.",
+            "description": "The error's code (`ApiError::code`): one of `spec/facts/errors.json`'s codes.",
             "type": "string"
           },
           "message": {
