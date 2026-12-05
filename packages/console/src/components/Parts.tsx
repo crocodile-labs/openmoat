@@ -1,10 +1,11 @@
 // The parts the Final boards draw every page with (SPEC §4, gen_ch5's helpers): the
 // segmented control, the KPI strip, callouts, rows in a card, commands to copy, page
 // tabs, the key-and-value grid, the page states (loading, empty, no access, plan) and the
-// drawer and dialog over a page. Styles are in console.css, "The Final content style".
+// drawer and dialog over a page, a select and a person. Their styles are @openmoat/ui's,
+// and console.css for the parts only the console draws.
 
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode, SelectHTMLAttributes } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 import { copyText } from '../lib/clipboard';
@@ -244,6 +245,37 @@ export function Kv({ rows, keyWidth = 128 }: { readonly rows: readonly (readonly
   );
 }
 
+/**
+ * A select as the boards draw it (`select()`): a 36px field with a chevron. It stays a
+ * native `<select>`, so the browser's list, keyboard and screen-reader support stay too.
+ */
+export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <span className={cx('select-wrap', className)}>
+      <select className="select" {...rest}>
+        {children}
+      </select>
+      <Icon name="chevd" size={14} />
+    </span>
+  );
+}
+
+/** How many avatar fills the tokens define (`--avatar-1` … `--avatar-7`). */
+export const AVATAR_FILLS = 7;
+/**
+ * The hash's start value. Any value spreads names over the fills; this one gives the
+ * boards' sample people the fills the boards draw them in (Maya green, Lena violet,
+ * Arjun blue, Ravi grey, Sam orange, Priya red, CI ink).
+ */
+const AVATAR_SEED = 146;
+
+/** The avatar fill for a name, 1 … 7: the same name always gets the same one. */
+export function avatarFill(name: string): number {
+  let h = AVATAR_SEED;
+  for (const ch of name) h = (Math.imul(h, 31) + (ch.codePointAt(0) ?? 0)) >>> 0;
+  return (h % AVATAR_FILLS) + 1;
+}
+
 /** The initials of a name ("Maya R." → "MR"; "CI" stays). */
 export function initialsOf(name: string): string {
   const words = name.replace(/[^\p{L}\s]/gu, ' ').trim().split(/\s+/).filter(Boolean);
@@ -252,15 +284,22 @@ export function initialsOf(name: string): string {
   return `${words[0]?.[0] ?? ''}${words[1]?.[0] ?? ''}`.toUpperCase();
 }
 
-/** A 24px avatar and a name, with a line under it (`person()`). */
+/** A person's 24px avatar: their initials on the fill their name picks. */
+export function Avatar({ name }: { readonly name: string }) {
+  return (
+    <span className={`avatar sm a${avatarFill(name)}`} aria-hidden="true">
+      {initialsOf(name)}
+    </span>
+  );
+}
+
+/** A 24px avatar and a name in ink, with a line under it (`person()`). */
 export function Person({ name, sub }: { readonly name: string; readonly sub?: ReactNode }) {
   return (
-    <span className="row">
-      <span className="avatar sm" aria-hidden="true">
-        {initialsOf(name)}
-      </span>
-      <span className="col g0 grow">
-        <span className="trunc">{name}</span>
+    <span className="person">
+      <Avatar name={name} />
+      <span className="person-text">
+        <span className="person-name">{name}</span>
         {sub !== undefined && <span className="meta trunc">{sub}</span>}
       </span>
     </span>

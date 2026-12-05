@@ -244,23 +244,10 @@
    ================================================================================== */
 
 /* ---- shared small parts ---- */
-.btn2.btn-sm,
-.btnd.btn-sm,
-.btnd2.btn-sm {
-  min-height: 32px;
-  height: 32px;
-  padding: 0 var(--space-3);
-  font-size: var(--text-sm);
-}
 .kbd-inline {
   margin-left: 6px;
   font-size: var(--text-tiny);
   opacity: 0.75;
-}
-.avatar.sm {
-  width: 22px;
-  height: 22px;
-  font-size: var(--text-xs);
 }
 
 /* ---- answering a held call ---- */
@@ -317,174 +304,21 @@
 }
 
 /* ==================================================================================
-   The Final content style (SPEC §4) for every page inside the shell: page header
-   22/30 600, sub 14/22, section titles 15/22 600, meta 12/18; cards radius 8 with no
-   shadow; tables 14px with 36px heads and 44px rows; pills 20px 12/500; 32px buttons;
-   the 2px segmented control. Tokens only, so the dark theme follows.
+   The page frame inside the shell. The Final content style itself (SPEC §4: the 22/30
+   title, 14/22 body, 36px table heads and 44px rows, 20px pills, 32px buttons, the 2px
+   segmented control, 8px cards with no shadow) is @openmoat/ui's own, so a host's pages
+   outside this frame look the same.
    ================================================================================== */
 .main .page {
   width: 100%;
-  max-width: 1200px;
+  max-width: var(--page-max);
   margin: 0 auto;
-  gap: 16px;
+  gap: var(--space-4);
 }
 .main .page.doc {
   max-width: 720px;
 }
-.main .page-top {
-  gap: 16px;
-  margin-bottom: 8px;
-}
-.main .page-top > .col {
-  gap: 2px;
-}
-.main .h1 {
-  font-size: 22px;
-  line-height: 30px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-.main .page-top .sub,
-.main .sub {
-  font-size: 14px;
-  line-height: 22px;
-  color: var(--faint);
-}
-.main .card {
-  border-radius: 8px;
-  box-shadow: none;
-  padding: 16px 20px;
-}
-.main .card.flush,
-.main .card-flush {
-  padding: 0;
-  overflow: hidden;
-}
-.main .card-head {
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.main .card-flush > .card-head,
-.main .card.flush > .card-head {
-  margin: 0;
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--line-soft);
-}
-.main .card-head .h2,
-.main .st {
-  margin: 0;
-  font-size: 15px;
-  line-height: 22px;
-  font-weight: 600;
-  color: var(--ink);
-}
-.main .meta {
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--faint);
-}
-.main .lbl {
-  font: 500 12px / 18px var(--font);
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--faint);
-}
 .main .num {
-  font-variant-numeric: tabular-nums;
-}
-.main .tbl {
-  font-size: 14px;
-}
-.main .tbl th {
-  height: 36px;
-  padding: 0 16px;
-  background: transparent;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--faint);
-  white-space: nowrap;
-}
-.main .tbl td {
-  height: 44px;
-  padding: 0 16px;
-}
-.main .tbl.dense td {
-  height: 36px;
-}
-.main .tbl tbody tr:last-child td {
-  border-bottom: 0;
-}
-.main .tbl .n {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.main .pill {
-  height: 20px;
-  padding: 0 8px;
-  gap: 4px;
-  font-weight: 500;
-  line-height: 18px;
-}
-.main .pill.warn,
-.main .pill.review {
-  color: var(--review-ink);
-}
-.main .pill.line {
-  background: var(--surface);
-  color: var(--muted);
-  border: 1px solid var(--line);
-}
-.main .btn,
-.main .btn2,
-.main .btnd,
-.main .btnd2 {
-  min-height: 32px;
-  height: 32px;
-  padding: 0 12px;
-  gap: 6px;
-  border-radius: 6px;
-  font: 500 14px / 1 var(--font);
-  white-space: nowrap;
-}
-.main .btn2.quiet {
-  border-color: transparent;
-  background: transparent;
-  color: var(--defer);
-}
-.main .seg {
-  flex: none;
-  flex-wrap: nowrap;
-  gap: 2px;
-  padding: 2px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--surface-2);
-}
-.main .seg > * {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 28px;
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 6px;
-  font: 500 14px / 1 var(--font);
-  color: var(--defer);
-  box-shadow: none;
-}
-.main .seg > [aria-selected='true'],
-.main .seg > [aria-pressed='true'],
-.main .seg > [aria-checked='true'] {
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 0 0 1px var(--line);
-}
-.main .seg .seg-n {
-  font-size: 12px;
-  color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -493,9 +327,13 @@
   display: flex;
   align-items: stretch;
 }
-.main .card.kpis {
+.card.kpis {
   padding: 0;
   flex-direction: column;
+}
+/* the boards keep 24px under the strip (kpis(mb=24)); the page's gap gives 16 of it */
+.page > .card.kpis {
+  margin-bottom: calc(var(--space-5) - var(--space-4));
 }
 .kpis-head {
   display: flex;
@@ -519,8 +357,8 @@
   border-left: 1px solid var(--line-soft);
 }
 .kpis-v {
-  font-size: 20px;
-  line-height: 28px;
+  font-size: var(--text-kpi-app);
+  line-height: var(--lh-kpi-app);
   font-weight: 600;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
@@ -1116,8 +954,8 @@ p.sub-2 {
   line-height: 26px;
 }
 .title-dialog {
-  font-size: 17px;
-  line-height: 24px;
+  font-size: var(--text-dialog-title);
+  line-height: var(--lh-dialog-title);
 }
 .title-sm {
   font-size: 14px;
@@ -1162,11 +1000,21 @@ p.sub-2 {
   border-radius: 8px;
   background: var(--bg-2);
 }
+/* the inbox's held calls: one tight table inside the approvals row (F-5-1) */
+.held-box {
+  overflow: hidden;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  background: var(--strip);
+}
 .held-line {
   gap: 12px;
   min-height: 40px;
   padding: 0 12px;
   border-bottom: 1px solid var(--line-soft);
+}
+.held-line .review-text {
+  color: var(--review-ink);
 }
 .held-line:last-child {
   border-bottom: 0;

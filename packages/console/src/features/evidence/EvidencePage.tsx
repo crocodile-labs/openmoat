@@ -5,7 +5,7 @@
 
 import { useState } from 'react';
 import { Button } from '../../components/Button';
-import { Callout, CmdBox, Kv, LoadingRows, Panel, StateBlock } from '../../components/Parts';
+import { Callout, CmdBox, Kv, LoadingRows, Panel, Select, StateBlock } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
 import { useEvidence } from '../../data/hooks';
@@ -40,13 +40,13 @@ function Generate({ page, onDone }: { readonly page: Evidence; readonly onDone: 
               <label className="sr-only" htmlFor="om-ev-period">
                 {m.period}
               </label>
-              <select id="om-ev-period" className="select" value={period} onChange={(e) => setPeriod(e.target.value)}>
+              <Select id="om-ev-period"  value={period} onChange={(e) => setPeriod(e.target.value)}>
                 {page.periods.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </>,
           ],
           [

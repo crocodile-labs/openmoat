@@ -127,7 +127,10 @@ export interface ConsoleShellProps {
   readonly machineName?: string;
   /** Quiet actions at the right of the top bar (a page's or the host's). */
   readonly topBarActions?: ReactNode;
-  /** Shown before the top bar's actions (a host's notice, the playground's "Sample data"). */
+  /**
+   * A quiet note after the breadcrumb (a host's notice, the playground's "Sample data").
+   * The top bar's right side stays for the page's own actions, as on the boards.
+   */
   readonly topBarStart?: ReactNode;
   readonly theme?: ThemeChoice;
   readonly onThemeChange?: (theme: ThemeChoice) => void;

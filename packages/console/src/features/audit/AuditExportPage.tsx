@@ -6,7 +6,7 @@
 
 import { useState } from 'react';
 import { Button } from '../../components/Button';
-import { Callout, CmdInline, KpiStrip, LoadingRows, Panel, PlanGate, Seg } from '../../components/Parts';
+import { Callout, CmdInline, KpiStrip, LoadingRows, Panel, PlanGate, Seg, Select } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
 import { useAudit } from '../../data/hooks';
@@ -59,13 +59,13 @@ export default function AuditExportPage() {
               <label className="sr-only" htmlFor="om-audit-range">
                 {m.export.range}
               </label>
-              <select id="om-audit-range" className="select" value={days} onChange={(e) => setDays(e.target.value as '30' | '90' | '365')}>
+              <Select id="om-audit-range"  value={days} onChange={(e) => setDays(e.target.value as '30' | '90' | '365')}>
                 {(['30', '90', '365'] as const).map((d) => (
                   <option key={d} value={d}>
                     {m.export.days(Number(d))}
                   </option>
                 ))}
-              </select>
+              </Select>
               <Seg label={m.export.format} value={format} onChange={setFormat} choices={[{ value: 'jsonl' as const, label: m.export.jsonl }, { value: 'csv' as const, label: m.export.csv }]} />
               <span className="grow" />
               <Button

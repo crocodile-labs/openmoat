@@ -11,7 +11,7 @@ import { Link, useNavigate } from 'react-router';
 import { useProduct } from '../../brand';
 import { Button } from '../../components/Button';
 import { ConflictNotice } from '../../components/ConflictNotice';
-import { Callout, Seg } from '../../components/Parts';
+import { Callout, Seg, Select } from '../../components/Parts';
 import { conflictOf } from '../../data/ConsoleData';
 import { newIdempotencyKey, useAddDraftRule, useReloadPolicies } from '../../data/hooks';
 import type { DraftRuleInput, Policies, RuleCategory, RuleEffect, RuleMatchKind } from '../../data/types';
@@ -101,23 +101,23 @@ export function RuleNewDialog({ draft, bundle }: { readonly draft: NonNullable<P
           <p className="sub">{f.sub(bundle, draft.serial)}</p>
         </div>
         <label className="field">
-          <span className="label">{f.name}</span>
+          <span className="l">{f.name}</span>
           <input ref={nameRef} className="in" value={name} placeholder={f.namePlaceholder} aria-invalid={missing.includes(f.nameMissing) || undefined} onChange={(e) => setName(e.target.value)} />
           {missing.includes(f.nameMissing) && <span className="field-error">{f.nameMissing}</span>}
         </label>
         <label className="field">
-          <span className="label">{f.category}</span>
-          <select className="select" value={category} onChange={(e) => setCategory(e.target.value as RuleCategory)}>
+          <span className="l">{f.category}</span>
+          <Select value={category} onChange={(e) => setCategory(e.target.value as RuleCategory)}>
             {CATEGORIES.map((c) => (
               <option key={c} value={c}>
                 {c === 'openmoat' ? `${product} itself` : f.categories[c]}
               </option>
             ))}
-          </select>
+          </Select>
           <span className="field-hint">{f.categoryHint}</span>
         </label>
         <div className="field">
-          <span className="label">{f.matchBy}</span>
+          <span className="l">{f.matchBy}</span>
           <Seg label={f.matchBy} value={matchKind} onChange={setMatchKind} choices={MATCHES.map((x) => ({ value: x, label: f.match[x] }))} />
           <label className="sr-only" htmlFor={`${titleId}-patterns`}>
             {f.patterns}
@@ -126,7 +126,7 @@ export function RuleNewDialog({ draft, bundle }: { readonly draft: NonNullable<P
           {missing.includes(f.patternsMissing) && <span className="field-error">{f.patternsMissing}</span>}
         </div>
         <fieldset className="field plain-fieldset">
-          <legend className="label">{f.when}</legend>
+          <legend className="l">{f.when}</legend>
           <div className="cards3">
             {EFFECTS.map((x) => (
               <label key={x} className={effect === x ? 'radio on top' : 'radio top'} aria-label={f.effect[x].title}>
@@ -140,7 +140,7 @@ export function RuleNewDialog({ draft, bundle }: { readonly draft: NonNullable<P
           </div>
         </fieldset>
         <label className="field">
-          <span className="label">{f.why}</span>
+          <span className="l">{f.why}</span>
           <input className="in" value={why} placeholder={f.whyPlaceholder} onChange={(e) => setWhy(e.target.value)} />
           {missing.includes(f.whyMissing) && <span className="field-error">{f.whyMissing}</span>}
         </label>

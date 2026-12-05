@@ -8,7 +8,7 @@ import { useProduct } from '../../brand';
 import { Button } from '../../components/Button';
 import { SearchBox } from '../../components/Filters';
 import { Menu } from '../../components/Menu';
-import { Callout, CmdInline, Dialog, KpiStrip, LoadingRows, Person, QuietAction, StateBlock, TopBarActions } from '../../components/Parts';
+import { Callout, CmdInline, Dialog, KpiStrip, LoadingRows, Person, QuietAction, Select, StateBlock, TopBarActions } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
 import type { Tone } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
@@ -121,25 +121,25 @@ export default function MachinesPage() {
           <label className="sr-only" htmlFor="om-m-status">
             {m.filters.status}
           </label>
-          <select id="om-m-status" className="select" value={status} onChange={(e) => setStatus(e.target.value as MachineStatus | 'all')}>
+          <Select id="om-m-status"  value={status} onChange={(e) => setStatus(e.target.value as MachineStatus | 'all')}>
             <option value="all">{m.filters.statusAll}</option>
             {(Object.keys(m.status) as MachineStatus[]).map((s) => (
               <option key={s} value={s}>
                 {m.status[s]}
               </option>
             ))}
-          </select>
+          </Select>
           <label className="sr-only" htmlFor="om-m-prot">
             {m.filters.protection}
           </label>
-          <select id="om-m-prot" className="select" value={protection} onChange={(e) => setProtection(e.target.value as Protection | 'all')}>
+          <Select id="om-m-prot"  value={protection} onChange={(e) => setProtection(e.target.value as Protection | 'all')}>
             <option value="all">{m.filters.protectionAll}</option>
             {PROTECTIONS.map((x) => (
               <option key={x} value={x}>
                 {common.protection[x]}
               </option>
             ))}
-          </select>
+          </Select>
           <span className="grow" />
           <span className="meta row g6">
             {m.offPolicy} <CmdInline command={m.inventoryCheck} />

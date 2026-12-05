@@ -7,7 +7,7 @@ import { Link } from 'react-router';
 import { useProduct } from '../../brand';
 import { SearchBox } from '../../components/Filters';
 import { VerdictBar } from '../../components/charts/VerdictBar';
-import { LoadingRows, Person, Seg, StateBlock } from '../../components/Parts';
+import { LoadingRows, Person, Seg, Select, StateBlock } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
 import { useSessions } from '../../data/hooks';
@@ -163,21 +163,21 @@ export default function SessionsPage() {
             <label className="sr-only" htmlFor="om-s-agent">
               {m.filters.agent}
             </label>
-            <select id="om-s-agent" className="select" value={agent} onChange={(e) => setAgent(e.target.value)}>
+            <Select id="om-s-agent"  value={agent} onChange={(e) => setAgent(e.target.value)}>
               <option value="all">{m.filters.anyAgent}</option>
               {agents.map((a) => (
                 <option key={a}>{a}</option>
               ))}
-            </select>
+            </Select>
             <label className="sr-only" htmlFor="om-s-machine">
               {m.filters.machine}
             </label>
-            <select id="om-s-machine" className="select" value={machine} onChange={(e) => setMachine(e.target.value)}>
+            <Select id="om-s-machine"  value={machine} onChange={(e) => setMachine(e.target.value)}>
               <option value="all">{m.filters.anyMachine}</option>
               {machines.map((x) => (
                 <option key={x}>{x}</option>
               ))}
-            </select>
+            </Select>
           </div>
           {body}
           <p className="meta m0">

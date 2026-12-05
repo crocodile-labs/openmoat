@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { useProduct } from '../../brand';
 import { Button } from '../../components/Button';
-import { KpiStrip, LoadingRows, Panel, StateBlock } from '../../components/Parts';
+import { KpiStrip, LoadingRows, Panel, Select, StateBlock } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
 import { Toggle } from '../../components/Toggle';
@@ -77,34 +77,34 @@ export default function AgentsPage() {
             <label className="sr-only" htmlFor="om-a-device">
               {m.filters.device}
             </label>
-            <select id="om-a-device" className="select" value={device} onChange={(e) => setDevice(e.target.value)}>
+            <Select id="om-a-device"  value={device} onChange={(e) => setDevice(e.target.value)}>
               <option value="all">{m.filters.all(m.filters.device)}</option>
               {devices.map((d) => (
                 <option key={d}>{d}</option>
               ))}
-            </select>
+            </Select>
           </>
         )}
         <label className="sr-only" htmlFor="om-a-agent">
           {m.filters.agent}
         </label>
-        <select id="om-a-agent" className="select" value={agent} onChange={(e) => setAgent(e.target.value)}>
+        <Select id="om-a-agent"  value={agent} onChange={(e) => setAgent(e.target.value)}>
           <option value="all">{m.filters.all(m.filters.agent)}</option>
           {agents.map((a) => (
             <option key={a}>{a}</option>
           ))}
-        </select>
+        </Select>
         <label className="sr-only" htmlFor="om-a-prot">
           {m.filters.protection}
         </label>
-        <select id="om-a-prot" className="select" value={protection} onChange={(e) => setProtection(e.target.value as Protection | 'all')}>
+        <Select id="om-a-prot"  value={protection} onChange={(e) => setProtection(e.target.value as Protection | 'all')}>
           <option value="all">{m.filters.all(m.filters.protection)}</option>
           {PROTECTIONS.map((x) => (
             <option key={x} value={x}>
               {common.protection[x]}
             </option>
           ))}
-        </select>
+        </Select>
         <Toggle label={m.filters.driftOnly} checked={driftOnly} onChange={setDriftOnly} />
         <span className="grow" />
         <span className="meta">{m.scoreHint}</span>

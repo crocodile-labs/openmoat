@@ -223,7 +223,8 @@ starting with one `/`, or a full URL of the same origin. Any other (`javascript:
 | `navBadges` | `{ [rowId]: { count, waiting? } }` for rows the host owns (Machine approvals) |
 | `extraNav`, `extraRoutes` | The host's own rows and pages |
 | `machineName` | Local mode: this machine's name |
-| `topBarActions`, `topBarStart` | Quiet actions at the right of the top bar |
+| `topBarActions` | Quiet actions at the right of the top bar, after the page's own |
+| `topBarStart` | A quiet note after the breadcrumb ("Sample data"); the right side stays for actions |
 | `theme`, `onThemeChange` | `'light' \| 'dark' \| 'system'`; the local menu's Appearance sets it (on `<html data-theme>` when the host does not) |
 | `brand` | White-label branding (below) |
 

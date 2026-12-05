@@ -7,7 +7,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { Banner } from '../../components/Banner';
 import { Button } from '../../components/Button';
 import { ConflictNotice } from '../../components/ConflictNotice';
-import { Callout, CmdInline, Drawer, Kv, LoadingRows, Seg, StateBlock, useTrail } from '../../components/Parts';
+import { Callout, CmdInline, Drawer, Kv, LoadingRows, Seg, Select, StateBlock, useTrail } from '../../components/Parts';
 import { Pill, VerdictPill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
 import { conflictOf } from '../../data/ConsoleData';
@@ -197,35 +197,35 @@ export default function FindingsPage() {
         <label className="sr-only" htmlFor="om-f-type">
           {m.typeLabel}
         </label>
-        <select id="om-f-type" className="select" value={type} onChange={(e) => setType(e.target.value as FindingType | 'all')}>
+        <Select id="om-f-type"  value={type} onChange={(e) => setType(e.target.value as FindingType | 'all')}>
           {TYPES.map((t) => (
             <option key={t} value={t}>
               {m.types[t]}
             </option>
           ))}
-        </select>
+        </Select>
         <label className="sr-only" htmlFor="om-f-sev">
           {m.severityLabel}
         </label>
-        <select id="om-f-sev" className="select" value={severity} onChange={(e) => setSeverity(e.target.value as Severity | 'all')}>
+        <Select id="om-f-sev"  value={severity} onChange={(e) => setSeverity(e.target.value as Severity | 'all')}>
           <option value="all">{m.severityAll}</option>
           {(['critical', 'high', 'medium'] as const).map((s) => (
             <option key={s} value={s}>
               {m.severity[s]}
             </option>
           ))}
-        </select>
+        </Select>
         <label className="sr-only" htmlFor="om-f-machine">
           {m.machineLabel}
         </label>
-        <select id="om-f-machine" className="select" value={machine} onChange={(e) => setMachine(e.target.value)}>
+        <Select id="om-f-machine"  value={machine} onChange={(e) => setMachine(e.target.value)}>
           <option value="all">{m.machineAll}</option>
           {machines.map((x) => (
             <option key={x} value={x}>
               {x}
             </option>
           ))}
-        </select>
+        </Select>
         {page && page.lastEventAt !== null && (
           <span className="meta row g6">
             <span className="dot-live" aria-hidden="true" />

@@ -435,8 +435,8 @@ export function ConsoleShell(props: ConsoleShellProps) {
               );
             })}
           </nav>
+          {topBarStart !== undefined && <span className="top-note">{topBarStart}</span>}
           <div className="top-actions" role="group" aria-label={shell.pageActions}>
-            {topBarStart}
             <span ref={setSlot} className="row page-actions" />
             {topBarActions}
           </div>
