@@ -100,10 +100,11 @@ pub(super) fn run(report: &mut Report, home: &Home, binary: &Path, state: &State
     }
     let lock = integrity::repin(home, binary, HookPins::Keep)?;
     pass.record(home, "lock re-pinned over drift", &drifted);
+    let repinned = format!("lock re-pinned for {} files", lock.entries.len());
     writeln!(
         report.out,
-        "✔ lock re-pinned for {} files",
-        lock.entries.len()
+        "{}",
+        crate::report::Style::detect().line(crate::report::Mark::Ok, &repinned)
     )?;
     report
         .problems

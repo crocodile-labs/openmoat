@@ -210,7 +210,13 @@ fn pending_review(
 /// What the person reads when drift stays: nothing is let through until
 /// someone accepts it.
 fn not_accepted() {
-    println!("Nothing changed; every call is denied until a person accepts.");
+    println!(
+        "{}",
+        crate::report::Style::detect().tint(
+            crate::report::Mark::Attention,
+            "Nothing changed; every call is denied until a person accepts."
+        )
+    );
     println!("Run `openmoat doctor` to look at the changes.");
 }
 

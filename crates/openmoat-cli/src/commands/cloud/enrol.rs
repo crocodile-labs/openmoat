@@ -34,6 +34,7 @@ use crate::cloud::{
 use crate::exit::Code;
 use crate::home::{self, Home};
 use crate::render::Deferred;
+use crate::report::{Mark, Style};
 
 const COMMAND: &str = "openmoat cloud enrol";
 
@@ -172,7 +173,9 @@ fn show_code(plan: &Plan<'_>, started: &EnrolStarted, out: &mut Deferred) -> Res
     } else {
         writeln!(out, "Open {page} in a browser on any device.\n")?;
     }
-    writeln!(out, "Your code   {}", started.user_code)?;
+    let style = Style::detect();
+    let code = format!("Your code   {}", started.user_code);
+    writeln!(out, "{}", style.bold(&code))?;
     match &plan.name {
         Some(name) => writeln!(
             out,
@@ -190,27 +193,31 @@ fn show_code(plan: &Plan<'_>, started: &EnrolStarted, out: &mut Deferred) -> Res
 
 /// Screen 2: what Cloud receives; the person's yes before anything is kept.
 fn privacy(enrolled: &Enrolled, key: &Found, out: &mut Deferred, ask: &Ask) -> Result<bool> {
-    match &enrolled.account_email {
-        Some(email) => writeln!(
-            out,
-            "\n✓ Signed in as {email} · organisation {}\n",
+    let style = Style::detect();
+    let signed_in = match &enrolled.account_email {
+        Some(email) => format!(
+            "✓ Signed in as {email} · organisation {}",
             org_name(enrolled)
-        )?,
-        None => writeln!(out, "\n✓ Signed in · organisation {}\n", org_name(enrolled))?,
+        ),
+        None => format!("✓ Signed in · organisation {}", org_name(enrolled)),
+    };
+    writeln!(out, "\n{}\n", style.tint(Mark::Ok, &signed_in))?;
+    writeln!(out, "{}\n", style.bold("What Cloud receives"))?;
+    let shares = [
+        (
+            "Metadata only (default)",
+            "agent, tool kind, verdict, rule ids, time, keyed hashes",
+        ),
+        ("Full text: off", "turn on per machine in delivery.yaml"),
+        (
+            "Protocol v1.1 extras: off",
+            "model and tokens, taint steps as rule id + kind, session times; opt in per machine",
+        ),
+    ];
+    for (what, detail) in shares {
+        writeln!(out, "  {what}")?;
+        writeln!(out, "{}\n", style.dim(&format!("    {detail}")))?;
     }
-    writeln!(out, "What Cloud receives\n")?;
-    writeln!(out, "  Metadata only (default)")?;
-    writeln!(
-        out,
-        "    agent, tool kind, verdict, rule ids, time, keyed hashes\n"
-    )?;
-    writeln!(out, "  Full text: off")?;
-    writeln!(out, "    turn on per machine in delivery.yaml\n")?;
-    writeln!(out, "  Protocol v1.1 extras: off")?;
-    writeln!(
-        out,
-        "    model and tokens, taint steps as rule id + kind, session times; opt in per machine\n"
-    )?;
     writeln!(
         out,
         "  {}\n",
@@ -252,7 +259,9 @@ fn ready(plan: &Plan<'_>, enrolled: &Enrolled, out: &mut Deferred) -> Result<()>
         .as_ref()
         .map_or("This machine", MachineName::as_str);
     let name = org_name(enrolled);
-    writeln!(out, "\n✓ {who} is enrolled in {name}\n")?;
+    let style = Style::detect();
+    let enrolled_line = format!("✓ {who} is enrolled in {name}");
+    writeln!(out, "\n{}\n", style.tint(Mark::Ok, &enrolled_line))?;
     if enrolled.org_name.is_some() {
         writeln!(out, "  Organisation    {name} ({})", plan.org)?;
     } else {
@@ -265,11 +274,19 @@ fn ready(plan: &Plan<'_>, enrolled: &Enrolled, out: &mut Deferred) -> Result<()>
     )?;
     writeln!(out, "  Approvals       answered on this machine, as before")?;
     writeln!(out, "  Stop any time   openmoat cloud leave\n")?;
-    writeln!(out, "Run `openmoat doctor --accept` to start sending.")?;
     writeln!(
         out,
-        "Until you do, agents' calls are blocked: delivery.yaml changed, and OpenMoat holds \
-         every call until a person accepts it."
+        "{}",
+        style.bold("Run `openmoat doctor --accept` to start sending.")
+    )?;
+    writeln!(
+        out,
+        "{}",
+        style.tint(
+            Mark::Attention,
+            "Until you do, agents' calls are blocked: delivery.yaml changed, and OpenMoat holds \
+             every call until a person accepts it."
+        )
     )?;
     Ok(())
 }

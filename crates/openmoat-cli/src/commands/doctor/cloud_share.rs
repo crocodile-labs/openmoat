@@ -89,7 +89,14 @@ pub(super) fn show(out: &mut impl Write, home: &Home, lock: Option<&Lock>) -> Re
         return Ok(());
     }
     writeln!(out)?;
+    let style = crate::report::Style::detect();
     for line in lines {
+        // A group turned on reads green, one turned off red.
+        let line = match line.trim_start().chars().next() {
+            Some('+') => style.tint(crate::report::Mark::Ok, &line),
+            Some('-') => style.tint(crate::report::Mark::Broken, &line),
+            _ => line,
+        };
         writeln!(out, "{line}")?;
     }
     let had_file = lock.is_some_and(|l| l.pins(&path) && !l.pins_absent(&path));

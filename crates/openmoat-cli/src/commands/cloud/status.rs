@@ -16,6 +16,7 @@ use crate::delivery::{CloudSink, State, UNAUTHORIZED, config_parse, http_error};
 use crate::exit::Code;
 use crate::home::Home;
 use crate::render::{self, Deferred};
+use crate::report::{Mark, Style};
 
 /// What `--format json` prints.
 #[derive(Debug, Serialize)]
@@ -139,14 +140,16 @@ fn text(out: &mut Deferred, status: &Status, sink: Option<&CloudSink>, now_ms: i
     };
     let who = status.name.as_deref().unwrap_or("This machine");
     let refused = status.sink.as_ref().is_some_and(|s| s.token_refused);
+    let style = Style::detect();
     if refused {
-        writeln!(
-            out,
+        let line = format!(
             "✗ {who} is enrolled in {org}, but Cloud refuses its token: it was revoked or has \
-             expired\n"
-        )?;
+             expired"
+        );
+        writeln!(out, "{}\n", style.tint(Mark::Broken, &line))?;
     } else {
-        writeln!(out, "✓ {who} is enrolled in {org}\n")?;
+        let line = format!("✓ {who} is enrolled in {org}");
+        writeln!(out, "{}\n", style.tint(Mark::Ok, &line))?;
     }
     writeln!(
         out,
