@@ -101,7 +101,8 @@ describe('detail screens', () => {
 
   it('the connect panel splits a chained command into two lines', async () => {
     const data = sample({ scenario: 'empty', connectAfter: 1e12 });
-    const chained = { ...data, enrolment: async () => ({ ...(await data.enrolment()), command: 'openmoat cloud enrol sam && openmoat doctor --accept' }) };
+    // A host that still sends the chain, on purpose: the panel must split it. check-facts: ignore
+    const chained = { ...data, enrolment: async () => ({ ...(await data.enrolment()), command: 'openmoat cloud enrol sam && openmoat doctor --accept' }) }; // check-facts: ignore
     renderConsole({ route: '/connect', data: chained });
     const box = await screen.findByRole('group', { name: 'The command that connects a machine' });
     expect([...box.querySelectorAll('.code-line')].map((l) => l.textContent)).toEqual(['$ openmoat cloud enrol sam', '$ openmoat doctor --accept']);
