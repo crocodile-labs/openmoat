@@ -76,5 +76,6 @@ Terms used below:
 
 ## Tests
 
-`scripts/ci/test_check_facts.py`; the DCO, `cargo deny` and zizmor checks are the jobs
-themselves.
+`scripts/ci/test_check_facts.py` and `scripts/ci/test_dco_check.py` (the sign-off match
+of `scripts/ci/dco-check.py`, which the DCO job runs); the `cargo deny` and zizmor checks
+are the jobs themselves.
