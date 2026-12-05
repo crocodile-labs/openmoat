@@ -26,21 +26,53 @@
   --font: var(--font-app);
   --mono: var(--mono-app);
   font-family: var(--font);
+  font-size: var(--text-body);
+  line-height: var(--lh-body);
   color: var(--ink);
+}
+/* inside the app a link is its colour alone, as on the boards; a link in running text
+   (one with no class of its own) underlines on hover, so it is not told by colour only */
+.x a,
+.app-shell a,
+.auth-page a {
+  text-decoration: none;
+}
+.x a:not([class]):hover,
+.app-shell a:not([class]):hover,
+.auth-page a:not([class]):hover {
+  text-decoration: underline;
 }
 .mono {
   font-family: var(--mono);
 }
+/* the page title: 22/30, 600 (the boards' .h1) */
 .h1 {
   margin: 0;
   font-size: var(--h1-app);
-  font-weight: 700;
-  letter-spacing: var(--track-title);
+  line-height: var(--lh-h1-app);
+  font-weight: var(--weight-h1-app);
+  letter-spacing: var(--track-h1-app);
+  color: var(--ink);
 }
-.h2 {
+/* a section or card title: 15/22, 600 (the boards' .st); .st is the boards' name */
+.h2,
+.st {
   margin: 0;
   font-size: var(--h2-app);
+  line-height: var(--lh-h2-app);
   font-weight: 600;
+  color: var(--ink);
+}
+/* a meta line: 12/18 in the faint grey */
+.meta {
+  font-size: var(--text-meta);
+  line-height: var(--lh-meta);
+  color: var(--faint);
+}
+/* the lead line under an auth title: 15/24 */
+.lead {
+  font-size: var(--text-lead);
+  line-height: var(--lh-lead);
 }
 .h3 {
   margin: 0;
@@ -58,11 +90,12 @@
   letter-spacing: var(--track-tight);
   text-wrap: balance;
 }
+/* the line under a page title: 14/22 in the faint grey (the boards' .sub) */
 .sub {
   margin: 0;
   font-size: var(--text-md);
-  line-height: 1.5;
-  color: var(--muted);
+  line-height: var(--lh-body);
+  color: var(--faint);
 }
 .sub code {
   font-size: 0.9em;
@@ -75,13 +108,18 @@
   color: var(--faint);
 }
 .eyebrow,
-.label,
-.lbl {
+.label {
   margin: 0;
   font: 600 var(--text-xs) / 1.4 var(--font);
   letter-spacing: var(--track-label);
   text-transform: uppercase;
   color: var(--muted);
+}
+/* a small label over a value or a list: 12/18, 500, sentence case (the boards' .lbl) */
+.lbl {
+  margin: 0;
+  font: 500 var(--text-meta) / var(--lh-meta) var(--font);
+  color: var(--faint);
 }
 /* an eyebrow over a title is spaced a little wider (Web-Authorize, Console-States) */
 .eyebrow {
@@ -210,11 +248,11 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: var(--control-h-md);
-  padding: 0 var(--space-4);
-  border: 0;
-  border-radius: var(--radius-sm);
-  font: 600 var(--text-body) / 1.2 var(--font);
+  min-height: var(--btn-h);
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  font: 500 var(--text-body) / 1 var(--font);
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
@@ -232,14 +270,22 @@
   color: var(--on-button);
 }
 .btn2 {
-  padding: 0 14px;
-  border: 1px solid var(--line);
+  border-color: var(--line);
   background: var(--surface);
   color: var(--ink-2);
 }
 .btn2:hover {
   background: var(--strip);
-  color: var(--ink);
+  color: var(--ink-2);
+}
+/* a quiet button: no border, no fill (the boards' .btn.qt) */
+.btn2.quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--defer);
+}
+.btn2.quiet:hover {
+  background: var(--nav-hover);
 }
 .btnd {
   background: var(--deny);
@@ -250,8 +296,7 @@
   color: var(--on-deny);
 }
 .btnd2 {
-  padding: 0 14px;
-  border: 1px solid var(--deny-line);
+  border-color: var(--deny-line);
   background: var(--surface);
   color: var(--deny);
 }
@@ -274,7 +319,15 @@
 .btn-block {
   width: 100%;
 }
-/* the website's buttons, 40px, and the sign-in boards' 40px primary: .btn with
+/* the 44px button of the sign-in and set-up boards (the boards' .btn.big) */
+.btn.lg,
+.btn2.lg,
+.btnd.lg,
+.btnd2.lg {
+  min-height: var(--control-h-lg);
+  padding: 0 var(--space-4);
+  font-size: var(--text-lead);
+}/* the website's buttons, 40px, and the sign-in boards' 40px primary: .btn with
    .btn-primary or .btn-ghost; .btn-sm is the 32px one */
 .btn.btn-primary,
 .btn.btn-ghost {
@@ -282,7 +335,9 @@
   padding: 9px var(--space-4);
   gap: var(--space-2);
   border: 1px solid transparent;
+  border-radius: var(--radius-sm);
   font-size: var(--text-md);
+  font-weight: 600;
 }
 .btn.btn-ghost {
   background: var(--surface);
@@ -293,10 +348,14 @@
   background: var(--surface-2);
   color: var(--ink);
 }
-.btn.btn-sm {
-  min-height: 32px;
-  padding: 6px var(--space-3);
-  font-size: var(--text-sm);
+/* .btn-sm: the 32px size on any button (the app's default; it shrinks the 40px ones) */
+.btn.btn-sm,
+.btn2.btn-sm,
+.btnd.btn-sm,
+.btnd2.btn-sm {
+  min-height: var(--btn-h);
+  padding: 0 var(--space-3);
+  font-size: var(--text-md);
 }
 /* a pending button: aria-busy="true" adds a spinner before its label */
 [aria-busy='true'].btn,
@@ -331,12 +390,17 @@
 /* ==================================================================================
    Cards (board: .card) and the website's card parts
    ================================================================================== */
+/* the boards' card: a hairline border, 8px corners, no shadow */
 .card {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 18px 20px;
-  box-shadow: var(--shadow-card);
+  border-radius: var(--radius-sm);
+  padding: var(--space-4) 20px;
+}
+/* a card whose table or rows run to its edges */
+.card.flush {
+  padding: 0;
+  overflow: hidden;
 }
 a.card {
   color: var(--ink);
@@ -429,8 +493,8 @@ a.card:hover {
 }
 .field > label,
 .field > .l {
-  font-size: var(--text-sm);
-  font-weight: 600;
+  font-size: var(--text-md);
+  font-weight: 500;
   color: var(--ink-2);
 }
 /* a label with something at its right: a link (Forgot?) or a pill (Last used) */
@@ -441,8 +505,8 @@ a.card:hover {
   gap: var(--space-2);
 }
 .field-head > label {
-  font-size: var(--text-sm);
-  font-weight: 600;
+  font-size: var(--text-md);
+  font-weight: 500;
   color: var(--ink-2);
 }
 .field-head a {
@@ -451,18 +515,21 @@ a.card:hover {
   text-decoration: none;
 }
 .field-hint {
-  font-size: var(--text-small);
-  color: var(--muted);
+  font-size: var(--text-meta);
+  line-height: var(--lh-meta);
+  color: var(--faint);
 }
 .field-error {
-  font-size: var(--text-small);
+  font-size: var(--text-meta);
+  line-height: var(--lh-meta);
   color: var(--deny);
 }
+/* a text field: 36px, 6px corners (the boards' .in); .lg is the sign-in boards' 44px one */
 .in {
-  height: var(--control-h);
+  height: var(--field-h);
   padding: 0 12px;
   border: 1px solid var(--line-2);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-xs);
   font: var(--text-md) var(--font);
   color: var(--ink);
   box-sizing: border-box;
@@ -471,11 +538,16 @@ a.card:hover {
   align-items: center;
   background: var(--surface);
 }
+.in.lg {
+  height: var(--control-h-lg);
+  font-size: var(--text-lead);
+}
 .in::placeholder {
   color: var(--faint);
 }
 .in:focus-visible {
   border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-halo);
 }
 .in[aria-invalid='true'] {
   border-color: var(--deny);
@@ -593,14 +665,22 @@ button.tg {
    Pills, banners and the command box (boards: .pill .ok .warn .bad .info .grey, .bn,
    .code .p .d, .cp)
    ================================================================================== */
+/* a 20px pill, 12/18 500 (the boards' .pill) */
 .pill {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
+  height: 20px;
   border-radius: var(--radius-pill);
-  padding: 2px 9px;
-  font: 600 12px / 1.6 var(--font);
+  padding: 0 8px;
+  font: 500 var(--text-meta) / var(--lh-meta) var(--font);
   white-space: nowrap;
+}
+/* an outlined pill on white (the boards' .p-line) */
+.pill.line {
+  background: var(--surface);
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 .pill.ok,
 .pill.allow,
@@ -608,11 +688,14 @@ button.tg {
   background: var(--allow-bg);
   color: var(--allow);
 }
-.pill.warn,
-.pill.review,
 .bn.warn {
   background: var(--review-bg);
   color: var(--review);
+}
+.pill.warn,
+.pill.review {
+  background: var(--review-bg);
+  color: var(--review-ink);
 }
 .pill.bad,
 .pill.deny,
@@ -731,29 +814,40 @@ button.tg {
 .tbl-wrap {
   overflow-x: auto;
 }
+/* the boards' table: 14/22 cells in 44px rows (36px .dense), a 36px head of 12px
+   sentence-case labels in the faint grey, hairlines between rows, none under the last */
 .tbl {
   width: 100%;
   border-collapse: collapse;
   font-size: var(--text-body);
+  line-height: var(--lh-body);
 }
 .tbl th {
-  background: var(--strip);
   text-align: left;
-  padding: 0 14px;
+  padding: 0 var(--space-4);
   height: var(--head-row-h);
   border-bottom: 1px solid var(--line);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: var(--track-label);
-  text-transform: uppercase;
-  color: var(--muted);
+  font-size: var(--text-meta);
+  font-weight: 500;
+  color: var(--faint);
   white-space: nowrap;
 }
 .tbl td {
-  padding: 0 14px;
+  padding: 0 var(--space-4);
   height: var(--row-h);
   border-bottom: 1px solid var(--line-soft);
   color: var(--ink-2);
+}
+.tbl.dense td {
+  height: var(--row-h-dense);
+}
+.tbl tbody tr:last-child td {
+  border-bottom: 0;
+}
+/* a number column, right-aligned in tabular figures (the boards' .n) */
+.tbl .n {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 .tbl tr.sel td,
 .tbl tr[aria-selected='true'] td {
@@ -988,23 +1082,29 @@ a.tile {
 }
 
 /* ---- segmented tabs: a role=tablist of role=tab buttons; controls.js drives them ---- */
+/* the boards' segmented control: a 2px grey group of 28px choices, the chosen one white
+   with a hairline (its 32px group is the hit area) */
 .seg {
   display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  padding: var(--space-1);
+  flex: none;
+  flex-wrap: nowrap;
+  gap: 2px;
+  padding: 2px;
   background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
 }
 .seg > * {
-  font: 600 var(--text-sm) / 1.2 var(--font);
-  min-height: 32px;
-  padding: 6px var(--space-3);
-  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 500 var(--text-md) / 1 var(--font);
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--radius-xs);
   border: 0;
   background: transparent;
-  color: var(--muted);
+  color: var(--defer);
   cursor: pointer;
   text-decoration: none;
 }
@@ -1012,10 +1112,17 @@ a.tile {
   color: var(--ink);
 }
 .seg > [aria-selected='true'],
-.seg > [aria-pressed='true'] {
+.seg > [aria-pressed='true'],
+.seg > [aria-checked='true'] {
   background: var(--surface);
   color: var(--ink);
-  box-shadow: var(--shadow);
+  box-shadow: 0 0 0 1px var(--line);
+}
+/* a count after a choice's label */
+.seg-n {
+  font-size: var(--text-meta);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 [role='tabpanel'][hidden] {
   display: none !important;
@@ -1729,6 +1836,16 @@ a.tile {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* a host's quiet note after the breadcrumb ("Sample data"): the right side stays for the
+   page's own actions */
+.top-note {
+  overflow: hidden;
+  color: var(--faint);
+  font-size: var(--text-meta);
+  line-height: var(--lh-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .top-actions {
   display: flex;
   align-items: center;
@@ -2037,6 +2154,61 @@ a.tile {
 }
 button.avatar {
   cursor: pointer;
+}
+/* a person's 24px avatar beside their name (the boards' person()) */
+.avatar.sm {
+  width: var(--avatar-sm);
+  height: var(--avatar-sm);
+  font-size: 10px;
+  font-weight: 600;
+}
+/* the seven fills; the app picks one from the person's name */
+.avatar.a1 {
+  background: var(--avatar-1);
+  color: var(--on-avatar);
+}
+.avatar.a2 {
+  background: var(--avatar-2);
+  color: var(--on-avatar);
+}
+.avatar.a3 {
+  background: var(--avatar-3);
+  color: var(--on-avatar);
+}
+.avatar.a4 {
+  background: var(--avatar-4);
+  color: var(--on-avatar);
+}
+.avatar.a5 {
+  background: var(--avatar-5);
+  color: var(--on-avatar);
+}
+.avatar.a6 {
+  background: var(--avatar-6);
+  color: var(--on-avatar);
+}
+.avatar.a7 {
+  background: var(--avatar-7);
+  color: var(--on-avatar);
+}
+/* a person: the avatar, the name in ink (also inside a link) and a meta line under it */
+.person {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+}
+.person-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.person-name {
+  overflow: hidden;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 @media (max-width: 900px) {
   .app-shell {
@@ -2361,17 +2533,23 @@ button.avatar {
 .page.page-tight {
   gap: var(--space-3);
 }
+/* the title row (the boards' page_header()): the 22/30 title and its 14/22 line 2px
+   apart, the page's own controls at the right, 24px above what follows */
 .page-top {
   display: flex;
   align-items: flex-end;
   gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+.page > .page-top {
+  margin-bottom: calc(var(--space-5) - var(--space-4));
 }
 .page-top > .col {
-  gap: var(--space-1);
+  gap: 2px;
   min-width: 0;
 }
 .page-top > .row {
-  gap: 10px;
+  gap: var(--space-2);
 }
 .grid6 {
   display: grid;
@@ -2455,11 +2633,13 @@ td.clip {
 }
 
 /* ---- cards: a title row, a flush card whose table runs to its edges, a bar ---- */
+/* a card's title row; on a flush card it is the boards' .card-h: 14px 20px over a
+   soft line */
 .card-head {
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  margin-bottom: 10px;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
 }
 .card-head .sm {
   margin-top: 3px;
@@ -2468,10 +2648,11 @@ td.clip {
   padding: 0;
   overflow: hidden;
 }
-.card-flush > .card-head {
+.card-flush > .card-head,
+.card.flush > .card-head {
   margin: 0;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--line);
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--line-soft);
 }
 .card-bar {
   display: flex;
@@ -2587,35 +2768,75 @@ td.clip {
 .filter-count {
   font-family: var(--mono);
 }
-/* a menu button that looks like a select ("All protection ⌄") */
+/* a select as the boards draw it: a 36px field with a 14px chevron at its right. A
+   native <select class="select"> keeps the browser's own list and keyboard; put it in
+   a .select-wrap with the chevron icon after it. On a button, .select is a menu button
+   that looks like one ("All protection ⌄", the chevron inside the button). */
+.select-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+.select-wrap > .select {
+  width: 100%;
+}
+.select-wrap > svg {
+  position: absolute;
+  right: 10px;
+  color: var(--faint);
+  pointer-events: none;
+}
 .select {
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  height: 36px;
+  gap: var(--space-2);
+  height: var(--field-h);
+  min-width: 0;
   padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-xs);
   background: var(--surface);
-  color: var(--ink-2);
-  font: var(--text-sm) var(--font);
+  color: var(--ink);
+  font: var(--text-md) / var(--lh-body) var(--font);
+  text-align: left;
   cursor: pointer;
+}
+select.select {
+  display: block;
+  padding-right: 32px;
+  appearance: none;
+}
+.select > svg {
+  flex: none;
+  color: var(--faint);
+}
+.select:hover {
+  border-color: var(--faint);
+}
+.select:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-halo);
+}
+.select:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 .select.wide {
   min-width: 170px;
-  font-weight: 600;
 }
 .search {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
   flex: 1;
   max-width: 360px;
-  height: 36px;
+  height: var(--btn-h);
+  gap: 6px;
   padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-xs);
+  background: var(--surface);
   color: var(--faint);
 }
 .search.wide {

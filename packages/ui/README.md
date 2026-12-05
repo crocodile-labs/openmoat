@@ -219,6 +219,12 @@ tiles and state icons use the set. The boards call them `ok`, `warn`, `bad`, `in
 | `--draft-line` | `#cbd5e1` | `#4b5563` | the dashed border of `.tb` |
 | `--info` / `--info-bg` / `--info-line` | `#0f6e8c` / `#e6f2f8` / `#bfe0ee` | `#7dd3fc` / `#0e2a36` / `#1d4b5e` | information, silent machines |
 | `--on-info` | `#ffffff` | `#0f1115` | text on `--info` (the workspace mark) |
+| `--avatar-1` … `--avatar-7` | `#be123c` `#7c3aed` `#4b5563` `#c2410c` `#1f7a4f` `#0f6e8c` `#111827` | the same, `--avatar-7` `#374151` | a person's avatar fill (`.avatar.a1` … `.a7`), picked from the name |
+| `--on-avatar` | `#ffffff` | `#ffffff` | the initials on every avatar fill |
+
+The avatar fills one by one: `--avatar-1` red, `--avatar-2` violet, `--avatar-3` grey,
+`--avatar-4` orange, `--avatar-5` green, `--avatar-6` blue, `--avatar-7` ink; each keeps
+4.5:1 under white initials.
 
 ### Charts and loading
 
@@ -293,16 +299,29 @@ The dark theme uses black shadows of the same shapes.
 | `--text-meta` | `12px` | KPI foot lines, pills |
 | `--text-small` | `12.5px` | `.sm`, KPI labels, the copy button |
 | `--text-sm` | `13px` | field labels, chips |
-| `--text-body` | `13.5px` | the app's body: buttons, tables, banners |
+| `--text-body` | `14px` | the app's body: buttons, tables, banners (the boards' 14/22 with `--lh-body`) |
 | `--text-md` | `14px` | inputs, `.sub`, nav items |
 | `--text-lg` | `16px` | lead text |
 | `--text-auth-title` | `20px` | the sign-in card's title, digit boxes |
 | `--text-kpi` | `26px` | KPI values, device-code letters, a large sign-in title |
 | `--h1` | `clamp(2.4rem, 1.6rem + 3.2vw, 3.75rem)` | a landing page's title |
 | `--h1-page` | `clamp(1.75rem, 1.4rem + 1.2vw, 2.1rem)` | the website's inner page title |
-| `--h1-app` | `28px` | `.h1`, the app's page title |
 | `--h2` | `clamp(1.75rem, 1.3rem + 1.6vw, 2.4rem)` | the website's section title (`.section-title`) |
-| `--h2-app` | `15px` | `.h2`, a card's title |
+
+The app's type scale is the Final boards' (SPEC §4), each size with its line height.
+`test/type-scale.test.ts` in `@openmoat/console` pins these values, so they cannot drift
+from the boards unnoticed.
+
+| Token | Value | Use |
+|---|---|---|
+| `--h1-app` / `--lh-h1-app` | `22px` / `30px` | `.h1`, the page title |
+| `--weight-h1-app` / `--track-h1-app` | `600` / `-0.01em` | `.h1` |
+| `--h2-app` / `--lh-h2-app` | `15px` / `22px` | `.h2` and `.st`, a section or card title (600) |
+| `--text-lead` / `--lh-lead` | `15px` / `24px` | `.lead`, the line under an auth title; the 44px button and field |
+| `--lh-body` | `22px` | body text, table cells, `.sub` (with `--text-body` 14px) |
+| `--lh-meta` | `18px` | `.meta`, `.lbl`, pills, field hints (with `--text-meta` 12px) |
+| `--text-kpi-app` / `--lh-kpi-app` | `20px` / `28px` | a number in the KPI strip |
+| `--text-dialog-title` / `--lh-dialog-title` | `17px` / `24px` | a dialog's title |
 | `--track-tight` | `-0.03em` | letter spacing of large titles |
 | `--track-title` | `-0.02em` | `.h1`, KPI values |
 | `--track-label` | `0.08em` | `.lbl`, table headers, nav sections |
@@ -319,10 +338,15 @@ The dark theme uses black shadows of the same shapes.
 | `--radius` | `12px`: cards, panels, terminals |
 | `--radius-lg` | `14px`: the sign-in card |
 | `--radius-pill` | `999px`: pills and chips |
-| `--control-h` | `40px`: inputs, the 40px buttons |
-| `--control-h-md` | `38px`: `.btn` and the boards' other buttons |
-| `--head-row-h` | `40px`: a table header row |
-| `--row-h` | `46px`: a table row |
+| `--control-h` | `40px`: the website's 40px buttons (`.btn-primary`, `.btn-ghost`) |
+| `--control-h-md` | `38px`: the older boards' buttons (no part uses it now) |
+| `--btn-h` | `32px`: `.btn`, `.btn2`, `.btnd`, `.btnd2`, `.search` |
+| `--field-h` | `36px`: `.in`, `.select` |
+| `--control-h-lg` | `44px`: `.btn.lg`, `.in.lg` (sign-in and set-up) |
+| `--head-row-h` | `36px`: a table header row |
+| `--row-h` | `44px`: a table row |
+| `--row-h-dense` | `36px`: a row of `.tbl.dense` |
+| `--avatar-sm` | `24px`: a person's avatar beside their name (`.avatar.sm`) |
 | `--nav-w` | `248px`: the sidebar |
 | `--rail-w` | `56px`: the sidebar collapsed to its rail |
 | `--nav-item-h` | `30px`: a nav row |
@@ -367,7 +391,7 @@ adds two helpers:
 The `Acct-*` and `Console-*` boards carry one `<style>` block; each class below renders
 as it does there. "Boards" names where each is used.
 
-### Type and text: `.x` `.h1` `.h2` `.sub` `.sm` `.lbl` `.mono` `.step` `.tb`
+### Type and text: `.x` `.h1` `.h2` `.st` `.sub` `.meta` `.lead` `.sm` `.lbl` `.mono` `.step` `.tb`
 
 Boards: every Acct-* and Console-* board.
 
@@ -375,20 +399,24 @@ Boards: every Acct-* and Console-* board.
 <div class="x">                       <!-- the app's fonts (Inter, JetBrains Mono) and ink -->
   <span class="step">Upgrade · 1 of 5</span>      <!-- a dark step pill -->
   <span class="tb">to build</span>                 <!-- a dashed tag for what is not built -->
-  <h1 class="h1">Overview</h1>                     <!-- 28px, 700 -->
-  <h2 class="h2">Who counts as a developer</h2>    <!-- 15px, 600: a card's title -->
-  <p class="sub">Every decision your machines made, in one place.</p>  <!-- 14px muted -->
+  <h1 class="h1">Overview</h1>                     <!-- 22/30, 600 -->
+  <h2 class="h2">Who counts as a developer</h2>    <!-- 15/22, 600: a card's title -->
+  <h3 class="st">Waiting · 3</h3>                  <!-- the same, the boards' name -->
+  <p class="sub">Every decision your machines made, in one place.</p>  <!-- 14/22 faint -->
+  <span class="meta">Mon 30 Nov – today</span>     <!-- 12/18 faint -->
+  <p class="sub lead">Enter the code we sent.</p>  <!-- 15/24: under an auth title -->
   <span class="sm">this month</span>               <!-- 12.5px muted -->
   <span class="sm faint">Sample data</span>        <!-- .faint: the least important text -->
-  <span class="lbl">Invite link</span>             <!-- 11px uppercase label -->
+  <span class="lbl">Invite link</span>             <!-- 12/18, 500, sentence case -->
   <span class="mono">maya-mbp</span>
 </div>
 ```
 
-`.x` sets the font and colour only. It, `.app-shell` and `.auth-page` point `--font` and
-`--mono` at the app's families, so every part inside them follows. `.label` is the same
-as `.lbl`; `.eyebrow` is a label spaced a little wider, over a title (Web-Authorize,
-Console-States).
+`.x`, `.app-shell` and `.auth-page` set the boards' base, 14/22 text in ink, and point
+`--font` and `--mono` at the app's families, so every part inside them follows. Inside
+them a link is its colour alone, as on the boards; a link in running text (one with no
+class) underlines on hover. `.label` is the older 11px uppercase label; `.eyebrow` is
+that label spaced a little wider, over a title (Web-Authorize, Console-States).
 
 ### Layout: `.col` `.row` `.grid2` `.grid3` `.grid4`
 
@@ -410,21 +438,24 @@ grids fall to one column under 720px.
 Boards: every Acct-* and Console-* board; Web-* for the 38px secondary buttons.
 
 ```html
-<button class="btn" type="button">Upgrade</button>              <!-- primary, 38px -->
+<button class="btn" type="button">Upgrade</button>              <!-- primary, 32px -->
 <button class="btn2" type="button">Export</button>              <!-- secondary -->
 <button class="btnd" type="button">Delete organisation</button> <!-- danger -->
 <button class="btnd2" type="button">Revoke token</button>       <!-- danger, outlined -->
 <button class="btn dis" type="button" aria-disabled="true">Not yet</button>
 <button class="btn" type="button" aria-busy="true">Saving…</button>   <!-- pending -->
 <button class="btn btn-block" type="button">Continue</button>  <!-- full width -->
+<button class="btn2 quiet" type="button">Decline and open case</button>  <!-- no border -->
+<button class="btn lg" type="button">Continue</button>          <!-- 44px, 15px -->
 ```
 
 `.dis`, `disabled` or `aria-disabled="true"` dims a button. `aria-busy="true"` puts a
 spinner before its label (it turns only when motion is allowed); keep the label, and
 change it to say what is happening.
 
-The 40px buttons of the sign-in boards and the website are `.btn.btn-primary` and
-`.btn.btn-ghost`; `.btn.btn-sm` is a 32px one:
+A button is 32px, 500 14px, with 6px corners (the Final boards' `.btn`); `.lg` is the
+44px one of the sign-in and set-up boards. The website's 40px buttons are
+`.btn.btn-primary` and `.btn.btn-ghost`; `.btn-sm` brings any of them to 32px:
 
 ```html
 <button class="btn btn-primary" type="button">Continue ›</button>
@@ -443,8 +474,9 @@ Boards: every Acct-* and Console-* board.
 </div>
 ```
 
-18px 20px of padding, a 12px radius and a hairline shadow. `.card-title` and
-`.card-sub` are the website's card title and line.
+16px 20px of padding, 8px corners and a hairline border, no shadow (the Final boards).
+`.card.flush` (or `.card-flush`) has no padding, for a table or rows that run to its
+edges. `.card-title` and `.card-sub` are the website's card title and line.
 
 ### Fields: `.field` `.in`
 
@@ -465,7 +497,8 @@ Boards: Web-SignUp, Web-LogIn, Web-Forgot, Acct-7-*, Acct-9-2, Console-NameYourT
 <label class="check"><input type="checkbox"> I agree to the terms.</label>
 ```
 
-`.in` is 40px; `aria-invalid="true"` turns its border red. A label is `.field > label`
+`.in` is 36px with 6px corners and a soft green ring on focus; `.in.lg` is the 44px one
+of the sign-in boards. A label is 14px, 500. `aria-invalid="true"` turns its border red. A label is `.field > label`
 or `.field > .l`; `.field-head` puts a link or pill at its right. `.divider` is the "or"
 line between two ways in; `.check` a check box with its text.
 
@@ -497,7 +530,10 @@ Boards: every Acct-* and Console-* board.
 <span class="pill grey">Read-only</span>
 <span class="pill ok xs">Teams</span>              <!-- 11px -->
 <span class="pill deny"><span class="dot"></span>deny</span>
+<span class="pill line">on the machine</span>     <!-- outlined, on white -->
 ```
+
+A pill is 20px, 500 12/18. `.warn` writes in `--review-ink` on its tint, as the boards do.
 
 The website's verdict names work too: `.allow` (as `.ok`), `.review` (as `.warn`),
 `.deny` (as `.bad`), `.defer` and `.neutral` (as `.grey`). Inside a pill `.dot` is a
@@ -539,9 +575,9 @@ Boards: Acct-1-1, Acct-2-1, Acct-6-1, Acct-7-4, Acct-9-1, every Console-* list.
 ```html
 <div class="tbl-wrap">
   <table class="tbl">
-    <thead><tr><th>Person</th><th>Machine</th><th class="num">Events</th></tr></thead>
+    <thead><tr><th>Person</th><th>Machine</th><th class="n">Events</th></tr></thead>
     <tbody>
-      <tr><td>Maya R.</td><td class="mono">maya-mbp</td><td class="num">8,920</td></tr>
+      <tr><td>Maya R.</td><td class="mono">maya-mbp</td><td class="n">8,920</td></tr>
       <tr class="sel"><td>Sam O.</td><td class="mono">sam-thinkpad</td><td class="num">12</td></tr>
     </tbody>
   </table>
@@ -549,8 +585,10 @@ Boards: Acct-1-1, Acct-2-1, Acct-6-1, Acct-7-4, Acct-9-1, every Console-* list.
 <p class="empty-row">No decisions yet.</p>
 ```
 
-Header 40px on the grey strip, rows 46px. `tr.sel` (or `aria-selected="true"`) marks the
-selected row; `.num` right-aligns a number in the monospace font; `.tbl-wrap` lets a
+The Final boards' table: a 36px header of 12px, 500, sentence-case labels in the faint
+grey; 14/22 cells in 44px rows (`.tbl.dense`: 36px); a soft line between rows and none
+under the last. `tr.sel` (or `aria-selected="true"`) marks the selected row; `.n`
+right-aligns a number in tabular figures, `.num` in the monospace font; `.tbl-wrap` lets a
 wide table scroll sideways on a narrow screen. `.empty-row` is the line a table shows
 before it has rows.
 
@@ -701,7 +739,20 @@ breadcrumb (`.sep` between, the title `aria-current="page"` at weight 500),
 `.top-actions` the right side, and `.quiet-action` a quiet text-and-icon action.
 
 `.ws-mark` is a 20px workspace mark (`.md` 24px, `.lg` 32px, `.machine` this machine's
-grey square). `.avatar` is a person's initials in a circle. `.kbd` is a key hint;
+grey square). `.avatar` is a person's initials in a circle. `.avatar.sm` is the 24px one
+beside a name, and `.a1`, `.a2`, `.a3`, `.a4`, `.a5`, `.a6` or `.a7` give it one of the
+seven `--avatar-*` fills; the app
+picks the fill from the person's name, so the same person always has the same colour
+and people tell apart. `.person` is the avatar with `.person-text`: the `.person-name`
+in ink (also inside a link) and a `.meta` line under it.
+
+```html
+<span class="person"><span class="avatar sm a5" aria-hidden="true">MR</span>
+  <span class="person-text"><span class="person-name">Maya R.</span><span class="meta">maya@acme.example</span></span></span>
+```
+
+`.top-note` is a host's quiet note after the breadcrumb ("Sample data"); the top bar's
+right side stays for the page's actions. `.kbd` is a key hint;
 `.icon-btn` a 34px icon button (`.outline` the 30px framed one); `.help-link` the round
 "?" beside a title, with a 44px hit area. Under 900px the sidebar sits above the page.
 
@@ -967,8 +1018,17 @@ Boards: Console-Findings, Console-Machines, Console-Agents, Console-Sessions, Co
 
 `.filter` is the boards' 8px chip: grey, the pressed one light blue, or solid blue with
 `.filter-strong` (the first group on Findings and Sessions); `.filter-sm` the 30px one.
-The website's round `.chip` stays for the site. `.select` is a menu button that looks like
-a select (`.select.wide` the 170px one of Console-Agents); `.search` a search field with
+The website's round `.chip` stays for the site. `.select` is the boards' select: a 36px
+field with a 14px chevron. On a native `<select>` it keeps the browser's list, keyboard
+and screen-reader support; wrap it in `.select-wrap` with the chevron icon after it:
+
+```html
+<span class="select-wrap"><select class="select" aria-label="Protection">…</select>
+  <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">…</svg></span>
+```
+
+On a button, `.select` is a menu button that looks like a select, its chevron inside
+(`.select.wide` the 170px one of Console-Agents). `.search` is a 32px search field with
 its icon (`.search.wide` fills the row). `.toolbar-wrap` wraps, `.toolbar-stack` stacks
 its rows.
 
@@ -1119,6 +1179,10 @@ panels and opens the tab a link's `#id` names; a framework page sets `aria-selec
 `event.detail.index`; a vertical list (`aria-orientation="vertical"`) takes the up and
 down arrows.
 
+`.seg` is the Final boards' segmented control: a 2px grey group of 28px choices (the group
+is 32px), the chosen one white with a hairline. It also takes a `role="group"` of
+`aria-pressed` buttons; `.seg-n` is a count after a choice's label.
+
 ```html
 <div class="seg" role="tablist" aria-label="Period">
   <button role="tab" id="t-day" aria-controls="p-day" aria-selected="true">Day</button>
@@ -1158,8 +1222,9 @@ success, `.deny`, `.review` and `.defer` a verdict, and `.pre` keeps a line's sp
 - **Hit areas.** The switch (`.tg`) and the help link reach 44px through an invisible
   margin, and the shell's menu rows are 44px (`--menu-item-h`). The boards set the others
   below 44px, and the package keeps the boards' sizes (all are above WCAG 2.2's 24px
-  minimum): buttons 38px (`.btn`, `.btn2`, `.btnd`, `.btnd2`), the 40px buttons and
-  inputs and workspace control, nav rows and the search field 30px, the sidebar's icon
+  minimum): buttons 32px (`.btn`, `.btn2`, `.btnd`, `.btnd2`), fields and selects 36px,
+  the search field 32px, the segmented control 32px (28px choices inside a 2px group),
+  the 40px buttons and workspace control, nav rows and the sidebar's search 30px, the sidebar's icon
   buttons 28px, the avatar and icon button 34px, the framed icon button 30px, the copy button
   (`.cp`) 30px, the range picker's buttons 30px, `.btn.btn-sm` 32px. Give these room
   between them on touch screens.
@@ -1193,13 +1258,19 @@ uses the nearest token:
   `.state-icon` and `.ws-mark`), not any element; the boards use them nowhere else.
 - **A Personal workspace's mark** is a round accent circle with the person's initials
   (F-0-2), so in the workspace menu the shape tells it apart from every team's square.
+- **A field's focus** keeps the 2px `--focus` ring as well as the boards' green border
+  and halo, so the keyboard's place is never shown by a faint tint alone.
+- **Links in the app** carry no underline, as on the boards; a link in running text
+  underlines on hover, and every link has the focus ring.
 
-What changed for the website's parts that share a name with the boards: `.btn` alone is
-now the boards' 38px primary (the website's 40px buttons are `.btn.btn-primary` and
-`.btn.btn-ghost`, unchanged); `.card` now has the boards' padding and hairline shadow;
-`.sub` is 14px (15px under `.page-head`); `.h2` is the boards' 15px card title (the
-website's large title is `.section-title`); `.tbl` has the boards' 40px header on
-`--strip` and 46px rows with `--line-soft` dividers; `.label` is spaced `0.08em`.
+What changed for the parts that share a name with the Final boards (SPEC §4), so a host's
+pages match them without their own overrides: `.h1` is 22/30 600 (was 28px 700); `.sub`
+is 14/22 in `--faint`; `.lbl` is 12/18 500 in sentence case (the uppercase label is
+`.label`); `.btn` and its kin are 32px, 500 14px, 6px corners (the website's 40px buttons
+are `.btn.btn-primary` and `.btn.btn-ghost`, unchanged); `.card` has 8px corners and no
+shadow; `.in` is 36px; `.pill` is 20px 500; `.tbl` has a 36px header of 12px sentence-case
+labels on white and 44px rows of 14/22; `.seg` is the boards' 2px grey group; the app's
+body is 14/22.
 
 ## Checks
 

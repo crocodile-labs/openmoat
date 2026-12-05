@@ -27,16 +27,32 @@
   --text-meta: 12px;
   --text-small: 12.5px;
   --text-sm: 13px;
-  --text-body: 13.5px;
+  --text-body: 14px;
   --text-md: 14px;
   --text-lg: 16px;
   --text-auth-title: 20px;
   --text-kpi: 26px;
   --h1: clamp(2.4rem, 1.6rem + 3.2vw, 3.75rem);
   --h1-page: clamp(1.75rem, 1.4rem + 1.2vw, 2.1rem);
-  --h1-app: 28px;
   --h2: clamp(1.75rem, 1.3rem + 1.6vw, 2.4rem);
+  /* the app's type scale (the Final boards, SPEC §4): size and line height in pairs.
+     A page title 22/30 600, a section title 15/22 600, the lead line under an auth
+     title 15/24, body text 14/22, meta lines and table heads 12/18, a KPI number 20/28.
+     test/type-scale.test.ts in @openmoat/console pins these values. */
+  --h1-app: 22px;
+  --lh-h1-app: 30px;
+  --weight-h1-app: 600;
+  --track-h1-app: -0.01em;
   --h2-app: 15px;
+  --lh-h2-app: 22px;
+  --text-lead: 15px;
+  --lh-lead: 24px;
+  --lh-body: 22px;
+  --lh-meta: 18px;
+  --text-kpi-app: 20px;
+  --lh-kpi-app: 28px;
+  --text-dialog-title: 17px;
+  --lh-dialog-title: 24px;
   --track-tight: -0.03em;
   --track-title: -0.02em;
   --track-label: 0.08em;
@@ -61,8 +77,14 @@
   /* sizes of the app's parts, from the boards */
   --control-h: 40px;
   --control-h-md: 38px;
-  --row-h: 46px;
-  --head-row-h: 40px;
+  /* the app's controls: a 32px button, a 36px field or select, a 44px large one */
+  --btn-h: 32px;
+  --field-h: 36px;
+  --control-h-lg: 44px;
+  --row-h: 44px;
+  --row-h-dense: 36px;
+  --head-row-h: 36px;
+  --avatar-sm: 24px;
   --nav-w: 248px;
   --rail-w: 56px;
   --nav-item-h: 30px;
@@ -148,6 +170,17 @@
   --info-bg: #e6f2f8;
   --info-line: #bfe0ee;
   --on-info: #ffffff;
+  /* a person's avatar: one of seven fills, chosen from the name, so people tell apart
+     (the boards' people: Maya green, Lena violet, Arjun blue, Ravi grey, Sam orange,
+     Priya red, CI ink); the initials are --on-avatar on every fill */
+  --avatar-1: #be123c;
+  --avatar-2: #7c3aed;
+  --avatar-3: #4b5563;
+  --avatar-4: #c2410c;
+  --avatar-5: #1f7a4f;
+  --avatar-6: #0f6e8c;
+  --avatar-7: #111827;
+  --on-avatar: #ffffff;
   /* chart segments for verdicts (each always has a label and its number beside it) */
   --seg-deny: #e11d48;
   --seg-review: #f59e0b;
@@ -259,6 +292,15 @@
   --info-bg: #0e2a36;
   --info-line: #1d4b5e;
   --on-info: #0f1115;
+  /* avatars: the same fills, the ink one lifted off the dark page */
+  --avatar-1: #be123c;
+  --avatar-2: #7c3aed;
+  --avatar-3: #4b5563;
+  --avatar-4: #c2410c;
+  --avatar-5: #1f7a4f;
+  --avatar-6: #0f6e8c;
+  --avatar-7: #374151;
+  --on-avatar: #ffffff;
   /* chart segments */
   --seg-deny: #fb7185;
   --seg-review: #fbbf24;

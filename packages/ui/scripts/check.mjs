@@ -123,6 +123,8 @@ const PAIRS = [
   ['--on-deny', '--deny-strong'],
   ['--on-info', '--info'],
   ['--bg', '--ink'],
+  // a person's initials on each avatar fill
+  ...[1, 2, 3, 4, 5, 6, 7].map((n) => ['--on-avatar', `--avatar-${n}`]),
   // pills, tiles, notices and state icons: each status on its own tint
   ['--allow', '--allow-bg'],
   ['--review', '--review-bg'],
