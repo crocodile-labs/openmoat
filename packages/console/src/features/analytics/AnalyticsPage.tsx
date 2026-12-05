@@ -13,7 +13,7 @@ import { ErrorState } from '../../components/States';
 import { useAnalytics } from '../../data/hooks';
 import type { Analytics, Range, RuleBreakdown } from '../../data/types';
 import { useConsoleConfig, usePath } from '../../lib/config';
-import { formatChange, formatCount, formatDuration, formatWeekday } from '../../lib/format';
+import { formatChange, formatCount, formatMinSec, formatWeekday } from '../../lib/format';
 import { common } from '../../messages';
 import { m as all } from './messages';
 
@@ -31,9 +31,9 @@ function Kpis({ a }: { readonly a: Analytics }) {
         { value: formatCount(a.denied), label: k.denied, sub: k.deniedFoot(a.deniedRules) },
         { value: formatCount(a.held), label: k.held, sub: k.heldFoot(`${share.toFixed(1)}%`) },
         {
-          value: a.medianAnswerMs === null ? common.none : formatDuration(a.medianAnswerMs),
+          value: a.medianAnswerMs === null ? common.none : formatMinSec(a.medianAnswerMs),
           label: k.median,
-          ...(a.medianAnswerChangeMs !== null ? { sub: k.medianFoot(`${a.medianAnswerChangeMs < 0 ? '−' : '+'}${formatDuration(Math.abs(a.medianAnswerChangeMs))}`) } : {}),
+          ...(a.medianAnswerChangeMs !== null ? { sub: k.medianFoot(`${a.medianAnswerChangeMs < 0 ? '−' : '+'}${formatMinSec(Math.abs(a.medianAnswerChangeMs))}`) } : {}),
         },
         { value: a.reviewsPerActiveHour === null ? common.none : a.reviewsPerActiveHour.toFixed(1), label: k.load, sub: k.loadFoot },
         { value: `${formatCount(a.inPolicy)} / ${formatCount(a.machines)}`, label: k.inPolicy, sub: a.inPolicy < a.machines ? k.drifted(a.machines - a.inPolicy) : k.allInPolicy },

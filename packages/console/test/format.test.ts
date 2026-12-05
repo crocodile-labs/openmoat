@@ -43,7 +43,7 @@ describe('formatting, as the boards write it', () => {
 
   it('writes the v2 boards’ times, tokens and changes', () => {
     expect(formatMinSec(38_000)).toBe('38 s');
-    expect(formatMinSec(112_000)).toBe('1m 52s');
+    expect(formatMinSec(112_000)).toBe('1 m 52 s');
     expect(formatHoursMinutes(139 * 60_000)).toBe('2 h 19 m');
     expect(formatHoursMinutes(52 * 60_000)).toBe('52 m');
     expect(formatTokens(412_600_000)).toBe('412.6M');

@@ -16,7 +16,7 @@ import { ErrorState } from '../../components/States';
 import { useInbox, useShellInfo } from '../../data/hooks';
 import type { Inbox, InboxCall, InboxItem, Protection } from '../../data/types';
 import { hostHref, useConsoleConfig, useNow, usePath } from '../../lib/config';
-import { formatCount, formatCountdown, formatDayTime, formatDuration, formatMinSec, formatDay, formatAgo } from '../../lib/format';
+import { formatCount, formatCountdown, formatDayTime, formatDuration, formatMinSec, formatDay, formatAgo, formatWeekday } from '../../lib/format';
 import { docsHref } from '../../lib/href';
 import { hexPrefix, keyed, serverLabel } from '../../lib/ids';
 import { common } from '../../messages';
@@ -121,7 +121,7 @@ function TeamRow({ item, now }: { readonly item: InboxItem; readonly now: number
           }
           sub={
             <>
-              <div className="card flush">
+              <div className="held-box">
                 {item.calls.map((c) => (
                   <HeldLine key={c.id} call={c} now={now} />
                 ))}
@@ -140,7 +140,7 @@ function TeamRow({ item, now }: { readonly item: InboxItem; readonly now: number
         <Row
           item={item}
           title={it.mcpChanged(1)}
-          meta={it.mcpChangedSub(serverLabel(item.server), keyed('tool', item.tool, 4), `${hexPrefix(item.pinned)}…`, `${hexPrefix(item.seen)}…`)}
+          meta={it.mcpChangedSub(serverLabel(item.server), keyed('tool', item.tool, 4), hexPrefix(item.pinned), hexPrefix(item.seen))}
           action={<Link className="btn2" to={to('mcp')}>{a.compare}</Link>}
         />
       );
@@ -229,7 +229,7 @@ function PersonalRow({ item, now, local }: { readonly item: InboxItem; readonly 
   switch (item.kind) {
     case 'approvals': {
       const first = item.calls[0];
-      const meta = first === undefined ? '' : `${local ? it.approvalsLocal(first.agent) : `${first.agent} on ${first.machine}`} · ${first.rule} · ${keyed('cmd', first.call)}${local ? '' : ` · ${it.left(formatMinSec(first.expiresAt - now))}`}`;
+      const meta = first === undefined ? '' : `${local ? it.approvalsLocal(first.agent) : `${first.agent} on ${first.machine}`} · ${first.rule} · ${keyed('cmd', first.call)}${local ? '' : ` · ${it.left(formatCountdown(first.expiresAt - now))}`}`;
       if (!local && first !== undefined && canRelay(capabilities.answerApprovals, first)) {
         return <Row item={item} title={it.approvalsPersonal(item.calls.length)} meta={meta} action={<Link className="btn" to={to('approvals')}>{m.action.openApprovals}</Link>} />;
       }
@@ -249,7 +249,7 @@ function PersonalRow({ item, now, local }: { readonly item: InboxItem; readonly 
         <Row
           item={item}
           title={it.mcpChanged(1)}
-          meta={it.mcpChangedSub(serverLabel(item.server), keyed('tool', item.tool, 4), `${hexPrefix(item.pinned)}…`, `${hexPrefix(item.seen)}…`)}
+          meta={it.mcpChangedSub(serverLabel(item.server), keyed('tool', item.tool, 4), hexPrefix(item.pinned), hexPrefix(item.seen))}
           action={<Link className="btn2" to={to('mcp')}>{m.action.compare}</Link>}
         />
       );
@@ -270,7 +270,7 @@ function WeekStrip({ inbox }: { readonly inbox: Inbox }) {
   const cells: { value: string; label: string }[] = [
     { value: formatCount(w.stopped), label: m.week.stopped },
     { value: formatCount(w.answered), label: m.week.answered },
-    { value: w.medianAnswerMs === null ? common.none : formatDuration(w.medianAnswerMs), label: m.week.median },
+    { value: w.medianAnswerMs === null ? common.none : formatMinSec(w.medianAnswerMs), label: m.week.median },
     { value: `${formatCount(w.inPolicy)} / ${formatCount(w.machines)}`, label: w.machines === 1 ? m.week.inPolicyOne : m.week.inPolicy },
   ];
   // The estimate shows only when an Admin turned it on (F-6-22); the four above are measured.
@@ -285,7 +285,7 @@ function WeekStrip({ inbox }: { readonly inbox: Inbox }) {
           <h2 className="lbl m0">
             {m.week.title(p)}
           </h2>
-          <span className="meta push">{m.week.from(formatDay(w.from))}</span>
+          <span className="meta push">{m.week.from(`${formatWeekday(w.from)} ${formatDay(w.from)}`)}</span>
         </>
       }
     />

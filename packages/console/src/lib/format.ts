@@ -48,14 +48,14 @@ export function formatDuration(ms: number): string {
   return `${Math.floor(h / 24)} d`;
 }
 
-/** A short wait in minutes and seconds, as the boards write an approval time: "38 s", "1m 52s", "12m 05s". */
+/** A short wait in minutes and seconds, as the boards write an approval time: "38 s", "1 m 52 s", "12 m 05 s". */
 export function formatMinSec(ms: number): string {
   if (!Number.isFinite(ms) || ms < 0) return NONE;
   const s = Math.round(ms / 1000);
   if (s < 60) return `${s} s`;
   const m = Math.floor(s / 60);
   if (m >= 60) return formatDuration(ms);
-  return `${m}m ${String(s % 60).padStart(2, '0')}s`;
+  return `${m} m ${String(s % 60).padStart(2, '0')} s`;
 }
 
 /** A length as hours and minutes: "2 h 19 m", "52 m". */
