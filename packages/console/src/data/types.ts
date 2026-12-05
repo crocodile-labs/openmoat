@@ -147,7 +147,8 @@ interface InboxBase {
 export type InboxItem =
   | (InboxBase & { readonly kind: 'approvals'; readonly calls: readonly InboxCall[] })
   | (InboxBase & { readonly kind: 'mcp-new'; readonly server: McpServerRef; readonly person: string; readonly machine: string; readonly agent: string; readonly tools: number })
-  | (InboxBase & { readonly kind: 'mcp-changed'; readonly server: McpServerRef; readonly tool: string; readonly pinned: string; readonly seen: string })
+  /** `holding`: how many machines hold the changed tool (F-5-1's "held on 18 machines"); optional. */
+  | (InboxBase & { readonly kind: 'mcp-changed'; readonly server: McpServerRef; readonly tool: string; readonly pinned: string; readonly seen: string; readonly holding?: number })
   | (InboxBase & { readonly kind: 'rollout-drift'; readonly bundle: string; readonly serial: number; readonly machines: readonly string[] })
   | (InboxBase & { readonly kind: 'silent'; readonly machines: readonly { readonly name: string; readonly person: string }[]; readonly since: Millis })
   | (InboxBase & { readonly kind: 'outdated'; readonly machines: readonly string[]; readonly from: string; readonly to: string })
@@ -157,7 +158,12 @@ export type InboxItem =
   /** Someone asked to join the team (Cloud; answered on the host's join-requests page, F-6-3). */
   | (InboxBase & { readonly kind: 'join-request'; readonly person: string; readonly email: string; readonly domain: string | null; readonly at: Millis })
   /** A change that needs a second admin (Cloud four-eyes; the host's pending change, F-6-11). */
-  | (InboxBase & { readonly kind: 'four-eyes'; readonly by: string; readonly change: string; readonly expiresAt: Millis });
+  | (InboxBase & { readonly kind: 'four-eyes'; readonly by: string; readonly change: string; readonly expiresAt: Millis })
+  /**
+   * A machine enrolled whose person has not accepted on it yet (F-3-5): it sends nothing
+   * until `openmoat doctor --accept` runs there.
+   */
+  | (InboxBase & { readonly kind: 'enrolled'; readonly machine: string; readonly enrolledAt: Millis });
 
 export type InboxKind = InboxItem['kind'];
 
@@ -301,8 +307,12 @@ export interface UsageReport {
 
 // ---- Machines ----
 
-/** `waiting`: enrolled and enforcing, not reporting until an admin approves it (F-5-12). */
-export type MachineStatus = 'reporting' | 'silent' | 'lock-drift' | 'waiting' | 'revoked';
+/**
+ * `waiting`: enrolled and enforcing, not reporting until an admin approves it (F-5-12).
+ * `enrolled`: enrolled, not sending yet, until its person runs `openmoat doctor --accept`
+ * on it (F-3-5); `lastReportAt` is then when it enrolled.
+ */
+export type MachineStatus = 'reporting' | 'silent' | 'lock-drift' | 'waiting' | 'enrolled' | 'revoked';
 
 /** What a machine is: CI runners and servers count as half a seat. */
 export type MachineKind = 'workstation' | 'ci' | 'server';
@@ -325,8 +335,23 @@ export interface Machine {
   readonly kind?: MachineKind;
 }
 
+/** The Machines page's filters besides the search (F-5-10); each absent or `all` filters nothing. */
+export interface MachineFilter {
+  readonly search: string;
+  readonly protection: Protection | 'all';
+  readonly status?: MachineStatus | 'all';
+  readonly kind?: MachineKind | 'all';
+  /** An OS as the machines report it ("macOS 15"). */
+  readonly os?: string;
+}
+
 export interface MachinesPage {
   readonly items: readonly Machine[];
+  /**
+   * Every OS among the workspace's machines, whatever the filters, for the OS filter's
+   * choices. Optional: without it the page offers the OSes of the machines it shows.
+   */
+  readonly facets?: { readonly os: readonly string[] };
   readonly counts: {
     readonly total: number;
     readonly reporting: number;
@@ -472,10 +497,21 @@ export interface SessionRow {
   readonly calls: number;
   readonly verdicts: Readonly<Record<Verdict, number>>;
   readonly taint: Taint;
+  /**
+   * The rule ids that held or denied a call in the session, for the Rule filter (rule
+   * ids only, never a call's text). Optional: absent, the Rule filter is not offered.
+   */
+  readonly rules?: readonly string[];
 }
 
 export interface SessionsPage {
   readonly items: readonly SessionRow[];
+  /**
+   * The people in the viewer's own groups, for the "My team" view (F-5-6). Absent or
+   * `null` where the workspace has no groups or the host does not say: the view is not
+   * offered.
+   */
+  readonly myTeam?: readonly string[] | null;
 }
 
 /** How a call tainted its session (ADR-153 §3): a closed list, never a path or a URL. */
@@ -863,8 +899,22 @@ export interface CaseRow {
   readonly rule: string;
 }
 
+/** The Cases page's filters (F-5-25); each absent or `all` filters nothing. */
+export interface CaseFilter {
+  readonly status: CaseStatus | 'all';
+  /** The owner's name as the workspace shows it ("Ravi S."). */
+  readonly owner?: string;
+  readonly severity?: CaseSeverity | 'all';
+  readonly rule?: string;
+}
+
 export interface CasesPage {
   readonly items: readonly CaseRow[];
+  /**
+   * Every owner and rule among the workspace's cases, whatever the filters, for the
+   * filters' choices. Optional: without it the page offers those of the rows it shows.
+   */
+  readonly facets?: { readonly owners: readonly string[]; readonly rules: readonly string[] };
   readonly counts: { readonly open: number; readonly investigating: number; readonly resolved: number; readonly all: number };
   readonly highOpen: number;
   /** The median time to resolve over 30 days; `null` with none resolved. */
@@ -958,8 +1008,26 @@ export interface ActivityEntry {
   readonly after: string | null;
 }
 
+/** Which days the activity log shows: today, the last 7 or 30 days, or every kept day. */
+export type ActivityDay = 'today' | '7d' | '30d' | 'all';
+
+/** The activity log's filters (F-5-29); each absent or `all` filters nothing. */
+export interface ActivityFilter {
+  readonly search: string;
+  /** A person's name, or `system` or `break-glass` for an entry without one. */
+  readonly person?: string;
+  /** A dotted action id ("member.role.changed"). */
+  readonly action?: string;
+  readonly day?: ActivityDay;
+}
+
 export interface ActivityPage {
   readonly items: readonly ActivityEntry[];
+  /**
+   * Every person and action in the kept log, whatever the filters, for the filters'
+   * choices. Optional: without it the page offers those of the entries it shows.
+   */
+  readonly facets?: { readonly people: readonly string[]; readonly actions: readonly string[] };
   readonly chain: { readonly entries: number; readonly intact: boolean };
   readonly retentionDays: number;
 }

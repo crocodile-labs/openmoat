@@ -21,7 +21,10 @@
 
 import type {
   ActivityEntryDetail,
+  ActivityFilter,
   ActivityPage,
+  CaseFilter,
+  MachineFilter,
   Analytics,
   ApprovalAnswer,
   ApprovalOutcome,
@@ -30,7 +33,6 @@ import type {
   ApprovalsPage,
   AuditPage,
   CaseDetail,
-  CaseStatus,
   CasesPage,
   CiRunsPage,
   EvidencePage,
@@ -59,7 +61,6 @@ import type {
   Millis,
   Policies,
   PromptCheckStatus,
-  Protection,
   Range,
   SearchHit,
   SecretsPage,
@@ -105,7 +106,12 @@ export interface ConsoleData {
   analytics(q: { readonly range: Range }, opts?: RequestOptions): Promise<Analytics>;
   /** Tokens per model, person and agent, from agents that report usage (group `usage`). */
   usage(q: { readonly range: Range }, opts?: RequestOptions): Promise<UsageReport>;
-  machines(q: { readonly search: string; readonly protection: Protection | 'all' }, opts?: RequestOptions): Promise<MachinesPage>;
+  /**
+   * The workspace's machines. `status`, `kind` and `os` are optional filters: an
+   * implementation that does not apply them returns more rows, and the page filters
+   * those itself, so every implementation shows the same rows.
+   */
+  machines(q: MachineFilter, opts?: RequestOptions): Promise<MachinesPage>;
   machine(id: string, opts?: RequestOptions): Promise<MachineDetail>;
   /**
    * Revokes a machine's token: the service refuses its events from now on. The machine
@@ -165,7 +171,8 @@ export interface ConsoleData {
   setMachineApproval(required: boolean, opts: EditOptions): Promise<{ readonly version: number }>;
   /** Lets one waiting machine report, or refuses its reports; it enforces either way. */
   decideMachine(input: { readonly id: string; readonly decision: 'approve' | 'reject' }, opts: CreateOptions): Promise<void>;
-  cases(q: { readonly status: CaseStatus | 'all' }, opts?: RequestOptions): Promise<CasesPage>;
+  /** Cases by status; `owner`, `severity` and `rule` are optional filters, applied by the page too. */
+  cases(q: CaseFilter, opts?: RequestOptions): Promise<CasesPage>;
   case(id: string, opts?: RequestOptions): Promise<CaseDetail>;
   /** Adds a person's note to a case's timeline. */
   addCaseNote(input: { readonly id: string; readonly text: string }, opts: CreateOptions): Promise<void>;
@@ -173,7 +180,8 @@ export interface ConsoleData {
   resolveCase(input: ResolveCaseInput, opts: EditOptions): Promise<{ readonly version: number }>;
   evidence(opts?: RequestOptions): Promise<EvidencePage>;
   audit(opts?: RequestOptions): Promise<AuditPage>;
-  activity(q: { readonly search: string }, opts?: RequestOptions): Promise<ActivityPage>;
+  /** The log, newest first; `person`, `action` and `day` are optional filters, applied by the page too. */
+  activity(q: ActivityFilter, opts?: RequestOptions): Promise<ActivityPage>;
   activityEntry(id: string, opts?: RequestOptions): Promise<ActivityEntryDetail>;
   ciRuns(opts?: RequestOptions): Promise<CiRunsPage>;
   library(opts?: RequestOptions): Promise<LibraryPage>;

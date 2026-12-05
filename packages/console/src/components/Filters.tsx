@@ -1,7 +1,10 @@
-// The search box of a page's toolbar (Sessions, Machines, Cases, the activity log, the
-// policy library). The segmented filters and underlined tabs are in Parts.tsx.
+// The toolbar parts of a list page (Sessions, Machines, Cases, the activity log, the
+// policy library): the search box and the boards' "Owner: anyone ⌄" filters. The
+// segmented filters and underlined tabs are in Parts.tsx.
 
+import { useId } from 'react';
 import { cx } from '../lib/cx';
+import { Select } from './Parts';
 
 /** The search box of a table toolbar. */
 export function SearchBox({ label, placeholder, value, onChange, wide = false }: { readonly label: string; readonly placeholder: string; readonly value: string; readonly onChange: (v: string) => void; readonly wide?: boolean }) {
@@ -15,4 +18,39 @@ export function SearchBox({ label, placeholder, value, onChange, wide = false }:
       <input type="search" placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} />
     </label>
   );
+}
+
+export interface FilterOption {
+  readonly value: string;
+  readonly label: string;
+}
+
+/**
+ * One filter as the boards draw it ("Owner: anyone ⌄"): a native select whose first
+ * choice is `all` with the "nothing filtered" label, then `options`. A value that is no
+ * longer offered (a filter from an old link) still shows, so the person can clear it.
+ */
+export function FilterSelect({ label, allLabel, value, options, onChange }: { readonly label: string; readonly allLabel: string; readonly value: string; readonly options: readonly FilterOption[]; readonly onChange: (v: string) => void }) {
+  const id = useId();
+  const shown = value === 'all' || options.some((o) => o.value === value) ? options : [...options, { value, label: value }];
+  return (
+    <>
+      <label className="sr-only" htmlFor={id}>
+        {label}
+      </label>
+      <Select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="all">{allLabel}</option>
+        {shown.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </Select>
+    </>
+  );
+}
+
+/** Options whose label is the value itself (names, rule ids, OSes). */
+export function plainOptions(values: Iterable<string>): FilterOption[] {
+  return [...values].map((v) => ({ value: v, label: v }));
 }

@@ -1,65 +1,89 @@
 // Sessions (F-5-6): every agent session and what was decided. The model shows only from
 // machines that report usage (protocol v1.1, opt-in); otherwise "—". Risk follows the
 // verdicts: a deny is High, a review Medium, everything allowed Low.
+//
+// The filters (Person, Machine, Agent, Model, Verdict, Rule, Risk) and the view live in
+// the address, so a filtered list can be shared. "Save current filters" keeps them under
+// Saved views for this person, in this browser only, and the page says so.
 
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useProduct } from '../../brand';
-import { SearchBox } from '../../components/Filters';
+import { FilterSelect, SearchBox, plainOptions } from '../../components/Filters';
 import { VerdictBar } from '../../components/charts/VerdictBar';
-import { LoadingRows, Person, Seg, Select, StateBlock } from '../../components/Parts';
+import { LoadingRows, Person, Seg, StateBlock } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
+import { distinct, filterSessions, riskOf } from '../../data/filters';
+import type { SessionFilter, SessionRisk, SessionView } from '../../data/filters';
 import { useSessions } from '../../data/hooks';
-import type { Range, SessionRow } from '../../data/types';
+import type { Range, Verdict } from '../../data/types';
 import { usePath, useNow } from '../../lib/config';
 import { formatCount, formatDuration, formatWhen } from '../../lib/format';
 import { isModelName } from '../../lib/ids';
+import { useSavedViews } from '../../lib/savedViews';
+import { useUrlFilters } from '../../lib/urlState';
 import { common } from '../../messages';
+import { Icon } from '../../shell/icons';
 import { m } from './messages';
 
-type View = 'all' | 'deny' | 'ci' | 'long';
-type Risk = 'high' | 'medium' | 'low';
+const RISK_TONE: Record<SessionRisk, 'bad' | 'warn' | 'grey'> = { high: 'bad', medium: 'warn', low: 'grey' };
+const VIEWS: readonly SessionView[] = ['all', 'deny', 'ci', 'team', 'long'];
+const VERDICTS: readonly Verdict[] = ['allow', 'defer', 'review', 'deny'];
+const RISKS: readonly SessionRisk[] = ['high', 'medium', 'low'];
+const RANGES = ['24h', '7d', '30d'] as const;
 
-export function riskOf(s: SessionRow): Risk {
-  return s.verdicts.deny > 0 ? 'high' : s.verdicts.review > 0 ? 'medium' : 'low';
-}
-const RISK_TONE: Record<Risk, 'bad' | 'warn' | 'grey'> = { high: 'bad', medium: 'warn', low: 'grey' };
-const TWO_HOURS = 2 * 3_600_000;
+/** The page's view, period and filters in the address (`?view=deny&agent=Codex&risk=high`). */
+const FILTERS = {
+  range: { key: 'range', fallback: '24h' as Range, allowed: RANGES },
+  view: { key: 'view', fallback: 'all' as SessionView, allowed: VIEWS },
+  search: { key: 'q', fallback: '' as string },
+  person: { key: 'person', fallback: 'all' as string },
+  machine: { key: 'machine', fallback: 'all' as string },
+  agent: { key: 'agent', fallback: 'all' as string },
+  model: { key: 'model', fallback: 'all' as string },
+  verdict: { key: 'verdict', fallback: 'all' as Verdict | 'all', allowed: ['all', ...VERDICTS] },
+  rule: { key: 'rule', fallback: 'all' as string },
+  risk: { key: 'risk', fallback: 'all' as SessionRisk | 'all', allowed: ['all', ...RISKS] },
+} as const;
 
-function matchesView(s: SessionRow, v: View): boolean {
-  if (v === 'deny') return s.verdicts.deny > 0;
-  if (v === 'ci') return s.person === 'CI';
-  if (v === 'long') return s.lastCallAt - s.startedAt > TWO_HOURS;
-  return true;
-}
+/** The filters a saved view keeps: everything but the period. */
+const SAVED_KEYS = ['view', 'search', 'person', 'machine', 'agent', 'model', 'verdict', 'rule', 'risk'] as const;
 
 export default function SessionsPage() {
   const p = useProduct();
   const to = usePath();
   const now = useNow(30_000);
-  const [range, setRange] = useState<Range>('24h');
-  const [view, setView] = useState<View>('all');
-  const [search, setSearch] = useState('');
-  const [agent, setAgent] = useState('all');
-  const [machine, setMachine] = useState('all');
-  const q = useSessions(range);
+  const [f, setF] = useUrlFilters(FILTERS);
+  const saved = useSavedViews('sessions');
+  const [savedNote, setSavedNote] = useState<'saved' | 'failed' | null>(null);
+  const q = useSessions(f.range);
   const all = q.data?.items;
-  const needle = search.trim().toLowerCase();
-  const rows = all?.filter(
-    (s) =>
-      matchesView(s, view) &&
-      (agent === 'all' || s.agent === agent) &&
-      (machine === 'all' || s.machine === machine) &&
-      (needle === '' || [s.agent, s.person, s.machine, s.model ?? ''].some((x) => x.toLowerCase().includes(needle))),
-  );
-  const agents = [...new Set((all ?? []).map((s) => s.agent))].sort();
-  const machines = [...new Set((all ?? []).map((s) => s.machine))].sort();
-  const clear = (): void => {
-    setView('all');
-    setSearch('');
-    setAgent('all');
-    setMachine('all');
+  const myTeam = q.data?.myTeam ?? null;
+  const filter: SessionFilter = { view: f.view, search: f.search, person: f.person, machine: f.machine, agent: f.agent, model: f.model, verdict: f.verdict, rule: f.rule, risk: f.risk };
+  const rows = all ? filterSessions(all, filter, myTeam) : undefined;
+  const list = all ?? [];
+  const people = distinct(list.map((s) => s.person));
+  const machines = distinct(list.map((s) => s.machine));
+  const agents = distinct(list.map((s) => s.agent));
+  const models = distinct(list.flatMap((s) => (s.model !== null && isModelName(s.model) ? [s.model] : [])));
+  const reportsRules = list.some((s) => s.rules !== undefined);
+  const rules = distinct(list.flatMap((s) => s.rules ?? []));
+  const views = VIEWS.filter((v) => v !== 'team' || (myTeam !== null && myTeam.length > 0));
+  const clear = (): void => setF(Object.fromEntries(SAVED_KEYS.map((k) => [k, FILTERS[k].fallback])));
+  const filtered = SAVED_KEYS.some((k) => f[k] !== FILTERS[k].fallback);
+  const query = new URLSearchParams(SAVED_KEYS.filter((k) => f[k] !== FILTERS[k].fallback).map((k) => [FILTERS[k].key, f[k]])).toString();
+  const currentSaved = saved.views.find((v) => v.query === query);
+  const nameOf = (): string =>
+    SAVED_KEYS.filter((k): k is Exclude<(typeof SAVED_KEYS)[number], 'view'> => k !== 'view' && f[k] !== FILTERS[k].fallback)
+      .map((k) => (k === 'search' ? `“${f.search}”` : `${m.filters[k]}: ${k === 'risk' ? m.risk[f.risk as SessionRisk] : k === 'model' && f.model === 'none' ? m.filters.noModel : f[k]}`))
+      .concat(f.view !== 'all' ? [m.views[f.view]] : [])
+      .join(' · ');
+  const apply = (savedQuery: string): void => {
+    const params = new URLSearchParams(savedQuery);
+    const next: Partial<Record<(typeof SAVED_KEYS)[number], string>> = {};
+    for (const k of SAVED_KEYS) next[k] = params.get(FILTERS[k].key) ?? FILTERS[k].fallback;
+    setF(next);
   };
 
   let body;
@@ -73,7 +97,7 @@ export default function SessionsPage() {
   else if (all.length === 0)
     body = (
       <div className="card flush">
-        <StateBlock icon="session" title={m.empty.title} body={m.empty.body} action={range === '24h' ? <button type="button" className="link-button strong" onClick={() => setRange('7d')}>{m.empty.wider}</button> : undefined} />
+        <StateBlock icon="session" title={m.empty.title} body={m.empty.body} action={f.range === '24h' ? <button type="button" className="link-button strong" onClick={() => setF({ range: '7d' })}>{m.empty.wider}</button> : undefined} />
       </div>
     );
   else if (rows.length === 0)
@@ -142,42 +166,53 @@ export default function SessionsPage() {
           <h1 className="h1">{m.title}</h1>
           <p className="sub">{m.sub(p)}</p>
         </div>
-        <Seg label={m.range} value={range} onChange={setRange} choices={(['24h', '7d', '30d'] as const).map((r) => ({ value: r, label: m.ranges[r] }))} />
+        <Seg label={m.range} value={f.range} onChange={(v) => setF({ range: v })} choices={RANGES.map((r) => ({ value: r, label: m.ranges[r] }))} />
       </div>
       <div className="split side-200">
         <aside className="split-side g6" aria-label={m.saved}>
           <span className="lbl">{m.saved}</span>
           <ul className="plain-list">
-            {(['all', 'deny', 'ci', 'long'] as const).map((v) => (
+            {views.map((v) => (
               <li key={v}>
-                <button type="button" className="view-item" aria-pressed={view === v} onClick={() => setView(v)}>
+                <button type="button" className="view-item" aria-pressed={!filtered ? v === 'all' : query === (v === 'all' ? '' : `view=${v}`)} onClick={() => apply(v === 'all' ? '' : `view=${v}`)}>
                   {m.views[v]}
                 </button>
               </li>
             ))}
+            {saved.views.map((v) => (
+              <li key={v.id} className="row g2">
+                <button type="button" className="view-item grow" aria-pressed={v.query === query} onClick={() => apply(v.query)} title={v.name}>
+                  <span className="trunc">{v.name}</span>
+                </button>
+                <button type="button" className="icon-btn sm" aria-label={m.removeView(v.name)} onClick={() => saved.remove(v.id)}>
+                  <Icon name="x" size={14} />
+                </button>
+              </li>
+            ))}
           </ul>
+          <button
+            type="button"
+            className="btn2 quiet"
+            disabled={!filtered || currentSaved !== undefined}
+            onClick={() => setSavedNote(saved.save(nameOf(), query) ? 'saved' : 'failed')}
+          >
+            <Icon name="plus" size={16} />
+            {m.saveFilters}
+          </button>
+          <p className="meta m0" role="status">
+            {savedNote === 'failed' ? m.saveFailed : m.savedHere}
+          </p>
         </aside>
         <div className="split-main">
           <div className="bar-tools">
-            <SearchBox label={m.searchLabel} placeholder={m.search} value={search} onChange={setSearch} />
-            <label className="sr-only" htmlFor="om-s-agent">
-              {m.filters.agent}
-            </label>
-            <Select id="om-s-agent"  value={agent} onChange={(e) => setAgent(e.target.value)}>
-              <option value="all">{m.filters.anyAgent}</option>
-              {agents.map((a) => (
-                <option key={a}>{a}</option>
-              ))}
-            </Select>
-            <label className="sr-only" htmlFor="om-s-machine">
-              {m.filters.machine}
-            </label>
-            <Select id="om-s-machine"  value={machine} onChange={(e) => setMachine(e.target.value)}>
-              <option value="all">{m.filters.anyMachine}</option>
-              {machines.map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </Select>
+            <SearchBox label={m.searchLabel} placeholder={m.search} value={f.search} onChange={(v) => setF({ search: v })} />
+            <FilterSelect label={m.filters.person} allLabel={m.filters.anyPerson} value={f.person} onChange={(v) => setF({ person: v })} options={plainOptions(people)} />
+            <FilterSelect label={m.filters.machine} allLabel={m.filters.anyMachine} value={f.machine} onChange={(v) => setF({ machine: v })} options={plainOptions(machines)} />
+            <FilterSelect label={m.filters.agent} allLabel={m.filters.anyAgent} value={f.agent} onChange={(v) => setF({ agent: v })} options={plainOptions(agents)} />
+            <FilterSelect label={m.filters.model} allLabel={m.filters.anyModel} value={f.model} onChange={(v) => setF({ model: v })} options={[...plainOptions(models), { value: 'none', label: m.filters.noModel }]} />
+            <FilterSelect label={m.filters.verdict} allLabel={m.filters.anyVerdict} value={f.verdict} onChange={(v) => setF({ verdict: v })} options={VERDICTS.map((v) => ({ value: v, label: m.filters.verdicts[v] }))} />
+            {reportsRules && <FilterSelect label={m.filters.rule} allLabel={m.filters.anyRule} value={f.rule} onChange={(v) => setF({ rule: v })} options={plainOptions(rules)} />}
+            <FilterSelect label={m.filters.risk} allLabel={m.filters.anyRisk} value={f.risk} onChange={(v) => setF({ risk: v })} options={RISKS.map((r) => ({ value: r, label: m.risk[r] }))} />
           </div>
           {body}
           <p className="meta m0">

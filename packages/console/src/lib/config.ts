@@ -182,6 +182,11 @@ export interface ConsoleConfig {
   readonly upgradeHref: string | null;
   /** The host's own pages a screen links to, each checked to stay in the host's origin (`hostHref`). */
   readonly links: ShellLinks;
+  /**
+   * Who is signed in, as the host names them (their e-mail, else their name); `null`
+   * when the host did not say. Keys what a person keeps in this browser (saved views).
+   */
+  readonly viewer: string | null;
 }
 
 /** A host's link as a same-origin path, or `null` (an absolute or protocol-relative address is dropped). */
@@ -202,6 +207,7 @@ export const ConsoleConfigContext = createContext<ConsoleConfig>({
   accessContact: null,
   upgradeHref: null,
   links: {},
+  viewer: null,
 });
 
 export function useConsoleConfig(): ConsoleConfig {

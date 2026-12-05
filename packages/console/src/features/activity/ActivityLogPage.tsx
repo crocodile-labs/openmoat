@@ -6,18 +6,30 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Button } from '../../components/Button';
-import { SearchBox } from '../../components/Filters';
-import { Callout, Drawer, Kv, LoadingRows, Person, StateBlock, useTrail } from '../../components/Parts';
+import { FilterSelect, SearchBox, plainOptions } from '../../components/Filters';
+import { Callout, Drawer, Kv, LoadingRows, Person, Select, StateBlock, useTrail } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
+import { actorKey, distinct, filterActivity } from '../../data/filters';
 import { useActivity, useActivityEntry } from '../../data/hooks';
-import type { ActivityEntry } from '../../data/types';
+import type { ActivityDay, ActivityEntry } from '../../data/types';
 import { copyText } from '../../lib/clipboard';
 import { useConsoleConfig, usePath } from '../../lib/config';
+import { useUrlFilters } from '../../lib/urlState';
 import { formatClock, formatCount } from '../../lib/format';
 import { common } from '../../messages';
 import { shell } from '../../shell/messages';
 import { m } from './messages';
+
+const DAYS: readonly ActivityDay[] = ['today', '7d', '30d', 'all'];
+
+/** The page's filters in the address (`?person=Maya%20R.&action=member.role.changed&day=7d`); the day starts at today, as on the board. */
+const FILTERS = {
+  search: { key: 'q', fallback: '' as string },
+  person: { key: 'person', fallback: 'all' as string },
+  action: { key: 'action', fallback: 'all' as string },
+  day: { key: 'day', fallback: 'today' as ActivityDay, allowed: DAYS },
+} as const;
 
 function Actor({ e }: { readonly e: ActivityEntry }) {
   if (e.actor.kind === 'person') return <Person name={e.actor.name} />;
@@ -90,13 +102,18 @@ function EntryDrawer({ id, onClose }: { readonly id: string; readonly onClose: (
 }
 
 export default function ActivityLogPage() {
-  const { onAction } = useConsoleConfig();
+  const { onAction, clock } = useConsoleConfig();
   const { entryId } = useParams();
   const navigate = useNavigate();
   const to = usePath();
-  const [search, setSearch] = useState('');
-  const q = useActivity(search);
-  const page = q.data;
+  const [f, setF] = useUrlFilters(FILTERS);
+  const filter = { search: f.search, person: f.person, action: f.action, day: f.day };
+  const q = useActivity(filter);
+  const data = q.data;
+  // The page applies the filters again, for an implementation that does not know them.
+  const page = data ? { ...data, items: filterActivity(data.items, filter, clock()) } : undefined;
+  const people = data?.facets?.people ?? distinct((data?.items ?? []).map(actorKey));
+  const actions = data?.facets?.actions ?? distinct((data?.items ?? []).map((e) => e.action));
   useTrail(entryId === undefined ? null : [{ text: shell.nav.activity, to: to('activity') }, { text: m.entry.crumb(page?.items.find((e) => e.id === entryId)?.seq ?? null) }]);
   return (
     <div className="page">
@@ -115,7 +132,19 @@ export default function ActivityLogPage() {
         </div>
       </div>
       <div className="bar-tools">
-        <SearchBox label={m.search} placeholder={m.search} value={search} onChange={setSearch} wide />
+        <SearchBox label={m.search} placeholder={m.search} value={f.search} onChange={(v) => setF({ search: v })} />
+        <FilterSelect label={m.filters.person} allLabel={m.filters.personAll} value={f.person} onChange={(v) => setF({ person: v })} options={people.map((p) => ({ value: p, label: p in m.actor ? m.actor[p as keyof typeof m.actor] : p }))} />
+        <FilterSelect label={m.filters.action} allLabel={m.filters.actionAll} value={f.action} onChange={(v) => setF({ action: v })} options={plainOptions(actions)} />
+        <label className="sr-only" htmlFor="om-activity-day">
+          {m.filters.day}
+        </label>
+        <Select id="om-activity-day" value={f.day} onChange={(e) => setF({ day: e.target.value })}>
+          {DAYS.map((d) => (
+            <option key={d} value={d}>
+              {m.filters.days[d]}
+            </option>
+          ))}
+        </Select>
         <span className="grow" />
         {page && <Pill tone={page.chain.intact ? 'ok' : 'bad'}>{page.chain.intact ? m.chainIntact(formatCount(page.chain.entries)) : m.chainBroken}</Pill>}
       </div>

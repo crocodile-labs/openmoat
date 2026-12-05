@@ -1,17 +1,18 @@
 // Cases (F-5-25): findings someone owns until they are closed. Cloud only (`cases`);
 // the page needs `cases.view`, opening and assigning `cases.manage`.
 
-import { useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '../../components/Button';
-import { SearchBox } from '../../components/Filters';
+import { FilterSelect, SearchBox, plainOptions } from '../../components/Filters';
 import { KpiStrip, LoadingRows, Person, Seg, StateBlock } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
 import type { Tone } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
+import { distinct, filterCases } from '../../data/filters';
 import { useCases } from '../../data/hooks';
 import type { CaseSeverity, CaseStatus } from '../../data/types';
 import { useCan, useConsoleConfig, useNow, usePath } from '../../lib/config';
+import { useUrlFilters } from '../../lib/urlState';
 import { formatDuration } from '../../lib/format';
 import { common } from '../../messages';
 import { m } from './messages';
@@ -19,17 +20,34 @@ import { m } from './messages';
 export const SEVERITY_TONE: Record<CaseSeverity, Tone> = { high: 'bad', medium: 'warn', low: 'grey' };
 export const STATUS_TONE: Record<CaseStatus, Tone> = { open: 'warn', investigating: 'info', resolved: 'ok' };
 
+const STATUSES = ['open', 'investigating', 'resolved', 'all'] as const;
+const SEVERITIES: readonly CaseSeverity[] = ['high', 'medium', 'low'];
+
+/** The page's filters in the address (`?status=all&owner=Ravi%20S.&severity=high`). */
+const FILTERS = {
+  status: { key: 'status', fallback: 'open' as CaseStatus | 'all', allowed: STATUSES },
+  search: { key: 'q', fallback: '' as string },
+  owner: { key: 'owner', fallback: 'all' as string },
+  severity: { key: 'severity', fallback: 'all' as CaseSeverity | 'all', allowed: ['all', ...SEVERITIES] },
+  rule: { key: 'rule', fallback: 'all' as string },
+} as const;
+
 export default function CasesPage() {
   const { onAction } = useConsoleConfig();
   const can = useCan();
   const to = usePath();
   const now = useNow(60_000);
-  const [status, setStatus] = useState<CaseStatus | 'all'>('open');
-  const [search, setSearch] = useState('');
-  const q = useCases(status);
+  const [f, setF] = useUrlFilters(FILTERS);
+  const status = f.status;
+  const n = f.search.trim().toLowerCase();
+  const filter = { status, owner: f.owner, severity: f.severity, rule: f.rule };
+  const q = useCases(filter);
   const page = q.data;
-  const n = search.trim().toLowerCase();
-  const rows = page?.items.filter((c) => n === '' || [c.id, c.title, c.owner, c.rule].some((x) => x.toLowerCase().includes(n)));
+  // The page applies the filters again, for an implementation that does not know them.
+  const rows = page ? filterCases(page.items, filter).filter((c) => n === '' || [c.id, c.title, c.owner, c.rule].some((x) => x.toLowerCase().includes(n))) : undefined;
+  const owners = page?.facets?.owners ?? distinct((page?.items ?? []).map((c) => c.owner));
+  const rules = page?.facets?.rules ?? distinct((page?.items ?? []).map((c) => c.rule));
+  const filtered = n !== '' || f.owner !== 'all' || f.severity !== 'all' || f.rule !== 'all';
   const k = m.kpi;
   return (
     <div className="page">
@@ -60,10 +78,13 @@ export default function CasesPage() {
         <Seg
           label={m.statusLabel}
           value={status}
-          onChange={setStatus}
-          choices={(['open', 'investigating', 'resolved', 'all'] as const).map((s) => ({ value: s, label: m.status[s], ...(page ? { count: page.counts[s] } : {}) }))}
+          onChange={(v) => setF({ status: v })}
+          choices={STATUSES.map((s) => ({ value: s, label: m.status[s], ...(page ? { count: page.counts[s] } : {}) }))}
         />
-        <SearchBox label={m.search} placeholder={m.search} value={search} onChange={setSearch} />
+        <SearchBox label={m.search} placeholder={m.search} value={f.search} onChange={(v) => setF({ search: v })} />
+        <FilterSelect label={m.filters.owner} allLabel={m.filters.ownerAll} value={f.owner} onChange={(v) => setF({ owner: v })} options={plainOptions(owners)} />
+        <FilterSelect label={m.filters.severity} allLabel={m.filters.severityAll} value={f.severity} onChange={(v) => setF({ severity: v })} options={SEVERITIES.map((s) => ({ value: s, label: m.severity[s] }))} />
+        <FilterSelect label={m.filters.rule} allLabel={m.filters.ruleAll} value={f.rule} onChange={(v) => setF({ rule: v })} options={plainOptions(rules)} />
       </div>
       {q.isError ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
@@ -71,7 +92,7 @@ export default function CasesPage() {
         <div className="card flush">
           <LoadingRows rows={6} />
         </div>
-      ) : page?.counts.all === 0 || (rows.length === 0 && status === 'open' && n === '') ? (
+      ) : page?.counts.all === 0 || (rows.length === 0 && status === 'open' && !filtered) ? (
         <div className="card flush">
           <StateBlock icon="case" title={m.empty.title} body={m.empty.body} action={<Link to={to('findings')}>{m.empty.findings}</Link>} />
         </div>

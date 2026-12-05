@@ -12,9 +12,11 @@ import { hashKey, useMutation, useQuery, useQueryClient } from '@tanstack/react-
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ConsoleData } from './ConsoleData';
 import type {
+  ActivityFilter,
   ApprovalAnswer,
   ApprovalSettingsInput,
-  CaseStatus,
+  CaseFilter,
+  MachineFilter,
   ResolveCaseInput,
   Decision,
   DecisionFilter,
@@ -23,9 +25,11 @@ import type {
   FindingType,
   FindingView,
   McpDecisionInput,
-  Protection,
   Range,
 } from './types';
+
+/** The Machines list with no filter: the local console's one machine reads this entry too. */
+const ALL_MACHINES: MachineFilter = { search: '', protection: 'all' };
 
 export const ConsoleDataContext = createContext<ConsoleData | null>(null);
 
@@ -68,7 +72,8 @@ export function consoleKeys(scope: CacheScope = []) {
     findingsAll: () => [...all, 'findings'] as const,
     analytics: (range: Range) => [...all, 'analytics', range] as const,
     usage: (range: Range) => [...all, 'usage', range] as const,
-    machines: (search: string, protection: Protection | 'all') => [...all, 'machines', search, protection] as const,
+    /** Every optional filter at `all` when left out, so the unfiltered list is one entry. */
+    machines: (q: MachineFilter) => [...all, 'machines', q.search, q.protection, q.status ?? 'all', q.kind ?? 'all', q.os ?? 'all'] as const,
     machine: (id: string) => [...all, 'machine', id] as const,
     fleet: () => [...all, 'fleet'] as const,
     inventory: () => [...all, 'inventory'] as const,
@@ -86,12 +91,12 @@ export function consoleKeys(scope: CacheScope = []) {
     protection: (id: string) => [...all, 'protection', id] as const,
     approvalSettings: () => [...all, 'approval-settings'] as const,
     machineApprovals: () => [...all, 'machine-approvals'] as const,
-    cases: (status: CaseStatus | 'all') => [...all, 'cases', status] as const,
+    cases: (q: CaseFilter) => [...all, 'cases', q.status, q.owner ?? 'all', q.severity ?? 'all', q.rule ?? 'all'] as const,
     casesAll: () => [...all, 'cases'] as const,
     case: (id: string) => [...all, 'case', id] as const,
     evidence: () => [...all, 'evidence'] as const,
     audit: () => [...all, 'audit'] as const,
-    activity: (search: string) => [...all, 'activity', search] as const,
+    activity: (q: ActivityFilter) => [...all, 'activity', q.search, q.person ?? 'all', q.action ?? 'all', q.day ?? 'all'] as const,
     activityEntry: (id: string) => [...all, 'activity-entry', id] as const,
     ciRuns: () => [...all, 'ci-runs'] as const,
     library: () => [...all, 'library'] as const,
@@ -171,12 +176,12 @@ export function useInventory() {
   return useQuery({ queryKey: keys.inventory(), queryFn: ({ signal }) => data.inventory({ signal }) });
 }
 
-export function useMachines(search: string, protection: Protection | 'all') {
+export function useMachines(q: MachineFilter) {
   const data = useConsoleData();
   const keys = useConsoleKeys();
   return useQuery({
-    queryKey: keys.machines(search, protection),
-    queryFn: ({ signal }) => data.machines({ search, protection }, { signal }),
+    queryKey: keys.machines(q),
+    queryFn: ({ signal }) => data.machines(q, { signal }),
     placeholderData: (previous) => previous,
   });
 }
@@ -189,8 +194,8 @@ export function useThisMachine(enabled: boolean) {
   const data = useConsoleData();
   const keys = useConsoleKeys();
   return useQuery({
-    queryKey: keys.machines('', 'all'),
-    queryFn: ({ signal }) => data.machines({ search: '', protection: 'all' }, { signal }),
+    queryKey: keys.machines(ALL_MACHINES),
+    queryFn: ({ signal }) => data.machines(ALL_MACHINES, { signal }),
     enabled,
     select: (page) => page.items[0]?.name ?? null,
   });
@@ -201,8 +206,8 @@ export function useThisMachineFacts(enabled: boolean) {
   const data = useConsoleData();
   const keys = useConsoleKeys();
   return useQuery({
-    queryKey: keys.machines('', 'all'),
-    queryFn: ({ signal }) => data.machines({ search: '', protection: 'all' }, { signal }),
+    queryKey: keys.machines(ALL_MACHINES),
+    queryFn: ({ signal }) => data.machines(ALL_MACHINES, { signal }),
     enabled,
     select: (page) => page.items[0] ?? null,
   });
@@ -491,10 +496,10 @@ export function useDecideMachine() {
   });
 }
 
-export function useCases(status: CaseStatus | 'all') {
+export function useCases(q: CaseFilter) {
   const data = useConsoleData();
   const keys = useConsoleKeys();
-  return useQuery({ queryKey: keys.cases(status), queryFn: ({ signal }) => data.cases({ status }, { signal }), placeholderData: (previous) => previous });
+  return useQuery({ queryKey: keys.cases(q), queryFn: ({ signal }) => data.cases(q, { signal }), placeholderData: (previous) => previous });
 }
 
 export function useCase(id: string) {
@@ -538,10 +543,10 @@ export function useAudit() {
   return useQuery({ queryKey: keys.audit(), queryFn: ({ signal }) => data.audit({ signal }) });
 }
 
-export function useActivity(search: string) {
+export function useActivity(q: ActivityFilter) {
   const data = useConsoleData();
   const keys = useConsoleKeys();
-  return useQuery({ queryKey: keys.activity(search), queryFn: ({ signal }) => data.activity({ search }, { signal }), placeholderData: (previous) => previous });
+  return useQuery({ queryKey: keys.activity(q), queryFn: ({ signal }) => data.activity(q, { signal }), placeholderData: (previous) => previous });
 }
 
 export function useActivityEntry(id: string | null) {
