@@ -21,9 +21,22 @@ How a decision is made and kept:
   says why in the thread. Where security and convenience pull apart, the safer choice
   wins (`review` over `allow`, `deny` over a crash, [AGENTS.md](AGENTS.md) §1).
 
-`.github/CODEOWNERS` lists the paths that need the maintainer's review: the trusted
-core, the default policy, the conformance fixtures, `SECURITY.md`, the workflows and the
-scripts they run.
+## Roles
+
+Each role is a team in the `crocodile-labs` GitHub organisation, and `.github/CODEOWNERS`
+names the team, not a person, so adding or removing someone never rewrites it
+(ADR-159). Today the one maintainer is in every team.
+
+| Role (team) | Owns | What its review is for |
+|---|---|---|
+| Maintainers (`@crocodile-labs/maintainers`) | everything not listed below, the console's shell (what Cloud renders), the governance files | the change is right, tested, documented and in scope |
+| Security owners (`@crocodile-labs/security-owners`) | `openmoat-core`, `openmoat-hosts`, `openmoat-proxy`, `openmoat-audit`, `openmoat-api`, the hook entry, sandboxes, integrity, key files, Cloud enrolment and delivery in the CLI, `tests/conformance/`, `fuzz/` | nothing is widened without an attack fixture; fail-closed holds |
+| Protocol owners (`@crocodile-labs/protocol-owners`) | `openmoat-protocol`, `spec/` (schemas, the frozen compatibility corpus, the facts files) | messages change only additively within a major version, with an ADR |
+| Release owners (`@crocodile-labs/release-owners`) | `.github/`, `scripts/ci/`, the installers, `deny.toml`, `dist-workspace.toml`, the lockfiles, `rust-toolchain.toml`, `pnpm-workspace.yaml` | what CI runs, what a release builds and signs, which dependencies enter |
+
+Release owners alone create `v*` tags and approve the `release` environment. A change to
+a path owned by more than one team needs each team's review. Once a second maintainer
+exists, a change to a security owner's path needs two approvals.
 
 ## Becoming a maintainer
 
@@ -36,13 +49,16 @@ maintainer after a record of merged pull requests and reviews that shows:
   descriptions of what a change does not cover;
 - reviews of other people's pull requests that find real problems.
 
-The invitation comes from the existing maintainers and is recorded in a pull request
-that adds the person to `.github/CODEOWNERS`. A maintainer who wants to step back says
-so, and the same kind of pull request removes them.
+The invitation comes from the existing maintainers and is recorded in an issue that
+names the roles (teams) the person joins; an organisation administrator then adds them.
+A maintainer who wants to step back says so, and is removed from the teams the same way.
 
-With a second maintainer, changes to the paths CODEOWNERS marks as trusted (the core,
-the default policy, the conformance fixtures, the workflows) are meant to need the
-approval of two maintainers; that rule is not enforced while there is one.
+## Contributions
+
+Every commit carries a DCO sign-off (CONTRIBUTING.md, "Developer Certificate of
+Origin"); a commit written with an AI tool is signed off by the person who submits it.
+There is no contributor licence agreement. A change to the trust boundary (an invariant,
+the protocol, what Cloud may set in the CLI) lands with an ADR in the same pull request.
 
 ## Security reports
 
@@ -58,9 +74,11 @@ Releases are cut by a maintainer, following
 
 1. a pull request that bumps the versions and folds the changelog fragments into
    `CHANGELOG.md`;
-2. after it is merged, a signed `v*` tag, which only repository admins can create;
-3. the release workflow builds and attests every artefact, and publishing to crates.io
-   waits for a maintainer's approval of the `release` environment.
+2. after it is merged, a signed `v*` tag, which only release owners can create (the tag
+   ruleset; no one moves or deletes one);
+3. the release workflow builds and attests every artefact, and publishing to crates.io,
+   npm and the Homebrew tap waits for a release owner's approval of the `release`
+   environment.
 
 Security fixes go to the latest minor release line only, as [SECURITY.md](SECURITY.md)
 says.

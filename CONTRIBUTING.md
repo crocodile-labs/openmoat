@@ -73,9 +73,11 @@ is pushed to `main` directly.
 | Job | Runner | What it does |
 |---|---|---|
 | `changes` | `ubuntu-latest` | `code=false` when a pull request changes documentation only (`*.md`, `docs/**`, `LICENSE*`, `changelog.d/**`); `true` on a push, a run by hand and any error |
-| `lint` | `ubuntu-latest` | `cargo fmt --all --check` and `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings` |
+| `facts` | `ubuntu-latest` | always, documentation-only pull requests included; Python only: `scripts/ci/check-versions.py`, `scripts/changelog-check.py`, `scripts/ci/check-facts.py` and its tests (ADR-160) |
+| `dco` | `ubuntu-latest` | on a pull request: every commit has a `Signed-off-by:` matching its author ("Developer Certificate of Origin" below); no secrets |
+| `lint` | `ubuntu-latest` | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings`, `cargo deny check` (`deny.toml`) and `zizmor --min-severity medium .github/workflows` |
 | `test` | `ubuntu-latest`, `macos-15`, `windows-latest` | `cargo test --workspace --all-features --locked`; Linux installs bubblewrap first |
-| `js` | `ubuntu-latest` | `pnpm install --frozen-lockfile` and `pnpm -w check`, when a pull request changes `packages/**`, `apps/**`, the root `package.json`, `pnpm-*` or `turbo.json`; always on a push and a run by hand |
+| `js` | `ubuntu-latest` | `pnpm install --frozen-lockfile` and `pnpm -w check`, when a pull request changes `packages/**`, `apps/**`, `spec/facts/**`, the root `package.json`, `pnpm-*` or `turbo.json`; always on a push and a run by hand |
 | `required` | `ubuntu-latest` | fails when any job above failed or was cancelled; a skipped job is fine |
 
 A documentation-only pull request skips `lint` and `test`; every push to `main` runs
@@ -91,8 +93,10 @@ Not required: `codeql.yml` (CodeQL), `latest-agents.yml` (weekly, below) and
 ## Pull requests
 
 The PR body must have non-empty **Testing** and **Security impact** sections. CODEOWNERS
-requests the maintainer's review on the paths it lists; with one maintainer it is not
-enforced by the ruleset (two-maintainer review is a v1.0 item). Squash-merge; the PR
+requests a review from the team that owns each path it lists (`maintainers`,
+`security-owners`, `protocol-owners`, `release-owners`; GOVERNANCE.md "Roles"); the
+`main` ruleset requires that review (ADR-159), and two approvals on the security paths
+once there is a second maintainer. Squash-merge; the PR
 title becomes the commit subject and the **Release note** line feeds `CHANGELOG.md`.
 
 Release tags (`v*`) can only be created, moved or deleted by repository admins (the
@@ -108,6 +112,32 @@ are submitting, you ran the quality gate, the Testing and Security impact sectio
 true, and you can answer review questions about it. Keep PR descriptions the size a
 reviewer can read; a generated wall of text is a reason to ask for a rewrite, not a merit.
 `AGENTS.md` is written for coding agents as much as for people; point your tool at it.
+
+The one rule that is about people, not tools: the sign-off below is a person's. A
+commit written with an AI tool is signed off by the human who submits it, and that
+sign-off is their certification of the whole commit. A tool never adds a
+`Signed-off-by:` line in its own name.
+
+## Developer Certificate of Origin
+
+Every commit in a pull request carries a sign-off: a last line
+`Signed-off-by: Your Name <you@example.com>` with the same name and e-mail as the
+commit's author. It says you agree to the
+[Developer Certificate of Origin 1.1](https://developercertificate.org/): you wrote the
+change, or otherwise have the right to submit it under this project's licences. It is a
+line in each commit, not an agreement to sign, and there is no contributor licence
+agreement (CLA). Why: the project never needs to relicense your work, and the sign-off
+records, commit by commit, that it may be used under MIT OR Apache-2.0 (ADR-151 §5,
+ADR-159).
+
+```bash
+git commit -s -m "fix(cli): …"          # adds the line from your git user.name and user.email
+git rebase --signoff main               # adds it to every commit of a branch you already made
+git push --force-with-lease             # then update your pull request
+```
+
+A check on every pull request fails when a commit has no sign-off matching its author,
+and names the commits. Squash-merging keeps the sign-offs in the merged commit's body.
 
 ## Conventions
 
@@ -154,6 +184,27 @@ block, and the release folds the files in.
   version's range (`[0.2.0]: …/compare/v0.1.1...v0.2.0`, `[Unreleased]: …/compare/v0.2.0...HEAD`).
 
 Entries of releases up to 0.2.0 predate this rule and stay as they are.
+
+## Facts (`spec/facts/`)
+
+A value more than one file needs (the agent list and count, the release, the commands
+and flags, the policy's rule ids, the product's name and domains, the local API's error
+codes) has one source and one JSON file under `spec/facts/` that every other reader
+imports or is tested against (ADR-160). Never copy a value by hand.
+
+| File | Source | After changing the source |
+|---|---|---|
+| `hosts.json` | the host specs | `OPENMOAT_WRITE_FACTS=1 cargo test -p openmoat-hosts --test facts` |
+| `rules.json` | the default policy, the built-in rules, `policy check-diff`'s checks | `OPENMOAT_WRITE_FACTS=1 cargo test -p openmoat-core --test facts` |
+| `cli.json`, `release.json` | the clap grammar; the version and its CHANGELOG date | `OPENMOAT_WRITE_FACTS=1 cargo test -p openmoat --bin openmoat facts` |
+| `brand.json`, `errors.json` | themselves (edit by hand) | change `cloud::DEFAULT_API`, `openmoat-api`'s `ApiError` or the console's error kinds with them; their tests fail otherwise |
+
+The JavaScript packages import them as `@openmoat/facts/<file>.json`.
+`python3 scripts/ci/check-facts.py` fails on a hand copy in Markdown, TypeScript or
+Astro: a wrong agent count, an `openmoat` command or flag that does not exist, an
+`openmoat.dev` address in code, an unknown rule id in the console. A line that must name
+something else on purpose (an upgrade note about a removed command) ends with
+`<!-- check-facts: ignore -->`.
 
 ## Checks beyond the Rust gate
 
@@ -373,8 +424,9 @@ unit test or fixture next to the fix.
 `.github/workflows/release.yml` is driven by [dist](https://axodotdev.github.io/cargo-dist/)
 (config in `dist-workspace.toml`). A `v*` tag builds the seven targets, writes the shell and
 PowerShell installers, the Homebrew formula and `sha256.sum`, attests every file, creates
-the GitHub release, pushes `Formula/openmoat.rb` to `crocodile-labs/homebrew-tap` and, after a maintainer
-approves the `release` environment, publishes the crates to crates.io. Pull requests that
+the GitHub release and, after a release owner approves the `release` environment, pushes
+`Formula/openmoat.rb` to `crocodile-labs/homebrew-tap` and publishes the crates to
+crates.io (the tap's token is read only inside that environment, ADR-159). Pull requests that
 touch the manifests or the workflow run `dist plan` only. Running the workflow by hand
 (Actions → release → Run workflow) is a dry run: it builds every target and publishes nothing.
 
@@ -390,7 +442,9 @@ touch the manifests or the workflow run `dist plan` only. Running the workflow b
    (the "The latest release is" lines; the install commands carry no version). The
    release fails without that CHANGELOG section; its text becomes the release notes,
    after a line saying what the operating system does and does not enforce (ADR-013).
-   Run `python3 scripts/ci/check-versions.py`: it fails until the manifests, `sdk/js/package.json`, both lockfiles, the README and ROADMAP "The latest
+   Regenerate `spec/facts/release.json` with
+   `OPENMOAT_WRITE_FACTS=1 cargo test -p openmoat --bin openmoat facts` (ADR-160).
+   Run `python3 scripts/ci/check-versions.py`: it fails until the manifests, `sdk/js/package.json`, both lockfiles, `spec/facts/release.json`, the README and ROADMAP "The latest
    release is" lines and the CHANGELOG headings agree.
 3. After the merge, tag the merge commit: `git tag -s vX.Y.Z -m vX.Y.Z`
    and `git push origin vX.Y.Z`.
@@ -475,4 +529,6 @@ a maintainer, and how security reports and releases are handled: [GOVERNANCE.md]
 
 When you contribute, your work is shared under the same two licenses as the rest of
 the project: the [MIT License](LICENSE) and the [Apache License 2.0](LICENSE-APACHE).
-Anyone who uses OpenMoat can pick either one. There's no separate agreement (CLA) to sign.
+Anyone who uses OpenMoat can pick either one. There's no separate agreement (CLA) to sign;
+the `Signed-off-by:` line in each commit ("Developer Certificate of Origin" above) is
+all it takes.
