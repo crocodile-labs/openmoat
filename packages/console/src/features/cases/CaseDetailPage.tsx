@@ -15,7 +15,7 @@ import { conflictOf, errorKind } from '../../data/ConsoleData';
 import { newIdempotencyKey, useAddCaseNote, useCase, useResolveCase } from '../../data/hooks';
 import type { CaseDetail, CaseEvent, CaseResolution } from '../../data/types';
 import { useCan, useConsoleConfig, useNow, usePath } from '../../lib/config';
-import { formatDuration, formatHm, formatWeekday } from '../../lib/format';
+import { formatDuration, formatDurationWords, formatHm, formatWeekday } from '../../lib/format';
 import { shell } from '../../shell/messages';
 import { SEVERITY_TONE, STATUS_TONE } from './CasesPage';
 import { m } from './messages';
@@ -182,7 +182,7 @@ export default function CaseDetailPage() {
       <div className="page-top">
         <div className="col grow">
           <h1 className="h1">{r.title}</h1>
-          <p className="sub">{d.sub(r.id, formatDuration(now - r.openedAt), r.machines[0] ?? '', r.rule)}</p>
+          <p className="sub">{d.sub(r.id, formatDurationWords(now - r.openedAt), r.machines[0] ?? '', r.rule)}</p>
         </div>
         {capabilities.evidence && (
           <Link className="btn2" to={to('evidence')}>

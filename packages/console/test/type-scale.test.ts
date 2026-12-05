@@ -55,6 +55,11 @@ describe('the type scale', () => {
     ['--row-h', '44px'],
     ['--row-h-dense', '36px'],
     ['--avatar-sm', '24px'],
+    ['--mark-sm', '20px'],
+    ['--mark-md', '24px'],
+    ['--mark-ml', '28px'],
+    ['--mark-lg', '32px'],
+    ['--mark-xl', '40px'],
   ])('the size %s is %s', (name, value) => {
     expect(token(name)).toBe(value);
   });

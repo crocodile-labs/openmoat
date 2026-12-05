@@ -48,6 +48,19 @@ export function formatDuration(ms: number): string {
   return `${Math.floor(h / 24)} d`;
 }
 
+/** A length in words, for a sentence ("opened 3 days ago"): seconds, minutes, hours, then days. */
+export function formatDurationWords(ms: number): string {
+  if (!Number.isFinite(ms) || ms < 0) return NONE;
+  const plural = (n: number, unit: string): string => `${n} ${unit}${n === 1 ? '' : 's'}`;
+  const s = Math.floor(ms / 1000);
+  if (s < 60) return plural(s, 'second');
+  const m = Math.floor(s / 60);
+  if (m < 60) return plural(m, 'minute');
+  const h = Math.floor(m / 60);
+  if (h < 48) return plural(h, 'hour');
+  return plural(Math.floor(h / 24), 'day');
+}
+
 /** A short wait in minutes and seconds, as the boards write an approval time: "38 s", "1 m 52 s", "12 m 05 s". */
 export function formatMinSec(ms: number): string {
   if (!Number.isFinite(ms) || ms < 0) return NONE;
