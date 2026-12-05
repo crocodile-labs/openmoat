@@ -11,7 +11,6 @@ use openmoat_hosts::Host;
 use crate::heartbeat::{self, Loaded};
 use crate::home::Home;
 use crate::report::{Mark, Style};
-use crate::time::clock;
 
 /// How often the agents' state is looked at, in looks at the audit log: the
 /// session files are read each time, so not twice a second.
@@ -39,7 +38,6 @@ impl Liveness {
         only: Option<&str>,
         style: Style,
     ) -> Vec<String> {
-        let now = crate::time::now_ms();
         let mut lines = Vec::new();
         for (host, loaded) in states {
             if only.is_some_and(|id| id != host.id()) {
@@ -52,24 +50,17 @@ impl Liveness {
             match (before.unwrap_or(false), missing) {
                 (false, true) => {
                     let (_, text) = heartbeat::line(*host, loaded);
-                    lines.push(format!(
-                        "{} {} {}",
-                        style.dim(&clock(now)),
-                        style.mark(Mark::Broken),
-                        style.tint(
-                            Mark::Broken,
-                            &format!(
-                                "{}: {text}. Run `openmoat doctor` for the fix",
-                                host.display_name()
-                            )
-                        )
+                    lines.push(style.line(
+                        Mark::Broken,
+                        &format!(
+                            "{}: {text}. Run `openmoat doctor` for the fix",
+                            host.display_name()
+                        ),
                     ));
                 }
-                (true, false) => lines.push(format!(
-                    "{} {} {}: OpenMoat sees its calls again",
-                    style.dim(&clock(now)),
-                    style.mark(Mark::Ok),
-                    host.display_name()
+                (true, false) => lines.push(style.line(
+                    Mark::Ok,
+                    &format!("{}: OpenMoat sees its calls again", host.display_name()),
                 )),
                 _ => {}
             }
@@ -127,7 +118,12 @@ mod tests {
         assert_eq!(seen.changes(&[(host, missing())], None, style), none);
         let back = seen.changes(&[(host, reported())], None, style);
         assert_eq!(back.len(), 1, "{back:?}");
-        assert!(back[0].contains("sees its calls again"), "{back:?}");
+        // As the watch board draws them: the mark first, no time.
+        assert!(lines[0].starts_with("✗ "), "{lines:?}");
+        assert_eq!(
+            back[0],
+            format!("✔ {}: OpenMoat sees its calls again", host.display_name())
+        );
         // Another agent than the one watched is left out.
         let mut other = Liveness::default();
         assert_eq!(

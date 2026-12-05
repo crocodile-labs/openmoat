@@ -214,23 +214,37 @@ pub fn event_table(events: &[Event]) -> Result<()> {
         writeln!(out, "no events")?;
         return Ok(());
     }
-    writeln!(
-        out,
-        "id     time (UTC) host         verdict rules          action"
-    )?;
+    for row in event_rows(events) {
+        line(&mut out, &row)?;
+    }
+    Ok(())
+}
+
+/// The header and one row per event, as `status` and `show` print them: the
+/// id column as wide as the longest id, at least four.
+fn event_rows(events: &[Event]) -> Vec<String> {
+    let id_width = events
+        .iter()
+        .map(|e| e.id.to_string().chars().count())
+        .max()
+        .unwrap_or(0)
+        .max(4);
+    let mut rows = vec![format!(
+        "{:<id_width$} {:<10}  {:<12} {:<7}  {:<14} action",
+        "id", "time (UTC)", "host", "verdict", "rules"
+    )];
     for event in events {
-        let row = format!(
-            "{:<6} {:<10} {:<12} {:<7} {:<14} {}",
-            event.id,
+        rows.push(format!(
+            "{:<id_width$} {:<10}  {:<12} {:<7}  {:<14} {}",
+            event.id.to_string(),
             clock(event.ts_ms),
             event.host,
             event.verdict.as_str(),
             truncate(&event.rules.join(","), RULES_WIDTH),
             truncate(&describe(event), TABLE_ACTION_WIDTH),
-        );
-        line(&mut out, &row)?;
+        ));
     }
-    Ok(())
+    rows
 }
 
 /// One block per session: header, then a tree of decisions.

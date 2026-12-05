@@ -56,16 +56,24 @@ pub fn rows(event: &Event, view: &View<'_>) -> Vec<String> {
         }
         None => (format!("{target}  "), Some(tag)),
     };
-    let tag = tag.map(|t| view.style.tint(mark, &t)).unwrap_or_default();
-    let quiet = event.verdict == Verdict::Defer;
     let call = format!("{tool:<TOOL_WIDTH$} {target}");
-    let line = format!(
-        "{}  {host:<HOST_WIDTH$} {} {}{tag}",
-        view.style.dim(&clock(event.ts_ms)),
-        view.style.tint(mark, symbol),
-        if quiet { view.style.dim(&call) } else { call },
-    );
-    let mut lines = vec![line.trim_end().to_owned()];
+    let time = clock(event.ts_ms);
+    // A held, denied or deferred call reads in its colour from time to rule;
+    // an allowed one colours its mark and verdict alone.
+    let line = if event.verdict == Verdict::Allow {
+        let tag = tag.map(|t| view.style.tint(mark, &t)).unwrap_or_default();
+        let line = format!(
+            "{}  {host:<HOST_WIDTH$} {} {call}{tag}",
+            view.style.dim(&time),
+            view.style.tint(mark, symbol),
+        );
+        line.trim_end().to_owned()
+    } else {
+        let tag = tag.unwrap_or_default();
+        let line = format!("{time}  {host:<HOST_WIDTH$} {symbol} {call}{tag}");
+        view.style.tint(mark, line.trim_end())
+    };
+    let mut lines = vec![line];
     if let Some(why) = held(event, view.policy) {
         let text = format!("↳ {}", notice::shown(&view.paths, &known, &why));
         lines.push(format!("{}{}", " ".repeat(INDENT), view.style.dim(&text)));

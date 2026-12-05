@@ -18,6 +18,7 @@ use crate::home::Home;
 use crate::integrity::{self, HookPins};
 use crate::realpath::FsPathResolver;
 use crate::render::{self, Deferred};
+use crate::report::{Mark, Style};
 
 mod expiry;
 
@@ -248,10 +249,10 @@ fn approve(
         overlay.save(&path)?;
         if let Action::Shell { command } = action {
             let kind = if for_ms.is_some() { "" } else { "permanent " };
-            let added = format!("✔ {kind}rule {} allows shell \"{command}\"", rule.id);
-            render::line(&mut out, &added)?;
+            let added = format!("{kind}rule {} allows shell \"{command}\"", rule.id);
+            writeln!(out, "{}", done(&added))?;
         } else {
-            writeln!(out, "✔ added to {}:", path.display())?;
+            writeln!(out, "{}", done(&format!("added to {}:", path.display())))?;
             for line in openmoat_core::yaml::to_string(&[&rule])?.lines() {
                 render::line(&mut out, &format!("    {line}"))?;
             }
@@ -292,11 +293,11 @@ fn approve(
         }
         grants.save(&path, now)?;
         let granted = format!(
-            "✔ session {session} on {host} may {} for {}",
+            "session {session} on {host} may {} for {}",
             approvals::describe(action),
             crate::time::duration(GRANT_TTL_MS)
         );
-        render::line(&mut out, &granted)?;
+        writeln!(out, "{}", done(&granted))?;
         if covers_taint {
             writeln!(
                 out,
@@ -392,9 +393,16 @@ fn repin(home: &Home, checkpoint: &integrity::Checkpoint, mut out: Deferred) -> 
     let binary = crate::install::hook_binary()?;
     let written = [home.grants_path(), home.overlay_path()];
     let lock = integrity::repin_after(home, &binary, HookPins::Keep, checkpoint, &written)?;
-    writeln!(out, "✔ lock re-pinned ({} files)", lock.entries.len())?;
+    let repinned = format!("lock re-pinned ({} files)", lock.entries.len());
+    writeln!(out, "{}", done(&repinned))?;
     out.finish()?;
     Ok(Code::Ok)
+}
+
+/// A line saying what was done, `✔` first and green at a terminal; agent
+/// text in it is cleaned first.
+fn done(text: &str) -> String {
+    Style::detect().line(Mark::Ok, &render::clean(text))
 }
 
 /// `--site`, `--dir` or `--remove`: change the overlay, check that the merged
@@ -458,7 +466,7 @@ fn change_overlay(home: &Home, args: &AllowArgs, out: &mut Deferred) -> Result<(
             &[],
         );
     }
-    writeln!(out, "✔ {verb} {}:", path.display())?;
+    writeln!(out, "{}", done(&format!("{verb} {}:", path.display())))?;
     for line in openmoat_core::yaml::to_string(&[&rule])?.lines() {
         writeln!(out, "    {line}")?;
     }

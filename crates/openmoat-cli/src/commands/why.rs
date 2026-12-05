@@ -15,7 +15,7 @@ use crate::exit::Code;
 use crate::home::Home;
 use crate::realpath::FsPathResolver;
 use crate::render;
-use crate::report::Paths;
+use crate::report::{Paths, Style};
 
 mod explain;
 
@@ -40,7 +40,7 @@ pub fn run(args: &WhyArgs) -> Result<Code> {
     let explained = explanation(args.event.as_deref())?;
     match args.format {
         Format::Json => render::json(&explained)?,
-        Format::Text => write(&mut io::stdout().lock(), &explained)?,
+        Format::Text => write(&mut io::stdout().lock(), &explained, Style::detect())?,
     }
     Ok(Code::Ok)
 }
@@ -168,17 +168,18 @@ fn decided_now(
     decide().map_err(|e| format!("{e:#}"))
 }
 
-/// The explanation as text.
-fn write(out: &mut impl io::Write, e: &Explanation) -> io::Result<()> {
+/// The explanation as text: the first line and each section's heading bold.
+fn write(out: &mut impl io::Write, e: &Explanation, style: Style) -> io::Result<()> {
     let heading = match e.verdict {
         Verdict::Deny => "OpenMoat blocked",
-        Verdict::Review => "OpenMoat held this for review",
+        Verdict::Review => "OpenMoat is holding this for you",
         Verdict::Allow => "OpenMoat allowed",
         _ => "OpenMoat left this to the agent",
     };
     let title = e.rules.iter().find_map(|r| r.title.as_deref());
     let what = title.map_or_else(|| e.call.clone(), str::to_owned);
-    render::line(out, &format!("{heading}: {what}"))?;
+    let first = render::clean(&format!("{heading}: {what}")).into_owned();
+    writeln!(out, "{}", style.bold(&first))?;
     let rows = [
         (
             "event",
@@ -193,7 +194,7 @@ fn write(out: &mut impl io::Write, e: &Explanation) -> io::Result<()> {
     for (label, text) in rows {
         render::line(out, &format!("  {label:<7} {text}"))?;
     }
-    writeln!(out, "\nRules that decided it")?;
+    writeln!(out, "\n{}", style.bold("Rules that decided it"))?;
     for rule in &e.rules {
         let head = rule
             .title
@@ -221,7 +222,11 @@ fn write(out: &mut impl io::Write, e: &Explanation) -> io::Result<()> {
     }
     match (&e.decided_now, &e.decided_now_error) {
         (Some(parts), _) if !parts.is_empty() => {
-            writeln!(out, "\nYour policy now decides each part of the call as")?;
+            writeln!(
+                out,
+                "\n{}",
+                style.bold("Your policy now decides each part of the call as")
+            )?;
             for part in parts {
                 let rules = part.rules.join(", ");
                 let text = format!("  {:<7} {}  ({rules})", part.verdict.as_str(), part.what);
@@ -231,19 +236,24 @@ fn write(out: &mut impl io::Write, e: &Explanation) -> io::Result<()> {
         (_, Some(why)) => render::line(out, &format!("\nNot decided again now: {why}"))?,
         _ => {}
     }
-    section(out, "Context", &e.context)?;
-    section(out, "How to change it", &e.change)?;
+    section(out, "Context", &e.context, style)?;
+    section(out, "How to change it", &e.change, style)?;
     if let Some(page) = &e.page {
         writeln!(out, "\nMore: {page}")?;
     }
     Ok(())
 }
 
-fn section(out: &mut impl io::Write, heading: &str, lines: &[String]) -> io::Result<()> {
+fn section(
+    out: &mut impl io::Write,
+    heading: &str,
+    lines: &[String],
+    style: Style,
+) -> io::Result<()> {
     if lines.is_empty() {
         return Ok(());
     }
-    writeln!(out, "\n{heading}")?;
+    writeln!(out, "\n{}", style.bold(heading))?;
     for line in lines {
         render::line(out, &format!("  · {line}"))?;
     }

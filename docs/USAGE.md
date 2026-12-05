@@ -512,9 +512,9 @@ OpenMoat blocked: reading or changing your keys and credential files
 
 ```
 $ openmoat show
-id     time (UTC) host         verdict rules          action
-2      09:12:04   claude-code  defer   default        npm install left-pad
-1      09:12:03   claude-code  deny    secrets-paths  cat ~/.ssh/id_rsa
+id   time (UTC)  host         verdict  rules          action
+2    09:12:04    claude-code  defer    default        npm install left-pad
+1    09:12:03    claude-code  deny     secrets-paths  cat ~/.ssh/id_rsa
 ```
 
 ## A call needs review

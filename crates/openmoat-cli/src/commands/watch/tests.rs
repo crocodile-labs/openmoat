@@ -154,8 +154,16 @@ fn colour_is_only_on_a_terminal_style() {
         let tinted = row::rows(event, &colour).join("\n");
         assert!(tinted.contains("\x1b["), "{tinted}");
     }
-    let deny = row::rows(&events[2], &colour).join("\n");
-    assert!(deny.contains("\x1b[31m✕\x1b[0m"), "{deny}");
+    // A deny is red from its time to its rule; an allow colours only its
+    // mark and verdict.
+    let deny = row::rows(&events[2], &colour);
+    assert!(
+        deny[0].starts_with("\x1b[31m") && deny[0].ends_with("\x1b[0m"),
+        "{deny:?}"
+    );
+    assert!(deny[0].contains(" ✕ "), "{deny:?}");
+    let allow = row::rows(&events[0], &colour);
+    assert!(allow[0].contains("\x1b[32m✓\x1b[0m"), "{allow:?}");
 }
 
 fn args(

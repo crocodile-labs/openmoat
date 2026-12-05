@@ -143,7 +143,12 @@ pub fn run(args: &AllowedArgs) -> Result<Code> {
 
 fn text(allowed: &Allowed<'_>, overlay: &Overlay, now: i64) -> Result<Code> {
     let mut out = Deferred::default();
-    writeln!(out, "Standing rules (~/.moat/policy.d/approved.yaml)")?;
+    let style = crate::report::Style::detect();
+    writeln!(
+        out,
+        "{}",
+        style.bold("Standing rules (~/.moat/policy.d/approved.yaml)")
+    )?;
     if allowed.rules.is_empty() && allowed.directories.is_empty() {
         writeln!(out, "  none")?;
     }
@@ -170,11 +175,11 @@ fn text(allowed: &Allowed<'_>, overlay: &Overlay, now: i64) -> Result<Code> {
             "  `openmoat allow --prune` removes the ones not in force"
         )?;
     }
-    writeln!(
-        out,
+    let grants = format!(
         "Session grants (each ends {} after it was given)",
         time::duration(GRANT_TTL_MS)
-    )?;
+    );
+    writeln!(out, "{}", style.bold(&grants))?;
     if allowed.session_grants.is_empty() {
         writeln!(out, "  none")?;
     }
@@ -197,7 +202,11 @@ fn text(allowed: &Allowed<'_>, overlay: &Overlay, now: i64) -> Result<Code> {
             ),
         )?;
     }
-    writeln!(out, "Trusted repositories (openmoat trust)")?;
+    writeln!(
+        out,
+        "{}",
+        style.bold("Trusted repositories (openmoat trust)")
+    )?;
     if allowed.trusted_repos.is_empty() {
         writeln!(out, "  none")?;
     }

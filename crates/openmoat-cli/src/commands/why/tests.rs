@@ -3,7 +3,7 @@ use openmoat_core::{Action, Decision, Policy, Verdict};
 
 use super::explain::{self, File, Files, Inputs, Part, line_of};
 use super::{pick, time_today, write};
-use crate::report::Paths;
+use crate::report::{Paths, Style};
 
 const POLICY: &str = "version: 1\ndefaults:\n  net: deny\n\
     deny:\n  - id: secrets-paths\n    reason: secret material\n    title: reading your keys\n    \
@@ -110,11 +110,21 @@ fn a_deny_names_its_rule_where_it_is_and_how_only_a_person_changes_it() {
         Some("https://openmoat.dev/r/secrets-paths")
     );
     let mut text = Vec::new();
-    write(&mut text, &e).unwrap();
+    write(&mut text, &e, Style::new(false, None)).unwrap();
     let text = String::from_utf8(text).unwrap();
     assert!(
         text.starts_with("OpenMoat blocked: reading your keys\n"),
         "{text}"
+    );
+    // At a terminal, the first line and each heading are bold.
+    let mut bold = Vec::new();
+    write(&mut bold, &e, Style::new(true, None)).unwrap();
+    let bold = String::from_utf8(bold).unwrap();
+    assert!(
+        bold.starts_with("\x1b[1mOpenMoat blocked: reading your keys\x1b[0m\n")
+            && bold.contains("\n\x1b[1mRules that decided it\x1b[0m\n")
+            && bold.contains("\n\x1b[1mHow to change it\x1b[0m\n"),
+        "{bold:?}"
     );
     assert!(text.contains("Your policy now decides each part of the call as\n  deny    read ~/.ssh/id_ed25519  (secrets-paths)"), "{text}");
     assert!(
@@ -211,11 +221,11 @@ fn built_in_checks_show_their_title_why_and_step() {
     );
     assert!(rule.why.as_deref().unwrap().contains("planted"), "{rule:?}");
     let mut text = Vec::new();
-    write(&mut text, &e).unwrap();
+    write(&mut text, &e, Style::new(false, None)).unwrap();
     let text = String::from_utf8(text).unwrap();
     assert!(
         text.starts_with(
-            "OpenMoat held this for review: acting on a command, host or path from content \
+            "OpenMoat is holding this for you: acting on a command, host or path from content \
              the agent read\n"
         ),
         "{text}"
