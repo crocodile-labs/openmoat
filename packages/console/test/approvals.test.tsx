@@ -86,15 +86,15 @@ describe('answering a held call: where the relay is on', () => {
   it('shows the machine’s refusal, and that nothing ran', async () => {
     const user = userEvent.setup();
     const data = sample({ relay: true });
-    const refused: ApprovalOutcome = { status: 'refused', reason: 'rule-not-remote', machine: 'sam-thinkpad', person: 'Sam', remoteRules: ['runs-later'], heldBy: ['git-internals'] };
+    const refused: ApprovalOutcome = { status: 'refused', reason: 'rule-not-remote', machine: 'lena-air', person: 'Lena', remoteRules: ['runs-later'], heldBy: ['git-internals'] };
     vi.spyOn(data, 'answerApproval').mockResolvedValue(refused);
     renderConsole({ route: '/approvals', data, capabilities: RELAY });
-    const call = await openCall('sam-thinkpad');
+    const call = await openCall('lena-air');
     await user.click(within(call).getByRole('button', { name: /Approve once/ }));
     await user.click(within(call).getByRole('button', { name: 'Yes, approve once' }));
     const alert = await within(call).findByRole('alert');
     expect(alert.textContent).toBe(
-      'Approval not accepted by the machine. sam-thinkpad lets only runs-later be approved remotely, and this call was held by git-internals. It stays held for Sam. Nothing ran.',
+      'Approval not accepted by the machine. lena-air lets only runs-later be approved remotely, and this call was held by git-internals. It stays held for Lena. Nothing ran.',
     );
   });
 

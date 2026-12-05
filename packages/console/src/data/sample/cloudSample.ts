@@ -4,15 +4,18 @@
 // the sample; metadata only (keyed hashes, rule ids), as Cloud holds them.
 
 import { ConsoleDataError } from '../ConsoleData';
+import { actorKey, distinct, filterActivity, filterCases } from '../filters';
 import type {
   ActivityEntry,
   ActivityEntryDetail,
+  ActivityFilter,
   ActivityPage,
   ApprovalSettings,
   ApprovalSettingsInput,
   AuditPage,
   CaseDetail,
   CaseEvent,
+  CaseFilter,
   CaseRow,
   CaseStatus,
   CasesPage,
@@ -109,11 +112,11 @@ export function createCloudSample(ctx: CloudSampleContext) {
     ? []
     : [
         { id: 'CASE-41', title: 'Token sent to unknown host', severity: 'high', status: 'investigating', owner: 'Lena W.', openedAt: now() - 3 * DAY, machines: ['maya-mbp'], rule: 'token-egress' },
-        { id: 'CASE-42', title: 'Repeated deletes on the build dir', severity: 'medium', status: 'open', owner: 'Sam O.', openedAt: now() - DAY, machines: ['ci-runner-02', 'build-mac-1'], rule: 'destructive' },
-        { id: 'CASE-43', title: 'Agent read a credentials file', severity: 'high', status: 'open', owner: 'Ravi S.', openedAt: now() - 6 * HOUR, machines: ['ravi-mbp'], rule: 'secrets-paths' },
+        { id: 'CASE-42', title: 'Repeated deletes on the build dir', severity: 'medium', status: 'open', owner: 'Sam O.', openedAt: now() - DAY, machines: ['ci-runner-02', 'ci-runner-05'], rule: 'destructive' },
+        { id: 'CASE-43', title: 'Agent read a credentials file', severity: 'high', status: 'open', owner: 'Ravi S.', openedAt: now() - 6 * HOUR, machines: ['ravi-linux'], rule: 'secrets-paths' },
         { id: 'CASE-40', title: 'Prompt-injected install script', severity: 'high', status: 'investigating', owner: 'Maya R.', openedAt: now() - 4 * DAY, machines: ['lena-air'], rule: 'injected-input' },
         { id: 'CASE-44', title: 'New MCP server outside allowlist', severity: 'low', status: 'open', owner: 'Ravi S.', openedAt: now() - 2 * HOUR, machines: ['ravi-mbp'], rule: 'mcp-server-changed' },
-        { id: 'CASE-39', title: 'Force-push to main from Codex', severity: 'medium', status: 'resolved', owner: 'Sam O.', openedAt: now() - 6 * DAY, machines: ['ci-runner-02'], rule: 'push-unchecked' },
+        { id: 'CASE-39', title: 'Force-push to main from Codex', severity: 'medium', status: 'resolved', owner: 'Sam O.', openedAt: now() - 6 * DAY, machines: ['ci-runner-05'], rule: 'push-unchecked' },
       ];
   const caseState = new Map<string, { version: number; assignee: string | null; notes: CaseEvent[]; resolution: CaseDetail['resolution'] }>();
   const stateOf = (id: string) => {
@@ -124,13 +127,14 @@ export function createCloudSample(ctx: CloudSampleContext) {
     }
     return s;
   };
-  function casesPage(status: CaseStatus | 'all'): CasesPage {
+  function casesPage(q: CaseFilter): CasesPage {
     const rows = caseRows.map((r) => (stateOf(r.id).resolution ? { ...r, status: 'resolved' as const } : r));
     const count = (s: CaseStatus): number => rows.filter((r) => r.status === s).length;
     const open = rows.filter((r) => r.status !== 'resolved');
     const oldest = [...open].sort((a, b) => a.openedAt - b.openedAt)[0];
     return {
-      items: status === 'all' ? rows : rows.filter((r) => (status === 'open' ? r.status !== 'resolved' : r.status === status)),
+      items: filterCases(rows, q),
+      facets: { owners: distinct(rows.map((r) => r.owner)), rules: distinct(rows.map((r) => r.rule)) },
       counts: { open: open.length, investigating: count('investigating'), resolved: empty ? 0 : count('resolved') + 22, all: empty ? 0 : rows.length + 22 },
       highOpen: open.filter((r) => r.severity === 'high').length,
       medianResolveMs: empty ? null : 2.1 * DAY,
@@ -262,10 +266,13 @@ export function createCloudSample(ctx: CloudSampleContext) {
         { id: 'a-4801', seq: 4801, at: at(0, '09:31:20'), actor: person('Lena W.'), action: 'machine.enrolled', target: 'lena-air', ip: '198.51.100.19', before: null, after: 'enrolled' },
         { id: 'a-4800', seq: 4800, at: at(0, '09:02:44'), actor: person('Arjun K.'), action: 'sso.setting.changed', target: 'Require SSO', ip: '198.51.100.7', before: 'off', after: 'on' },
       ];
-  function activity(search: string): ActivityPage {
-    const q = search.trim().toLowerCase();
-    const items = q === '' ? log : log.filter((e) => [e.action, e.target, e.actor.kind === 'person' ? e.actor.name : e.actor.kind].some((x) => x.toLowerCase().includes(q)));
-    return { items, chain: { entries: empty ? 0 : 4812, intact: true }, retentionDays: 365 };
+  function activity(q: ActivityFilter): ActivityPage {
+    return {
+      items: filterActivity(log, q, now()),
+      facets: { people: distinct(log.map(actorKey)), actions: distinct(log.map((e) => e.action)) },
+      chain: { entries: empty ? 0 : 4812, intact: true },
+      retentionDays: 365,
+    };
   }
   function activityEntry(id: string): ActivityEntryDetail {
     const entry = log.find((e) => e.id === id);
@@ -305,9 +312,9 @@ export function createCloudSample(ctx: CloudSampleContext) {
     empty
       ? { bundle: null, previous: null, next: 1, stages: null, counts: { accepted: 0, pending: 0, 'not-fetched': 0, drifted: 0, failed: 0 }, machines: [], total: 0 }
       : {
-          bundle: { name: 'acme', serial: 14, keyHint: '…Q3vX', deny: 2, review: 1, loosened: 0 },
-          previous: 13,
-          next: 16,
+          bundle: { name: 'acme', serial: 13, keyHint: '…Q3vX', deny: 2, review: 1, loosened: 0 },
+          previous: 12,
+          next: 15,
           stages: [
             { share: 10, group: 'CI runners', machines: 22, available: true, accepted: 22, since: null },
             { share: 50, group: null, machines: 107, available: true, accepted: null, since: at(0, '14:10') },
@@ -316,11 +323,11 @@ export function createCloudSample(ctx: CloudSampleContext) {
           counts: { accepted: 141, pending: 52, 'not-fetched': 12, drifted: 6, failed: 3 },
           total: 214,
           machines: [
-            { id: 'ci-runner-02', name: 'ci-runner-02', group: 'CI runners', has: 13, state: 'drifted', at: null, by: null, reason: 'edited' },
-            { id: 'sam-thinkpad', name: 'sam-thinkpad', group: 'Mobile', has: 13, state: 'pending', at: at(0, '08:12'), by: 'Sam O.', reason: null },
-            { id: 'dev-linux-04', name: 'dev-linux-04', group: 'Data', has: 13, state: 'failed', at: null, by: null, reason: 'key-not-trusted' },
-            { id: 'lena-air', name: 'lena-air', group: 'Platform', has: 14, state: 'accepted', at: at(0, '14:11'), by: 'Lena W.', reason: null },
-            { id: 'maya-mbp', name: 'maya-mbp', group: 'Platform', has: 14, state: 'accepted', at: at(0, '14:10'), by: 'Maya R.', reason: null },
+            { id: 'ci-runner-02', name: 'ci-runner-02', group: 'CI runners', has: 12, state: 'drifted', at: null, by: null, reason: 'edited' },
+            { id: 'sam-thinkpad', name: 'sam-thinkpad', group: 'Mobile', has: 12, state: 'pending', at: at(0, '08:12'), by: 'Sam O.', reason: null },
+            { id: 'dev-linux-04', name: 'dev-linux-04', group: 'Data', has: 12, state: 'failed', at: null, by: null, reason: 'key-not-trusted' },
+            { id: 'lena-air', name: 'lena-air', group: 'Platform', has: 13, state: 'accepted', at: at(0, '14:11'), by: 'Lena W.', reason: null },
+            { id: 'maya-mbp', name: 'maya-mbp', group: 'Platform', has: 13, state: 'accepted', at: at(0, '14:10'), by: 'Maya R.', reason: null },
           ],
         };
 

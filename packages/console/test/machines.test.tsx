@@ -52,7 +52,7 @@ describe('one machine', () => {
   });
 
   it('a silent machine: what silent means and how to check delivery', async () => {
-    renderConsole({ route: '/machines/ravi-mbp' });
+    renderConsole({ route: '/machines/dev-linux-04' });
     expect(await screen.findByText(/Silent does not mean unprotected/)).toBeTruthy();
     expect(screen.getByText('openmoat audit deliver status')).toBeTruthy();
   });

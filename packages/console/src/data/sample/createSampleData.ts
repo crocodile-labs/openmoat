@@ -21,6 +21,7 @@ import type {
   InboxItem,
   InventoryPage,
   Machine,
+  MachineFilter,
   MachinesPage,
   McpDecisionInput,
   McpPage,
@@ -38,12 +39,17 @@ import type {
   UsageRow,
   Verdict,
 } from '../types';
-import { LATEST, RULE_TITLES, STREAM_TEMPLATES, TOOL_KINDS, buildFixtures, dayAt } from './fixtures';
+import { distinct, filterMachines } from '../filters';
+import { LATEST, MY_TEAM, RULE_TITLES, STREAM_TEMPLATES, TOOL_KINDS, buildFixtures, dayAt } from './fixtures';
 import { createCloudSample } from './cloudSample';
 import { createRandom } from './random';
 
 /** Which organisation the sample shows. */
-export type SampleScenario = 'team' | 'personal' | 'empty';
+/**
+ * Which organisation the sample shows: Acme Labs, Maya's Personal workspace, a team with
+ * no machine yet (F-3-2), or one whose machines enrolled and none reports yet (F-3-5).
+ */
+export type SampleScenario = 'team' | 'personal' | 'empty' | 'enrolled';
 
 export interface SampleOptions {
   readonly scenario?: SampleScenario;
@@ -76,6 +82,12 @@ export const SAMPLE_START = new Date(2026, 11, 2, 14, 9, 20).getTime();
 type Method = Exclude<keyof ConsoleData, 'subscribeDecisions'>;
 
 const PRIORITY_ORDER = { p1: 0, p2: 1, p3: 2 } as const;
+
+/** Acme Labs' fleet as the boards count it (F-5-1, F-5-10): 214 machines, 212 in policy, 2 revoked. */
+const TEAM_MACHINES = 214;
+const TEAM_OFF_POLICY = 2;
+/** Revoked machines beyond the one the sample lists (old-laptop). */
+const TEAM_REVOKED_UNLISTED = 1;
 
 /** `total` split over `weights` in whole numbers that add up to `total`. */
 function split(total: number, weights: readonly number[]): number[] {
@@ -111,10 +123,13 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
   const fx = buildFixtures(start, rnd);
   const team = scenario === 'team';
   const personal = scenario === 'personal';
-  const empty = scenario === 'empty';
+  // A team whose machines enrolled and none reports yet: nothing has arrived, as with no machine.
+  const enrolling = scenario === 'enrolled';
+  const empty = scenario === 'empty' || enrolling;
   const mine = (machine: string): boolean => !personal || machine === 'maya-mbp';
-  const machines = empty ? [] : fx.machines.filter((m) => mine(m.name));
-  const inventory = empty ? [] : fx.inventory.filter((a) => mine(a.machine));
+  // Maya's Personal workspace is her one machine with its own agents (F-5-2).
+  const machines = enrolling ? fx.enrolling : empty ? [] : personal ? [fx.personalMaya] : fx.machines;
+  const inventory = empty ? [] : personal ? fx.personalInventory : fx.inventory;
   const decisions = empty ? [] : fx.decisions.filter((d) => mine(d.machine));
   const findings = empty ? [] : fx.findings.filter((f) => mine(f.decision.machine));
   const sessions = empty ? [] : fx.sessions.filter((s) => mine(s.machine));
@@ -182,7 +197,8 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
   // ---- what needs a person ----
 
   const silentMachines = (): Machine[] => machines.filter((m) => withRevoked(m).status === 'silent');
-  const outdatedMachines = (): Machine[] => machines.filter((m) => olderThan(m.version, LATEST));
+  // A revoked machine reports nothing more, so it is not asked to upgrade.
+  const outdatedMachines = (): Machine[] => machines.filter((m) => withRevoked(m).status !== 'revoked' && olderThan(m.version, LATEST));
 
   function fleetIssues(): FleetIssue[] {
     const issues: FleetIssue[] = [];
@@ -200,6 +216,9 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
   }
 
   function inboxItems(): InboxItem[] {
+    if (enrolling) {
+      return machines.filter((m) => m.status === 'enrolled').map((m): InboxItem => ({ id: `enrolled:${m.id}`, kind: 'enrolled', priority: 'p2', mine: m.person === 'Maya R.', machine: m.name, enrolledAt: m.lastReportAt }));
+    }
     if (empty) return [];
     const items: InboxItem[] = [];
     const waiting = approvals.filter((a) => a.expiresAt > now());
@@ -222,14 +241,16 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
         })),
       });
     }
-    const unprotected = inventory.filter((a) => a.protection === 'none');
-    if (unprotected.length > 0) items.push({ id: 'unprotected', kind: 'unprotected', priority: 'p1', mine: unprotected.some((a) => a.machine === 'maya-mbp'), agents: unprotected.map((a) => ({ agent: a.agent, machine: a.machine })) });
+    // In the boards' order (F-5-1, F-5-2); the sort below keeps it within a priority.
     for (const s of mcp) {
       if (s.team?.decision === 'pending' && s.added) {
         items.push({ id: `mcp-new:${s.server.id}`, kind: 'mcp-new', priority: 'p1', mine: false, server: s.server, person: s.added.person, machine: s.added.machine, agent: s.added.agent, tools: s.pin?.tools ?? 0 });
       }
+    }
+    if (team) items.push({ id: 'join:priya', kind: 'join-request', priority: 'p1', mine: false, person: 'Priya N.', email: 'priya@acme.example', domain: 'acme.example', at: now() - 2 * 3_600_000 });
+    for (const s of mcp) {
       if (s.change && s.team?.decision !== 'blocked') {
-        items.push({ id: `mcp-changed:${s.server.id}`, kind: 'mcp-changed', priority: 'p2', mine: true, server: s.server, tool: s.change.tool, pinned: s.change.pinned, seen: s.change.seen });
+        items.push({ id: `mcp-changed:${s.server.id}`, kind: 'mcp-changed', priority: 'p2', mine: true, server: s.server, tool: s.change.tool, pinned: s.change.pinned, seen: s.change.seen, ...(team ? { holding: s.change.holding } : {}) });
       }
     }
     const bundle = policies.current.bundle;
@@ -237,15 +258,15 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
     if (bundle && behind.length > 0) items.push({ id: 'rollout', kind: 'rollout-drift', priority: 'p2', mine: false, bundle: bundle.name, serial: bundle.serial, machines: behind.map((m) => m.name) });
     const drift = machines.filter((m) => m.status === 'lock-drift');
     if (drift.length > 0) items.push({ id: 'drift', kind: 'drift', priority: 'p2', mine: false, machines: drift.map((m) => m.name) });
+    // One person's unprotected agent is theirs to fix now (P1, F-5-2); in a team it is one of the fleet's (P2, F-5-1).
+    const unprotected = inventory.filter((a) => a.protection === 'none');
+    if (unprotected.length > 0) items.push({ id: 'unprotected', kind: 'unprotected', priority: team ? 'p2' : 'p1', mine: unprotected.some((a) => a.machine === 'maya-mbp'), agents: unprotected.map((a) => ({ agent: a.agent, machine: a.machine })) });
     const silent = silentMachines();
     if (silent.length > 0) items.push({ id: 'silent', kind: 'silent', priority: 'p2', mine: false, machines: silent.map((m) => ({ name: m.name, person: m.person })), since: Math.min(...silent.map((m) => m.lastReportAt)) });
+    if (team) items.push({ id: 'four-eyes:sso', kind: 'four-eyes', priority: 'p3', mine: false, by: 'Lena W.', change: 'disabling SSO', expiresAt: now() + 47 * 3_600_000 });
     const outdated = outdatedMachines();
     if (outdated.length > 0) items.push({ id: 'outdated', kind: 'outdated', priority: 'p3', mine: outdated.some((m) => m.name === 'maya-mbp'), machines: outdated.map((m) => m.name), from: outdated.map((m) => m.version).sort()[0] ?? LATEST, to: LATEST });
-    if (team) {
-      items.push({ id: 'join:priya', kind: 'join-request', priority: 'p1', mine: false, person: 'Priya N.', email: 'priya@acme.example', domain: 'acme.example', at: now() - 2 * 3_600_000 });
-      items.push({ id: 'four-eyes:sso', kind: 'four-eyes', priority: 'p3', mine: false, by: 'Lena W.', change: 'disabling SSO', expiresAt: now() + 47 * 3_600_000 });
-      items.push({ id: 'case-41', kind: 'case', priority: 'p3', mine: false, caseId: 'CASE-41', rule: 'token-egress', machine: 'maya-mbp', assignee: 'Ravi S.', openedAt: dayAt(start, 3, '10:12') });
-    }
+    if (team) items.push({ id: 'case-41', kind: 'case', priority: 'p3', mine: false, caseId: 'CASE-41', rule: 'token-egress', machine: 'maya-mbp', assignee: 'Ravi S.', openedAt: dayAt(start, 3, '10:12') });
     return items.sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]);
   }
 
@@ -255,17 +276,19 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
     const inPolicy = machines.filter((m) => m.status !== 'lock-drift' && m.status !== 'silent' && (m.team === null || m.team.behind === 0)).length;
     return {
       workspace: team || empty ? 'team' : 'personal',
-      setup: empty
-        ? { machines: 0, installedOn: 'maya-mbp', firstMachine: null, firstDecisionAt: null, joined: 0, slackConnected: false }
+      setup: enrolling
+        ? { machines: machines.length, installedOn: 'maya-mbp', firstMachine: null, firstDecisionAt: null, joined: 0, slackConnected: false }
+        : empty
+        ? { machines: 0, installedOn: null, firstMachine: null, firstDecisionAt: null, joined: 0, slackConnected: false }
         : personal
           ? { machines: 1, installedOn: 'maya-mbp', firstMachine: { name: 'maya-mbp', at: dayAt(t, 0, '14:02') }, firstDecisionAt: dayAt(t, 0, '14:04'), joined: null, slackConnected: false }
-          : { machines: 16, installedOn: 'maya-mbp', firstMachine: { name: 'maya-mbp', at: dayAt(start, 1, '13:58') }, firstDecisionAt: dayAt(start, 1, '14:04'), joined: 13, slackConnected: false },
+          : { machines: TEAM_MACHINES, installedOn: 'maya-mbp', firstMachine: { name: 'maya-mbp', at: dayAt(start, 1, '13:58') }, firstDecisionAt: dayAt(start, 1, '14:04'), joined: 5, slackConnected: false },
       items: inboxItems(),
       week: empty
         ? { from: monday, stopped: 0, answered: 0, medianAnswerMs: null, inPolicy: 0, machines: 0 }
         : personal
           ? { from: monday, stopped: 9, answered: 4, medianAnswerMs: 38_000, inPolicy, machines: machines.length }
-          : { from: monday, stopped: 47, answered: 38, medianAnswerMs: 112_000, inPolicy: inPolicy + 8, machines: 16, hoursSaved: options.hoursSaved ? 31 : null },
+          : { from: monday, stopped: 47, answered: 38, medianAnswerMs: 112_000, inPolicy: TEAM_MACHINES - TEAM_OFF_POLICY, machines: TEAM_MACHINES, hoursSaved: options.hoursSaved ? 31 : null },
       bundle: policies.current.bundle ? { name: policies.current.bundle.name, serial: policies.current.bundle.serial } : null,
       agents: personal ? inventory.map((a) => ({ name: a.agent, machine: a.machine, protection: a.protection })) : [],
     };
@@ -327,7 +350,7 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
       medianAnswerChangeMs: personal ? null : -24_000,
       reviewsPerActiveHour: personal ? 0.4 : 0.9,
       inPolicy,
-      machines: team ? 16 : machines.length,
+      machines: team ? TEAM_MACHINES : machines.length,
       days,
       columns,
       rules,
@@ -432,22 +455,26 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
     return { status: 'accepted', approvers: { required: a.approvers.required, given } };
   }
 
-  function machinesPage(search: string, protection: string): MachinesPage {
-    const q = search.trim().toLowerCase();
-    const items = machines.map(withRevoked).filter(
-      (m) =>
-        (protection === 'all' || m.protection === protection) &&
-        (q === '' || m.name.includes(q) || m.person.toLowerCase().includes(q)),
-    );
+  function machinesPage(q: MachineFilter): MachinesPage {
+    const items = filterMachines(machines.map(withRevoked), q);
     return {
       items,
-      counts: {
-        total: team ? 18 : machines.length,
-        reporting: (team ? 15 : machines.filter((m) => m.status !== 'silent').length) - revoked.size,
-        silent: machines.filter((m) => m.status === 'silent').length,
-        offPolicy: machines.filter((m) => m.team === null || m.team.behind > 0).length,
-        revoked: (team ? 2 : 0) + revoked.size,
-      },
+      facets: { os: distinct(machines.map((m) => m.os)) },
+      // A team's list is the boards' page of a 214-machine fleet (F-5-10): its counts are the
+      // fleet's, and the rows this sample holds add what the person changes (a revoke).
+      counts: (() => {
+        const shown = machines.map(withRevoked);
+        const of = (s: Machine['status']): number => shown.filter((m) => m.status === s).length;
+        const total = team ? TEAM_MACHINES : machines.length;
+        const revokedNow = of('revoked') + (team ? TEAM_REVOKED_UNLISTED : 0);
+        return {
+          total,
+          reporting: total - of('silent') - of('waiting') - revokedNow,
+          silent: of('silent'),
+          offPolicy: team ? TEAM_OFF_POLICY : machines.filter((m) => m.team === null || m.team.behind > 0).length,
+          revoked: revokedNow,
+        };
+      })(),
     };
   }
 
@@ -469,13 +496,14 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
 
   function fleet(): FleetHealth {
     return {
-      machines: team ? 16 : machines.length,
+      machines: team ? TEAM_MACHINES : machines.length,
+      // F-5-13's groups (their machine counts are the fleet's, beyond the rows listed here)
       groups: team
         ? [
-            { name: 'Platform', machines: 5, score: 98, issues: { outdated: 1 } },
-            { name: 'Mobile', machines: 4, score: 91, issues: { outdated: 1, drift: 1 } },
-            { name: 'Data', machines: 4, score: 76, issues: { unprotected: 2, silent: 1 } },
-            { name: 'CI runners', machines: 3, score: 96, issues: {} },
+            { name: 'Platform', machines: 38, score: 98, issues: { outdated: 1 } },
+            { name: 'Mobile', machines: 52, score: 91, issues: { outdated: 3, silent: 1 } },
+            { name: 'Data', machines: 61, score: 76, issues: { unprotected: 2 } },
+            { name: 'CI runners', machines: 63, score: 84, issues: { outdated: 5, silent: 1 } },
           ]
         : [],
       issues: empty ? [] : fleetIssues(),
@@ -673,7 +701,7 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
       }),
     analytics: (q, o) => answer('analytics', () => analytics(q.range), o),
     usage: (q, o) => answer('usage', () => usage(q.range), o),
-    machines: (q, o) => answer('machines', () => machinesPage(q.search, q.protection), o),
+    machines: (q, o) => answer('machines', () => machinesPage(q), o),
     machine: (id, o) =>
       answer(
         'machine',
@@ -715,7 +743,7 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
         'sessions',
         () => {
           const span = { '24h': 1, '7d': 7, '30d': 30, '90d': 90 }[q.range] * 86_400_000;
-          return { items: sessions.filter((s) => s.lastCallAt >= now() - span) };
+          return { items: sessions.filter((s) => s.lastCallAt >= now() - span), myTeam: team ? MY_TEAM : null };
         },
         o,
       ),
@@ -797,7 +825,7 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
             : {
                 items: personal ? fx.secrets.map((s) => ({ ...s, machines: 1 })) : fx.secrets,
                 machinesUsing: personal ? 1 : 11,
-                machines: personal ? 1 : 16,
+                machines: personal ? 1 : TEAM_MACHINES,
                 denied: personal ? { placeholderEgress: 0, tokenEgress: 0 } : { placeholderEgress: 2, tokenEgress: 1 },
               },
         o,
@@ -810,13 +838,13 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
     machineApprovals: (o) => answer('machineApprovals', cloud.machineApprovals, o),
     setMachineApproval: (required, opts) => answer('setMachineApproval', () => once(opts.idempotencyKey, String(required), () => cloud.setRequired(required, opts.ifVersion))),
     decideMachine: (input, opts) => answer('decideMachine', () => once(opts.idempotencyKey, JSON.stringify(input), () => cloud.decideMachine(input.id, input.decision))),
-    cases: (q, o) => answer('cases', () => cloud.casesPage(q.status), o),
+    cases: (q, o) => answer('cases', () => cloud.casesPage(q), o),
     case: (id, o) => answer('case', () => cloud.caseDetail(id), o),
     addCaseNote: (input, opts) => answer('addCaseNote', () => once(opts.idempotencyKey, JSON.stringify(input), () => cloud.addNote(input.id, input.text))),
     resolveCase: (input, opts) => answer('resolveCase', () => once(opts.idempotencyKey, JSON.stringify(input), () => cloud.resolve(input, opts.ifVersion))),
     evidence: (o) => answer('evidence', cloud.evidence, o),
     audit: (o) => answer('audit', cloud.audit, o),
-    activity: (q, o) => answer('activity', () => cloud.activity(q.search), o),
+    activity: (q, o) => answer('activity', () => cloud.activity(q), o),
     activityEntry: (id, o) => answer('activityEntry', () => cloud.activityEntry(id), o),
     ciRuns: (o) => answer('ciRuns', cloud.ciRuns, o),
     library: (o) => answer('library', cloud.library, o),

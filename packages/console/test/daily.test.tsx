@@ -165,7 +165,7 @@ describe('Inbox', () => {
     vi.spyOn(data, 'inbox').mockResolvedValue({ ...inbox, items: [] });
     renderConsole({ data });
     expect(await screen.findByText('Everything is handled')).toBeTruthy();
-    expect(screen.getByText('Nothing waiting. 16 machines reporting, all on acme v14.')).toBeTruthy();
+    expect(screen.getByText('Nothing waiting. 214 machines reporting, all on acme v13.')).toBeTruthy();
   });
 });
 
@@ -346,14 +346,14 @@ describe('a new rule can only make machines stricter', () => {
     expect((within(dialog).getByRole('checkbox', { name: 'Shadow for 7 days first' }) as HTMLInputElement).checked).toBe(true);
     expect(within(dialog).getByText(/stricter only/)).toBeTruthy();
 
-    await user.click(within(dialog).getByRole('button', { name: 'Add to draft v15' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Add to draft v14' }));
     expect(add).not.toHaveBeenCalled();
     expect(within(dialog).getByText('Give the rule a name people will recognise.')).toBeTruthy();
 
     await user.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'No uploads to paste sites');
     await user.type(within(dialog).getByRole('textbox', { name: 'Patterns, separated by commas' }), '*.paste.example.dev, pastebin.example');
     await user.type(within(dialog).getByRole('textbox', { name: /^Why/ }), 'Paste sites make code public.');
-    await user.click(within(dialog).getByRole('button', { name: 'Add to draft v15' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Add to draft v14' }));
     await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
     expect(add.mock.calls[0]?.[0]).toEqual({
       name: 'No uploads to paste sites',
@@ -364,7 +364,7 @@ describe('a new rule can only make machines stricter', () => {
       shadow: true,
     });
     expect(add.mock.calls[0]?.[1]).toMatchObject({ ifVersion: 3 });
-    expect(await screen.findByText(/No uploads to paste sites is in draft v15/)).toBeTruthy();
+    expect(await screen.findByText(/No uploads to paste sites is in draft v14/)).toBeTruthy();
   });
 
   it('someone saved the draft first: the conflict notice, then Keep mine against the version now', async () => {
@@ -373,13 +373,13 @@ describe('a new rule can only make machines stricter', () => {
     const add = vi
       .spyOn(data, 'addDraftRule')
       .mockRejectedValueOnce(new ConsoleDataError('conflict', 'draft changed', { changedBy: 'Sam O.', changedAt: data.now() - 5 * 60_000, version: 4 }))
-      .mockResolvedValueOnce({ serial: 15, version: 5 });
+      .mockResolvedValueOnce({ serial: 14, version: 5 });
     renderConsole({ route: '/policies/new', data });
     const dialog = await screen.findByRole('dialog', { name: 'New rule' });
     await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'No paste sites');
     await user.type(within(dialog).getByRole('textbox', { name: 'Patterns, separated by commas' }), 'pastebin.example');
     await user.type(within(dialog).getByRole('textbox', { name: /^Why/ }), 'Code stays private.');
-    await user.click(within(dialog).getByRole('button', { name: 'Add to draft v15' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Add to draft v14' }));
     expect(await within(dialog).findByText('Sam O. changed this 5 min ago.')).toBeTruthy();
     await user.click(within(dialog).getByRole('button', { name: 'Keep mine' }));
     await waitFor(() => expect(add).toHaveBeenCalledTimes(2));
@@ -401,10 +401,10 @@ describe('rollout: team update today, --from PLANNED', () => {
     renderConsole({ route: '/policy-rollout', onAction });
     expect(await screen.findByText('openmoat team update --from <url>')).toBeTruthy();
     expect(screen.getByText('PLANNED (ADR-155)')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Publish v16 with v13’s rules' }));
+    await user.click(screen.getByRole('button', { name: 'Publish v15 with v12’s rules' }));
     expect(onAction).not.toHaveBeenCalled();
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Publish v16' }));
-    expect(onAction).toHaveBeenCalledWith({ type: 'rollout-republish', from: 13 });
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Publish v15' }));
+    expect(onAction).toHaveBeenCalledWith({ type: 'rollout-republish', from: 12 });
   });
 });
 
