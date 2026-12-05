@@ -4,7 +4,9 @@ Status: accepted, in progress (built: step 1, the pnpm workspace and `packages/u
 3, `crates/openmoat-protocol`; and step 5's package, `packages/console`, on sample data,
 not yet served by `openmoat serve`; the rest is planned) · Date: 2026-12-02 · Decided by
 the maintainer · Builds on ADR-066 (`openmoat serve`), ADR-148 (the optional control
-plane) · Followed by ADR-152 (Cloud protocol v1)
+plane) · Followed by ADR-152 (Cloud protocol v1) · §3 amended by ADR-158: until the
+console packages are on npm, Cloud depends on this repository by a checked pin (a commit
+reachable from `main` or a signed release tag), not by published versions
 
 ## Context
 
