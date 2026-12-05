@@ -177,7 +177,11 @@ pub(super) fn diff(changes: &[Change], out: &mut Deferred) -> Result<()> {
                 &format!("{name} (after openmoat init)"),
             )),
         );
-        write!(out, "{diff}")?;
+        write!(
+            out,
+            "{}",
+            crate::report::Style::detect().diff(&diff)
+        )?;
     }
     Ok(())
 }

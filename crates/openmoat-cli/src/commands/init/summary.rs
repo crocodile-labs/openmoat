@@ -104,7 +104,7 @@ impl Done<'_> {
                 let all = report::count(agents.len(), "agent");
                 (Mark::Attention, format!("{protected} of {all} protected"))
             };
-            writeln!(out, "{} {line}", style.mark(mark))?;
+            writeln!(out, "{}", style.line(mark, &line))?;
             let table = report::agent_table(agents, &Attention::default(), verbose);
             write_rows(&table, verbose, style, paths, out)?;
         }

@@ -92,11 +92,12 @@ pub fn write_widenings(out: &mut impl Write, report: &Report, all: bool) -> Resu
     let count = report.widenings.len();
     if count > 0 {
         let verb = if count == 1 { "moves" } else { "move" };
-        writeln!(
-            out,
+        let line = format!(
             "✖ {} {verb} toward allow:",
             crate::report::count(count, "case")
-        )?;
+        );
+        let style = crate::report::Style::detect();
+        writeln!(out, "{}", style.tint(crate::report::Mark::Broken, &line))?;
         let shown = if all { count } else { count.min(SHOWN) };
         for w in &report.widenings[..shown] {
             let rules = |r: &[String]| {

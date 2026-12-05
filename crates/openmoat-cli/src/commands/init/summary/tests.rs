@@ -40,7 +40,10 @@ fn init_ends_with_the_count_the_steps_left_and_how_to_undo() {
         agent("cursor", Level::HookAndOsSandbox),
     ];
     let steps = Steps {
-        trust: vec![("Codex", "open Codex and trust OpenMoat's hook in /hooks")],
+        trust: vec![(
+            "Codex",
+            crate::install::trust_note::step(Host::Codex).unwrap(),
+        )],
         update: None,
         changed: true,
     };
@@ -58,7 +61,8 @@ fn init_ends_with_the_count_the_steps_left_and_how_to_undo() {
          \x20 Protect them? Each file is backed up first.  [Y/n/d] y\n\
          \n\
          ✔ 3 agents protected\n\
-         \x20 Codex: open Codex and trust OpenMoat's hook in /hooks\n\
+         \x20 Codex: open Codex and trust OpenMoat's hooks in /hooks; Codex runs a changed hook \
+         only then\n\
          \x20 Restart your agents (a new session reads the new settings)\n\
          \n\
          Try it: openmoat policy check \"cat ~/.ssh/id_rsa\"\n\

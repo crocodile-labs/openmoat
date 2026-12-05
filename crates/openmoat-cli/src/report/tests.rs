@@ -78,6 +78,52 @@ fn colour_only_on_a_terminal_without_no_color() {
     assert_eq!(Style::new(true, None).dim("x"), "\x1b[2mx\x1b[0m");
 }
 
+/// A whole line in its mark's colour, as the design draws `✔ 3 agents
+/// protected` green; plain text without colour.
+#[test]
+fn a_line_takes_its_marks_colour() {
+    let plain = Style::new(false, None);
+    let colour = Style::new(true, None);
+    assert_eq!(plain.line(Mark::Ok, "lock re-pinned"), "✔ lock re-pinned");
+    assert_eq!(
+        colour.line(Mark::Ok, "lock re-pinned"),
+        "\x1b[32m✔ lock re-pinned\x1b[0m"
+    );
+    assert_eq!(colour.line(Mark::Attention, "x"), "\x1b[33m! x\x1b[0m");
+    assert_eq!(colour.line(Mark::Broken, "x"), "\x1b[31m✗ x\x1b[0m");
+}
+
+/// A diff's headers bold, its hunk headers dim, added lines green and
+/// removed ones red; nothing changes without colour.
+#[test]
+fn a_diff_is_coloured_by_line() {
+    let diff = "--- a (now)\n+++ a (after)\n@@ -1 +1,2 @@\n {\n+  \"x\": 1\n-  \"y\": 2\n";
+    assert_eq!(Style::new(false, None).diff(diff), diff);
+    assert_eq!(
+        Style::new(true, None).diff(diff),
+        "\x1b[1m--- a (now)\x1b[0m\n\x1b[1m+++ a (after)\x1b[0m\n\x1b[2m@@ -1 +1,2 @@\x1b[0m\n {\n\
+         \x1b[32m+  \"x\": 1\x1b[0m\n\x1b[31m-  \"y\": 2\x1b[0m\n"
+    );
+}
+
+/// A row that needs the person is in its colour from the mark to the fix; a
+/// fine row colours its mark alone.
+#[test]
+fn rows_that_need_the_person_are_coloured_whole() {
+    let mut text = Vec::new();
+    let mut out = Printer::new(&mut text, Style::new(true, None), paths());
+    let rows = [
+        Row::new(Mark::Ok, "Cursor", "hook + OS sandbox"),
+        Row::new(Mark::Attention, "Codex", "hook installed but not trusted").fix("trust it"),
+    ];
+    out.rows(&rows).unwrap();
+    assert_eq!(
+        String::from_utf8(text).unwrap(),
+        "  \x1b[32m✔\x1b[0m Cursor  hook + OS sandbox\n  \x1b[33m! Codex   hook installed but \
+         not trusted → trust it\x1b[0m\n"
+    );
+}
+
 #[test]
 fn rows_align_their_labels_and_show_the_fix() {
     let mut text = Vec::new();

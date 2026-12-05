@@ -41,7 +41,23 @@ mod unattended;
 
 use refuse::{refuse_repin, refuse_writable_binary};
 
+/// The line under an error reading or writing a file: `doctor` names each
+/// file OpenMoat needs and what is wrong with it.
+const FILE_ERROR_HINT: &str = "Run `openmoat doctor` to see what to fix.";
+
 pub fn run(args: &InitArgs) -> Result<Code> {
+    let result = set_up(args);
+    if let Err(error) = &result
+        && error
+            .chain()
+            .any(<dyn std::error::Error + 'static>::is::<std::io::Error>)
+    {
+        crate::exit::hint_after_error(FILE_ERROR_HINT);
+    }
+    result
+}
+
+fn set_up(args: &InitArgs) -> Result<Code> {
     let dry_run = args.dry_run;
     let json = json::requested(args)?;
     let hooks_only = args.hooks_only;

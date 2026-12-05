@@ -40,3 +40,17 @@ impl From<Code> for ExitCode {
         Self::from(code as u8)
     }
 }
+
+/// A line `main` prints under a failed command's error (dimmed), naming where
+/// to look next; set by the command before it returns the error.
+static HINT: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
+
+/// Show `hint` under this command's error, if it ends in one.
+pub fn hint_after_error(hint: &'static str) {
+    let _ = HINT.set(hint);
+}
+
+/// The line [`hint_after_error`] set, if any.
+pub fn hint() -> Option<&'static str> {
+    HINT.get().copied()
+}

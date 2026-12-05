@@ -150,7 +150,12 @@ impl<'a, W: Write> Printer<'a, W> {
             .unwrap_or(0);
         for row in rows {
             let line = self.row_text(row, width);
-            writeln!(self.out, "  {} {line}", self.style.mark(row.mark))?;
+            // What needs the person reads in its colour from mark to fix.
+            let line = match row.mark {
+                Mark::Attention | Mark::Broken => self.style.line(row.mark, &line),
+                _ => format!("{} {line}", self.style.mark(row.mark)),
+            };
+            writeln!(self.out, "  {line}")?;
         }
         Ok(())
     }
