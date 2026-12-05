@@ -1,11 +1,15 @@
 # @openmoat/console
 
 OpenMoat's console: the shell (the sidebar, its workspace menu and the top bar, after the
-Final design's chapter 0), and the screens that show what your machines
-decided and what needs a person: the Inbox (the first page), Findings, Analytics
-(Activity and Usage), Machines, Fleet health, Agents, Sessions (each with its replay),
-Live activity, Approvals, Policies (with New rule), Prompt checks, MCP servers, Secrets,
-and the "connect your first machine" panel. One code base, two modes (ADR-151):
+Final design's chapter 0), and the daily-use screens of chapter 5 that show what your
+machines decided and what needs a person: the Inbox (the first page), Findings (with a
+finding's detail, the decoy hit among them), Cases, Analytics (with Usage and CI runs),
+Machines (each with its Protection tab), Machine approvals, Fleet health, Agents,
+Sessions (each with its replay), Live activity, Approvals (with Approval settings),
+Policies (with New rule), Policy library, Policy rollout, Prompt checks, MCP servers,
+Secrets, Evidence, Audit export, the Activity log, and the "connect your first machine"
+panel; and the local console's own pages of chapter 10. One code base, two modes
+(ADR-151):
 
 - **local**: the console of `openmoat serve`, for one machine. Read-only, no team pages.
 - **cloud**: OpenMoat Cloud, for an organisation's machines. The Cloud app adds its own
@@ -21,7 +25,24 @@ design boards show. The Cloud one lives outside this package.
 (`readToken`), keeps it in the tab's `sessionStorage`, and mounts `ConsoleApp` in local
 mode on `createLocalData`, which sends every request to the same origin with the token as
 a bearer token, refuses every change (`forbidden`), and polls `decisions?after=` every
-2 seconds for live activity.
+2 seconds for live activity. When the server stops (Ctrl-C) or the token is refused, the
+page becomes "This console stopped" (`LocalStopped`, F-10-6), with `openmoat serve` to
+run again; a link without a token shows the same page. The top bar says whether this run
+shows metadata only or each call's masked text (`--full-text`, F-10-5).
+
+What the local console shows and what it says it cannot:
+
+- Every action is a command to copy (`openmoat allow --last`, `openmoat mcp accept`,
+  `openmoat doctor --accept`, `openmoat init`); the browser changes nothing.
+- A value the machine did not record (taint steps, usage) reads "not recorded on this
+  machine", never "none" or 0 (F-10-4).
+- A machine's Protection tab shows the agents' own OS sandboxes, from the inventory the
+  API serves; the other rows (sandboxed start, strict mode, managed hooks, the proxy,
+  decoys, the gate) read "not recorded on this machine", with `openmoat status`, which
+  shows them at the terminal (`protectionOf`). The local API has no endpoint for them.
+- Cloud pages (Cases, Policy rollout and library, Machine approvals, Approval settings,
+  Usage, CI runs, Evidence, Audit export, the Activity log) are not offered: their rows
+  are hidden, and a deep link says "This page is in Cloud only".
 
 The package is private and at 0.0.0. Licence: MIT OR Apache-2.0.
 
@@ -34,8 +55,9 @@ pnpm --filter @openmoat/console dev      # the playground on http://127.0.0.1:51
 
 The playground runs the whole console on sample data. Its bar at the bottom right
 switches between Cloud and local mode, between a team, a personal workspace and an
-organisation with no machines yet, turns Slack on (for the approvals' Slack preview), and
-makes every request fail, so you can compare each screen and each state with its board.
+organisation with no machines yet, turns the approval relay on (PLANNED: Approve and
+Decline on held calls whose machine would take them), and makes every request fail, so
+you can compare each screen and each state with its board.
 
 ## Use it
 
@@ -87,17 +109,36 @@ section shows the whole embedding):
   `onSwitchWorkspace` is optional: it is told the workspace's id when the person follows
   its link in the same tab, before the navigation (to remember the last workspace on this
   device, say).
-- `capabilities` turns on what the host's API supports: `answerApprovals`,
-  `markFindings`, `exportData`, `policyDrafts`, `revokeMachines`, and the Cloud-only
-  `slack` (the Slack preview on Approvals), `teamAllowlist` (the team's MCP allowlist),
-  `markMcpApproved` ("Mark as approved for the team"), `rolloutLinks` (links to the
-  policy rollout page) and `cases`. Local mode starts with all of them off
-  (`openmoat serve` is read-only) and keeps the Cloud-only ones off whatever the host
-  passes (`CLOUD_ONLY`, `capabilitiesFor`); Cloud mode starts with all but Slack on.
+- `capabilities` turns on what the host's API supports: `markFindings`, `exportData`,
+  `policyDrafts`, and the Cloud-only `answerApprovals` (the approval relay, below),
+  `revokeMachines`, `slack`, `teamAllowlist` (the team's MCP allowlist),
+  `markMcpApproved` ("Mark as approved for the team"), `rolloutLinks` (Policy rollout),
+  `cases`, `approvalSettings`, `machineApprovals`, `policyLibrary`, `evidence`,
+  `auditExport`, `activityLog` and `ciRuns` (each the page of that name). Local mode
+  starts with all of them off (`openmoat serve` is read-only) and keeps the Cloud-only
+  ones off whatever the host passes (`CLOUD_ONLY`, `capabilitiesFor`); Cloud mode starts
+  with all on but Slack and the relay. A host turns a page off until its API serves it.
+- **The approval relay is PLANNED (ADR-152 §7).** Until it is built, every held call is
+  answered at its machine: Approvals and the Inbox show `openmoat allow --last` and no
+  Approve button. With `answerApprovals` on, a call whose machine takes a relayed answer
+  (`Approval.relay`, `InboxCall.relay`) shows Approve and Decline, each with a second,
+  confirming click; never for the person's own call (`Approval.own`), and a deny never
+  waits, so it is never there.
+- `grants` are the person's permissions (`mcp.govern`, `policies.edit`,
+  `policies.publish`, `machines.manage`, `cases.manage`…): a control that needs one the
+  person lacks is hidden (MCP decisions, New rule, Publish, Revoke, notes and Resolve on a
+  case). Left out, every control shows. A page whose whole use needs a permission is
+  hidden with `hiddenNav` instead; `accessContact` names who to ask on its "no access"
+  state.
 - `onAction` carries out what the console offers but the host does (a CSV download, the
-  policy editor, e-mailing a machine's person): `ConsoleAction` lists them.
-- `@openmoat/console/screens` exports each screen and `ConnectPanel`, for a host that
-  composes its own routes.
+  policy editor, an export, an evidence report, a library rule into the draft, a rollout
+  stage): `ConsoleAction` lists them.
+- `@openmoat/console/screens` exports each screen, `ConnectPanel` and `LocalStopped`, for
+  a host that composes its own routes.
+- A host's own pages can use the same parts (`Seg`, `KpiStrip`, `Callout`, `RowsCard`,
+  `Panel`, `Kv`, `CmdBox`, `CmdInline`, `StateBlock`, `NoAccess`, `PlanGate`, `Drawer`,
+  `Dialog`), put quiet actions in the top bar (`TopBarActions`, `QuietAction`) and set
+  their breadcrumb (`useTrail`).
 
 ## Embedding in a host app (Cloud)
 
@@ -171,13 +212,14 @@ starting with one `/`, or a full URL of the same origin. Any other (`javascript:
 | `onSwitchWorkspace(id)` | Told before a same-tab switch |
 | `onSsoStepUp(id)` | A row with `needsSso` was chosen: the host shows the company sign-in step-up (F-2-5) instead of the shell navigating |
 | `user` | `{ name, initials, email? }`: the e-mail in the menu, the initials on a Personal workspace's mark |
-| `links` | `{ upgrade?, settings?, invite?, switchAccount?, newWorkspace?, signOut?, notifications?, newCase? }`: the host's pages. A menu row shows only with its link |
+| `links` | `{ upgrade?, settings?, invite?, switchAccount?, newWorkspace?, signOut?, notifications?, newCase?, joinRequests?, pendingChanges?, machineTokens?, slack? }`: the host's pages. A menu row shows only with its link; `upgrade` is also "Compare plans" on a plan's state, `joinRequests` and `pendingChanges` the inbox's "Answer" and "Review change", `machineTokens` the quiet action on Machines, `slack` the Slack line on Approvals |
 | `permissions` | `'billing.manage'`, `'members.manage'`, `'policies.edit'`, `'cases.manage'`. Upgrade needs `billing.manage` and a plan below Enterprise; Invite and "Invite people" `members.manage`; "New rule" `policies.edit` (and `policyDrafts`); "New case" `cases.manage` (and `cases`). Left out, every linked row shows |
 | `onSignOut`, `onSwitchAccount` | Sign out and Switch account as buttons (the `links` forms otherwise) |
 | `bellCount`, `onOpenNotifications` | The bell's unread count; a plain click calls `onOpenNotifications` (the `links.notifications` link opens otherwise) |
 | `elevation` | `{ role, endsAt, onEnd }`: a just-in-time role (Enterprise, `rbac.jit`). An amber line counts down to `endsAt` on the console's clock; "End now" calls `onEnd` and asks nothing; at zero it is gone |
 | `navLoading` | Skeleton rows until the workspace answers |
-| `hiddenNav` | Nav row ids the role cannot use: hidden, not greyed out |
+| `hiddenNav` | Nav row ids the role cannot use: hidden, not greyed out. Pages without a row take theirs too (`approval-settings`, `ci-runs`, `PAGES`). A deep link to one shows "You don’t have access to …", the permission it needs and who to ask (`accessContact`) |
+| `grants`, `accessContact` | The person's permissions, for the controls on a page; who a person without access asks |
 | `navBadges` | `{ [rowId]: { count, waiting? } }` for rows the host owns (Machine approvals) |
 | `extraNav`, `extraRoutes` | The host's own rows and pages |
 | `machineName` | Local mode: this machine's name |
@@ -187,7 +229,8 @@ starting with one `/`, or a full URL of the same origin. Any other (`javascript:
 
 Which nav rows show follows from `navFor(mode, extraNav, { kind, plan, capabilities,
 hidden })`: `everywhere` rows in both modes, `cloud` rows in Cloud, `team` rows in a team
-workspace; Cases needs the `cases` capability and Policy rollout `rolloutLinks`. Sections
+workspace; a row with a capability (Cases, Machine approvals, Policy rollout and
+library, Evidence, Audit export, the Activity log) shows only while it is on. Sections
 fold to fit the window: Home, Observe and Control start open, and the page's own section;
 when they do not fit, the default ones fold from the bottom up. The person's own opening
 and closing then wins.
@@ -224,8 +267,8 @@ and gives focus back to what opened it. Focus stays inside an open menu or the p
   of its own in CSS.
 
 A field that fails its check is dropped (`resolveBrand`), never passed through. The
-screens' own text still names OpenMoat in places; moving it to the brand is the next
-white-label step.
+screens' own text names the brand's `productName` ("This week Bastion…"), never
+OpenMoat by hand; commands stay `openmoat …`, as the binary is named.
 
 ## Edits and creates
 
@@ -246,6 +289,12 @@ white-label step.
   rule and an MCP decision (one key per thing the person means to do and version it was
   sent against), each reused by a retry or a second click. The service answers a repeat
   of a key with its first answer, and refuses the key with a different request.
+
+Cloud's pages add four of each: approval settings (`saveApprovalSettings(input, {
+ifVersion, idempotencyKey })`) and machine approval (`setMachineApproval(required, {
+ifVersion, idempotencyKey })`) are versioned; resolving a case (`resolveCase`) is
+versioned too; approving or rejecting a waiting machine (`decideMachine`) and a case
+note (`addCaseNote`) are creates with a key.
 
 The console's other changes need neither: revoking a machine's token
 (`revokeMachine`, Cloud only) gives the same result however often it is sent, and
@@ -291,6 +340,15 @@ console shows what is there and says what is not:
   enforcing. A `conflict` names who changed the resource and when (above).
 - Serve one workspace: bind the organisation's id when you build it.
 - Honour `ifVersion` and `idempotencyKey` as "Edits and creates" says.
+- Set `Approval.relay` (and `InboxCall.relay`) only for a call whose machine takes a
+  relayed answer, and `Approval.own` for the signed-in person's own call; never list a
+  deny as waiting.
+- `machineProtection(id)`: a protection the machine did not report is `null`, never
+  `'off'`.
+- Cloud's pages (`approvalSettings`, `machineApprovals`, `cases`, `case`, `evidence`,
+  `audit`, `activity`, `activityEntry`, `ciRuns`, `library`, `rollout`) hold metadata
+  only, as the rest: keyed hashes and rule ids, never a path or a call's text. The local
+  data rejects them (`not-found`); the console never asks for them there.
 
 ## Checks
 
