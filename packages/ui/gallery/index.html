@@ -246,7 +246,7 @@
 <section class="g-sec" aria-labelledby="s-console">
   <h2 id="s-console">Console parts</h2>
 
-  <div class="g-block"><p class="g-src">F-0-1, F-0-4: .side-nav, .side-top with .side-btn and .side-count, .nav-search, .nav-scroll, .nav-sec (.first), .nav-item (aria-current, .nav-sub), .nav-label, .nav-badge (.wait), .nav-tag, .nav-skel (.sec), .ws-control, .ws-control-row, .ws-button, .ws-name, .ws-sub, .ws-chev, .elev-line, .top-bar, .top-crumbs, .top-actions, .quiet-action, .ws-mark (.md .lg .machine), .avatar, .icon-btn, .help-link</p><div class="g-demo">
+  <div class="g-block"><p class="g-src">F-0-1, F-0-4: .side-nav, .side-top with .side-btn and .side-count, .nav-search, .nav-scroll, .nav-sec (.first), .nav-item (aria-current, .nav-sub), .nav-label, .nav-badge (.wait), .nav-tag, .nav-skel (.sec), .ws-control, .ws-control-row, .ws-button, .ws-name, .ws-sub, .ws-chev, .elev-line, .top-bar, .top-crumbs, .top-actions, .quiet-action, .ws-mark (.md .ml .lg .xl .machine), .avatar, .icon-btn, .help-link</p><div class="g-demo">
     <nav class="side-nav" aria-label="Sample console" style="height: 560px;">
       <div class="side-top">
         <button class="side-btn" type="button" aria-label="Collapse sidebar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 5h16v14H4zM9.5 5v14"/></svg></button><span class="grow"></span>
@@ -281,7 +281,7 @@
         <nav class="top-crumbs" aria-label="Breadcrumb (sample)"><a href="#s-console">Acme Labs</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">Inbox</span></nav><span class="top-note">Sample data</span>
         <div class="top-actions"><a class="quiet-action" href="#s-console">Protect a machine</a></div>
       </div>
-      <div class="row"><span class="ws-mark" aria-hidden="true">A</span><span class="ws-mark md" aria-hidden="true">A</span><span class="ws-mark lg" aria-hidden="true">A</span><span class="avatar" aria-hidden="true">MR</span>
+      <div class="row"><span class="ws-mark" aria-hidden="true">A</span><span class="ws-mark md" aria-hidden="true">A</span><span class="ws-mark ml" aria-hidden="true">A</span><span class="ws-mark lg" aria-hidden="true">A</span><span class="ws-mark xl" aria-hidden="true">A</span><span class="avatar" aria-hidden="true">MR</span>
         <button class="icon-btn" type="button" aria-label="Icon button">…</button></div>
       <h2 class="h1">Overview <a class="help-link" href="#s-console" aria-label="Learn more: reading the overview">?</a></h2>
     </div>
@@ -718,7 +718,7 @@
   var COLOURS = [
     '--bg', '--bg-2', '--surface', '--surface-2', '--strip', '--row-selected', '--line', '--line-2', '--line-soft',
     '--sidebar', '--sidebar-line', '--sidebar-field', '--nav-selected', '--nav-hover',
-    '--ink', '--ink-2', '--muted', '--faint',
+    '--ink', '--ink-2', '--muted', '--faint', '--quiet',
     '--accent', '--accent-strong', '--accent-soft', '--accent-tint', '--accent-wash', '--accent-wash-line', '--accent-line', '--accent-halo', '--glow',
     '--button', '--button-hover', '--on-button', '--focus',
     '--logo-green', '--logo-blue', '--logo-eye', '--logo-pupil', '--knob',
@@ -741,7 +741,7 @@
     '--text-kpi-app', '--lh-kpi-app', '--text-dialog-title', '--lh-dialog-title',
     '--space-1', '--space-2', '--space-3', '--space-4', '--space-5', '--space-6', '--space-7', '--space-8', '--space-9',
     '--radius-xs', '--radius-sm', '--radius-md', '--radius', '--radius-lg', '--radius-pill',
-    '--control-h', '--control-h-md', '--btn-h', '--field-h', '--control-h-lg', '--row-h', '--row-h-dense', '--head-row-h', '--avatar-sm', '--nav-w', '--rail-w', '--nav-item-h', '--top-bar-h', '--menu-item-h', '--auth-w',
+    '--control-h', '--control-h-md', '--btn-h', '--field-h', '--control-h-lg', '--row-h', '--row-h-dense', '--head-row-h', '--avatar-sm', '--mark-sm', '--mark-md', '--mark-ml', '--mark-lg', '--mark-xl', '--nav-w', '--rail-w', '--nav-item-h', '--top-bar-h', '--menu-item-h', '--auth-w',
     '--dur-1', '--dur-2', '--dur-3', '--dur-loop', '--ease', '--page-max'
   ];
   function swatch(name, kind) {

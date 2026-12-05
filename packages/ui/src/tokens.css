@@ -85,6 +85,13 @@
   --row-h-dense: 36px;
   --head-row-h: 36px;
   --avatar-sm: 24px;
+  /* a workspace's mark: 20px in the sidebar, 24px in the workspace menu's rows and the
+     rail, 28px, 32px in the menu's head, 40px on a page (the boards' mark() sizes) */
+  --mark-sm: 20px;
+  --mark-md: 24px;
+  --mark-ml: 28px;
+  --mark-lg: 32px;
+  --mark-xl: 40px;
   --nav-w: 248px;
   --rail-w: 56px;
   --nav-item-h: 30px;
@@ -126,6 +133,8 @@
   --ink-2: #374151;
   --muted: #5f6673;
   --faint: #6b7280;
+  /* the boards' quiet grey: quiet buttons and actions, a segmented choice not chosen */
+  --quiet: #4b5563;
   /* brand and actions */
   --accent: #1f7a4f;
   --accent-strong: #165c3b;
@@ -248,6 +257,7 @@
   --ink-2: #d1d5db;
   --muted: #9ca3af;
   --faint: #9ca3af;
+  --quiet: #c4c9d1;
   /* brand and actions */
   --accent: #5fd39a;
   --accent-strong: #a7f0c9;

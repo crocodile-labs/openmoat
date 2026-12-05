@@ -282,7 +282,7 @@
 .btn2.quiet {
   border-color: transparent;
   background: transparent;
-  color: var(--defer);
+  color: var(--quiet);
 }
 .btn2.quiet:hover {
   background: var(--nav-hover);
@@ -1104,7 +1104,7 @@ a.tile {
   border-radius: var(--radius-xs);
   border: 0;
   background: transparent;
-  color: var(--defer);
+  color: var(--quiet);
   cursor: pointer;
   text-decoration: none;
 }
@@ -1861,7 +1861,7 @@ a.tile {
   border: 0;
   border-radius: var(--radius-xs);
   background: transparent;
-  color: var(--defer);
+  color: var(--quiet);
   font: var(--text-md) var(--font);
   text-decoration: none;
   cursor: pointer;
@@ -1878,30 +1878,34 @@ a.tile {
   box-sizing: border-box;
   padding: 24px 32px;
 }
-/* a workspace's mark: a rounded square with its letter (20px; .md 24px, .lg 32px) */
+/* a workspace's mark: a rounded square with its letter, its corners a quarter of its
+   side and its letter 0.55 of it, as the boards' mark() draws it (20px; .md 24px, .ml
+   28px, .lg 32px, .xl 40px) */
 .ws-mark {
+  --mark: var(--mark-sm);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 20px;
-  height: 20px;
-  border-radius: var(--radius-xs);
+  width: var(--mark);
+  height: var(--mark);
+  border-radius: max(4px, calc(var(--mark) / 4));
   background: var(--info);
   color: var(--on-info);
-  font-size: 11px;
+  font-size: max(10px, calc(var(--mark) * 0.55));
   font-weight: 600;
 }
 .ws-mark.md {
-  width: 24px;
-  height: 24px;
-  font-size: var(--text-meta);
+  --mark: var(--mark-md);
+}
+.ws-mark.ml {
+  --mark: var(--mark-ml);
 }
 .ws-mark.lg {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-sm);
-  font-size: 15px;
+  --mark: var(--mark-lg);
+}
+.ws-mark.xl {
+  --mark: var(--mark-xl);
 }
 /* this machine, in the local console */
 .ws-mark.machine {

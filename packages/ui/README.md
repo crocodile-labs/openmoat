@@ -179,6 +179,7 @@ body text).
 | `--ink` | `#111827` | `#f3f4f6` | headings and main text |
 | `--ink-2` | `#374151` | `#d1d5db` | body text, table cells, labels |
 | `--muted` | `#5f6673` | `#9ca3af` | secondary lines (the boards' `#6b7280`, see Deviations) |
+| `--quiet` | `#4b5563` | `#c4c9d1` | the boards' quiet grey: `.btn2.quiet`, `.quiet-action`, a `.seg` choice not chosen |
 | `--faint` | `#6b7280` | `#9ca3af` | the least important text (the boards' `#9ca3af`, see Deviations); on the page, cards and strips, not on `--surface-2` |
 
 ### Brand, actions and focus
@@ -347,6 +348,11 @@ from the boards unnoticed.
 | `--row-h` | `44px`: a table row |
 | `--row-h-dense` | `36px`: a row of `.tbl.dense` |
 | `--avatar-sm` | `24px`: a person's avatar beside their name (`.avatar.sm`) |
+| `--mark-sm` … `--mark-xl` | `20px`, `24px`, `28px`, `32px`, `40px`: a workspace's mark (`.ws-mark`, `.md`, `.ml`, `.lg`, `.xl`) |
+
+The mark sizes one by one: `--mark-sm` 20px (the sidebar), `--mark-md` 24px (the menu's
+rows, the rail), `--mark-ml` 28px, `--mark-lg` 32px (the menu's head), `--mark-xl` 40px
+(a page). A mark's corners are a quarter of its side and its letter 0.55 of it.
 | `--nav-w` | `248px`: the sidebar |
 | `--rail-w` | `56px`: the sidebar collapsed to its rail |
 | `--nav-item-h` | `30px`: a nav row |
@@ -738,7 +744,7 @@ bottom `.ws-control` stay. In the control, `.ws-button` is the 40px workspace bu
 breadcrumb (`.sep` between, the title `aria-current="page"` at weight 500),
 `.top-actions` the right side, and `.quiet-action` a quiet text-and-icon action.
 
-`.ws-mark` is a 20px workspace mark (`.md` 24px, `.lg` 32px, `.machine` this machine's
+`.ws-mark` is a 20px workspace mark (`.md` 24px, `.ml` 28px, `.lg` 32px, `.xl` 40px, `.machine` this machine's
 grey square). `.avatar` is a person's initials in a circle. `.avatar.sm` is the 24px one
 beside a name, and `.a1`, `.a2`, `.a3`, `.a4`, `.a5`, `.a6` or `.a7` give it one of the
 seven `--avatar-*` fills; the app

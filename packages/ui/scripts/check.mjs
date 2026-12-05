@@ -123,6 +123,9 @@ const PAIRS = [
   ['--on-deny', '--deny-strong'],
   ['--on-info', '--info'],
   ['--bg', '--ink'],
+  // the quiet grey: quiet buttons and actions on the page, a choice in the segmented
+  // control's grey group, a quiet action hovered
+  ...['--bg', '--surface', '--surface-2', '--nav-hover'].map((bg) => ['--quiet', bg]),
   // a person's initials on each avatar fill
   ...[1, 2, 3, 4, 5, 6, 7].map((n) => ['--on-avatar', `--avatar-${n}`]),
   // pills, tiles, notices and state icons: each status on its own tint
