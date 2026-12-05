@@ -2,6 +2,7 @@
 //! guarantee, versions, the witness text, and the committed schemas and
 //! examples against the types.
 
+mod compat;
 mod examples;
 mod metadata;
 mod samples;

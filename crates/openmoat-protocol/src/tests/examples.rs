@@ -26,7 +26,8 @@ fn round_trip<T: DeserializeOwned + Serialize>(value: &Value) -> Result<Value, S
     serde_json::to_value(typed).map_err(|e| e.to_string())
 }
 
-fn through_type(name: &str, value: &Value) -> Result<Value, String> {
+/// `value` read as the message `name` and written back.
+pub(super) fn through_type(name: &str, value: &Value) -> Result<Value, String> {
     match name {
         "decision-batch" => round_trip::<DecisionBatch>(value),
         "inventory-snapshot" => round_trip::<InventorySnapshot>(value),

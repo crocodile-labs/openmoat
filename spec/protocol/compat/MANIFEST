@@ -1,0 +1,24 @@
+# The frozen protocol corpus (ADR-158): every message an earlier protocol version
+# defined, exactly as it was. `openmoat-protocol` reads each file with today's types and
+# checks its SHA-256 here, so a frozen file can be added, never edited or removed.
+# Format: <sha256>  <path under spec/protocol/compat/>, as `shasum -a 256` prints it.
+fb17b53a5e432f0d32d21060ba9a4f30573d4eb71867276e60730d9ec498e838  v1.0/approval-answer.json
+808e3976895b00f04161535b4680a1708e79b9db950e73d5b2a24858dfae7f54  v1.0/approval-request.full-text.json
+09b5f3220bf4eb2ee980315497e2b6d3031203804196d176aba3a76bf4568bce  v1.0/approval-request.json
+cb3bf38fc22d46928f94c4a784370ebb896e8f2e32d93b40ce47a36fe2e2bd12  v1.0/decision-batch.full-text.json
+122bcce63547c17714d74a31274a08f7011288b1ce06edcaf5805f409dff39ad  v1.0/decision-batch.metadata-only.json
+2948373fdc0c93e22882977d9487f40ca1cbbaa21b4e5c8e0699c4ead101af61  v1.0/enrol-poll-result.enrolled.json
+dad8bf858851aee4c2349fae07b162f1832232874dcabfb192e4e7cf542c72ce  v1.0/enrol-poll-result.pending.json
+513b65743f32a8d52d938171c918ba31daeab663c3f393917b3948903b321b5c  v1.0/enrol-poll-result.slow-down.json
+efd4b37a7c9e0d1b975be7e99e52e4c828162c612bcdd79105769f0e0eef8fff  v1.0/enrol-poll.json
+7aa12c8f5d5857a956d0f4bf99092a8b31d992b4c2b247a94900477d80ae8ded  v1.0/enrol-start.json
+87cc78ba20d96f4413b8a10cad7c4ee45f725a504c6663ced8b1521f7ebaed12  v1.0/enrol-started.json
+c7504adc72fc3f31c7ca86522a13e20ce7341f04bec681ea3c15d28d467036f6  v1.0/inventory-snapshot.json
+7c5f3c1e46edd5b99828ea4342d81e1e2971569f656863d680fef7a34027e8e2  v1.0/team-bundle-descriptor.json
+570e9bf9bffdb20744fd2ab6eba88802e08f06b0cc821380014fe03e1eed1a43  v1.1/check-diff-report.json
+87b05ed8bacf31c8932a827e2754566eacf63822739d67c28f6ed815a0cd6335  v1.1/decision-batch.v1-1.json
+4911797172c5cae758a932ff77ed286776022cbc3902d41ab2fd653bfaac3694  v1.1/enrol-poll-result.cloud-held.json
+cd4a4cf313451d52431c5dcbbcfab026d8a22fd32e169dc5204a1a8689afe68e  v1.1/enrol-poll-result.customer-held.json
+50adb08e20807d540c803539782cb5ebfc94ad9d0f9681891d34eff18d6ec968  v1.1/machine-leave.json
+cf8718af0a9f5cdeb070247dca93acef7b49d6ee752451f2db9a49b4a10748aa  v1.1/team-apply-report.accepted.json
+51409ee550a773c14f315f589dbdcb3bc2fa0c60a8f62936d395722f86f0c90b  v1.1/team-apply-report.json

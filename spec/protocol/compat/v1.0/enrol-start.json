@@ -1,0 +1,8 @@
+{
+  "v": "1.0",
+  "org": "acme",
+  "openmoat_version": "0.32.0",
+  "os": "linux",
+  "arch": "x86_64",
+  "hostname": "build-07.local"
+}
