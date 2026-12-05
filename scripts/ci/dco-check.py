@@ -6,8 +6,16 @@ Each commit between BASE and HEAD, merges left out, must carry a trailer line
 `git commit -s` writes it (CONTRIBUTING.md, "Developer Certificate of Origin"). It reads
 only the local repository: no network, no token.
 
-    python3 scripts/ci/dco-check.py <base-sha> <head-sha>
+A bot's commits carry no sign-off: the certificate is a person's. A commit is exempt only
+when both hold, so a contributor cannot skip the check by naming a bot as author:
+- the pull request was opened by that bot (`PR_AUTHOR`, which GitHub sets from the account
+  that opened it, not from anything in the commits), and
+- the commit's author is that bot's exact name and e-mail.
+
+    PR_AUTHOR=<login> python3 scripts/ci/dco-check.py <base-sha> <head-sha>
 """
+
+import os
 
 import re
 import subprocess
@@ -17,6 +25,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SIGN_OFF = re.compile(r"^Signed-off-by:\s*(.+?)\s*<([^<>\s]+)>\s*$", re.M)
 FIX = "Add it with `git rebase --signoff <base>` and `git push --force-with-lease`."
+# Bots whose pull requests need no sign-off: login -> (author name, author e-mail).
+BOTS = {
+    "dependabot[bot]": ("dependabot[bot]", "49699333+dependabot[bot]@users.noreply.github.com"),
+}
+
+
+def exempt(pr_author, author_name, author_email):
+    """Whether a commit is a bot's own, in a pull request that bot opened."""
+    bot = BOTS.get(pr_author or "")
+    return bot is not None and author_name.strip() == bot[0] and author_email.strip().lower() == bot[1]
 
 
 def signed_off(author_name, author_email, message):
@@ -45,10 +63,11 @@ def main(argv):
     if len(argv) != 3:
         print(__doc__.strip().splitlines()[-1].strip(), file=sys.stderr)
         return 64
+    pr_author = os.environ.get("PR_AUTHOR", "")
     missing = [
         f"{sha[:12]} by {name} <{email}>: no 'Signed-off-by: {name} <{email}>'"
         for sha, name, email, message in commits(argv[1], argv[2])
-        if not signed_off(name, email, message)
+        if not signed_off(name, email, message) and not exempt(pr_author, name, email)
     ]
     if missing:
         print("\n".join(missing))

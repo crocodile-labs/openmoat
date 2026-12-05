@@ -38,5 +38,25 @@ class SignedOff(unittest.TestCase):
         self.assertTrue(dco_check.signed_off("Ada", "ada@example.com", message))
 
 
+DEPENDABOT = ("dependabot[bot]", "49699333+dependabot[bot]@users.noreply.github.com")
+
+
+class BotExemption(unittest.TestCase):
+    def test_dependabot_s_own_commit_in_its_own_pull_request_is_exempt(self):
+        self.assertTrue(dco_check.exempt("dependabot[bot]", *DEPENDABOT))
+
+    def test_a_person_s_pull_request_cannot_borrow_the_bot_s_identity(self):
+        # A contributor can set any author name and e-mail, but not who opened the PR.
+        self.assertFalse(dco_check.exempt("someone", *DEPENDABOT))
+        self.assertFalse(dco_check.exempt("", *DEPENDABOT))
+
+    def test_another_author_in_the_bot_s_pull_request_still_needs_a_sign_off(self):
+        self.assertFalse(dco_check.exempt("dependabot[bot]", "Ada", "ada@example.com"))
+        self.assertFalse(dco_check.exempt("dependabot[bot]", "dependabot[bot]", "ada@example.com"))
+
+    def test_an_unknown_bot_is_not_exempt(self):
+        self.assertFalse(dco_check.exempt("renovate[bot]", "renovate[bot]", "bot@renovateapp.com"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -138,6 +138,10 @@ git push --force-with-lease             # then update your pull request
 
 A check on every pull request fails when a commit has no sign-off matching its author,
 and names the commits. Squash-merging keeps the sign-offs in the merged commit's body.
+Dependabot's dependency updates are the one exception: the certificate is a person's, so
+a commit is exempt when the pull request was opened by Dependabot and the commit's author
+is Dependabot's own account. Naming Dependabot as a commit's author in your own pull
+request does not exempt it.
 
 ## Conventions
 

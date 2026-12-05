@@ -81,6 +81,9 @@ jobs:
       - env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
+          # Who opened the pull request, as GitHub records it: a bot's own commits in its own
+          # pull request need no sign-off (scripts/ci/dco-check.py).
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: python3 scripts/ci/dco-check.py "$BASE" "$HEAD"
 
   lint:
