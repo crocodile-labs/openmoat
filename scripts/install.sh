@@ -70,6 +70,12 @@ for arg in "$@"; do
 done
 
 say() { printf '%s\n' "$*"; }
+# A line of detail, dim on a terminal without NO_COLOR (https://no-color.org).
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+    say_dim() { printf '\033[2m%s\033[0m\n' "$*"; }
+else
+    say_dim() { say "$@"; }
+fi
 fail() {
     printf 'openmoat install: %s\n' "$*" >&2
     exit 1
@@ -218,7 +224,7 @@ case "$want" in
     "" | *[!0-9a-f]*) fail "the release's checksum file is not a SHA-256; nothing was installed" ;;
 esac
 [ "$got" = "$want" ] || fail "the download's SHA-256 is $got, the release says $want; nothing was installed"
-say "Checked: SHA-256 $got"
+say_dim "Checked: SHA-256 $got"
 
 # The checksum above came from the same release as the archive. The build
 # attestation is signed outside the release (Sigstore, through GitHub's API), so
@@ -275,9 +281,6 @@ if [ "$on_path" = 0 ] && [ "$modify_path" = 0 ]; then
     say ""
     say "$dir is not on your PATH. To add it for this shell:"
     say "    export PATH=\"$dir:\$PATH\""
-elif [ "$on_path" = 0 ]; then
-    say ""
-    say "A new shell finds \`openmoat\` on its PATH; until you open one, use $bin."
 fi
 
 if [ "$offer_init" = 1 ] && [ "$person" = 1 ]; then
@@ -289,6 +292,11 @@ if [ "$offer_init" = 1 ] && [ "$person" = 1 ]; then
         rm -rf "$tmp"
         exec "$bin" init </dev/tty
     fi
+fi
+
+if [ "$on_path" = 0 ] && [ "$modify_path" = 1 ]; then
+    say ""
+    say "A new shell finds \`openmoat\` on its PATH; until you open one, use $bin."
 fi
 
 say ""
