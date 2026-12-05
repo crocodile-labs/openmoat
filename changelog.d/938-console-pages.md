@@ -1,3 +1,0 @@
-### Added
-- A machine's Protection tab, in both consoles: the agents' OS sandbox, sandboxed start, strict mode, managed hooks, the proxy, decoys, the gate and the Windows agent account, each "off" with the command that turns it on; locally, what the API does not serve reads "not recorded on this machine" ([#938](https://github.com/crocodile-labs/openmoat/pull/938)).
-- The console's Cloud pages, each behind a capability so the local console never offers them: Approval settings, Machine approvals, Policy library, Policy rollout (`openmoat team update`; `--from` is marked PLANNED), Cases and a case, Evidence, Audit export, the Activity log with an entry's detail, and CI runs ([#938](https://github.com/crocodile-labs/openmoat/pull/938)).
