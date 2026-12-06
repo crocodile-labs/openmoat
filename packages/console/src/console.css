@@ -396,6 +396,11 @@
   border-color: var(--info-line);
   color: var(--info);
 }
+/* an info callout's title (its bold first words) in the darker info ink */
+.callout.info b,
+.callout.info strong {
+  color: var(--info-ink);
+}
 .callout.review {
   background: var(--review-bg);
   border-color: var(--review-line);

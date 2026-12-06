@@ -1,1 +1,2 @@
-export { default, ConnectPanel } from './ConnectPanel';
+export { default, ConnectPanel, ConnectedPanel } from './ConnectPanel';
+export type { ConnectedProps } from './ConnectPanel';

@@ -9,6 +9,7 @@ import { CommandBox } from '../../components/CommandBox';
 import { RuleTag, VerdictPill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
 import { useEnrolment } from '../../data/hooks';
+import type { Decision } from '../../data/types';
 import { callLabel, toolLabel } from '../../lib/calls';
 import { usePath } from '../../lib/config';
 import { cx } from '../../lib/cx';
@@ -95,40 +96,78 @@ export function ConnectPanel({ home }: { readonly home?: string }) {
             </span>
           </>
         ) : (
-          <>
-            <span className="connect-done" aria-hidden="true">
-              ✓
-            </span>
-            <div className="connect-titles">
-              <h1 className="connect-title" id="om-connect" tabIndex={-1}>
-                {m.connected(connected.machine)}
-              </h1>
-              <p className="connect-sub">{m.connectedSub(m.and(connected.agents))}</p>
-            </div>
-            <section className="connect-feed" aria-label={m.firstTitle}>
-              <div className="row connect-feed-head">
-                <b>{m.firstTitle}</b>
-                <span className="pill ok">{m.streaming}</span>
-              </div>
-              <ul className="plain-list" aria-label={m.firstCaption}>
-                {(e?.first ?? []).map((d, i) => (
-                  <li key={d.id} className={cx('row connect-feed-row', i === 0 && 'row-fresh')}>
-                    <span className="mono small faint feed-time">{formatClock(d.at)}</span>
-                    <VerdictPill verdict={d.verdict} fixed />
-                    <span className="feed-agent">{d.agent}</span>
-                    <span className="mono small feed-tool">{toolLabel(d)}</span>
-                    <span className="mono small faint grow">{callLabel(d.call, d.toolKind)}</span>
-                    <RuleTag>{d.rules.join(', ')}</RuleTag>
-                  </li>
-                ))}
-              </ul>
-            </section>
-            <Link className="btn" to={home ?? to('')}>
-              {m.goToConsole}
-            </Link>
-            <span className="sm">{m.inviteLater}</span>
-          </>
+          <ConnectedContent machine={connected.machine} agents={connected.agents} first={e?.first ?? []} home={home ?? to('')} />
         )}
+      </section>
+    </div>
+  );
+}
+
+export interface ConnectedProps {
+  /** The machine that connected ("maya-mbp"). */
+  readonly machine: string;
+  /** Its agents, as the machine named them ("Claude Code", "Codex"). */
+  readonly agents: readonly string[];
+  /** Its first decisions, newest first: keyed hashes, "path not sent" for file tools. */
+  readonly first: readonly Decision[];
+  /** Where "Go to the console ›" leads: the workspace's Inbox (F-5-1, Personal F-5-2). */
+  readonly home: string;
+}
+
+/**
+ * F-4-15's "… is connected" without its frame: the agents line ("metadata only · each
+ * call decided on the machine"), "First decisions, live", "Go to the console ›" and the
+ * invite hint. Inside the card's `aria-labelledby="om-connect"`.
+ */
+function ConnectedContent({ machine, agents, first, home }: ConnectedProps) {
+  return (
+    <>
+      <span className="connect-done" aria-hidden="true">
+        ✓
+      </span>
+      <div className="connect-titles">
+        <h1 className="connect-title" id="om-connect" tabIndex={-1}>
+          {m.connected(machine)}
+        </h1>
+        <p className="connect-sub">{m.connectedSub(m.and(agents))}</p>
+      </div>
+      <section className="connect-feed" aria-label={m.firstTitle}>
+        <div className="row connect-feed-head">
+          <b>{m.firstTitle}</b>
+          <span className="pill ok">{m.streaming}</span>
+        </div>
+        <ul className="plain-list" aria-label={m.firstCaption}>
+          {first.map((d, i) => (
+            <li key={d.id} className={cx('row connect-feed-row', i === 0 && 'row-fresh')}>
+              <span className="mono small faint feed-time">{formatClock(d.at)}</span>
+              <VerdictPill verdict={d.verdict} fixed />
+              <span className="feed-agent">{d.agent}</span>
+              <span className="mono small feed-tool">{toolLabel(d)}</span>
+              <span className="mono small faint grow">{callLabel(d.call, d.toolKind)}</span>
+              <RuleTag>{d.rules.join(', ')}</RuleTag>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <Link className="btn" to={home}>
+        {m.goToConsole}
+      </Link>
+      <span className="sm">{m.inviteLater}</span>
+    </>
+  );
+}
+
+/**
+ * F-4-15's "Connected" card on its own, for a host's setup flow (Cloud mounts it on its
+ * own page with what its enrolment returned): the three steps, all done, and the
+ * connected content. It reads no data; render it inside a React Router.
+ */
+export function ConnectedPanel(props: ConnectedProps) {
+  return (
+    <div className="connect-page">
+      <section className="connect-card col" aria-labelledby="om-connect">
+        <Steps connected />
+        <ConnectedContent {...props} />
       </section>
     </div>
   );

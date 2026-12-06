@@ -21,4 +21,5 @@ export { default as EvidencePage } from './features/evidence';
 export { default as AuditExportPage } from './features/audit';
 export { default as ActivityLogPage } from './features/activity';
 export { LocalStopped } from './features/local';
-export { ConnectPanel } from './features/connect';
+export { ConnectPanel, ConnectedPanel } from './features/connect';
+export type { ConnectedProps } from './features/connect';

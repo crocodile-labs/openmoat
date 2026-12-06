@@ -27,7 +27,7 @@ export type { BrandColor, BrandLink, BrandLogoImage, ConsoleBrand, ResolvedBrand
 export { externalHref, sameOriginHref } from './lib/href';
 
 export { CONSOLE_ERROR_KINDS, ConsoleDataError, conflictOf, errorKind } from './data/ConsoleData';
-export type { ConflictDetails, ConsoleData, ConsoleDataErrorKind, CreateOptions, EditOptions, RequestOptions, Unsubscribe } from './data/ConsoleData';
+export type { ConflictDetails, ConsoleData, ConsoleDataErrorKind, CreateOptions, EditOptions, RequestOptions, StreamStatus, Unsubscribe } from './data/ConsoleData';
 export type * from './data/types';
 export { createSampleData, SAMPLE_START } from './data/sample/createSampleData';
 export type { SampleData, SampleOptions, SampleScenario } from './data/sample/createSampleData';
@@ -38,7 +38,7 @@ export type { TokenPage } from './data/local/token';
 export { CacheScopeContext, ConsoleDataContext, consoleKeys } from './data/hooks';
 export type { CacheScope, ConsoleKeys, ConsoleMutation } from './data/hooks';
 
-export { CLOUD_CAPABILITIES, CLOUD_ONLY, LOCAL_CAPABILITIES, ConsoleConfigContext, capabilitiesFor, hostHref } from './lib/config';
+export { CLOUD_CAPABILITIES, CLOUD_ONLY, LOCAL_CAPABILITIES, ConsoleConfigContext, capabilitiesFor, hostHref, hostTemplateHref } from './lib/config';
 export type { ConsoleAction, ConsoleCapabilities, ConsoleConfig, ConsoleMode } from './lib/config';
 
 // The screens themselves are in '@openmoat/console/screens', so this entry keeps each
@@ -57,7 +57,11 @@ export type { Column, DataTableProps } from './components/DataTable';
 export { DefinitionList } from './components/DefinitionList';
 export { SearchBox } from './components/Filters';
 export { VerdictBar } from './components/charts/VerdictBar';
-export { Callout, CmdBox, CmdInline, Dialog, Drawer, IconTile, KpiStrip, Kv, LoadingRows, NoAccess, Panel, Person, PlanGate, QuietAction, RowsCard, Seg, StateBlock, TabsFilter, TabsLine, TopBarActions, useTrail } from './components/Parts';
+export { Avatar, Callout, CmdBox, CmdInline, Dialog, Drawer, IconTile, KpiStrip, Kv, LoadingRows, NoAccess, Panel, Person, PlanGate, QuietAction, RowsCard, Seg, StateBlock, TabsFilter, TabsLine, TopBarActions, avatarFill, initialsOf, useTrail } from './components/Parts';
+// The console's icons (one stroke set, 24×24): `<Icon name="plus" />`, or `ICON` for the paths.
+export { ICON, Icon } from './shell/icons';
+export type { IconName } from './shell/icons';
+export { PlannedButton, PlannedTag } from './components/Planned';
 export type { Crumb, KpiCell, PartTone, SegChoice } from './components/Parts';
 export { useProduct } from './brand';
 export { ConflictNotice } from './components/ConflictNotice';

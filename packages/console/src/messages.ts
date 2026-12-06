@@ -59,6 +59,8 @@ export const common = {
   copied: 'Copied',
   copyFailed: 'Copy failed',
   toBuild: 'to build',
+  planned: 'Planned',
+  plannedWhy: (what: string) => `${what}: planned, not available in this workspace yet`,
   learnMore: (topic: string) => `Learn more: ${topic}`,
   loading: 'Loading',
   chartTable: 'Show as a table',
