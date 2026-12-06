@@ -15,6 +15,8 @@ export const m = {
   bundleValue: (name: string, serial: number) => `${name} · serial ${serial}`,
   signedBy: 'Signed by',
   signer: (who: string, key: string) => `${who} · ${key}`,
+  signingKey: 'Signing key ›',
+  rolloutLink: 'Rollout ›',
   onMachines: 'On machines',
   current: (n: string, of: string) => `${n} of ${of} accepted`,
   settings: 'Settings',
@@ -162,6 +164,8 @@ export const m = {
     whyMissing: 'Say why: the agent and the person read it.',
     added: (name: string, serial: number) => `${name} is in draft v${serial}. Machines get it only when the draft is signed and rolled out.`,
     failed: 'The rule was not added. Nothing changed in the draft.',
+    signedOut: 'You were signed out. Sign in again; this form is kept.',
+    signIn: 'Sign in again',
     noDraft: 'There is no draft to add a rule to.',
   },
 } as const;

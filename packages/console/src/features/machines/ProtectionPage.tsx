@@ -57,10 +57,10 @@ function StatePill({ state }: { readonly state: Switch }) {
   return <Pill tone="grey">{t.na}</Pill>;
 }
 
-function Row({ line, notReported }: { readonly line: Line; readonly notReported: string }) {
+function Row({ line, notReported, os }: { readonly line: Line; readonly notReported: string; readonly os: string | null }) {
   let sub: ReactNode;
   if (line.state === null) sub = notReported;
-  else if (line.state === 'not-applicable') sub = t.accountNa;
+  else if (line.state === 'not-applicable') sub = t.accountNa(os);
   else sub = line.state === 'on' ? line.on : line.off;
   return (
     <li className="tall">
@@ -99,7 +99,7 @@ export default function ProtectionPage() {
           <div className="split-main">
             <RowsCard label={t.title(name)}>
               {protectionLines(q.data).map((l) => (
-                <Row key={l.key} line={l} notReported={nr} />
+                <Row key={l.key} line={l} notReported={nr} os={machine.data?.machine.os ?? null} />
               ))}
             </RowsCard>
             <p className="meta m0">{t.note}</p>

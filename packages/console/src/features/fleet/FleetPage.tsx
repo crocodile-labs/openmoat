@@ -3,6 +3,7 @@
 // machine. Groups and "E-mail fixes" are Cloud's.
 
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { useProduct } from '../../brand';
 import { Button } from '../../components/Button';
 import { Callout, CmdInline, LoadingRows, QuietAction, RowsCard, StateBlock, TopBarActions } from '../../components/Parts';
@@ -23,22 +24,41 @@ function detail(i: FleetIssue, p: string): string {
   return m.issue[i.kind];
 }
 
+/** Issues about an agent rather than a machine: they also open the Agents page (F-5-14). */
+const AGENT_ISSUES: ReadonlySet<FleetIssueKind> = new Set(['unprotected', 'not-trusted']);
+
 function Issue({ issue }: { readonly issue: FleetIssue }) {
   const p = useProduct();
-  const targets = issue.targets.map((t) => (t.agent === null ? t.machine : `${t.machine} · ${t.agent}`));
+  const to = usePath();
+  const { mode } = useConsoleConfig();
+  // Each target opens its machine (F-5-11); the local console's one machine is `machines/local`.
+  const machineHref = (machine: string): string => to(`machines/${encodeURIComponent(mode === 'cloud' ? machine : 'local')}`);
+  const targets = issue.targets.map((t) => ({ key: `${t.machine}/${t.agent ?? ''}`, machine: t.machine, label: t.agent === null ? t.machine : `${t.machine} · ${t.agent}` }));
   return (
     <li className="issue">
       <span className="num issue-count">{issue.targets.length}</span>
       <span className="row-main g4">
         <span className="strong">{common.fleetIssue[issue.kind]}</span>
-        <span className="meta">{detail(issue, p)}</span>
+        <span className="meta">
+          {detail(issue, p)}
+          {AGENT_ISSUES.has(issue.kind) && (
+            <>
+              {' · '}
+              <Link to={to('agents')}>{m.seeAgents}</Link>
+            </>
+          )}
+        </span>
         <span className="row g6 wrap">
           {targets.slice(0, SHOWN).map((t) => (
-            <span key={t} className="pill line">
-              {t}
-            </span>
+            <Link key={t.key} className="pill line" to={machineHref(t.machine)} aria-label={m.openMachine(t.label)}>
+              {t.label}
+            </Link>
           ))}
-          {targets.length > SHOWN && <span className="pill line">{m.more(targets.length - SHOWN)}</span>}
+          {targets.length > SHOWN && (
+            <Link className="pill line" to={to('machines')}>
+              {m.more(targets.length - SHOWN)}
+            </Link>
+          )}
         </span>
       </span>
       <span className="row-end fix-col">

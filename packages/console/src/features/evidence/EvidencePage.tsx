@@ -75,11 +75,20 @@ function Generate({ page, onDone }: { readonly page: Evidence; readonly onDone: 
   );
 }
 
+/** How often the page looks for the report it asked for, while it is being made. */
+const REPORT_REFRESH_MS = 5_000;
+
 export default function EvidencePage() {
   const { onAction } = useConsoleConfig();
-  const q = useEvidence();
-  const [done, setDone] = useState<'pdf' | 'pack' | null>(null);
+  /** The report asked for, and the reports there were then: a new one is it. */
+  const [asked, setAsked] = useState<{ readonly kind: 'pdf' | 'pack'; readonly before: ReadonlySet<string> } | null>(null);
+  const [known, setKnown] = useState<readonly Evidence['reports'][number][]>([]);
+  const ready = asked === null ? null : (known.find((r) => !asked.before.has(r.id)) ?? null);
+  const q = useEvidence(asked !== null && ready === null ? REPORT_REFRESH_MS : false);
   const page = q.data;
+  // Keep the latest list for the check above (React's "adjusting state" pattern).
+  if (page !== undefined && page.reports !== known) setKnown(page.reports);
+  const done = asked?.kind ?? null;
   return (
     <div className="page">
       <div className="page-top">
@@ -93,7 +102,7 @@ export default function EvidencePage() {
       </div>
       {done !== null && (
         <Callout tone="allow" role="status">
-          {done === 'pdf' ? m.pdfStarted : m.packStarted}
+          {ready !== null ? m.ready(ready.period, ready.pages, ready.packBytes !== null) : done === 'pdf' ? m.pdfStarted : m.packStarted}
         </Callout>
       )}
       {q.isError ? (
@@ -105,7 +114,14 @@ export default function EvidencePage() {
       ) : (
         <div className="split side-360">
           <div className="split-main">
-            <Generate page={page} onDone={setDone} />
+            <Generate
+              page={page}
+              onDone={(kind) => {
+                setAsked({ kind, before: new Set(page.reports.map((r) => r.id)) });
+                // A host that makes the report at once has it on the first look.
+                void q.refetch();
+              }}
+            />
             {!page.pack && <Callout icon="info">{m.summaryOnly}</Callout>}
             <Panel title={m.controls} flush>
               {page.controls.length === 0 ? (

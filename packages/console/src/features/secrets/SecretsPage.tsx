@@ -2,16 +2,19 @@
 // machine's own names locally, never a value; and the denies of a placeholder or a token
 // sent where it should not go.
 
+import { Link } from 'react-router';
 import { useProduct } from '../../brand';
 import { Callout, CmdBox, KpiStrip, LoadingRows, Panel, StateBlock } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
 import { useSecrets } from '../../data/hooks';
+import { usePath } from '../../lib/config';
 import { formatCount } from '../../lib/format';
 import { m } from './messages';
 
 export default function SecretsPage() {
   const p = useProduct();
+  const to = usePath();
   const q = useSecrets();
   const page = q.data;
   const t = m.tiles;
@@ -42,9 +45,10 @@ export default function SecretsPage() {
             label={m.title}
             cells={[
               { value: formatCount(page.items.length), label: t.brokered, sub: t.brokeredFoot },
-              { value: `${formatCount(page.machinesUsing)} of ${formatCount(page.machines)}`, label: t.machines },
-              { value: formatCount(page.denied.placeholderEgress), label: t.placeholder, sub: t.placeholderRule },
-              { value: formatCount(page.denied.tokenEgress), label: t.token, sub: t.tokenRule },
+              { value: `${formatCount(page.machinesUsing)} of ${formatCount(page.machines)}`, label: t.machines, sub: <Link to={to('machines')}>{t.machinesLink}</Link> },
+              // Each deny is a finding (F-5-5): the rule opens them there.
+              { value: formatCount(page.denied.placeholderEgress), label: t.placeholder, sub: <Link to={to('findings')} aria-label={t.inFindings(t.placeholderRule)}>{t.placeholderRule}</Link> },
+              { value: formatCount(page.denied.tokenEgress), label: t.token, sub: <Link to={to('findings')} aria-label={t.inFindings(t.tokenRule)}>{t.tokenRule}</Link> },
             ]}
           />
           <Panel title={m.table} flush aside={<span className="meta">{m.tableSub(p)}</span>}>

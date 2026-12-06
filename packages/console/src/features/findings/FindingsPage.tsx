@@ -7,6 +7,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { Banner } from '../../components/Banner';
 import { Button } from '../../components/Button';
 import { ConflictNotice } from '../../components/ConflictNotice';
+import { PlannedButton } from '../../components/Planned';
 import { Callout, CmdInline, Drawer, Kv, LoadingRows, Seg, Select, StateBlock, useTrail } from '../../components/Parts';
 import { Pill, VerdictPill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
@@ -100,7 +101,7 @@ function FindingDrawer({ finding, onClose }: { readonly finding: Finding; readon
 }
 
 export default function FindingsPage() {
-  const { capabilities, onAction } = useConsoleConfig();
+  const { mode, capabilities, onAction } = useConsoleConfig();
   const { findingId } = useParams();
   const navigate = useNavigate();
   const to = usePath();
@@ -150,15 +151,19 @@ export default function FindingsPage() {
           <p className="sub">{m.sub}</p>
         </div>
         <div className="row">
-          {capabilities.exportData && (
+          {capabilities.exportData ? (
             <Button variant="secondary" onClick={() => onAction({ type: 'export', screen: 'findings' })}>
               {m.exportCsv}
             </Button>
+          ) : (
+            mode === 'cloud' && <PlannedButton label={m.exportCsv} />
           )}
-          {capabilities.markFindings && (
+          {capabilities.markFindings ? (
             <Button disabled={selected.size === 0} pending={mark.isPending} onClick={markSelected}>
               {m.markReviewed}
             </Button>
+          ) : (
+            mode === 'cloud' && <PlannedButton label={m.markReviewed} variant="primary" />
           )}
         </div>
       </div>

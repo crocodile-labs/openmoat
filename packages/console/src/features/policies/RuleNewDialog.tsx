@@ -12,10 +12,10 @@ import { useProduct } from '../../brand';
 import { Button } from '../../components/Button';
 import { ConflictNotice } from '../../components/ConflictNotice';
 import { Callout, Seg, Select } from '../../components/Parts';
-import { conflictOf } from '../../data/ConsoleData';
+import { conflictOf, errorKind } from '../../data/ConsoleData';
 import { newIdempotencyKey, useAddDraftRule, useReloadPolicies } from '../../data/hooks';
 import type { DraftRuleInput, Policies, RuleCategory, RuleEffect, RuleMatchKind } from '../../data/types';
-import { useNow, usePath } from '../../lib/config';
+import { useConsoleConfig, useNow, usePath } from '../../lib/config';
 import { m } from './messages';
 
 const f = m.newRuleForm;
@@ -53,6 +53,16 @@ export function RuleNewDialog({ draft, bundle }: { readonly draft: NonNullable<P
   // One key per rule the person means to add, reused by a retry; a send against a newer version is a new request.
   const [key] = useState(newIdempotencyKey);
   const conflict = conflictOf(add.error);
+  // F-9-3: the session ended while the form was open. The form stays as it is; the host
+  // signs the person in again over it, and "Add" sends the same rule after.
+  const onSessionExpired = useConsoleConfig().onSessionExpired ?? null;
+  const signedOut = add.isError && errorKind(add.error) === 'unauthorised';
+  const toldHost = useRef<unknown>(null);
+  useEffect(() => {
+    if (!signedOut || toldHost.current === add.error) return;
+    toldHost.current = add.error;
+    onSessionExpired?.();
+  }, [signedOut, add.error, onSessionExpired]);
 
   const close = (): void => {
     void navigate(to('policies'));
@@ -166,7 +176,20 @@ export function RuleNewDialog({ draft, bundle }: { readonly draft: NonNullable<P
             onKeepMine={() => send(conflict.version ?? draft.version)}
           />
         )}
-        {add.isError && !conflict && (
+        {signedOut && (
+          <Callout tone="review" role="alert">
+            {f.signedOut}
+            {onSessionExpired !== null && (
+              <>
+                {' '}
+                <Button variant="secondary" className="btn-sm" onClick={onSessionExpired}>
+                  {f.signIn}
+                </Button>
+              </>
+            )}
+          </Callout>
+        )}
+        {add.isError && !conflict && !signedOut && (
           <Callout tone="deny" role="alert">
             {f.failed}
           </Callout>

@@ -7,6 +7,7 @@ import { Link } from 'react-router';
 import { useProduct } from '../../brand';
 import { StackBars } from '../../components/charts/StackBars';
 import { Button } from '../../components/Button';
+import { PlannedButton } from '../../components/Planned';
 import { Callout, KpiStrip, LoadingRows, Panel, QuietAction, Seg, StateBlock, TopBarActions } from '../../components/Parts';
 import { Pill, VerdictPill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
@@ -123,6 +124,7 @@ export default function AnalyticsPage() {
         </div>
         <div className="row">
           <Seg label={all.range} value={range} onChange={setRange} choices={(['24h', '7d', '30d'] as const).map((r) => ({ value: r, label: all.ranges[r] }))} />
+          {!capabilities.exportData && mode === 'cloud' && <PlannedButton label={m.export} />}
           {capabilities.exportData && (
             <Button
               variant="secondary"

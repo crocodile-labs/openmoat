@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useProduct } from '../../brand';
 import { Button } from '../../components/Button';
+import { PlannedButton } from '../../components/Planned';
 import { Callout, CmdBox, Kv, LoadingRows, Panel, StateBlock, TabsLine, useTrail } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
@@ -43,7 +44,7 @@ export function MachineTabs({ id, current }: { readonly id: string; readonly cur
 }
 
 /** The header of a machine's pages: its name, its line, Sessions and Revoke. */
-export function MachineHead({ detail, onRevoke }: { readonly detail: MachineDetail; readonly onRevoke?: () => void }) {
+export function MachineHead({ detail, onRevoke, revokePlanned = false }: { readonly detail: MachineDetail; readonly onRevoke?: () => void; readonly revokePlanned?: boolean }) {
   const p = useProduct();
   const to = usePath();
   const now = useNow(30_000);
@@ -64,6 +65,7 @@ export function MachineHead({ detail, onRevoke }: { readonly detail: MachineDeta
             {d.revoke}
           </Button>
         )}
+        {onRevoke === undefined && revokePlanned && <PlannedButton label={d.revoke} variant="danger-outline" />}
       </div>
     </div>
   );
@@ -219,10 +221,12 @@ export default function MachineDetailPage() {
     );
   }
   const canRevoke = mode === 'cloud' && capabilities.revokeMachines && can('machines.manage') && detail.token.valid;
+  // The host turned revoking off: the board's button stays, disabled and tagged Planned.
+  const revokePlanned = mode === 'cloud' && !capabilities.revokeMachines && can('machines.manage') && detail.token.valid;
   const revoked = detail.revoked ?? null;
   return (
     <div className="page">
-      <MachineHead detail={detail} {...(canRevoke ? { onRevoke: () => setRevoking(true) } : {})} />
+      <MachineHead detail={detail} revokePlanned={revokePlanned} {...(canRevoke ? { onRevoke: () => setRevoking(true) } : {})} />
       <MachineTabs id={id} current="overview" />
       {revoked !== null && (
         <Callout icon="lock">{d.revoked(revoked.by, formatDay(revoked.at))}</Callout>

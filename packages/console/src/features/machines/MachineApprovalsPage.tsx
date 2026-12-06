@@ -8,6 +8,7 @@ import { Callout, LoadingRows, Panel, Person, StateBlock } from '../../component
 import { Button } from '../../components/Button';
 import { ConflictNotice } from '../../components/ConflictNotice';
 import { Pill } from '../../components/Pill';
+import { PlannedTag } from '../../components/Planned';
 import { ErrorState } from '../../components/States';
 import { conflictOf } from '../../data/ConsoleData';
 import { newIdempotencyKey, useDecideMachine, useMachineApprovals, useSetMachineApproval } from '../../data/hooks';
@@ -36,7 +37,17 @@ function Setting({ page }: { readonly page: MachineApprovals }) {
               <input type="radio" name="om-machine-approval" checked={checked} onChange={() => choose(on)} />
               <span className="col g0">
                 <span className="strong">{t.label}</span>
-                <span className="meta">{t.sub}</span>
+                <span className="meta">
+                  {t.sub}
+                  {on && (
+                    <>
+                      {' '}
+                      <span data-testid="enrol-key-basis">
+                        {m.enrolKeyBasis} <PlannedTag />
+                      </span>
+                    </>
+                  )}
+                </span>
               </span>
             </label>
           );
@@ -158,7 +169,16 @@ export default function MachineApprovalsPage() {
                       <td>
                         <Pill tone={r.outcome === 'rejected' ? 'grey' : 'ok'}>{m.outcome[r.outcome]}</Pill>
                       </td>
-                      <td>{r.how !== null ? m.how[r.how] : r.by !== null ? (r.outcome === 'rejected' ? m.by(r.by) : m.approvedBy(r.by)) : ''}</td>
+                      <td>
+                        {r.how !== null ? m.how[r.how] : r.by !== null ? (r.outcome === 'rejected' ? m.by(r.by) : m.approvedBy(r.by)) : ''}
+                        {/* Enrol keys are planned (F-6-21): a host that reports one still sees it tagged. */}
+                        {r.how === 'enrol-key' && (
+                          <>
+                            {' '}
+                            <PlannedTag />
+                          </>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

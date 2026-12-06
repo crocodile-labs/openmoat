@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { useProduct } from '../../brand';
 import { Button } from '../../components/Button';
+import { PlannedButton } from '../../components/Planned';
 import { KpiStrip, LoadingRows, Panel, Select, StateBlock } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
@@ -47,10 +48,12 @@ export default function AgentsPage() {
         </div>
         {cloud && (
           <div className="row">
-            {capabilities.exportData && (
+            {capabilities.exportData ? (
               <Button variant="secondary" onClick={() => onAction({ type: 'export', screen: 'inventory' })}>
                 {m.export}
               </Button>
+            ) : (
+              <PlannedButton label={m.export} />
             )}
             <Link className="btn" to={to('connect')}>
               {m.protect}

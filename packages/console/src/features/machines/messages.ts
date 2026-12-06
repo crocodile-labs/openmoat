@@ -54,14 +54,23 @@ export const m = {
   caption: 'Machines',
   rowMenu: (name: string) => `Actions for ${name}`,
   menu: { open: 'Open', protection: 'Protection', sessions: 'Sessions', revoke: 'Revoke token…' },
+  tokenRevoked: 'Token revoked',
+  revokedBy: (by: string, when: string) => `by ${by} · ${when}`,
   empty: { title: 'No machine reports yet', body: 'Run one command on a machine; it’s protected as soon as init finishes.' },
   noMatch: 'No machine matches. Clear the search or a filter to see every machine.',
   revoke: {
     title: (machine: string) => `Revoke ${machine}’s token?`,
-    body: (machine: string, ws: string) => `${machine} stops sending to ${ws} within 30 seconds. It keeps protecting with its last accepted policy; its events wait in its local log.`,
-    back: (person: string) => `To bring it back, ${person} runs openmoat cloud leave, then enrols it again with openmoat cloud enrol.`,
+    /** F-11-5's words, with F-5-10's timing: the token is refused, the machine keeps enforcing. */
+    body: (machine: string, ws: string) =>
+      `Its events are refused from now on, until someone enrols it again. ${machine} stops sending${ws === '' ? '' : ` to ${ws}`} within 30 seconds. The machine keeps enforcing its own policy; its events wait in its local log.`,
+    /** "To bring it back, Maya R. runs `openmoat cloud leave`, then `openmoat cloud enrol acme-labs`." */
+    backStart: (person: string) => `To bring it back, ${person} runs`,
+    leave: 'openmoat cloud leave',
+    then: ', then',
+    /** Without the workspace's enrol command (the host did not give one). */
+    enrolFallback: 'openmoat cloud enrol <workspace>',
     cancel: 'Cancel',
-    yes: 'Revoke token',
+    yes: 'Yes, revoke the token',
     done: (machine: string) => `${machine}’s token is revoked. Its events are refused from now on.`,
     failed: 'The token was not revoked. Try again.',
   },
@@ -127,7 +136,11 @@ export const m = {
     gate: 'Second-factor gate',
     gateOff: 'not set up',
     account: 'Windows agent account',
-    accountNa: 'not on this system',
+    /** "not on macOS" (F-5-18): the OS family, the first word of what the machine reports. */
+    accountNa: (os: string | null) => {
+      const family = os?.trim().split(/\s+/)[0] ?? '';
+      return family === '' ? 'not on this system' : `not on ${family}`;
+    },
     on: 'on',
     off: 'off',
     na: 'n/a',
@@ -153,7 +166,9 @@ export const m = {
     setting: 'Require approval for machines',
     personalNever: 'Personal workspaces never need approval',
     off: { label: 'Off (default)', sub: 'Every enrolled machine reports at once.' },
-    on: { label: 'On for machines outside SSO and verified domains', sub: 'SSO sign-ins, verified-domain members and enrol keys are pre-approved.' },
+    on: { label: 'On for machines outside SSO and verified domains', sub: 'SSO sign-ins and verified-domain members are pre-approved.' },
+    /** The third basis, an enrol key (F-6-21), is planned: shown with its tag. */
+    enrolKeyBasis: 'Enrol keys as well:',
     waiting: (n: number) => `Not reporting yet · ${n}`,
     enforcing: (n: number) => (n === 1 ? 'it is enforcing now' : n === 2 ? 'both are enforcing now' : 'they are enforcing now'),
     cols: { name: 'Computer name', person: 'Person', os: 'OS', why: 'Why it needs approval', protection: 'Protection', actions: 'Actions', state: 'State', how: 'How' },

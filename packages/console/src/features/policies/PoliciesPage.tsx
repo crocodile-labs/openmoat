@@ -6,12 +6,13 @@
 import { Link, useLocation } from 'react-router';
 import { useProduct } from '../../brand';
 import { Button } from '../../components/Button';
+import { PlannedButton } from '../../components/Planned';
 import { Callout, CmdInline, Kv, LoadingRows, Panel, QuietAction, StateBlock, TopBarActions } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
 import { usePolicies } from '../../data/hooks';
 import type { PolicyRule } from '../../data/types';
-import { useCan, useConsoleConfig, usePath } from '../../lib/config';
+import { hostHref, useCan, useConsoleConfig, usePath } from '../../lib/config';
 import { formatCount } from '../../lib/format';
 import { common } from '../../messages';
 import { m } from './messages';
@@ -65,7 +66,7 @@ export function NewRulePage() {
 
 /** Policies; with `newRule`, the new-rule dialog open over it. */
 export default function PoliciesPage({ newRule = false }: { readonly newRule?: boolean }) {
-  const { mode, capabilities, onAction } = useConsoleConfig();
+  const { mode, capabilities, onAction, links } = useConsoleConfig();
   const can = useCan();
   const product = useProduct();
   const q = usePolicies();
@@ -77,6 +78,8 @@ export default function PoliciesPage({ newRule = false }: { readonly newRule?: b
   const canEdit = !local && capabilities.policyDrafts && can('policies.edit');
   const canPublish = !local && capabilities.rolloutLinks && can('policies.publish');
   const draft = p?.draft ?? null;
+  // The team's signing key is the host's page (F-6-14); no link without one, and none locally.
+  const signingKey = local ? null : hostHref(links.signingKey);
   return (
     <div className="page">
       <TopBarActions>
@@ -101,6 +104,7 @@ export default function PoliciesPage({ newRule = false }: { readonly newRule?: b
                 {m.newRule}
               </Link>
             )}
+            {!capabilities.policyDrafts && can('policies.edit') && <PlannedButton label={m.newRule} />}
             {canPublish && draft !== null && (
               <Link className="btn" to={to('policy-rollout')}>
                 {m.publish(draft.serial)}
@@ -136,8 +140,30 @@ export default function PoliciesPage({ newRule = false }: { readonly newRule?: b
                       keyWidth={110}
                       rows={[
                         [m.bundle, <>{m.bundleValue(p.bundle.name, p.bundle.serial)} <Pill tone="ok">{m.inForceTag}</Pill></>],
-                        [m.signedBy, <span key="s" className="mono small">{m.signer(p.bundle.signedBy, p.bundle.keyHint)}</span>],
-                        [m.onMachines, m.current(formatCount(p.bundle.current), formatCount(p.bundle.machines))],
+                        [
+                          m.signedBy,
+                          <span key="s">
+                            <span className="mono small">{m.signer(p.bundle.signedBy, p.bundle.keyHint)}</span>
+                            {signingKey !== null && (
+                              <>
+                                {' · '}
+                                <Link to={signingKey}>{m.signingKey}</Link>
+                              </>
+                            )}
+                          </span>,
+                        ],
+                        [
+                          m.onMachines,
+                          <span key="o">
+                            {m.current(formatCount(p.bundle.current), formatCount(p.bundle.machines))}
+                            {!local && capabilities.rolloutLinks && (
+                              <>
+                                {' · '}
+                                <Link to={to('policy-rollout')}>{m.rolloutLink}</Link>
+                              </>
+                            )}
+                          </span>,
+                        ],
                         [m.settings, <span key="t" className="mono small">{p.bundle.settings.join(' · ')}</span>],
                       ]}
                     />

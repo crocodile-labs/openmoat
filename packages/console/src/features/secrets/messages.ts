@@ -8,6 +8,8 @@ export const m = {
     brokered: 'Brokered secrets',
     brokeredFoot: 'ids across the team',
     machines: 'Machines using the broker',
+    machinesLink: 'Machines ›',
+    inFindings: (rule: string) => `${rule}: see these denies in Findings`,
     placeholder: 'Placeholder sent elsewhere',
     placeholderRule: 'placeholder-egress · deny',
     token: 'Token sent to the wrong host',

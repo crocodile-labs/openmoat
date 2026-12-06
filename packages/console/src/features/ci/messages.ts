@@ -2,6 +2,8 @@
 export const m = {
   title: 'CI runs',
   sub: 'The merge check’s results in CI: which rules passed or failed on each run',
+  planned: 'PLANNED (ADR-153)',
+  plannedLine: 'Sharing merge-check results from CI runners (share: check_diff) is planned.',
   empty: { title: 'No merge-check runs yet', body: 'Results show here after the first pull request runs the check on a runner that shares them.' },
   steps: {
     title: 'Start in two steps',

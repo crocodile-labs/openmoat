@@ -5,6 +5,8 @@ export const m = {
   sub: (machines: number, fix: number) => `${machines} machine${machines === 1 ? '' : 's'} · ${fix} need a fix · each fix is one command, run on the machine`,
   subLocal: (fix: number) => `This machine · ${fix} need a fix · each fix is one command, run on the machine`,
   protect: 'Protect a machine',
+  seeAgents: 'Agents ›',
+  openMachine: (target: string) => `Open ${target}`,
   emailFixes: 'E-mail fixes to owners',
   emailed: (n: number) => `Fixes e-mailed to ${n} owner${n === 1 ? '' : 's'}. Each gets only their machines and the one command.`,
   groupLine: (machines: number, issues: string) => `${machines} machine${machines === 1 ? '' : 's'} · ${issues}`,

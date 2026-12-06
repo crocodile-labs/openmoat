@@ -21,10 +21,15 @@ import type { McpDecisionInput, McpServer } from '../../data/types';
 import { useCan, useConsoleConfig, useNow, usePath } from '../../lib/config';
 import { MCP_ACCEPT, digestLabel, hexPrefix, keyed, serverLabel } from '../../lib/ids';
 import { formatAgo, formatCount, formatHm } from '../../lib/format';
+import { useUrlFilters } from '../../lib/urlState';
+import type { UrlFilter } from '../../lib/urlState';
 import { common } from '../../messages';
 import { m } from './messages';
 
 type Tab = 'pending' | 'allowed' | 'blocked' | 'changes';
+
+/** The tab is in the address (`?tab=changes`), so the inbox's "Compare" opens the changed definitions. */
+const TAB_FILTER = { tab: { key: 'tab', fallback: 'pending', allowed: ['pending', 'allowed', 'blocked', 'changes'] } } as const satisfies Record<string, UrlFilter<Tab>>;
 
 /** A decision the person is about to record, and what was sent for it. */
 interface Pending {
@@ -269,7 +274,9 @@ export default function McpPage() {
   const { mode, capabilities } = useConsoleConfig();
   const q = useMcpServers();
   const to = usePath();
-  const [tab, setTab] = useState<Tab>('pending');
+  const [filters, setFilters] = useUrlFilters(TAB_FILTER);
+  const tab: Tab = filters.tab;
+  const setTab = (next: Tab): void => setFilters({ tab: next });
   const [asking, setAsking] = useState<Pending | null>(null);
   const [done, setDone] = useState<{ title: string; note?: string } | null>(null);
   const page = q.data;

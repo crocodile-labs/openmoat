@@ -28,8 +28,10 @@ function callCell(d: Decision): string {
 }
 
 export default function LivePage() {
-  const { mode } = useConsoleConfig();
-  const [paused, setPaused] = useState(false);
+  const { mode, clock } = useConsoleConfig();
+  /** When Pause was pressed, for "Paused at 14:09:12"; `null` while streaming. */
+  const [pausedAt, setPausedAt] = useState<number | null>(null);
+  const paused = pausedAt !== null;
   const [tools, setTools] = useState<ToolFilter>('all');
   const [verdicts, setVerdicts] = useState<readonly Verdict[]>([]);
   const summary = useLiveSummary();
@@ -39,6 +41,7 @@ export default function LivePage() {
   const toggle = (v: Verdict): void => setVerdicts((list) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]));
   const query = verdicts.length === 0 ? m.queryAll : verdicts.map((v) => `verdict:${v}`).join(' OR ');
   const fullText = machine.data?.fullText === true;
+  const reconnecting = live.stream === 'reconnecting';
 
   return (
     <div className="page">
@@ -49,20 +52,25 @@ export default function LivePage() {
         </div>
         <div className="row">
           <span className="meta row g6" role="status">
-            {!paused && <span className="dot-live" aria-hidden="true" />}
-            {paused ? m.paused(formatCount(live.missed)) : m.streaming(s ? formatCount(s.perMinute) : common.none)}
+            {!paused && !reconnecting && <span className="dot-live" aria-hidden="true" />}
+            {paused ? m.paused(formatCount(live.missed)) : reconnecting ? m.reconnectingShort : m.streaming(s ? formatCount(s.perMinute) : common.none)}
           </span>
-          <Button variant="secondary" aria-pressed={paused} onClick={() => setPaused((p) => !p)}>
+          <Button variant="secondary" aria-pressed={paused} onClick={() => setPausedAt((at) => (at === null ? clock() : null))}>
             {paused ? m.resume : m.pause}
           </Button>
         </div>
       </div>
+      {reconnecting && (
+        <Callout tone="review" role="status" icon="alert">
+          <b>{m.reconnecting.title}</b> {m.reconnecting.body}
+        </Callout>
+      )}
       {mode === 'local' && machine.data !== undefined && (
         <Callout tone={fullText ? 'review' : 'info'}>
           <b>{fullText ? m.fullText.title : m.metadataOnly.title}.</b> {fullText ? m.fullText.body : m.metadataOnly.body}
         </Callout>
       )}
-      {paused && live.missed > 0 && <Callout icon="stop">{m.pausedNote(formatCount(live.missed))}</Callout>}
+      {pausedAt !== null && <Callout icon="stop">{m.pausedNote(formatClock(pausedAt), formatCount(live.missed))}</Callout>}
       <div className="bar-tools">
         <span className="search" aria-label={m.queryLabel}>
           <span className="mono small">{query}</span>

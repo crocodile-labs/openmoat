@@ -12,7 +12,10 @@ export const m = {
   summary: 'Generate one-page summary',
   pack: 'Evidence pack (.zip)',
   pdfStarted: 'The PDF is being made. It shows under Past reports when it is ready; the pack verifies offline.',
-  packStarted: 'The evidence pack is being made. It shows under Past reports when it is ready.',
+  /** F-5-27's "PDF ready · Q4 2026 · 44 pages." once the report shows under Past reports. */
+  ready: (period: string, pages: number, pack: boolean) =>
+    `PDF ready · ${period} · ${pages} page${pages === 1 ? '' : 's'}. Saved under Past reports${pack ? '; the pack verifies offline' : ''}.`,
+  packStarted:'The evidence pack is being made. It shows under Past reports when it is ready.',
   summaryOnly: 'This plan has the one-page summary; the full pack with sampled decisions is not included.',
   chain: 'Chain',
   chainOk: (n: string, gaps: number) => `Hash chain verified · ${n} entries · ${gaps} gap${gaps === 1 ? '' : 's'}`,

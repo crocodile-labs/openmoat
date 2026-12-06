@@ -6,6 +6,7 @@
 import { useBrand } from '../../brand';
 import { CmdBox, LoadingRows, Panel, StateBlock, useTrail } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
+import { PlannedTag } from '../../components/Planned';
 import { ErrorState } from '../../components/States';
 import { useCiRuns } from '../../data/hooks';
 import { usePath, useNow } from '../../lib/config';
@@ -30,6 +31,10 @@ export default function CiRunsPage() {
           <p className="sub">{m.sub}</p>
         </div>
       </div>
+      <p className="meta m0 row g6" data-testid="ci-planned">
+        <PlannedTag>{m.planned}</PlannedTag>
+        <span>{m.plannedLine}</span>
+      </p>
       {q.isError ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : !page ? (

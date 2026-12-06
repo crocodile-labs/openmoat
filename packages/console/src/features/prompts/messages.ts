@@ -3,11 +3,18 @@ export const m = {
   title: 'Prompt checks',
   sub: 'Checked on the machine, deterministically, before the prompt reaches the model. The default is off.',
   back: 'Back to policies',
+  addToDraft: (serial: number) => `Add to draft v${serial}`,
+  added: {
+    before: (serial: number) => `Added to draft v${serial}. Machines run it after they accept the bundle with`,
+    command: 'openmoat team update',
+    rollout: 'Rollout ›',
+  },
   planned: 'Prompt checks are planned (ADR-154) and not built yet: nothing below is checked, and the controls show what each will set.',
   banner: 'The prompt never leaves the machine. Cloud receives the rule id and the verdict.',
   bannerLocal: 'The prompt never leaves the machine. This console receives the rule id and the verdict.',
   stage: {
     title: 'Stage',
+    forDraft: (bundle: string, serial: number) => `Stage for draft ${bundle} v${serial}`,
     label: 'Stage',
     sub: 'Off: nothing is checked. Monitor: verdicts are counted, prompts go through. Enforce: review holds the prompt, deny stops it.',
     choice: { off: 'off', monitor: 'monitor', enforce: 'enforce' },

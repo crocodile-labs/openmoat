@@ -13,11 +13,11 @@ import { Pill } from '../../components/Pill';
 import type { Tone } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
 import { distinct, filterMachines } from '../../data/filters';
-import { useMachines, useRevokeMachine } from '../../data/hooks';
+import { useMachines, useRevokeMachine, useShellInfo } from '../../data/hooks';
 import type { Machine, MachineKind, MachineStatus, Protection } from '../../data/types';
 import { hostHref, useCan, useConsoleConfig, useNow, usePath } from '../../lib/config';
 import { useUrlFilters } from '../../lib/urlState';
-import { formatAgo } from '../../lib/format';
+import { formatAgo, formatWhen } from '../../lib/format';
 import { common } from '../../messages';
 import { Icon } from '../../shell/icons';
 import { m } from './messages';
@@ -43,10 +43,32 @@ export function TeamPill({ machine }: { readonly machine: Machine }) {
   return <Pill tone="ok">{m.team(machine.team.name, machine.team.serial)}</Pill>;
 }
 
+/** The workspace's enrol command, one line: the host's, or its form with a placeholder. */
+function enrolLine(enrol: string | null): string {
+  const first = enrol?.split('\n')[0]?.trim() ?? '';
+  return first.startsWith('openmoat cloud enrol') ? first : m.revoke.enrolFallback;
+}
+
+/**
+ * A machine's status; a revoked one says who revoked its token and when, where the host
+ * says (F-11-5: "Token revoked · by Lena W. · 14:32").
+ */
+export function MachineStatusCell({ machine, now }: { readonly machine: Machine; readonly now: number }) {
+  const r = machine.status === 'revoked' ? (machine.revoked ?? null) : null;
+  if (r === null) return <Pill tone={STATUS_TONE[machine.status]}>{m.status[machine.status]}</Pill>;
+  return (
+    <span className="cell-stack">
+      <Pill tone={STATUS_TONE.revoked}>{m.tokenRevoked}</Pill>
+      <span className="meta nowrap">{m.revokedBy(r.by, formatWhen(r.at, now))}</span>
+    </span>
+  );
+}
+
 /** The confirming dialog before a token is revoked. */
 export function RevokeDialog({ machine, onClose }: { readonly machine: Machine; readonly onClose: () => void }) {
   const { workspaceName } = useConsoleConfig();
   const revoke = useRevokeMachine();
+  const enrol = useShellInfo().data?.enrolCommand ?? null;
   return (
     <Dialog
       title={m.revoke.title(machine.name)}
@@ -63,7 +85,10 @@ export function RevokeDialog({ machine, onClose }: { readonly machine: Machine; 
       }
     >
       <p className="m0">{m.revoke.body(machine.name, workspaceName ?? '')}</p>
-      <p className="meta note-8">{m.revoke.back(machine.person)}</p>
+      <p className="meta note-8">
+        {m.revoke.backStart(machine.person)} <span className="mono">{m.revoke.leave}</span>
+        {m.revoke.then} <span className="mono">{enrolLine(enrol)}</span>.
+      </p>
       {revoke.isError && (
         <div className="mt8">
           <Callout tone="deny" role="alert">
@@ -272,7 +297,7 @@ export default function MachinesPage() {
                     <td className="mono small">{x.version}</td>
                     <td className="meta nowrap">{x.status === 'waiting' ? common.none : formatAgo(x.lastReportAt, now)}</td>
                     <td>
-                      <Pill tone={STATUS_TONE[x.status]}>{m.status[x.status]}</Pill>
+                      <MachineStatusCell machine={x} now={now} />
                     </td>
                     <td>
                       <Menu

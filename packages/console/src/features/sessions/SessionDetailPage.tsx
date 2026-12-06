@@ -8,11 +8,12 @@ import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { useProduct } from '../../brand';
 import { StackBars } from '../../components/charts/StackBars';
-import { Kv, LoadingRows, Panel, Person, TabsFilter, useTrail } from '../../components/Parts';
+import { Callout, Kv, LoadingRows, Panel, Person, TabsFilter, useTrail } from '../../components/Parts';
 import { Pill, VerdictPill } from '../../components/Pill';
+import { PlannedButton } from '../../components/Planned';
 import { ErrorState } from '../../components/States';
 import { Button } from '../../components/Button';
-import { useSession } from '../../data/hooks';
+import { useSession, useVerifySession } from '../../data/hooks';
 import type { Decision, SessionDetail, TaintLink, TokenCounts } from '../../data/types';
 import { callLabel } from '../../lib/calls';
 import { useConsoleConfig, useNow, usePath } from '../../lib/config';
@@ -265,6 +266,7 @@ function CloudSession({ s }: { readonly s: SessionDetail }) {
   const to = usePath();
   const now = useNow(30_000);
   const [tab, setTab] = useState<Tab>('all');
+  const verify = useVerifySession();
   const r = s.session;
   const count = (t: Tab): number => s.events.filter((e) => inTab(e, t)).length;
   return (
@@ -275,9 +277,20 @@ function CloudSession({ s }: { readonly s: SessionDetail }) {
           <p className="sub">{d.sub(formatCount(r.calls), formatCount(r.verdicts.review), formatCount(r.verdicts.deny), s.fullText ? d.fullText : d.metadataOnly)}</p>
         </div>
         <div className="row">
-          <Button variant="secondary" onClick={() => onAction({ type: 'verify-session', session: r.id })}>
-            {d.verify}
-          </Button>
+          {verify === null ? (
+            <PlannedButton label={d.verify} />
+          ) : (
+            <Button
+              variant="secondary"
+              pending={verify.isPending}
+              onClick={() => {
+                onAction({ type: 'verify-session', session: r.id });
+                verify.mutate(r.id);
+              }}
+            >
+              {d.verify}
+            </Button>
+          )}
           {capabilities.evidence && (
             <Link className="btn2" to={to('evidence')}>
               {d.export}
@@ -286,6 +299,22 @@ function CloudSession({ s }: { readonly s: SessionDetail }) {
           {capabilities.cases && <Button onClick={() => onAction({ type: 'open-case', from: { session: r.id } })}>{d.openCase}</Button>}
         </div>
       </div>
+      {verify !== null && verify.data !== undefined && (
+        <Callout tone={verify.data.intact ? 'allow' : 'deny'} role="status" icon={verify.data.intact ? 'check' : 'alert'}>
+          {verify.data.intact ? (
+            d.intact(formatCount(verify.data.entries), verify.data.machine)
+          ) : (
+            <>
+              {d.broken(formatCount(verify.data.brokenAt))} <span className="mono">{d.brokenCommand}</span>.
+            </>
+          )}
+        </Callout>
+      )}
+      {verify !== null && verify.isError && (
+        <Callout tone="deny" role="alert">
+          {d.verifyFailed}
+        </Callout>
+      )}
       <TabsFilter
         label={d.tabs}
         value={tab}

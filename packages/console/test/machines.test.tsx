@@ -14,8 +14,11 @@ describe('one machine', () => {
     await user.click(await screen.findByRole('button', { name: 'Revoke token…' }));
     expect(revoke).not.toHaveBeenCalled();
     const dialog = screen.getByRole('dialog', { name: 'Revoke ravi-mbp’s token?' });
-    expect(dialog.textContent).toContain('It keeps protecting with its last accepted policy');
-    await user.click(within(dialog).getByRole('button', { name: 'Revoke token' }));
+    // F-11-5's words: the token is refused; the machine keeps enforcing; the way back.
+    expect(dialog.textContent).toContain('Its events are refused from now on, until someone enrols it again.');
+    expect(dialog.textContent).toContain('The machine keeps enforcing its own policy');
+    expect(dialog.textContent).toContain('To bring it back, Ravi S. runs openmoat cloud leave, then openmoat cloud enrol acme-labs.');
+    await user.click(within(dialog).getByRole('button', { name: 'Yes, revoke the token' }));
     await waitFor(() => expect(revoke).toHaveBeenCalledTimes(1));
     expect(revoke).toHaveBeenCalledWith('ravi-mbp');
     expect(await screen.findByText(/Revoked by You/)).toBeTruthy();
@@ -39,10 +42,18 @@ describe('one machine', () => {
     expect(screen.queryByRole('button', { name: 'Revoke token…' })).toBeNull();
   });
 
-  it('without the capability or the permission, Cloud does not offer to revoke', async () => {
-    renderConsole({ route: '/machines/ravi-mbp', capabilities: { revokeMachines: false } });
+  it('without the capability, Cloud shows Revoke disabled and tagged Planned, and it does nothing', async () => {
+    const user = userEvent.setup();
+    const data = sample();
+    const revoke = vi.spyOn(data, 'revokeMachine');
+    renderConsole({ route: '/machines/ravi-mbp', data, capabilities: { revokeMachines: false } });
     expect(await screen.findByRole('heading', { level: 1, name: 'ravi-mbp' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Revoke token…' })).toBeNull();
+    const button = screen.getByRole('button', { name: 'Revoke token…' });
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.closest('[data-planned]')?.textContent).toContain('Planned');
+    await user.click(button);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(revoke).not.toHaveBeenCalled();
   });
 
   it('without machines.manage, no revoke either', async () => {

@@ -14,7 +14,7 @@ import { Pill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
 import { useInbox, useShellInfo } from '../../data/hooks';
 import type { Inbox, InboxCall, InboxItem, Protection } from '../../data/types';
-import { hostHref, useConsoleConfig, useNow, usePath } from '../../lib/config';
+import { hostHref, hostTemplateHref, useConsoleConfig, useNow, usePath } from '../../lib/config';
 import { formatCount, formatCountdown, formatDayTime, formatDuration, formatMinSec, formatDay, formatAgo, formatWeekday } from '../../lib/format';
 import { docsHref } from '../../lib/href';
 import { hexPrefix, keyed, serverLabel } from '../../lib/ids';
@@ -141,7 +141,7 @@ function TeamRow({ item, now }: { readonly item: InboxItem; readonly now: number
           item={item}
           title={it.mcpChanged(1)}
           meta={it.mcpChangedSub(serverLabel(item.server), keyed('tool', item.tool, 4), hexPrefix(item.pinned), hexPrefix(item.seen), item.holding)}
-          action={<Link className="btn2" to={to('mcp')}>{a.compare}</Link>}
+          action={<Link className="btn2" to={to('mcp?tab=changes')}>{a.compare}</Link>}
         />
       );
     case 'join-request': {
@@ -190,7 +190,8 @@ function TeamRow({ item, now }: { readonly item: InboxItem; readonly now: number
         />
       );
     case 'four-eyes': {
-      const href = hostHref(links.pendingChanges);
+      // The change itself (F-6-11) when the host can link one; the list otherwise.
+      const href = hostTemplateHref(links.pendingChange, item.changeId) ?? hostHref(links.pendingChanges);
       return <Row item={item} title={it.fourEyes(item.by, item.change)} meta={it.fourEyesSub(formatDuration(item.expiresAt - now))} action={href === null ? undefined : <Link className="btn2" to={href}>{a.reviewChange}</Link>} />;
     }
     case 'outdated':
@@ -252,7 +253,7 @@ function PersonalRow({ item, now, local }: { readonly item: InboxItem; readonly 
           item={item}
           title={it.mcpChanged(1)}
           meta={it.mcpChangedSub(serverLabel(item.server), keyed('tool', item.tool, 4), hexPrefix(item.pinned), hexPrefix(item.seen))}
-          action={<Link className="btn2" to={to('mcp')}>{m.action.compare}</Link>}
+          action={<Link className="btn2" to={to('mcp?tab=changes')}>{m.action.compare}</Link>}
         />
       );
     case 'drift':

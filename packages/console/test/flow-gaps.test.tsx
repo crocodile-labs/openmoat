@@ -1,0 +1,536 @@
+// The flows the FINAL boards draw end to end (chapters 4, 5, 10 and 11), each built and
+// tested, or shown as planned on screen: a link to the very thing a row is about, the
+// states a page passes through (reconnecting, paused, verified, ready), and a control a
+// host has turned off drawn disabled with the boards' "Planned" tag, never a claim.
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
+import { Avatar, ConsoleDataError, ICON, Icon, PlannedButton, PlannedTag, avatarFill, hostTemplateHref } from '../src';
+import type { ApprovalOutcome, ConsoleData, StreamStatus } from '../src';
+import { ConnectedPanel } from '../src/screens';
+import { MAYA, renderConsole, sample } from './helpers';
+
+const RELAY = { answerApprovals: true } as const;
+const require = createRequire(import.meta.url);
+
+/** A link's address. */
+function hrefOf(name: string | RegExp): string | null {
+  return screen.getByRole('link', { name }).getAttribute('href');
+}
+
+/** A sample without one optional ConsoleData method, as a host that does not offer it. */
+function without<K extends keyof ConsoleData>(data: ConsoleData, key: K): ConsoleData {
+  Reflect.deleteProperty(data, key);
+  return data;
+}
+
+async function aSession(data = sample()) {
+  const row = (await data.sessions({ range: '7d' })).items.find((s) => s.machine === 'sam-thinkpad') ?? (await data.sessions({ range: '7d' })).items[0];
+  if (!row) throw new Error('the sample has sessions');
+  return { data, row };
+}
+
+describe('F-5-1 inbox: each row opens the thing it is about', () => {
+  it('four-eyes opens the very change (F-6-11) through the host’s template', async () => {
+    renderConsole({ links: { pendingChange: '/acme-labs/changes/{id}', pendingChanges: '/acme-labs/changes' } });
+    await screen.findByText(/Four-eyes: Lena W\. proposes disabling SSO/);
+    expect(hrefOf('Review change')).toBe('/acme-labs/changes/chg_sso_off');
+  });
+
+  it('without a template, or with one that leaves the host, it falls back to the list', async () => {
+    renderConsole({ links: { pendingChange: 'https://evil.example/{id}', pendingChanges: '/acme-labs/changes' } });
+    await screen.findByText(/Four-eyes:/);
+    expect(hrefOf('Review change')).toBe('/acme-labs/changes');
+  });
+
+  it('a template puts the id in as one path segment', () => {
+    expect(hostTemplateHref('/acme/changes/{id}', 'a/../b c')).toBe('/acme/changes/a%2F..%2Fb%20c');
+    expect(hostTemplateHref('/acme/changes', 'x')).toBeNull();
+    expect(hostTemplateHref('//evil/{id}', 'x')).toBeNull();
+    expect(hostTemplateHref(undefined, 'x')).toBeNull();
+  });
+
+  it('the MCP-changed row opens MCP servers on its Changes tab, kept in the address', async () => {
+    renderConsole();
+    await screen.findByText(/MCP tool definition changed/);
+    expect(hrefOf('Compare')).toBe('/mcp?tab=changes');
+  });
+
+  it('MCP servers reads its tab from the address', async () => {
+    renderConsole({ route: '/mcp?tab=changes' });
+    const tabs = await screen.findByRole('group', { name: 'Servers' });
+    expect(within(tabs).getByRole('button', { name: /Changes/ }).getAttribute('aria-pressed')).toBe('true');
+  });
+});
+
+describe('F-5-2 Personal inbox', () => {
+  it('nothing waiting: “Everything is handled” on this person’s machine', async () => {
+    const data = sample({ scenario: 'personal' });
+    const inbox = await data.inbox();
+    vi.spyOn(data, 'inbox').mockResolvedValue({ ...inbox, items: [] });
+    renderConsole({ data, workspace: MAYA });
+    expect(await screen.findByText('Everything is handled')).toBeTruthy();
+    expect(screen.getByText('Nothing waiting on maya-mbp. Every agent protected.')).toBeTruthy();
+  });
+
+  it('“Invite one person…” opens the host’s name-your-team page (F-2-4)', async () => {
+    renderConsole({ data: sample({ scenario: 'personal' }), workspace: MAYA, links: { invite: '/~maya/name-your-team' } });
+    expect(await screen.findByText(/Invite one person and this becomes a team inbox/)).toBeTruthy();
+    expect(hrefOf('Invite')).toBe('/~maya/name-your-team');
+  });
+});
+
+describe('F-5-3 approvals: answered by someone else', () => {
+  it('the machine refuses a second answer, and the page says nothing else ran', async () => {
+    const user = userEvent.setup();
+    const data = sample({ relay: true });
+    const used: ApprovalOutcome = { status: 'refused', reason: 'used', machine: 'lena-air', person: 'Lena W.' };
+    vi.spyOn(data, 'answerApproval').mockResolvedValue(used);
+    renderConsole({ route: '/approvals', data, capabilities: RELAY });
+    const list = await screen.findByRole('region', { name: /^Waiting · / });
+    await user.click(within(list).getByRole('button', { name: /lena-air/ }));
+    const call = await screen.findByRole('region', { name: /on lena-air is waiting on this call/ });
+    await user.click(within(call).getByRole('button', { name: /Approve once/ }));
+    await user.click(within(call).getByRole('button', { name: 'Yes, approve once' }));
+    expect((await within(call).findByRole('alert')).textContent).toBe('Approval not accepted by the machine. This request was already answered. Nothing else ran.');
+  });
+});
+
+describe('a control the host turned off: disabled, tagged Planned, and it does nothing', () => {
+  for (const [route, label] of [
+    ['/findings', 'Export CSV'],
+    ['/analytics', 'Export CSV'],
+    ['/agents', 'Export'],
+  ] as const) {
+    it(`${route}: ${label}`, async () => {
+      const user = userEvent.setup();
+      const onAction = vi.fn();
+      renderConsole({ route, capabilities: { exportData: false }, onAction });
+      const button = await screen.findByRole('button', { name: label });
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      expect(button.closest('[data-planned]')?.textContent).toContain('Planned');
+      await user.click(button);
+      expect(onAction).not.toHaveBeenCalled();
+    });
+  }
+
+  it('the local console does not draw Cloud’s export at all (F-5-5’s local note)', async () => {
+    renderConsole({ route: '/findings', mode: 'local', data: sample({ scenario: 'personal' }) });
+    await screen.findByRole('heading', { level: 1, name: 'Findings' });
+    expect(screen.queryByRole('button', { name: 'Export CSV' })).toBeNull();
+    expect(screen.queryByText('Planned')).toBeNull();
+  });
+
+  it('Policies: New rule without drafts is planned', async () => {
+    renderConsole({ route: '/policies', capabilities: { policyDrafts: false } });
+    const button = await screen.findByRole('button', { name: 'New rule' });
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('the building blocks are exported for a host’s own pages', () => {
+    render(
+      <>
+        <PlannedButton label="Rotate key" />
+        <PlannedTag />
+      </>,
+    );
+    expect(screen.getByRole('button', { name: 'Rotate key' }).getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getAllByText('Planned')).toHaveLength(2);
+  });
+});
+
+describe('F-5-6 sessions', () => {
+  it('no session matches the filters: say so, and Clear filters brings them back', async () => {
+    const user = userEvent.setup();
+    renderConsole({ route: '/sessions?range=7d&q=no-such-agent-anywhere' });
+    expect(await screen.findByText('No sessions match these filters')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => expect(screen.queryByText('No sessions match these filters')).toBeNull());
+    expect(screen.getByRole('table')).toBeTruthy();
+  });
+
+  it('none in 24 hours: “Try 7 days” asks for the wider range', async () => {
+    const user = userEvent.setup();
+    const data = sample();
+    const week = await data.sessions({ range: '7d' });
+    const sessions = vi.spyOn(data, 'sessions').mockImplementation((q) => Promise.resolve(q.range === '24h' ? { ...week, items: [] } : week));
+    renderConsole({ route: '/sessions', data });
+    expect(await screen.findByText('No sessions in the last 24 hours')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Try 7 days' }));
+    await waitFor(() => expect(sessions).toHaveBeenCalledWith({ range: '7d' }, expect.anything()));
+    expect(await screen.findByRole('table')).toBeTruthy();
+  });
+});
+
+describe('F-5-7 Verify', () => {
+  it('the host checks the chain; the page shows “Chain intact”', async () => {
+    const user = userEvent.setup();
+    const { data, row } = await aSession();
+    const verify = vi.spyOn(data as Required<ConsoleData>, 'verifySession');
+    renderConsole({ route: `/sessions/${row.id}`, data });
+    await user.click(await screen.findByRole('button', { name: 'Verify' }));
+    expect((await screen.findByText(/^Chain intact\./)).textContent).toBe(`Chain intact. ${row.calls.toLocaleString('en')} entries from ${row.machine} verified against its signed checkpoint.`);
+    expect(verify).toHaveBeenCalledWith(row.id);
+  });
+
+  it('a broken chain names the entry and the command for the machine’s person', async () => {
+    const user = userEvent.setup();
+    const { data, row } = await aSession();
+    vi.spyOn(data as Required<ConsoleData>, 'verifySession').mockResolvedValue({ intact: false, brokenAt: 1_204_902, machine: row.machine });
+    renderConsole({ route: `/sessions/${row.id}`, data });
+    await user.click(await screen.findByRole('button', { name: 'Verify' }));
+    expect((await screen.findByText(/Chain broken at entry/)).closest('.callout')?.textContent).toBe('Chain broken at entry 1,204,902. Ask the machine’s person to run openmoat audit verify.');
+  });
+
+  it('a host without the check shows Verify planned, and asks for nothing', async () => {
+    const user = userEvent.setup();
+    const onAction = vi.fn();
+    const { data, row } = await aSession();
+    renderConsole({ route: `/sessions/${row.id}`, data: without(data, 'verifySession'), onAction });
+    const button = await screen.findByRole('button', { name: 'Verify' });
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.closest('[data-planned]')?.textContent).toContain('Planned');
+    await user.click(button);
+    expect(onAction).not.toHaveBeenCalled();
+    expect(screen.queryByText(/^Chain intact/)).toBeNull();
+  });
+});
+
+describe('F-5-10, F-5-11, F-11-5 a revoked machine', () => {
+  it('its row says who revoked the token and when', async () => {
+    renderConsole({ route: '/machines?status=revoked' });
+    const row = (await screen.findByRole('link', { name: 'old-laptop' })).closest('tr');
+    if (!row) throw new Error('old-laptop has a row');
+    expect(within(row).getByText('Token revoked')).toBeTruthy();
+    expect(within(row).getByText(/^by Lena W\. · \d{1,2} Oct \d{2}:\d{2}$/)).toBeTruthy();
+  });
+
+  it('a revoked row without who and when says “Revoked” only', async () => {
+    const data = sample();
+    const page = await data.machines({ search: '', protection: 'all' });
+    vi.spyOn(data, 'machines').mockResolvedValue({ ...page, items: page.items.map((x) => ({ ...x, revoked: null })) });
+    renderConsole({ route: '/machines?status=revoked', data });
+    const row = (await screen.findByRole('link', { name: 'old-laptop' })).closest('tr');
+    expect(within(row as HTMLElement).getByText('Revoked')).toBeTruthy();
+    expect(within(row as HTMLElement).queryByText(/^by /)).toBeNull();
+  });
+
+  it('its page carries the revoked banner and offers no second revoke', async () => {
+    renderConsole({ route: '/machines/old-laptop' });
+    expect(await screen.findByText(/^Revoked by Lena W\. · \d{1,2} Oct\. This machine’s token is refused\. It keeps protecting locally\.$/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Revoke token…' })).toBeNull();
+  });
+});
+
+describe('F-5-12 machine approvals: the enrol-key basis is planned', () => {
+  it('the setting and the recent row tag it', async () => {
+    renderConsole({ route: '/machine-approvals' });
+    expect((await screen.findByTestId('enrol-key-basis')).textContent).toBe('Enrol keys as well: Planned');
+    const row = screen.getByText('ci-runner-08').closest('tr');
+    expect(row?.textContent).toContain('enrol key · no admin step');
+    expect(row?.textContent).toContain('Planned');
+  });
+});
+
+describe('F-5-13 fleet health: to the machine, and to Agents', () => {
+  it('each target opens its machine; agent issues open Agents', async () => {
+    renderConsole({ route: '/fleet' });
+    const target = await screen.findByRole('link', { name: 'Open ravi-linux · Gemini CLI' });
+    expect(target.getAttribute('href')).toBe('/machines/ravi-linux');
+    expect(screen.getAllByRole('link', { name: 'Agents ›' })[0]?.getAttribute('href')).toBe('/agents');
+  });
+
+  it('locally, the target is this machine', async () => {
+    renderConsole({ route: '/fleet', mode: 'local', data: sample({ scenario: 'personal' }) });
+    const links = await screen.findAllByRole('link', { name: /^Open / });
+    for (const l of links) expect(l.getAttribute('href')).toBe('/machines/local');
+  });
+});
+
+describe('F-5-15 live activity', () => {
+  it('a dropped stream says “Reconnecting to the stream…”, and comes back', async () => {
+    const data = sample();
+    let report: ((s: StreamStatus) => void) | undefined;
+    vi.spyOn(data, 'subscribeDecisions').mockImplementation((_f, _on, onStatus) => {
+      report = onStatus;
+      return () => undefined;
+    });
+    renderConsole({ route: '/live', data });
+    await screen.findByRole('heading', { level: 1, name: 'Live activity' });
+    await waitFor(() => expect(report).toBeDefined());
+    report?.('reconnecting');
+    expect(await screen.findByText('Reconnecting to the stream…')).toBeTruthy();
+    expect(screen.getByText('Your machines are not affected.')).toBeTruthy();
+    expect(screen.getByText('Reconnecting…')).toBeTruthy();
+    report?.('live');
+    await waitFor(() => expect(screen.queryByText('Reconnecting to the stream…')).toBeNull());
+  });
+
+  it('Pause says when, and how many arrived since', async () => {
+    const user = userEvent.setup();
+    renderConsole({ route: '/live' });
+    await user.click(await screen.findByRole('button', { name: 'Pause' }));
+    expect(screen.getByText('Paused at 14:09:20. 0 new calls since. Resume to catch up.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Resume' }));
+    expect(screen.queryByText(/^Paused at/)).toBeNull();
+  });
+});
+
+describe('F-5-16 MCP: names only where a machine shares them', () => {
+  it('a server whose machine sets share_names shows its name; another, a keyed hash', async () => {
+    renderConsole({ route: '/mcp' });
+    const named = await screen.findByRole('region', { name: 'postgres-mcp' });
+    expect(named.textContent).toContain('name shared by');
+    const hashed = screen.getAllByRole('region').find((r) => /^mcp#[0-9a-f]+…$/.test(r.getAttribute('aria-label') ?? ''));
+    if (!hashed) throw new Error('the sample has a server whose machine shares hashes only');
+    expect(hashed.textContent).toContain('shares hashes only');
+    expect(hashed.textContent).not.toContain('name shared by');
+  });
+});
+
+describe('F-5-17 secrets: to Findings and Machines', () => {
+  it('each deny opens Findings; the machine count opens Machines', async () => {
+    renderConsole({ route: '/secrets' });
+    expect((await screen.findByRole('link', { name: 'placeholder-egress · deny: see these denies in Findings' })).getAttribute('href')).toBe('/findings');
+    expect(hrefOf('token-egress · deny: see these denies in Findings')).toBe('/findings');
+    expect(hrefOf('Machines ›')).toBe('/machines');
+  });
+});
+
+describe('F-5-18 protection: the Windows agent account', () => {
+  it('on Windows: off, with its command', async () => {
+    renderConsole({ route: '/machines/sam-thinkpad/protection' });
+    const row = (await screen.findByText('Windows agent account')).closest('li');
+    expect(row?.textContent).toContain('openmoat agent-account setup');
+    expect(row?.textContent).toContain('off');
+  });
+
+  it('elsewhere: “not on macOS”, n/a, and no command', async () => {
+    renderConsole({ route: '/machines/maya-mbp/protection' });
+    const row = (await screen.findByText('Windows agent account')).closest('li');
+    expect(row?.textContent).toContain('not on macOS');
+    expect(row?.textContent).toContain('n/a');
+    expect(row?.textContent).not.toContain('openmoat agent-account setup');
+  });
+});
+
+describe('F-5-20 prompt checks (ADR-154, planned)', () => {
+  it('while planned: “Add to draft” is drawn disabled and tagged, and adds nothing', async () => {
+    const user = userEvent.setup();
+    const onAction = vi.fn();
+    renderConsole({ route: '/prompt-checks', onAction });
+    const button = await screen.findByRole('button', { name: /^Add to draft v\d+$/ });
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.closest('[data-planned]')?.textContent).toContain('Planned');
+    expect(screen.getByText(/Prompt checks are planned \(ADR-154\)/)).toBeTruthy();
+    await user.click(button);
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it('where the host checks prompts: the stage goes to the draft, then “Added to draft” and Rollout', async () => {
+    const user = userEvent.setup();
+    const onAction = vi.fn();
+    const data = sample();
+    const draft = (await data.policies()).draft;
+    if (!draft) throw new Error('the sample has a draft');
+    vi.spyOn(data, 'promptChecks').mockResolvedValue({ status: 'available', stage: 'off', week: { denied: 0, warned: 0 } });
+    renderConsole({ route: '/prompt-checks', data, onAction });
+    expect(await screen.findByText(`Stage for draft acme v${draft.serial}`)).toBeTruthy();
+    await user.click(within(screen.getByRole('group', { name: 'Stage' })).getByRole('button', { name: 'monitor' }));
+    await user.click(screen.getByRole('button', { name: `Add to draft v${draft.serial}` }));
+    expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ type: 'prompt-checks-draft', serial: draft.serial, stage: 'monitor' }));
+    const status = screen.getByText(/^Added to draft v/).closest('.callout');
+    expect(status?.textContent).toBe(`Added to draft v${draft.serial}. Machines run it after they accept the bundle with openmoat team update. Rollout ›`);
+    expect(hrefOf('Rollout ›')).toBe('/policy-rollout');
+  });
+
+  it('without policies.edit the controls show and “Add to draft” is hidden', async () => {
+    renderConsole({ route: '/prompt-checks', grants: ['policies.publish'] });
+    await screen.findByText('Prompt hooks by agent');
+    expect(screen.queryByRole('button', { name: /Add to draft/ })).toBeNull();
+  });
+});
+
+describe('F-5-21 policies: the signing key and rollout', () => {
+  it('“Signing key ›” is the host’s page; “Rollout ›” the rollout', async () => {
+    renderConsole({ route: '/policies', links: { signingKey: '/acme-labs/settings/signing-key' } });
+    expect((await screen.findByRole('link', { name: 'Signing key ›' })).getAttribute('href')).toBe('/acme-labs/settings/signing-key');
+    expect(hrefOf('Rollout ›')).toBe('/policy-rollout');
+  });
+
+  it('without the host’s link there is no signing-key link', async () => {
+    renderConsole({ route: '/policies' });
+    await screen.findByText('In force');
+    expect(screen.queryByRole('link', { name: 'Signing key ›' })).toBeNull();
+  });
+});
+
+describe('F-5-22, F-5-23', () => {
+  it('the library: no rule matches the search', async () => {
+    const user = userEvent.setup();
+    renderConsole({ route: '/policy-library' });
+    await user.type(await screen.findByRole('searchbox', { name: 'Search rules' }), 'zzz-nothing');
+    expect(await screen.findByText('No rules match “zzz-nothing”')).toBeTruthy();
+  });
+
+  it('New rule: the session ends while the form is open; the host signs in again over it and the form is kept', async () => {
+    const user = userEvent.setup();
+    const onSessionExpired = vi.fn();
+    const data = sample();
+    const add = vi.spyOn(data, 'addDraftRule').mockRejectedValueOnce(new ConsoleDataError('unauthorised'));
+    renderConsole({ route: '/policies/new', data, onSessionExpired });
+    const dialog = await screen.findByRole('dialog', { name: 'New rule' });
+    await user.type(within(dialog).getByPlaceholderText('No uploads to paste sites'), 'No paste sites');
+    await user.type(within(dialog).getByLabelText('Patterns, separated by commas'), 'pastebin.example');
+    await user.type(within(dialog).getByPlaceholderText(/Paste sites make code public/), 'Code stays private.');
+    await user.click(within(dialog).getByRole('button', { name: /^Add to draft v/ }));
+    expect((await within(dialog).findByRole('alert')).textContent).toContain('You were signed out. Sign in again; this form is kept.');
+    expect(onSessionExpired).toHaveBeenCalledTimes(1);
+    expect((within(dialog).getByPlaceholderText('No uploads to paste sites') as HTMLInputElement).value).toBe('No paste sites');
+    // "Sign in again" asks the host once more; signed in, the same rule goes through.
+    await user.click(within(dialog).getByRole('button', { name: 'Sign in again' }));
+    expect(onSessionExpired).toHaveBeenCalledTimes(2);
+    await user.click(within(dialog).getByRole('button', { name: /^Add to draft v/ }));
+    await waitFor(() => expect(add).toHaveBeenCalledTimes(2));
+    expect(add.mock.calls[1]?.[0]).toEqual(add.mock.calls[0]?.[0]);
+    expect(await screen.findByText(/^No paste sites is in draft v\d+\./)).toBeTruthy();
+  });
+});
+
+describe('F-5-27 evidence', () => {
+  it('“PDF ready” once the report shows under Past reports', async () => {
+    const user = userEvent.setup();
+    const data = sample();
+    const page = await data.evidence();
+    const ready = { id: 'rep-new', name: 'SOC 2 · Q4 2026', period: 'Q4 2026', by: 'Maya R.', pages: 44, packBytes: 18_000_000 };
+    const evidence = vi.spyOn(data, 'evidence').mockResolvedValue(page);
+    const onAction = vi.fn(() => evidence.mockResolvedValue({ ...page, reports: [ready, ...page.reports] }));
+    renderConsole({ route: '/evidence', data, onAction });
+    await user.click(await screen.findByRole('button', { name: 'Generate PDF' }));
+    expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ type: 'evidence-report', kind: 'pdf' }));
+    expect(await screen.findByText('PDF ready · Q4 2026 · 44 pages. Saved under Past reports; the pack verifies offline.')).toBeTruthy();
+  });
+
+  it('summary only: no pack, a one-page summary, and the note', async () => {
+    const data = sample();
+    const page = await data.evidence();
+    vi.spyOn(data, 'evidence').mockResolvedValue({ ...page, pack: false });
+    renderConsole({ route: '/evidence', data });
+    expect(await screen.findByRole('button', { name: 'Generate one-page summary' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Evidence pack (.zip)' })).toBeNull();
+    expect(screen.getByText('This plan has the one-page summary; the full pack with sampled decisions is not included.')).toBeTruthy();
+  });
+});
+
+describe('F-5-30 a log entry', () => {
+  it('a broken chain says where, and what to do', async () => {
+    const data = sample();
+    const entry = (await data.activity({ search: '' })).items[0];
+    if (!entry) throw new Error('the sample has log entries');
+    const detail = await data.activityEntry(entry.id);
+    vi.spyOn(data, 'activityEntry').mockResolvedValue({ ...detail, verified: false });
+    renderConsole({ route: `/activity/${entry.id}`, data });
+    expect(await screen.findByText('✕ broken')).toBeTruthy();
+    expect(screen.getByText(`Chain broken before entry #${entry.seq.toLocaleString('en')}. The previous hash doesn’t match. Export the log and contact support with the entry number.`)).toBeTruthy();
+  });
+
+  it('an entry not in the log', async () => {
+    const data = sample();
+    vi.spyOn(data, 'activityEntry').mockRejectedValue(new ConsoleDataError('not-found'));
+    renderConsole({ route: '/activity/a-0', data });
+    expect(await screen.findByText('This entry isn’t in the log')).toBeTruthy();
+    expect(screen.getByText('It may be past the retention period.')).toBeTruthy();
+  });
+});
+
+describe('F-5-31 CI runs', () => {
+  it('the page says it is planned (ADR-153)', async () => {
+    renderConsole({ route: '/ci' });
+    expect((await screen.findByTestId('ci-planned')).textContent).toBe('PLANNED (ADR-153)Sharing merge-check results from CI runners (share: check_diff) is planned.');
+  });
+});
+
+describe('F-10-2 … F-10-5 the local console', () => {
+  it('a changed MCP definition is accepted on the machine: openmoat mcp accept', async () => {
+    renderConsole({ mode: 'local', data: sample({ scenario: 'personal' }) });
+    const row = (await screen.findByText('MCP tool definition changed')).closest('li');
+    expect(row?.textContent).toContain('its tools are refused until you accept');
+    expect(row?.querySelector('.cmd-box')?.textContent).toContain('openmoat mcp accept');
+  });
+
+  it('nothing waiting on this machine: the inbox and Approvals say so', async () => {
+    const data = sample({ scenario: 'personal' });
+    const inbox = await data.inbox();
+    const approvals = await data.approvals();
+    vi.spyOn(data, 'inbox').mockResolvedValue({ ...inbox, items: [] });
+    vi.spyOn(data, 'approvals').mockResolvedValue({ ...approvals, waiting: [] });
+    const { unmount } = renderConsole({ mode: 'local', data });
+    expect(await screen.findByText('Nothing waiting on maya-mbp. Every agent protected.')).toBeTruthy();
+    unmount();
+    renderConsole({ route: '/approvals', mode: 'local', data });
+    expect(await screen.findByText('Nothing is waiting for you')).toBeTruthy();
+    expect(screen.getByText('When an agent’s call is held for review on this machine, it shows here within 2 seconds.')).toBeTruthy();
+  });
+
+  it('a session without taint steps: the board’s words, never “none”', async () => {
+    const data = sample({ scenario: 'personal' });
+    const row = (await data.sessions({ range: '7d' })).items[0];
+    if (!row) throw new Error('the sample has sessions');
+    const detail = await data.session(row.id);
+    vi.spyOn(data, 'session').mockResolvedValue({ ...detail, taint: null });
+    renderConsole({ route: `/sessions/${row.id}`, mode: 'local', data });
+    expect(await screen.findByText('This machine does not record taint steps, so the chain is not shown. It is not “none”: OpenMoat still checked every call.')).toBeTruthy();
+  });
+
+  it('with --full-text the Call column shows the masked text as the machine sent it', async () => {
+    const data = sample({ scenario: 'personal' });
+    const page = await data.decisions({ filter: {}, cursor: null, limit: 11 });
+    const first = page.items[0];
+    if (!first) throw new Error('the sample has decisions');
+    const masked = "curl -H 'Authorization: Bearer ••••' https://api.example.dev";
+    vi.spyOn(data, 'decisions').mockResolvedValue({ ...page, items: [{ ...first, toolKind: 'shell', call: { shown: 'text', text: masked } }] });
+    renderConsole({ route: '/live', mode: 'local', data });
+    expect(await screen.findByText(masked)).toBeTruthy();
+    expect(screen.getByText('Full text on.')).toBeTruthy();
+  });
+});
+
+describe('F-4-15 “Connected”, for a host’s setup flow', () => {
+  it('renders the agents line, the first decisions and “Go to the console ›” from props alone', async () => {
+    const data = sample();
+    const first = (await data.decisions({ filter: {}, cursor: null, limit: 3 })).items;
+    render(
+      <MemoryRouter>
+        <ConnectedPanel machine="maya-mbp" agents={['Claude Code', 'Codex', 'Cursor']} first={first} home="/acme-labs" />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('heading', { level: 1, name: 'maya-mbp is connected' })).toBeTruthy();
+    expect(screen.getByText('Claude Code, Codex and Cursor · metadata only · each call decided on the machine')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'First decisions, live' })).getAllByRole('listitem')).toHaveLength(first.length);
+    expect(hrefOf('Go to the console ›')).toBe('/acme-labs');
+    expect(screen.getByText('Invite teammates from the “Get set up” card on the Inbox, when you want.')).toBeTruthy();
+  });
+});
+
+describe('shared pieces Cloud builds on', () => {
+  it('Avatar, its fill and the icons are exported', () => {
+    render(
+      <>
+        <Avatar name="Lena W." />
+        <Icon name="plus" />
+      </>,
+    );
+    expect(screen.getByText('LW').className).toContain(`a${avatarFill('Lena W.')}`);
+    expect(ICON.plus).toBe('M12 5v14M5 12h14');
+  });
+
+  it('an info callout’s title is set in --info-ink, a token of both themes', () => {
+    const css = readFileSync(require.resolve('../src/console.css'), 'utf8');
+    expect(css).toMatch(/\.callout\.info b,\s*\.callout\.info strong \{\s*color: var\(--info-ink\);/);
+    const tokens = readFileSync(require.resolve('@openmoat/ui/tokens.css'), 'utf8');
+    expect(tokens.match(/--info-ink: #[0-9a-f]{6};/g)).toEqual(['--info-ink: #0c4a5e;', '--info-ink: #bae6fd;']);
+  });
+});
