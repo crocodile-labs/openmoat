@@ -220,6 +220,7 @@ tiles and state icons use the set. The boards call them `ok`, `warn`, `bad`, `in
 | `--draft-line` | `#cbd5e1` | `#4b5563` | the dashed border of `.tb` |
 | `--info` / `--info-bg` / `--info-line` | `#0f6e8c` / `#e6f2f8` / `#bfe0ee` | `#7dd3fc` / `#0e2a36` / `#1d4b5e` | information, silent machines |
 | `--on-info` | `#ffffff` | `#0f1115` | text on `--info` (the workspace mark) |
+| `--info-ink` | `#0c4a5e` | `#bae6fd` | an info callout's title on `--info-bg` (8.6:1 light, 11.4:1 dark) |
 | `--avatar-1` … `--avatar-7` | `#be123c` `#7c3aed` `#4b5563` `#c2410c` `#1f7a4f` `#0f6e8c` `#111827` | the same, `--avatar-7` `#374151` | a person's avatar fill (`.avatar.a1` … `.a7`), picked from the name |
 | `--on-avatar` | `#ffffff` | `#ffffff` | the initials on every avatar fill |
 

@@ -134,6 +134,9 @@ const PAIRS = [
   ['--deny', '--deny-bg'],
   ['--defer', '--defer-bg'],
   ['--info', '--info-bg'],
+  // an info callout's title, on its tint and on a card
+  ['--info-ink', '--info-bg'],
+  ['--info-ink', '--surface'],
   // a status as text on a card: KPI numbers, the danger-outline button, the consent lists
   ...['--allow', '--review', '--deny', '--info'].map((fg) => [fg, '--surface']),
   // the command box and its copy button

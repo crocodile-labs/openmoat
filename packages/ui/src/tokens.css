@@ -179,6 +179,8 @@
   --info-bg: #e6f2f8;
   --info-line: #bfe0ee;
   --on-info: #ffffff;
+  /* an info callout's title: darker than --info, so the title reads above its sentence */
+  --info-ink: #0c4a5e;
   /* a person's avatar: one of seven fills, chosen from the name, so people tell apart
      (the boards' people: Maya green, Lena violet, Arjun blue, Ravi grey, Sam orange,
      Priya red, CI ink); the initials are --on-avatar on every fill */
@@ -302,6 +304,7 @@
   --info-bg: #0e2a36;
   --info-line: #1d4b5e;
   --on-info: #0f1115;
+  --info-ink: #bae6fd;
   /* avatars: the same fills, the ink one lifted off the dark page */
   --avatar-1: #be123c;
   --avatar-2: #7c3aed;
