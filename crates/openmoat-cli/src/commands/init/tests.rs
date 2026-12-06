@@ -2,9 +2,42 @@ use std::path::Path;
 
 use openmoat_hosts::Host;
 
-use super::{RepinChecks, repin_checks, unattended};
+use super::{
+    FILE_ERROR_HINT, NO_AGENTS, RepinChecks, ask, hint_for, nothing_found, repin_checks, unattended,
+};
 use crate::home::{Home, write_private};
 use crate::install::{HostConfig, Recorded};
+use crate::render::Deferred;
+
+/// F-4-5 (a): no agent found says so, with the way on, and sets none up.
+#[test]
+fn no_agents_found_says_so_and_sets_none_up() {
+    let mut out = Deferred::capturing();
+    let answer = nothing_found(&[], &mut out).unwrap();
+    assert!(matches!(answer, Some(ask::Answer::Yes(ref hosts)) if hosts.is_empty()));
+    assert_eq!(out.captured(), format!("{NO_AGENTS}\n"));
+    assert_eq!(NO_AGENTS, "· No agents found; pass --hosts to set one up");
+
+    let mut out = Deferred::capturing();
+    assert!(nothing_found(&["Codex"], &mut out).unwrap().is_none());
+    assert_eq!(
+        out.captured(),
+        "",
+        "an agent found is asked about, not reported missing"
+    );
+}
+
+/// F-4-5 (b): a file that cannot be written gets the `doctor` hint under the
+/// error; an error that is not about a file gets none.
+#[test]
+fn a_file_error_gets_the_doctor_hint() {
+    let io = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "Permission denied");
+    let error = anyhow::Error::new(io).context("writing /Users/maya/.cursor/hooks.json");
+    assert_eq!(hint_for(&error), Some(FILE_ERROR_HINT));
+    assert_eq!(FILE_ERROR_HINT, "Run `openmoat doctor` to see what to fix.");
+    let other = anyhow::Error::msg("--managed needs a person at a terminal");
+    assert_eq!(hint_for(&other), None);
+}
 
 #[test]
 fn changes_over_an_existing_lock_wait_for_a_person() {

@@ -45,16 +45,37 @@ use refuse::{refuse_repin, refuse_writable_binary};
 /// file OpenMoat needs and what is wrong with it.
 const FILE_ERROR_HINT: &str = "Run `openmoat doctor` to see what to fix.";
 
+/// F-4-5 (a): no agent on this machine. The policy, lock and audit log are
+/// still set up; the person installs an agent or names one with `--hosts`.
+const NO_AGENTS: &str = "· No agents found; pass --hosts to set one up";
+
 pub fn run(args: &InitArgs) -> Result<Code> {
     let result = set_up(args);
     if let Err(error) = &result
-        && error
-            .chain()
-            .any(<dyn std::error::Error + 'static>::is::<std::io::Error>)
+        && let Some(hint) = hint_for(error)
     {
-        crate::exit::hint_after_error(FILE_ERROR_HINT);
+        crate::exit::hint_after_error(hint);
     }
     result
+}
+
+/// The line under `error` (F-4-5 (b)): a file that could not be read or
+/// written gets the `doctor` hint; any other error stands alone.
+fn hint_for(error: &anyhow::Error) -> Option<&'static str> {
+    error
+        .chain()
+        .any(<dyn std::error::Error + 'static>::is::<std::io::Error>)
+        .then_some(FILE_ERROR_HINT)
+}
+
+/// With no agent found, says so and answers with nothing to set up; `None`
+/// when there is an agent to ask about.
+fn nothing_found(names: &[&str], out: &mut Deferred) -> Result<Option<ask::Answer>> {
+    if !names.is_empty() {
+        return Ok(None);
+    }
+    writeln!(out, "{NO_AGENTS}")?;
+    Ok(Some(ask::Answer::Yes(Vec::new())))
 }
 
 fn set_up(args: &InitArgs) -> Result<Code> {
@@ -390,9 +411,8 @@ fn choose_hosts(
     let takes_hook = supported(found.iter().map(|c| c.host), out)?;
     found.retain(|c| takes_hook.contains(&c.host));
     let names: Vec<&str> = found.iter().map(|c| c.host.display_name()).collect();
-    if found.is_empty() {
-        writeln!(out, "· No agents found; pass --hosts to set one up")?;
-        return Ok(yes(Vec::new()));
+    if let Some(none) = nothing_found(&names, out)? {
+        return Ok(none);
     }
     if args.yes || args.dry_run {
         return Ok(yes(found.iter().map(|c| c.host).collect()));
