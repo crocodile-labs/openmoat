@@ -1,0 +1,2 @@
+### Changed
+- The revoke dialog says what the boards say: the machine's events are refused until someone enrols it again, it keeps enforcing its own policy, and the way back is `openmoat cloud leave`, then the workspace's own `openmoat cloud enrol`; the button reads "Yes, revoke the token". The Windows agent account row reads "not on macOS" on a Mac ([#947](https://github.com/crocodile-labs/openmoat/pull/947)).
