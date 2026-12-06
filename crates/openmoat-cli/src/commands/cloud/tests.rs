@@ -262,6 +262,33 @@ fn status_with_a_revoked_token_says_so_and_names_the_next_step() {
     assert!(!shown.contains("Next:"), "{shown}");
 }
 
+/// F-11-3: after the person signs out of the console, a sending machine's
+/// status says nothing changed on it, in the board's words, including that a
+/// machine token is not a browser session.
+#[test]
+fn status_after_sign_out_says_a_machine_token_is_not_a_browser_session() {
+    use super::status::{SIGNED_OUT_NOTE, closing};
+    assert_eq!(
+        SIGNED_OUT_NOTE,
+        "Nothing changed on the machine: it keeps checking every call and keeps reporting.\nA \
+         machine token is not a browser session."
+    );
+    let note = closing(true, false, false, "acme-labs").unwrap();
+    assert!(
+        note.ends_with("\nA machine token is not a browser session."),
+        "{note}"
+    );
+    // Not sending yet, paused, or refused: not this note.
+    assert_eq!(closing(false, false, false, "acme-labs"), None);
+    assert_eq!(closing(true, true, false, "acme-labs"), None);
+    let refused = closing(true, true, true, "acme-labs").unwrap();
+    assert!(!refused.contains("browser session"), "{refused}");
+    assert!(
+        refused.contains("  openmoat cloud enrol acme-labs"),
+        "{refused}"
+    );
+}
+
 #[test]
 fn a_cloud_at_1_0_is_not_sent_the_leave_message() {
     let (_dir, home) = home();

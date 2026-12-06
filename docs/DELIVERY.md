@@ -264,7 +264,8 @@ $ openmoat cloud status
   Last sent       2026-12-04 14:21:07 UTC · 12 s ago
   Stop any time   openmoat cloud leave
 
-Signing out of the console does not touch this machine: it keeps checking every call and keeps reporting.
+Nothing changed on the machine: it keeps checking every call and keeps reporting.
+A machine token is not a browser session.
 ```
 
 The machine token is not a browser session: signing out of the console, or out of every

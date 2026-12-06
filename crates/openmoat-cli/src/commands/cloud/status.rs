@@ -202,19 +202,27 @@ fn text(out: &mut Deferred, status: &Status, sink: Option<&CloudSink>, now_ms: i
         writeln!(out, "  Last error      {error}")?;
     }
     writeln!(out, "  Stop any time   openmoat cloud leave")?;
-    if refused {
-        writeln!(
-            out,
-            "\nThis machine keeps checking every call; Cloud refuses only its reports.\nNext: \
-             stop sending, then join again if you should:\n  openmoat cloud leave\n  openmoat \
-             cloud enrol {org}"
-        )?;
-    } else if progress.accepted && progress.paused.is_none() {
-        writeln!(
-            out,
-            "\nSigning out of the console does not touch this machine: it keeps checking every \
-             call and keeps reporting."
-        )?;
+    if let Some(note) = closing(progress.accepted, progress.paused.is_some(), refused, org) {
+        writeln!(out, "\n{note}")?;
     }
     Ok(())
+}
+
+/// F-11-3: signing out of the console (or out everywhere) never touches the
+/// machine token, so a sending machine says so after the table.
+pub(super) const SIGNED_OUT_NOTE: &str = "Nothing changed on the machine: it keeps checking every \
+                                          call and keeps reporting.\nA machine token is not a \
+                                          browser session.";
+
+/// The lines after the table: the next step for a refused token, the
+/// sign-out note while the machine sends, and nothing otherwise.
+pub(super) fn closing(accepted: bool, paused: bool, refused: bool, org: &str) -> Option<String> {
+    if refused {
+        return Some(format!(
+            "This machine keeps checking every call; Cloud refuses only its reports.\nNext: stop \
+             sending, then join again if you should:\n  openmoat cloud leave\n  openmoat cloud \
+             enrol {org}"
+        ));
+    }
+    (accepted && !paused).then(|| SIGNED_OUT_NOTE.to_owned())
 }
