@@ -13,6 +13,7 @@ import { useEffect, useId, useState } from 'react';
 import type { MouseEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useBrand } from '../brand';
+import { markFill } from '../components/Parts';
 import { externalHref, sameOriginHref } from '../lib/href';
 import { cx } from '../lib/cx';
 import { Icon } from './icons';
@@ -30,8 +31,9 @@ export function WorkspaceMark({ workspace, size = 'sm', user }: { readonly works
   const personal = workspace.kind === 'personal';
   const tone = personal ? undefined : workspace.markTone;
   const letters = personal && user ? user.initials : workspace.name.slice(0, 1).toUpperCase();
+  const fill = tone === 'name' ? `a${markFill(workspace.name)}` : tone !== undefined && tone !== 'info' && tone;
   return (
-    <span className={cx('ws-mark', size !== 'sm' && size, personal && 'personal', tone !== undefined && tone !== 'info' && tone)} aria-hidden="true">
+    <span className={cx('ws-mark', size !== 'sm' && size, personal && 'personal', fill)} aria-hidden="true">
       {letters}
     </span>
   );

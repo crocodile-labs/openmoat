@@ -2,9 +2,10 @@
 // its focus kept inside while open (Tab and Shift+Tab cycle, the arrows move, Home and End
 // jump), Escape or a click outside closes it, and focus goes back to the button that
 // opened it. The opener and the menu are found by their ids, so the sidebar and the rail
-// can each draw the opener.
+// can each draw the opener. Opened from elsewhere (a page's button, a shortcut typed in a
+// field), focus goes back to what had it when the menu opened.
 
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled])';
@@ -30,16 +31,27 @@ export function useMenu(): MenuState {
   const [open, setOpen] = useState(false);
   const buttonId = useId();
   const menuId = useId();
+  // What had focus when `show` opened the menu, when that was not the opener itself.
+  const from = useRef<HTMLElement | null>(null);
 
   const close = useCallback(
     (returnFocus = true) => {
       setOpen(false);
-      if (returnFocus) document.getElementById(buttonId)?.focus();
+      const back = from.current?.isConnected ? from.current : document.getElementById(buttonId);
+      from.current = null;
+      if (returnFocus) back?.focus();
     },
     [buttonId],
   );
-  const show = useCallback(() => setOpen(true), []);
-  const toggle = useCallback(() => setOpen((o) => !o), []);
+  const show = useCallback(() => {
+    const had = document.activeElement;
+    from.current = had instanceof HTMLElement && had !== document.body && had.id !== buttonId ? had : null;
+    setOpen(true);
+  }, [buttonId]);
+  const toggle = useCallback(() => {
+    from.current = null;
+    setOpen((o) => !o);
+  }, []);
 
   useEffect(() => {
     if (!open) return;

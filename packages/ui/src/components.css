@@ -2166,32 +2166,40 @@ button.avatar {
   font-size: 10px;
   font-weight: 600;
 }
-/* the seven fills; the app picks one from the person's name */
-.avatar.a1 {
+/* the seven fills; the app picks one from the person's name, or from an organisation's
+   name for its mark (.ws-mark.a1 … .a7) */
+.avatar.a1,
+.ws-mark.a1 {
   background: var(--avatar-1);
   color: var(--on-avatar);
 }
-.avatar.a2 {
+.avatar.a2,
+.ws-mark.a2 {
   background: var(--avatar-2);
   color: var(--on-avatar);
 }
-.avatar.a3 {
+.avatar.a3,
+.ws-mark.a3 {
   background: var(--avatar-3);
   color: var(--on-avatar);
 }
-.avatar.a4 {
+.avatar.a4,
+.ws-mark.a4 {
   background: var(--avatar-4);
   color: var(--on-avatar);
 }
-.avatar.a5 {
+.avatar.a5,
+.ws-mark.a5 {
   background: var(--avatar-5);
   color: var(--on-avatar);
 }
-.avatar.a6 {
+.avatar.a6,
+.ws-mark.a6 {
   background: var(--avatar-6);
   color: var(--on-avatar);
 }
-.avatar.a7 {
+.avatar.a7,
+.ws-mark.a7 {
   background: var(--avatar-7);
   color: var(--on-avatar);
 }

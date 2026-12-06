@@ -166,6 +166,13 @@ export const NAV: readonly NavSection[] = [
 /** The sections open by default (the rest start folded). */
 export const DEFAULT_OPEN: readonly NavSectionId[] = ['home', 'observe', 'control'];
 
+/**
+ * The default sections that never fold for height: Home and Observe. The boards draw
+ * them open on every workspace page (F-0-1, F-5-1, F-6-1, F-7-1); only Control gives its
+ * room to the page's own section.
+ */
+export const ALWAYS_OPEN: readonly NavSectionId[] = ['home', 'observe'];
+
 /** An entry a host app adds to the sidebar, for one of its own `extraRoutes`. */
 export interface ExtraNavItem {
   readonly section: NavSectionId;
@@ -256,8 +263,14 @@ export const ELEVATION_H = 30;
 
 /**
  * The sections that start open (F-0-1): Home, Observe and Control, and the page's own
- * section. While they do not fit `budget` pixels, the default ones fold from the bottom
- * up; Home and the page's section always stay open.
+ * section. While they do not fit `budget` pixels, Control folds; Home, Observe and the
+ * page's section always stay open (the nav scrolls when even they do not fit).
+ *
+ * At a 900px window this is the boards' own rule (fin_common `_open_sections`): there
+ * the boards never need to fold Observe, the tallest case (Identity & access on Teams)
+ * fitting once Control folds. A browser window on a 900px screen is shorter than the
+ * boards' frame, though, and folding Observe there drew Members and Billing unlike
+ * F-6-1 and F-7-1; so Observe holds at every height.
  */
 export function openSectionsFor(sections: readonly NavSection[], activeId: string | null, activeSection: NavSectionId | null, budget: number): Set<NavSectionId> {
   const open = sections.filter((s) => DEFAULT_OPEN.includes(s.id) || s.id === activeSection).map((s) => s.id);
@@ -265,7 +278,7 @@ export function openSectionsFor(sections: readonly NavSection[], activeId: strin
     sections.reduce((h, s) => h + NAV_SECTION_H + (ids.includes(s.id) ? visibleEntries(s, activeId).length * NAV_ROW_H : 0), 0) - 8;
   for (const id of [...open].reverse()) {
     if (height(open) <= budget) break;
-    if (id !== 'home' && id !== activeSection) open.splice(open.indexOf(id), 1);
+    if (!ALWAYS_OPEN.includes(id) && id !== activeSection) open.splice(open.indexOf(id), 1);
   }
   return new Set(open);
 }

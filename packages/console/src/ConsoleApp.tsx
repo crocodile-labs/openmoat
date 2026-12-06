@@ -17,7 +17,7 @@ import { Suspense, lazy, useMemo, useState } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
 import { Link, Outlet, Route, Routes, useLocation, useParams, useResolvedPath } from 'react-router';
 import { NoAccess, StateBlock, TopBarActions, useTrail } from './components/Parts';
-import type { Crumb } from './components/Parts';
+import type { BreadcrumbMode, Crumb } from './components/Parts';
 import { EmptyState, ErrorBoundary, SkeletonBlock } from './components/States';
 import type { ConsoleData } from './data/ConsoleData';
 import { errorKind } from './data/ConsoleData';
@@ -78,12 +78,22 @@ export interface ExtraRoute {
    * name. A page can also set it while it shows with `useTrail`.
    */
   readonly breadcrumb?: readonly Crumb[];
+  /**
+   * Where `breadcrumb` starts: after the workspace's name (`after-workspace`, the
+   * default), or on its own (`full`) for a page outside the workspace, as the account
+   * settings draw it (F-8-1: `[{ text: 'Settings', to: 'settings' }, { text: 'Profile' }]`
+   * reads "Settings / Profile").
+   */
+  readonly breadcrumbMode?: BreadcrumbMode;
 }
 
 /** An extra route's page with its breadcrumb in the top bar. */
-function WithTrail({ trail, children }: { readonly trail: readonly Crumb[]; readonly children: ReactNode }) {
+function WithTrail({ trail, mode, children }: { readonly trail: readonly Crumb[]; readonly mode: BreadcrumbMode; readonly children: ReactNode }) {
   const to = usePath();
-  useTrail(trail.map((c) => (c.to === undefined ? { text: c.text } : { text: c.text, to: to(c.to) })));
+  useTrail(
+    trail.map((c) => (c.to === undefined ? { text: c.text } : { text: c.text, to: to(c.to) })),
+    mode,
+  );
   return <>{children}</>;
 }
 
@@ -333,7 +343,19 @@ export function ConsoleApp({ data, mode, brand, capabilities, extraRoutes = [], 
                 <Route path="activity/:entryId" element={g('activity', <ActivityLogPage />)} />
                 <Route path="connect" element={<ConnectPage />} />
                 {extras.map((r) => (
-                  <Route key={r.path} path={r.path} element={r.breadcrumb === undefined ? r.element : <WithTrail trail={r.breadcrumb}>{r.element}</WithTrail>} />
+                  <Route
+                    key={r.path}
+                    path={r.path}
+                    element={
+                      r.breadcrumb === undefined ? (
+                        r.element
+                      ) : (
+                        <WithTrail trail={r.breadcrumb} mode={r.breadcrumbMode ?? 'after-workspace'}>
+                          {r.element}
+                        </WithTrail>
+                      )
+                    }
+                  />
                 ))}
                 <Route path="*" element={<NotFound />} />
               </Route>

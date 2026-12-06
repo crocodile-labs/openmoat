@@ -1,7 +1,9 @@
 // The console's frame (the Final design's chapter 0, F-0-1 … F-0-6): a quiet sidebar with
 // collapse, the bell and New at the top, "Search ⌘K", the five folding sections (Inbox
 // first), and one bottom-left control for the workspace and the person; its 56px rail
-// when collapsed; and a 44px top bar with the breadcrumb and quiet actions. Local mode
+// when collapsed; a 44px top bar with the breadcrumb and quiet actions; and the host's
+// optional `banner`, full width under the top bar (F-7-3, F-7-6, F-7-7). A page opens the
+// workspace menu with `useWorkspaceMenu().open()` (F-2-5). Local mode
 // keeps the same frame, names this machine at the bottom, and has no bell, New or
 // workspace list.
 //
@@ -19,7 +21,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { Link, NavLink, useLocation } from 'react-router';
 import { useBrand } from '../brand';
 import { PageChromeContext } from '../components/Parts';
-import type { Crumb } from '../components/Parts';
+import type { BreadcrumbMode, Crumb } from '../components/Parts';
 import { useConsoleKeys, useShellInfo, useThisMachine } from '../data/hooks';
 import { cx } from '../lib/cx';
 import { useConsoleConfig, useNow, usePath } from '../lib/config';
@@ -32,6 +34,7 @@ import { NewMenu, useNewItems } from './NewMenu';
 import { ShellPalette } from './ShellPalette';
 import type { ConsoleShellProps, NavBadge, ThemeChoice } from './types';
 import { useMenu } from './useMenu';
+import { WorkspaceMenuContext } from './menuControl';
 import { ElevationLine, LocalMenu, WorkspaceControl, WorkspaceMark, WorkspaceMenu } from './WorkspaceMenu';
 
 export type { ConsoleShellProps, ConsoleUser, NavBadge, ShellElevation, ShellLinks, ShellPermission, ThemeChoice, Workspace, WorkspaceLive, WorkspaceMarkTone } from './types';
@@ -155,7 +158,7 @@ function NavSkeleton() {
 const SECTION_ICON: Partial<Record<NavSectionId, string>> = { identity: ICON.members, settings: ICON.settings };
 
 export function ConsoleShell(props: ConsoleShellProps) {
-  const { workspace, user, links = {}, permissions, bellCount, onOpenNotifications, elevation, navLoading = false, hiddenNav, navBadges, extraNav = [], machineName, topBarActions, topBarStart, theme, onThemeChange, children } = props;
+  const { workspace, user, links = {}, permissions, bellCount, onOpenNotifications, elevation, navLoading = false, hiddenNav, navBadges, extraNav = [], machineName, topBarActions, topBarStart, banner, theme, onThemeChange, children } = props;
   const { mode, base, capabilities } = useConsoleConfig();
   const brand = useBrand();
   const info = useShellInfo();
@@ -176,8 +179,9 @@ export function ConsoleShell(props: ConsoleShellProps) {
   const newMenu = useMenu();
   // A page's quiet actions render into this slot; its trail replaces the nav row's name.
   const [slot, setSlot] = useState<HTMLSpanElement | null>(null);
-  const [trail, setTrail] = useState<readonly Crumb[] | null>(null);
-  const chrome = useMemo(() => ({ slot, setTrail }), [slot]);
+  const [trail, setTrailState] = useState<{ readonly crumbs: readonly Crumb[] | null; readonly mode: BreadcrumbMode }>({ crumbs: null, mode: 'after-workspace' });
+  const setTrail = useCallback((crumbs: readonly Crumb[] | null, mode: BreadcrumbMode = 'after-workspace') => setTrailState({ crumbs, mode }), []);
+  const chrome = useMemo(() => ({ slot, setTrail }), [slot, setTrail]);
   const local = mode === 'local';
   const thisMachine = useThisMachine(local && machineName === undefined);
   const machine = local ? (machineName ?? thisMachine.data ?? shell.local.fallbackName) : null;
@@ -226,6 +230,7 @@ export function ConsoleShell(props: ConsoleShellProps) {
   }, [collapsed]);
 
   const { show: showWsMenu } = wsMenu;
+  const wsMenuControl = useMemo(() => ({ available: hasMenu, open: () => (hasMenu ? showWsMenu() : undefined) }), [hasMenu, showWsMenu]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
@@ -404,13 +409,16 @@ export function ConsoleShell(props: ConsoleShellProps) {
   );
 
   const crumbs: { readonly text: string; readonly to: string | null }[] = [];
-  if (machine !== null) crumbs.push({ text: machine, to: to('') });
-  else if (workspace) crumbs.push({ text: workspace.name, to: to('') });
-  if (trail !== null) for (const c of trail) crumbs.push({ text: c.text, to: c.to ?? null });
+  if (trail.mode !== 'full') {
+    if (machine !== null) crumbs.push({ text: machine, to: to('') });
+    else if (workspace) crumbs.push({ text: workspace.name, to: to('') });
+  }
+  if (trail.crumbs !== null) for (const c of trail.crumbs) crumbs.push({ text: c.text, to: c.to ?? null });
   else if (active) crumbs.push({ text: active.entry.label, to: null });
 
   return (
     <PageChromeContext.Provider value={chrome}>
+    <WorkspaceMenuContext.Provider value={wsMenuControl}>
     <div ref={rootRef} className="x app-shell" data-collapsed={collapsed || undefined}>
       {collapsed ? rail : sidebar}
       <div className="app-body">
@@ -441,12 +449,14 @@ export function ConsoleShell(props: ConsoleShellProps) {
             {topBarActions}
           </div>
         </header>
+        {banner !== undefined && banner !== null && banner !== false && <div className="shell-banner">{banner}</div>}
         <main className="main" key={screenKey}>
           {children}
         </main>
       </div>
       <ShellPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} sections={sections} />
     </div>
+    </WorkspaceMenuContext.Provider>
     </PageChromeContext.Provider>
   );
 }

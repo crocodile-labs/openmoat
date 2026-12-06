@@ -20,6 +20,8 @@ export type {
   WorkspaceMarkTone,
 } from './shell/ConsoleShell';
 export { WorkspaceMark } from './shell/WorkspaceMenu';
+export { useWorkspaceMenu } from './shell/menuControl';
+export type { WorkspaceMenuControl } from './shell/menuControl';
 export { NAV, PAGES, PLANS, entryById, navFor, planRank } from './shell/nav';
 export type { ExtraNavItem, NavAvailability, NavEntry, NavOptions, NavSection, NavSectionId, PlanName } from './shell/nav';
 export { BRAND_TOKENS, BrandLogo, defaultBrand, resolveBrand } from './brand';
@@ -57,12 +59,12 @@ export type { Column, DataTableProps } from './components/DataTable';
 export { DefinitionList } from './components/DefinitionList';
 export { SearchBox } from './components/Filters';
 export { VerdictBar } from './components/charts/VerdictBar';
-export { Avatar, Callout, CmdBox, CmdInline, Dialog, Drawer, IconTile, KpiStrip, Kv, LoadingRows, NoAccess, Panel, Person, PlanGate, QuietAction, RowsCard, Seg, StateBlock, TabsFilter, TabsLine, TopBarActions, avatarFill, initialsOf, useTrail } from './components/Parts';
+export { Avatar, Callout, CmdBox, CmdInline, Dialog, Drawer, IconTile, KpiStrip, Kv, LoadingRows, NoAccess, Panel, Person, PlanGate, QuietAction, RowsCard, Seg, StateBlock, TabsFilter, TabsLine, TopBarActions, avatarFill, initialsOf, markFill, useTrail } from './components/Parts';
 // The console's icons (one stroke set, 24×24): `<Icon name="plus" />`, or `ICON` for the paths.
 export { ICON, Icon } from './shell/icons';
 export type { IconName } from './shell/icons';
 export { PlannedButton, PlannedTag } from './components/Planned';
-export type { Crumb, KpiCell, PartTone, SegChoice } from './components/Parts';
+export type { BreadcrumbMode, Crumb, KpiCell, PartTone, SegChoice } from './components/Parts';
 export { useProduct } from './brand';
 export { ConflictNotice } from './components/ConflictNotice';
 export type { ConflictNoticeProps } from './components/ConflictNotice';

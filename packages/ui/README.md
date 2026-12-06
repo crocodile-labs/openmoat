@@ -750,7 +750,9 @@ grey square). `.avatar` is a person's initials in a circle. `.avatar.sm` is the 
 beside a name, and `.a1`, `.a2`, `.a3`, `.a4`, `.a5`, `.a6` or `.a7` give it one of the
 seven `--avatar-*` fills; the app
 picks the fill from the person's name, so the same person always has the same colour
-and people tell apart. `.person` is the avatar with `.person-text`: the `.person-name`
+and people tell apart. The same seven classes on a `.ws-mark` give an organisation's
+mark a fill picked from its name (`<span class="ws-mark a6">A</span>` for Acme Labs).
+`.person` is the avatar with `.person-text`: the `.person-name`
 in ink (also inside a link) and a `.meta` line under it.
 
 ```html

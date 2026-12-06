@@ -13,6 +13,11 @@
 .top-bar {
   position: relative;
 }
+/* the host's banner: full width under the top bar, above the scrolling page */
+.shell-banner {
+  flex: none;
+  min-width: 0;
+}
 /* the sidebar stays as tall as the window while the page scrolls */
 .app-shell > .side-nav {
   height: 100vh;

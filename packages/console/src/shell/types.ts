@@ -6,8 +6,12 @@
 import type { ReactNode } from 'react';
 import type { ExtraNavItem } from './nav';
 
-/** The colour of a team's mark, in the boards' status names; `info` (blue) is the default. */
-export type WorkspaceMarkTone = 'info' | 'ok' | 'warn' | 'bad' | 'grey';
+/**
+ * The colour of a team's mark, in the boards' status names; `info` (blue) is the default.
+ * `name` picks one of the avatar fills from the workspace's name (`markFill`), so each
+ * organisation keeps its own colour: Acme Labs blue, Northwind ink, as the boards draw them.
+ */
+export type WorkspaceMarkTone = 'info' | 'ok' | 'warn' | 'bad' | 'grey' | 'name';
 
 /** A workspace's live line in the menu ("2 waiting for you", "nothing waiting"), as text. */
 export interface WorkspaceLive {
@@ -140,6 +144,13 @@ export interface ConsoleShellProps {
    * The top bar's right side stays for the page's own actions, as on the boards.
    */
   readonly topBarStart?: ReactNode;
+  /**
+   * A strip across the page under the top bar, above the page's content (the billing
+   * banners of F-7-3, F-7-6 and F-7-7, a preview note). The host draws the strip itself
+   * and gives it its role (`status`, or `alert` for one the person must act on now); it
+   * stays while the person moves between pages. Left out, nothing is drawn.
+   */
+  readonly banner?: ReactNode;
   readonly theme?: ThemeChoice;
   readonly onThemeChange?: (theme: ThemeChoice) => void;
   readonly children: ReactNode;

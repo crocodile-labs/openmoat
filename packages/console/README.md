@@ -152,9 +152,16 @@ section shows the whole embedding):
   for a setup flow that has its own enrolment.
 - A host's own pages can use the same parts (`Seg`, `KpiStrip`, `Callout`, `RowsCard`,
   `Panel`, `Kv`, `CmdBox`, `CmdInline`, `StateBlock`, `NoAccess`, `PlanGate`, `Drawer`,
-  `Dialog`, `Avatar`, `avatarFill`, `Icon` with `ICON`'s names such as `plus`,
-  `PlannedButton`), put quiet actions in the top bar (`TopBarActions`, `QuietAction`) and
-  set their breadcrumb (`useTrail`). An info callout's bold title is set in `--info-ink`.
+  `Dialog`, `Avatar`, `avatarFill`, `markFill`, `Icon` with `ICON`'s names such as `plus`,
+  `PlannedButton`), put quiet actions in the top bar (`TopBarActions`, `QuietAction`),
+  set their breadcrumb (`useTrail(trail)` after the workspace, `useTrail(trail, 'full')`
+  on its own) and open the workspace menu (`useWorkspaceMenu().open()`, F-2-5's "Go to
+  your workspaces"). An info callout's bold title is set in `--info-ink`.
+- `avatarFill(name)` picks a person's fill (1 … 7, `.avatar.a1` … `.a7`) and
+  `markFill(name)` an organisation's (`.ws-mark.a1` … `.a7`), the same name always the
+  same colour: the boards' people and organisations get the boards' colours (Maya R.
+  green, Lena W. violet, Arjun K. blue, Ravi S. grey, Sam O. orange, Priya N. red; Acme
+  Labs blue, Northwind ink).
 - The list pages keep their filters in the address (`/machines?kind=ci&os=macOS%2015`,
   `/cases?owner=Ravi%20S.`, `/activity?person=Maya%20R.&day=7d`,
   `/sessions?rule=token-egress&risk=high`), so a filtered list can be shared and Back
@@ -238,7 +245,7 @@ starting with one `/`, or a full URL of the same origin. Any other (`javascript:
 
 | Prop | What it does |
 |---|---|
-| `workspace`, `workspaces` | `{ id, name, kind: 'personal' \| 'team', role, plan, href, markTone?, members?, live?, needsSso? }`. `members` gives "Teams · 6 members"; `live` is the row's live line `{ text, tone?: 'plain' \| 'waiting' \| 'sign-in' }` (`waiting` amber, `sign-in` a lock), `null` when it failed to load (shown "—"). A Personal workspace hides the team-only rows; `plan` (one of `PLANS`) puts a plan tag on rows above it. At 7 workspaces the menu gets a filter field |
+| `workspace`, `workspaces` | `{ id, name, kind: 'personal' \| 'team', role, plan, href, markTone?, members?, live?, needsSso? }`. `markTone` colours a team's mark: `info` (the default, blue), `ok`, `warn`, `bad`, `grey`, or `name` for a fill picked from its name (`markFill`). `members` gives "Teams · 6 members"; `live` is the row's live line `{ text, tone?: 'plain' \| 'waiting' \| 'sign-in' }` (`waiting` amber, `sign-in` a lock), `null` when it failed to load (shown "—"). A Personal workspace hides the team-only rows; `plan` (one of `PLANS`) puts a plan tag on rows above it. At 7 workspaces the menu gets a filter field |
 | `onSwitchWorkspace(id)` | Told before a same-tab switch |
 | `onSsoStepUp(id)` | A row with `needsSso` was chosen: the host shows the company sign-in step-up (F-2-5) instead of the shell navigating |
 | `user` | `{ name, initials, email? }`: the e-mail in the menu, the initials on a Personal workspace's mark |
@@ -251,10 +258,11 @@ starting with one `/`, or a full URL of the same origin. Any other (`javascript:
 | `hiddenNav` | Nav row ids the role cannot use: hidden, not greyed out. Pages without a row take theirs too (`approval-settings`, `ci-runs`, `PAGES`). A deep link to one shows "You don’t have access to …", the permission it needs and who to ask (`accessContact`) |
 | `grants`, `accessContact` | The person's permissions, for the controls on a page; who a person without access asks |
 | `navBadges` | `{ [rowId]: { count, waiting? } }` for rows the host owns (Machine approvals) |
-| `extraNav`, `extraRoutes` | The host's own rows and pages. A route's `breadcrumb` sets the top bar's trail after the workspace for a page under another: `[{ text: 'Members', to: 'members' }, { text: 'Join requests' }]` (each `to` relative to the console's mount) |
+| `extraNav`, `extraRoutes` | The host's own rows and pages. A route's `breadcrumb` sets the top bar's trail after the workspace for a page under another: `[{ text: 'Members', to: 'members' }, { text: 'Join requests' }]` (each `to` relative to the console's mount). With `breadcrumbMode: 'full'` the trail stands alone, for a page outside the workspace: `[{ text: 'Settings', to: 'settings' }, { text: 'Profile' }]` reads "Settings / Profile" (F-8-1) |
 | `machineName` | Local mode: this machine's name |
 | `topBarActions` | Quiet actions at the right of the top bar, after the page's own |
 | `topBarStart` | A quiet note after the breadcrumb ("Sample data"); the right side stays for actions |
+| `banner` | A strip full width under the top bar, above the page (the billing banners of F-7-3, F-7-6 and F-7-7, a preview note). The host draws it and gives it its role (`status`, or `alert`); it stays while the person moves between pages. Left out, nothing is drawn |
 | `theme`, `onThemeChange` | `'light' \| 'dark' \| 'system'`; the local menu's Appearance sets it (on `<html data-theme>` when the host does not) |
 | `brand` | White-label branding (below) |
 
@@ -263,8 +271,9 @@ hidden })`: `everywhere` rows in both modes, `cloud` rows in Cloud, `team` rows 
 workspace; a row with a capability (Cases, Machine approvals, Policy rollout and
 library, Evidence, Audit export, the Activity log) shows only while it is on. Sections
 fold to fit the window: Home, Observe and Control start open, and the page's own section;
-when they do not fit, the default ones fold from the bottom up. The person's own opening
-and closing then wins.
+when they do not fit, Control folds, while Home, Observe and the page's section stay open
+(at a 900px window this is what the boards draw: F-0-1, F-5-1, F-6-1, F-7-1). The
+person's own opening and closing then wins.
 
 Keyboard: ⌘K (Ctrl+K) opens the palette, ⌘\ collapses the sidebar to its rail, ⌘O opens
 the workspace menu (then ⌘1–9 jumps to a workspace), Escape closes a menu or the palette

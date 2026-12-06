@@ -287,6 +287,16 @@ export function avatarFill(name: string): number {
   return (h % AVATAR_FILLS) + 1;
 }
 
+/**
+ * A team's mark fill from its name, 1 … 7: the avatar fills and the same hash, so the
+ * boards' organisations get the boards' marks (Acme Labs blue, Northwind ink). A
+ * `Workspace` with `markTone: 'name'` is drawn in it; a host's own list of organisations
+ * puts `ws-mark a${markFill(name)}` on its marks.
+ */
+export function markFill(name: string): number {
+  return avatarFill(name);
+}
+
 /** The initials of a name ("Maya R." → "MR"; "CI" stays). */
 export function initialsOf(name: string): string {
   const words = name.replace(/[^\p{L}\s]/gu, ' ').trim().split(/\s+/).filter(Boolean);
@@ -467,11 +477,19 @@ export interface Crumb {
   readonly to?: string;
 }
 
+/**
+ * Where a page's breadcrumb starts: `after-workspace` (the default) puts the workspace's
+ * name, or this machine's, first ("Acme Labs / Members"); `full` draws the page's trail
+ * alone, for a page that is not inside the workspace (the account settings, F-8-*:
+ * "Settings / Profile").
+ */
+export type BreadcrumbMode = 'after-workspace' | 'full';
+
 export interface PageChrome {
   /** Where a page's quiet actions go: the top bar's right side. */
   readonly slot: HTMLElement | null;
-  /** Sets the crumbs after the workspace; `null` gives the nav row's name back. */
-  readonly setTrail: (trail: readonly Crumb[] | null) => void;
+  /** Sets the page's crumbs (after the workspace unless `mode` is `full`); `null` gives the nav row's name back. */
+  readonly setTrail: (trail: readonly Crumb[] | null, mode?: BreadcrumbMode) => void;
 }
 
 export const PageChromeContext = createContext<PageChrome>({ slot: null, setTrail: () => undefined });
@@ -501,12 +519,16 @@ export function QuietAction({ icon, to, onClick, children }: { readonly icon: Ic
   );
 }
 
-/** Sets this page's breadcrumb after the workspace ("Sessions / sess#c7d2") while it is on screen. */
-export function useTrail(trail: readonly Crumb[] | null): void {
+/**
+ * Sets this page's breadcrumb while it is on screen: after the workspace by default
+ * ("Acme Labs / Sessions / sess#c7d2"), or the whole trail with `mode` `full`
+ * ("Settings / Profile").
+ */
+export function useTrail(trail: readonly Crumb[] | null, mode: BreadcrumbMode = 'after-workspace'): void {
   const { setTrail } = useContext(PageChromeContext);
   const key = JSON.stringify(trail);
   useLayoutEffect(() => {
-    setTrail(JSON.parse(key) as readonly Crumb[] | null);
+    setTrail(JSON.parse(key) as readonly Crumb[] | null, mode);
     return () => setTrail(null);
-  }, [key, setTrail]);
+  }, [key, mode, setTrail]);
 }
