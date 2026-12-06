@@ -118,6 +118,9 @@ section shows the whole embedding):
   starts with all of them off (`openmoat serve` is read-only) and keeps the Cloud-only
   ones off whatever the host passes (`CLOUD_ONLY`, `capabilitiesFor`); Cloud mode starts
   with all on but Slack and the relay. A host turns a page off until its API serves it.
+  In Cloud, a control the boards draw whose capability is off (Export CSV, Mark reviewed,
+  New rule, Revoke token…) stays in place, disabled, with the boards' dashed "Planned" tag
+  (`PlannedButton`, `PlannedTag`); it does nothing. The local console does not draw them.
 - **The approval relay is PLANNED (ADR-152 §7).** Until it is built, every held call is
   answered at its machine: Approvals and the Inbox show `openmoat allow --last` and no
   Approve button. With `answerApprovals` on, a call whose machine takes a relayed answer
@@ -132,13 +135,26 @@ section shows the whole embedding):
   state.
 - `onAction` carries out what the console offers but the host does (a CSV download, the
   policy editor, an export, an evidence report, a library rule into the draft, a rollout
-  stage): `ConsoleAction` lists them.
-- `@openmoat/console/screens` exports each screen, `ConnectPanel` and `LocalStopped`, for
-  a host that composes its own routes.
+  stage, prompt checks into the draft): `ConsoleAction` lists them.
+- `onSessionExpired` shows the host's sign-in over the page (F-9-3) when a change the
+  person sent is refused as `unauthorised`; New rule keeps its form meanwhile and says
+  "You were signed out. Sign in again; this form is kept."
+- Optional parts of `ConsoleData` a host may add later: `verifySession(id)` checks a
+  session's chain against its signed checkpoint, and Session detail shows "Chain intact"
+  or "Chain broken at entry …" (without it, Verify is drawn planned);
+  `subscribeDecisions`' third argument, `onStatus('reconnecting' | 'live')`, lets Live
+  activity say "Reconnecting to the stream…"; `Machine.revoked` (`{ by, at }`) puts
+  "Token revoked · by Lena W. · 14:32" on a revoked machine's row; an inbox four-eyes
+  row's `changeId` opens that change through `links.pendingChange`.
+- `@openmoat/console/screens` exports each screen, `ConnectPanel`, `ConnectedPanel` and
+  `LocalStopped`, for a host that composes its own routes. `ConnectedPanel` is F-4-15's
+  "… is connected" card from props alone (`machine`, `agents`, `first` decisions, `home`),
+  for a setup flow that has its own enrolment.
 - A host's own pages can use the same parts (`Seg`, `KpiStrip`, `Callout`, `RowsCard`,
   `Panel`, `Kv`, `CmdBox`, `CmdInline`, `StateBlock`, `NoAccess`, `PlanGate`, `Drawer`,
-  `Dialog`), put quiet actions in the top bar (`TopBarActions`, `QuietAction`) and set
-  their breadcrumb (`useTrail`).
+  `Dialog`, `Avatar`, `avatarFill`, `Icon` with `ICON`'s names such as `plus`,
+  `PlannedButton`), put quiet actions in the top bar (`TopBarActions`, `QuietAction`) and
+  set their breadcrumb (`useTrail`). An info callout's bold title is set in `--info-ink`.
 - The list pages keep their filters in the address (`/machines?kind=ci&os=macOS%2015`,
   `/cases?owner=Ravi%20S.`, `/activity?person=Maya%20R.&day=7d`,
   `/sessions?rule=token-egress&risk=high`), so a filtered list can be shared and Back
@@ -226,7 +242,7 @@ starting with one `/`, or a full URL of the same origin. Any other (`javascript:
 | `onSwitchWorkspace(id)` | Told before a same-tab switch |
 | `onSsoStepUp(id)` | A row with `needsSso` was chosen: the host shows the company sign-in step-up (F-2-5) instead of the shell navigating |
 | `user` | `{ name, initials, email? }`: the e-mail in the menu, the initials on a Personal workspace's mark |
-| `links` | `{ upgrade?, settings?, invite?, switchAccount?, newWorkspace?, signOut?, notifications?, newCase?, joinRequests?, pendingChanges?, machineTokens?, slack? }`: the host's pages. A menu row shows only with its link; `upgrade` is also "Compare plans" on a plan's state, `joinRequests` and `pendingChanges` the inbox's "Answer" and "Review change", `machineTokens` the quiet action on Machines, `slack` the Slack line on Approvals |
+| `links` | `{ upgrade?, settings?, invite?, switchAccount?, newWorkspace?, signOut?, notifications?, newCase?, joinRequests?, pendingChanges?, pendingChange?, signingKey?, machineTokens?, slack? }`: the host's pages. A menu row shows only with its link; `upgrade` is also "Compare plans" on a plan's state, `joinRequests` and `pendingChanges` the inbox's "Answer" and "Review change", `pendingChange` a template with `{id}` (`/acme-labs/changes/{id}`) that "Review change" opens for a row with a `changeId` (the list otherwise), `invite` also the Personal inbox's "Invite" (F-2-4), `signingKey` Policies' "Signing key ›", `machineTokens` the quiet action on Machines, `slack` the Slack line on Approvals |
 | `permissions` | `'billing.manage'`, `'members.manage'`, `'policies.edit'`, `'cases.manage'`. Upgrade needs `billing.manage` and a plan below Enterprise; Invite and "Invite people" `members.manage`; "New rule" `policies.edit` (and `policyDrafts`); "New case" `cases.manage` (and `cases`). Left out, every linked row shows |
 | `onSignOut`, `onSwitchAccount` | Sign out and Switch account as buttons (the `links` forms otherwise) |
 | `bellCount`, `onOpenNotifications` | The bell's unread count; a plain click calls `onOpenNotifications` (the `links.notifications` link opens otherwise) |
