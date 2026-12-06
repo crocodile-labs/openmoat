@@ -509,7 +509,8 @@ describe('F-4-15 “Connected”, for a host’s setup flow', () => {
     );
     expect(screen.getByRole('heading', { level: 1, name: 'maya-mbp is connected' })).toBeTruthy();
     expect(screen.getByText('Claude Code, Codex and Cursor · metadata only · each call decided on the machine')).toBeTruthy();
-    expect(within(screen.getByRole('region', { name: 'First decisions, live' })).getAllByRole('listitem')).toHaveLength(first.length);
+    const table = within(screen.getByRole('region', { name: 'First decisions, live' })).getByRole('table', { name: 'First decisions' });
+    expect(within(table).getAllByRole('row')).toHaveLength(first.length + 1);
     expect(hrefOf('Go to the console ›')).toBe('/acme-labs');
     expect(screen.getByText('Invite teammates from the “Get set up” card on the Inbox, when you want.')).toBeTruthy();
   });

@@ -53,6 +53,9 @@
   --lh-kpi-app: 28px;
   --text-dialog-title: 17px;
   --lh-dialog-title: 24px;
+  /* a set-up page's title, 28/36 (F-3-1 "Connect your first machine", F-4-15) */
+  --h1-setup: 28px;
+  --lh-h1-setup: 36px;
   --track-tight: -0.03em;
   --track-title: -0.02em;
   --track-label: 0.08em;
@@ -85,6 +88,8 @@
   --row-h-dense: 36px;
   --head-row-h: 36px;
   --avatar-sm: 24px;
+  /* the dashed "Planned" tag (.tb): a 20px pill */
+  --tag-h: 20px;
   /* a workspace's mark: 20px in the sidebar, 24px in the workspace menu's rows and the
      rail, 28px, 32px in the menu's head, 40px on a page (the boards' mark() sizes) */
   --mark-sm: 20px;

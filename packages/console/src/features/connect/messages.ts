@@ -20,8 +20,9 @@ export const m = {
   connectedSub: (agents: string) => `${agents} · metadata only · each call decided on the machine`,
   and: (list: readonly string[]) => (list.length <= 1 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1] ?? ''}`),
   firstTitle: 'First decisions, live',
-  streaming: '● streaming',
-  firstCaption: 'The first decisions from the new machine',
+  streaming: 'streaming',
+  firstCaption: 'First decisions',
+  cols: { time: 'Time', verdict: 'Verdict', agent: 'Agent', tool: 'Tool', call: 'Call', rule: 'Rule' },
   goToConsole: 'Go to the console ›',
   inviteLater: 'Invite teammates from the “Get set up” card on the Inbox, when you want.',
 } as const;

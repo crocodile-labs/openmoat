@@ -43,6 +43,9 @@ describe('the type scale', () => {
     ['--lh-lead', '24px'],
     ['--text-kpi-app', '20px'],
     ['--lh-kpi-app', '28px'],
+    ['--h1-setup', '28px'],
+    ['--lh-h1-setup', '36px'],
+    ['--text-xs', '11px'],
   ])('%s is %s', (name, value) => {
     expect(token(name)).toBe(value);
   });
@@ -55,6 +58,7 @@ describe('the type scale', () => {
     ['--row-h', '44px'],
     ['--row-h-dense', '36px'],
     ['--avatar-sm', '24px'],
+    ['--tag-h', '20px'],
     ['--mark-sm', '20px'],
     ['--mark-md', '24px'],
     ['--mark-ml', '28px'],

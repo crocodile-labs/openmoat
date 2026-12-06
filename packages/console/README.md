@@ -148,8 +148,17 @@ section shows the whole embedding):
   row's `changeId` opens that change through `links.pendingChange`.
 - `@openmoat/console/screens` exports each screen, `ConnectPanel`, `ConnectedPanel` and
   `LocalStopped`, for a host that composes its own routes. `ConnectedPanel` is F-4-15's
-  "… is connected" card from props alone (`machine`, `agents`, `first` decisions, `home`),
-  for a setup flow that has its own enrolment.
+  "… is connected" from props alone (`machine`, `agents`, `first` decisions, `home`), for
+  a setup flow that has its own enrolment: a tick and the 28/36 title, the agents line,
+  the "First decisions, live" card with its six-column table (Time, Verdict, Agent, Tool,
+  Call, Rule) and "Go to the console ›", in a 720px column. It draws no setup steps,
+  since the host's setup header shows them; pass `steps` to draw them above the panel, as
+  the console's own /connect does.
+- `PlannedTag` is the boards' dashed tag (`.tb`): a 20px pill, 11px 500 in the quiet
+  ink, a dashed `--line-2` border on `--bg-2`.
+- A page head (`PageHeader`, `.page-top`) keeps its title and line 2px apart inside the
+  console's rows and columns: the console's 8px default gap (`.main :where(.row, .col)`)
+  weighs one class, so a part's own spacing rule applies over it.
 - A host's own pages can use the same parts (`Seg`, `KpiStrip`, `Callout`, `RowsCard`,
   `Panel`, `Kv`, `CmdBox`, `CmdInline`, `StateBlock`, `NoAccess`, `PlanGate`, `Drawer`,
   `Dialog`, `Avatar`, `avatarFill`, `markFill`, `Icon` with `ICON`'s names such as `plus`,

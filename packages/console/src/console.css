@@ -117,11 +117,6 @@
 .connect-card > .code {
   width: 100%;
 }
-.connect-card .btn {
-  min-height: 42px;
-  padding: 0 26px;
-  font-size: var(--text-md);
-}
 .connect-steps {
   gap: var(--space-2);
   margin: 0;
@@ -207,43 +202,57 @@
   border-radius: var(--radius-pill);
   background: var(--strip);
 }
-.connect-done {
+
+/* ---- "… is connected" (F-4-15), in the setup page's 720px column: a 24px tick 12px
+   before the 28/36 600 title, the 15/24 agents line 6px under it and 28px over the
+   "First decisions, live" card (a six-column table), then the 44px button and its hint
+   16px apart, 28px under the card. Two-class selectors, so the console's 8px default
+   for a .row inside .main does not replace these gaps. ---- */
+.connected {
+  max-width: 720px;
+  margin: 0 auto;
+}
+.connected .connected-steps {
   display: flex;
-  align-items: center;
   justify-content: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--allow-bg);
-  color: var(--allow);
-  font-size: 28px;
-  font-weight: 800;
-  box-shadow: 0 0 0 8px var(--accent-halo);
+  margin-bottom: var(--space-6);
 }
-.connect-feed {
-  width: 100%;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+.connected .connected-head {
+  gap: var(--space-3);
+  margin-bottom: 6px;
 }
-.connect-feed-head {
-  gap: var(--space-2);
-  padding: 10px 16px;
+.connected .connected-tick {
+  display: inline-flex;
+  flex: none;
+  color: var(--accent);
 }
-.connect-feed-row {
-  height: 42px;
-  padding: 0 16px;
-  border-top: 1px solid var(--line-soft);
+.connected .connected-title {
+  font-size: var(--h1-setup);
+  line-height: var(--lh-h1-setup);
 }
-.feed-time {
-  width: 64px;
+.connected .connected-title:focus:not(:focus-visible) {
+  outline: none;
 }
-.feed-agent {
-  width: 100px;
+.connected .connected-sub {
+  margin-bottom: 28px;
+  font-size: var(--text-lead);
+  line-height: var(--lh-lead);
+}
+.connected .connected-live {
+  gap: 6px;
+  font-size: var(--text-meta);
+  color: var(--accent);
+}
+.connected .connected-time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.connected .connected-next {
+  gap: var(--space-4);
+  margin-top: 28px;
+}
+.connected .connected-hint {
   font-size: var(--text-sm);
-}
-.feed-tool {
-  width: 48px;
 }
 
 /* ==================================================================================
@@ -809,9 +818,12 @@
 }
 
 /* ---- the boards' spacing steps (4/8/12/16/24), as classes: the console writes no inline
-   style. A row and a column space their items 8px apart, as on the boards. ---- */
-.main .row,
-.main .col {
+   style. A row and a column space their items 8px apart, as on the boards. This is only
+   the default: `:where()` keeps it at one class's weight, as `.row` and `.col` are, so a
+   part's own spacing still applies (a page head's title and line 2px apart,
+   `.page-top > .col`; a held call's 12px line). It still beats @openmoat/ui's plain
+   `.row`/`.col` (12px) because console.css loads after components.css. ---- */
+.main :where(.row, .col) {
   gap: 8px;
 }
 .main .g0 {

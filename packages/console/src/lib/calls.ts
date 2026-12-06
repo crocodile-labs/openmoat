@@ -6,9 +6,14 @@ import { common } from '../messages';
 
 const FILE_KINDS: readonly ToolKind[] = ['fs.read', 'fs.write'];
 
+/** Whether the call is a file tool's whose path the machine did not send ("path not sent"). */
+export function pathWithheld(call: CallText, kind: ToolKind): boolean {
+  return call.shown !== 'text' && FILE_KINDS.includes(kind);
+}
+
 export function callLabel(call: CallText, kind: ToolKind): string {
   if (call.shown === 'text') return call.text;
-  if (FILE_KINDS.includes(kind)) return common.pathNotSent;
+  if (pathWithheld(call, kind)) return common.pathNotSent;
   return `cmd#${call.hash.slice(0, 6)}…`;
 }
 

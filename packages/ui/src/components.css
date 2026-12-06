@@ -137,16 +137,19 @@
   font-weight: 700;
   letter-spacing: 0.02em;
 }
-/* a dashed tag for what is not built yet */
+/* a dashed tag for what is not built yet (the Final boards' "Planned" tag): a 20px pill,
+   11px 500 in the quiet ink, a dashed --line-2 border on --bg-2 */
 .tb {
-  display: inline-block;
-  padding: 1px 7px;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--tag-h);
+  padding: 0 7px;
   border-radius: var(--radius-pill);
-  border: 1px dashed var(--draft-line);
-  background: var(--defer-bg);
-  color: var(--defer);
-  font-weight: 600;
-  font-size: 10.5px;
+  border: 1px dashed var(--line-2);
+  background: var(--bg-2);
+  color: var(--quiet);
+  font: 500 var(--text-xs) / 1 var(--font);
   white-space: nowrap;
 }
 .col {

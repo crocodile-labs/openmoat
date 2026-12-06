@@ -217,7 +217,7 @@ tiles and state icons use the set. The boards call them `ok`, `warn`, `bad`, `in
 | `--deny` / `--deny-bg` / `--deny-line` | `#be123c` / `#fde8ec` / `#f3c6cf` | `#fda4af` / `#3b1220` / `#6b2236` | bad, denied, an error |
 | `--deny-strong` / `--on-deny` | `#9f1239` / `#ffffff` | `#fecdd3` / `#1a0a0f` | the danger button on hover / its text |
 | `--defer` / `--defer-bg` | `#4b5563` / `#f1f2f4` | `#d1d5db` / `#23272e` | grey, left to the agent, neutral |
-| `--draft-line` | `#cbd5e1` | `#4b5563` | the dashed border of `.tb` |
+| `--draft-line` | `#cbd5e1` | `#4b5563` | a dashed draft border for a host's own parts (`.tb` draws `--line-2` on `--bg-2`, as the Final boards do) |
 | `--info` / `--info-bg` / `--info-line` | `#0f6e8c` / `#e6f2f8` / `#bfe0ee` | `#7dd3fc` / `#0e2a36` / `#1d4b5e` | information, silent machines |
 | `--on-info` | `#ffffff` | `#0f1115` | text on `--info` (the workspace mark) |
 | `--info-ink` | `#0c4a5e` | `#bae6fd` | an info callout's title on `--info-bg` (8.6:1 light, 11.4:1 dark) |
@@ -324,6 +324,7 @@ from the boards unnoticed.
 | `--lh-meta` | `18px` | `.meta`, `.lbl`, pills, field hints (with `--text-meta` 12px) |
 | `--text-kpi-app` / `--lh-kpi-app` | `20px` / `28px` | a number in the KPI strip |
 | `--text-dialog-title` / `--lh-dialog-title` | `17px` / `24px` | a dialog's title |
+| `--h1-setup` / `--lh-h1-setup` | `28px` / `36px` | a set-up page's title (F-3-1, F-4-15), 600 like `.h1` |
 | `--track-tight` | `-0.03em` | letter spacing of large titles |
 | `--track-title` | `-0.02em` | `.h1`, KPI values |
 | `--track-label` | `0.08em` | `.lbl`, table headers, nav sections |
@@ -349,6 +350,7 @@ from the boards unnoticed.
 | `--row-h` | `44px`: a table row |
 | `--row-h-dense` | `36px`: a row of `.tbl.dense` |
 | `--avatar-sm` | `24px`: a person's avatar beside their name (`.avatar.sm`) |
+| `--tag-h` | `20px`: the dashed "Planned" tag (`.tb`) |
 | `--mark-sm` … `--mark-xl` | `20px`, `24px`, `28px`, `32px`, `40px`: a workspace's mark (`.ws-mark`, `.md`, `.ml`, `.lg`, `.xl`) |
 
 The mark sizes one by one: `--mark-sm` 20px (the sidebar), `--mark-md` 24px (the menu's
@@ -405,7 +407,7 @@ Boards: every Acct-* and Console-* board.
 ```html
 <div class="x">                       <!-- the app's fonts (Inter, JetBrains Mono) and ink -->
   <span class="step">Upgrade · 1 of 5</span>      <!-- a dark step pill -->
-  <span class="tb">to build</span>                 <!-- a dashed tag for what is not built -->
+  <span class="tb">Planned</span>                  <!-- a dashed tag for what is not built: 20px, 11px 500, quiet ink -->
   <h1 class="h1">Overview</h1>                     <!-- 22/30, 600 -->
   <h2 class="h2">Who counts as a developer</h2>    <!-- 15/22, 600: a card's title -->
   <h3 class="st">Waiting · 3</h3>                  <!-- the same, the boards' name -->
