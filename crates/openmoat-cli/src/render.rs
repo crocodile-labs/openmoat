@@ -209,13 +209,17 @@ pub fn demo(rows: &[DemoRow], source: &str) -> Result<()> {
 }
 
 pub fn event_table(events: &[Event]) -> Result<()> {
-    let mut out = io::stdout().lock();
+    event_table_to(&mut io::stdout().lock(), events)
+}
+
+/// [`event_table`], written to `out`.
+pub fn event_table_to(out: &mut impl Write, events: &[Event]) -> Result<()> {
     if events.is_empty() {
         writeln!(out, "no events")?;
         return Ok(());
     }
     for row in event_rows(events) {
-        line(&mut out, &row)?;
+        line(out, &row)?;
     }
     Ok(())
 }
