@@ -122,6 +122,11 @@ export interface ConsoleAppProps extends Omit<ConsoleShellProps, 'children'> {
   readonly grants?: readonly string[];
   /** Who a person without access asks, as one phrase ("Maya R. (Owner) or Lena W. (Admin)"). */
   readonly accessContact?: string;
+  /**
+   * Shows the host's sign-in over the page (F-9-3) when a change the person sent was
+   * refused as `unauthorised` (New rule's "Add to draft"); the form is kept meanwhile.
+   */
+  readonly onSessionExpired?: () => void;
 }
 
 function PageFallback() {
@@ -256,7 +261,7 @@ function Layout({ config, shellProps, onError }: { readonly config: ConsoleConfi
 
 const NO_SCOPE: CacheScope = [];
 
-export function ConsoleApp({ data, mode, brand, capabilities, extraRoutes = [], queryClient, cacheScope = NO_SCOPE, clock, onError, onAction, grants, accessContact, ...shellProps }: ConsoleAppProps) {
+export function ConsoleApp({ data, mode, brand, capabilities, extraRoutes = [], queryClient, cacheScope = NO_SCOPE, clock, onError, onAction, grants, accessContact, onSessionExpired, ...shellProps }: ConsoleAppProps) {
   const resolvedBrand = useMemo(() => resolveBrand(brand, defaultBrand), [brand]);
   const [ownClient] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 15_000, refetchOnWindowFocus: false } } }));
   const client = queryClient ?? ownClient;
@@ -283,8 +288,9 @@ export function ConsoleApp({ data, mode, brand, capabilities, extraRoutes = [], 
       upgradeHref: hostHref(upgrade),
       links: JSON.parse(linksKey) as ShellLinks,
       viewer,
+      onSessionExpired: onSessionExpired ?? null,
     }),
-    [mode, capabilities, clock, onAction, base, shellProps.workspace?.name, shellProps.workspace?.kind, grantsKey, hiddenKey, accessContact, upgrade, linksKey, viewer],
+    [mode, capabilities, clock, onAction, base, shellProps.workspace?.name, shellProps.workspace?.kind, grantsKey, hiddenKey, accessContact, upgrade, linksKey, viewer, onSessionExpired],
   );
   const extras = mode === 'cloud' ? extraRoutes : [];
   const g = (id: string, el: ReactNode) => <Guard id={id}>{el}</Guard>;

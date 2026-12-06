@@ -4,7 +4,7 @@
 // seen. Metadata only, except the calls the boards show from full-text machines.
 
 import { ConsoleDataError } from '../ConsoleData';
-import type { ConsoleData, ConsoleDataErrorKind, RequestOptions, Unsubscribe } from '../ConsoleData';
+import type { ConsoleData, ConsoleDataErrorKind, RequestOptions, StreamStatus, Unsubscribe } from '../ConsoleData';
 import type {
   Analytics,
   ApprovalAnswer,
@@ -145,10 +145,17 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
   const findingVersion = (id: string): number => findingChanges.get(id)?.version ?? 1;
   /** The first outcome per idempotency key, and the request it answered. */
   const answersByKey = new Map<string, { readonly request: string; readonly outcome: unknown }>();
-  const revoked = new Set<string>();
-  const withRevoked = (m: Machine): Machine => (revoked.has(m.id) ? { ...m, status: 'revoked' } : m);
+  /** Revoked tokens: who revoked each and when (F-11-5). The sample's old laptop was revoked by Lena W. */
+  const revoked = new Map<string, { readonly by: string; readonly at: number }>(
+    machines.filter((m) => m.status === 'revoked').map((m) => [m.id, { by: 'Lena W.', at: m.lastReportAt + 60_000 }] as const),
+  );
+  const withRevoked = (m: Machine): Machine => {
+    const r = revoked.get(m.id);
+    return r === undefined ? m : { ...m, status: 'revoked', revoked: r };
+  };
   const listeners = new Set<(d: Decision) => void>();
-  const cloud = createCloudSample({ start, now, empty, personal, machines });
+  const streamStatus = new Set<(s: StreamStatus) => void>();
+  const cloud =createCloudSample({ start, now, empty, personal, machines });
 
   /** Waits the sample's delay, then answers or fails. */
   async function answer<T>(method: Method, make: () => T, opts?: RequestOptions): Promise<T> {
@@ -263,7 +270,7 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
     if (unprotected.length > 0) items.push({ id: 'unprotected', kind: 'unprotected', priority: team ? 'p2' : 'p1', mine: unprotected.some((a) => a.machine === 'maya-mbp'), agents: unprotected.map((a) => ({ agent: a.agent, machine: a.machine })) });
     const silent = silentMachines();
     if (silent.length > 0) items.push({ id: 'silent', kind: 'silent', priority: 'p2', mine: false, machines: silent.map((m) => ({ name: m.name, person: m.person })), since: Math.min(...silent.map((m) => m.lastReportAt)) });
-    if (team) items.push({ id: 'four-eyes:sso', kind: 'four-eyes', priority: 'p3', mine: false, by: 'Lena W.', change: 'disabling SSO', expiresAt: now() + 47 * 3_600_000 });
+    if (team) items.push({ id: 'four-eyes:sso', kind: 'four-eyes', priority: 'p3', mine: false, by: 'Lena W.', change: 'disabling SSO', expiresAt: now() + 47 * 3_600_000, changeId: 'chg_sso_off' });
     const outdated = outdatedMachines();
     if (outdated.length > 0) items.push({ id: 'outdated', kind: 'outdated', priority: 'p3', mine: outdated.some((m) => m.name === 'maya-mbp'), machines: outdated.map((m) => m.name), from: outdated.map((m) => m.version).sort()[0] ?? LATEST, to: LATEST });
     if (team) items.push({ id: 'case-41', kind: 'case', priority: 'p3', mine: false, caseId: 'CASE-41', rule: 'token-egress', machine: 'maya-mbp', assignee: 'Ravi S.', openedAt: dayAt(start, 3, '10:12') });
@@ -647,7 +654,7 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
     timer = setInterval(() => {
       const live = machines.filter((m) => m.status !== 'silent');
       const m = live[rnd.int(0, live.length - 1)];
-      if (!m) return;
+      if (!m || failure !== null) return;
       const agent = m.agents[rnd.int(0, m.agents.length - 1)]?.name ?? 'Claude Code';
       const tpl = rnd.pick(STREAM_TEMPLATES);
       const why = RULE_TITLES[tpl.rule];
@@ -674,7 +681,10 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
   return {
     now,
     failWith(kind) {
+      const was = failure;
       failure = kind;
+      // The live stream drops with the rest of the service, and comes back with it.
+      if ((was === null) !== (kind === null)) for (const s of streamStatus) s(kind === null ? 'live' : 'reconnecting');
     },
     shell: (o) =>
       answer('shell', () => ({ enrolCommand: personal ? null : 'openmoat cloud enrol acme-labs', approvalsWaiting: approvals.filter((a) => a.expiresAt > now()).length, inbox: inboxItems().length }), o),
@@ -715,7 +725,7 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
             lastEventAt: silent ? dayAt(start, 2, '11:58') : m.lastReportAt,
             lastInventoryAt: silent ? dayAt(start, 2, '09:00') : start - 5 * 60_000,
             token: { hint: `om_mach_…${m.name.length.toString(16)}f1`, valid: !revoked.has(m.id) },
-            revoked: revoked.has(m.id) ? { by: 'You', at: now() } : null,
+            revoked: revoked.get(m.id) ?? null,
             policy: {
               bundle: m.team === null ? null : { name: m.team.name, serial: m.team.serial, accepted: m.team.behind === 0, keyHint: '…Q3vX' },
               lock: m.status === 'lock-drift' ? 'drift' : silent ? null : 'matches',
@@ -734,7 +744,7 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
     revokeMachine: (id) =>
       answer('revokeMachine', () => {
         if (!machines.some((x) => x.id === id)) throw new ConsoleDataError('not-found', `machine ${id}`);
-        revoked.add(id);
+        if (!revoked.has(id)) revoked.set(id, { by: 'You', at: now() });
       }),
     fleet: (o) => answer('fleet', fleet, o),
     inventory: (o) => answer('inventory', inventoryPage, o),
@@ -757,6 +767,17 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
         },
         o,
       ),
+    // The sample's chains are whole: every session checks out against its checkpoint.
+    verifySession: (id, o) =>
+      answer(
+        'verifySession',
+        () => {
+          const s = sessions.find((x) => x.id === id);
+          if (!s) throw new ConsoleDataError('not-found', `session ${id}`);
+          return { intact: true as const, entries: s.calls, machine: s.machine };
+        },
+        o,
+      ),
     decisions: (q, o) =>
       answer(
         'decisions',
@@ -769,14 +790,19 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
         },
         o,
       ),
-    subscribeDecisions(filter, onDecision): Unsubscribe {
+    subscribeDecisions(filter, onDecision, onStatus): Unsubscribe {
       const listener = (d: Decision): void => {
         if (matches(d, filter)) onDecision(d);
       };
       listeners.add(listener);
+      if (onStatus !== undefined) {
+        streamStatus.add(onStatus);
+        if (failure !== null) onStatus('reconnecting');
+      }
       ensureStream();
       return () => {
         listeners.delete(listener);
+        if (onStatus !== undefined) streamStatus.delete(onStatus);
         if (listeners.size === 0 && timer !== null) {
           clearInterval(timer);
           timer = null;

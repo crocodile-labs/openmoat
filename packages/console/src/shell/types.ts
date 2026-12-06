@@ -68,6 +68,14 @@ export interface ShellLinks {
   readonly joinRequests?: string;
   /** The changes waiting for a second admin (F-6-10), for the inbox's four-eyes row. */
   readonly pendingChanges?: string;
+  /**
+   * One pending change (F-6-11), as a template with `{id}` where the change's id goes
+   * (`/acme-labs/changes/{id}`). The inbox's four-eyes row opens it when the row names its
+   * change (`changeId`); otherwise the row falls back to `pendingChanges`.
+   */
+  readonly pendingChange?: string;
+  /** The team's signing key (F-6-14), for the Policies page's "Signing key" link. */
+  readonly signingKey?: string;
   /** Tokens and enrol keys (F-6-21), a quiet action on Machines. */
   readonly machineTokens?: string;
   /** Slack approvals (F-6-19), named on Approvals. */

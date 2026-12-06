@@ -158,7 +158,17 @@ export type InboxItem =
   /** Someone asked to join the team (Cloud; answered on the host's join-requests page, F-6-3). */
   | (InboxBase & { readonly kind: 'join-request'; readonly person: string; readonly email: string; readonly domain: string | null; readonly at: Millis })
   /** A change that needs a second admin (Cloud four-eyes; the host's pending change, F-6-11). */
-  | (InboxBase & { readonly kind: 'four-eyes'; readonly by: string; readonly change: string; readonly expiresAt: Millis })
+  | (InboxBase & {
+      readonly kind: 'four-eyes';
+      readonly by: string;
+      readonly change: string;
+      readonly expiresAt: Millis;
+      /**
+       * The host's id of the pending change, so "Review change" opens that change (F-6-11)
+       * through `links.pendingChange`. Absent: the row opens the list (`links.pendingChanges`).
+       */
+      readonly changeId?: string;
+    })
   /**
    * A machine enrolled whose person has not accepted on it yet (F-3-5): it sends nothing
    * until `openmoat doctor --accept` runs there.
@@ -333,6 +343,11 @@ export interface Machine {
   readonly fullText: boolean;
   /** Absent: a workstation. */
   readonly kind?: MachineKind;
+  /**
+   * Who revoked its token and when (Cloud, F-11-5), for "Token revoked · by Lena W. · 14:32"
+   * on its row. Optional: absent or `null`, a revoked row says "Revoked" only.
+   */
+  readonly revoked?: { readonly by: string; readonly at: Millis } | null;
 }
 
 /** The Machines page's filters besides the search (F-5-10); each absent or `all` filters nothing. */
@@ -556,6 +571,15 @@ export interface SessionDetail {
   readonly usage: TokenCounts | null;
 }
 
+/**
+ * A session's chain checked against its machine's signed checkpoint (F-5-7's Verify):
+ * intact, with how many entries were checked, or broken, with the first entry that does
+ * not link to the one before.
+ */
+export type SessionVerification =
+  | { readonly intact: true; readonly entries: number; readonly machine: string }
+  | { readonly intact: false; readonly brokenAt: number; readonly machine: string };
+
 // ---- Live activity ----
 
 export type ToolFilter = 'all' | 'shell' | 'file' | 'fetch' | 'mcp';
@@ -767,12 +791,18 @@ export type McpDecisionInput =
 
 // ---- Prompt checks (Prompt-Check, ADR-154) ----
 
+/** A policy's prompt-check stage (ADR-154): nothing checked, counted only, or enforced. */
+export type PromptCheckStage = 'off' | 'monitor' | 'enforce';
+
+/** The prompt-check rules (ADR-154 decision 2). */
+export type PromptCheckRule = 'prompt-secret' | 'prompt-private-key' | 'prompt-card' | 'prompt-personal-data';
+
 /** Whether this host checks prompts. `planned`: ADR-154 is not built; there is nothing to count. */
 export type PromptCheckStatus =
   | { readonly status: 'planned' }
   | {
       readonly status: 'available';
-      readonly stage: 'off' | 'monitor' | 'enforce';
+      readonly stage: PromptCheckStage;
       /** Prompts denied and warned this week: rule ids and verdicts only. */
       readonly week: { readonly denied: number; readonly warned: number };
     };

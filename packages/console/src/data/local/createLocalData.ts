@@ -5,7 +5,7 @@
 // with `forbidden`, and the local console keeps those capabilities off anyway.
 
 import { ConsoleDataError } from '../ConsoleData';
-import type { ConsoleData, ConsoleDataErrorKind, RequestOptions, Unsubscribe } from '../ConsoleData';
+import type { ConsoleData, ConsoleDataErrorKind, RequestOptions, StreamStatus, Unsubscribe } from '../ConsoleData';
 import type { Decision, DecisionFilter, DecisionsPage, InventoryPage, MachineProtection, MachinesPage } from '../types';
 
 export interface LocalDataOptions {
@@ -95,8 +95,15 @@ export function createLocalData(options: LocalDataOptions): ConsoleData {
         { ...filterParams(q.filter), ...(q.cursor === null ? {} : { cursor: q.cursor }), limit: String(q.limit) },
         opts,
       ),
-    subscribeDecisions(filter: DecisionFilter, onDecision: (d: Decision) => void): Unsubscribe {
+    subscribeDecisions(filter: DecisionFilter, onDecision: (d: Decision) => void, onStatus?: (status: StreamStatus) => void): Unsubscribe {
       let stopped = false;
+      // Told only on a change: a failed look means the stream is reconnecting, the next good one that it is live.
+      let status: StreamStatus = 'live';
+      const report = (next: StreamStatus): void => {
+        if (stopped || next === status) return;
+        status = next;
+        onStatus?.(next);
+      };
       let after: string | null = null;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const controller = new AbortController();
@@ -111,8 +118,10 @@ export function createLocalData(options: LocalDataOptions): ConsoleData {
             for (const d of page.items) if (!stopped) onDecision(d);
             after = page.next ?? after;
           }
+          report('live');
         } catch {
           // A missed look is retried on the next; the screen's own queries show errors.
+          if (!controller.signal.aborted) report('reconnecting');
         }
         if (!stopped) timer = setTimeout(() => void tick(), pollEvery);
       };

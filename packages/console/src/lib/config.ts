@@ -2,7 +2,7 @@
 // the clock, and where the console is mounted.
 
 import { createContext, useContext, useEffect, useState } from 'react';
-import type { AuditSinkId, FleetIssueKind } from '../data/types';
+import type { AuditSinkId, FleetIssueKind, PromptCheckRule, PromptCheckStage } from '../data/types';
 import type { ShellLinks } from '../shell/types';
 
 /** `local`: `openmoat serve`, one machine. `cloud`: OpenMoat Cloud, an organisation's machines. */
@@ -147,7 +147,12 @@ export type ConsoleAction =
   | { readonly type: 'rollout-remind'; readonly machine: string }
   /** A new case (F-5-26), from the New menu or the Cases page. */
   | { readonly type: 'new-case' }
-  /** Run the session's chain check against its signed checkpoint (F-5-7). */
+  /**
+   * Put prompt checks in the team draft (F-5-20, ADR-154 PLANNED): the stage and each
+   * rule's verdict. Offered only where the host reports prompt checks `available`.
+   */
+  | { readonly type: 'prompt-checks-draft'; readonly serial: number; readonly stage: PromptCheckStage; readonly verdicts: Readonly<Record<PromptCheckRule, 'review' | 'deny'>> }
+  /** Told when Verify runs the session's chain check (F-5-7); the result comes from `ConsoleData.verifySession`. */
   | { readonly type: 'verify-session'; readonly session: string }
   | { readonly type: 'policy-view-diff'; readonly serial: number }
   | { readonly type: 'policy-download'; readonly serial: number }
@@ -187,6 +192,12 @@ export interface ConsoleConfig {
    * when the host did not say. Keys what a person keeps in this browser (saved views).
    */
   readonly viewer: string | null;
+  /**
+   * The host signs the person in again over the page (F-9-3), told when a change the person
+   * sent was refused as `unauthorised`; the form stays as it was. `null`: the host has none,
+   * and the page only says so.
+   */
+  readonly onSessionExpired?: (() => void) | null;
 }
 
 /** A host's link as a same-origin path, or `null` (an absolute or protocol-relative address is dropped). */
@@ -194,7 +205,17 @@ export function hostHref(href: string | undefined): string | null {
   return href !== undefined && href.startsWith('/') && !href.startsWith('//') ? href : null;
 }
 
-export const ConsoleConfigContext = createContext<ConsoleConfig>({
+/**
+ * A host's link template (`/acme-labs/changes/{id}`) with `id` in place of `{id}`, encoded
+ * as one path segment, or `null` when the template is missing, has no `{id}`, or leaves
+ * the host's origin.
+ */
+export function hostTemplateHref(template: string | undefined, id: string | undefined): string | null {
+  if (template === undefined || id === undefined || id === '' || !template.includes('{id}')) return null;
+  return hostHref(template.split('{id}').join(encodeURIComponent(id)));
+}
+
+export const ConsoleConfigContext =createContext<ConsoleConfig>({
   mode: 'local',
   capabilities: LOCAL_CAPABILITIES,
   onAction: () => undefined,
@@ -208,6 +229,7 @@ export const ConsoleConfigContext = createContext<ConsoleConfig>({
   upgradeHref: null,
   links: {},
   viewer: null,
+  onSessionExpired: null,
 });
 
 export function useConsoleConfig(): ConsoleConfig {

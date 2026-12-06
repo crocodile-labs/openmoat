@@ -10,7 +10,7 @@
 
 import { hashKey, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import type { ConsoleData } from './ConsoleData';
+import type { ConsoleData, StreamStatus } from './ConsoleData';
 import type {
   ActivityFilter,
   ApprovalAnswer,
@@ -58,7 +58,8 @@ export type ConsoleMutation =
   | 'set-machine-approval'
   | 'decide-machine'
   | 'add-case-note'
-  | 'resolve-case';
+  | 'resolve-case'
+  | 'verify-session';
 
 /** The console's query and mutation keys under one cache scope. */
 export function consoleKeys(scope: CacheScope = []) {
@@ -231,6 +232,25 @@ export function useRevokeMachine() {
   });
 }
 
+/**
+ * Checks a session's chain against its machine's signed checkpoint (F-5-7), where the
+ * host can (`ConsoleData.verifySession`); `null` when it cannot, so the page keeps Verify
+ * planned. A check reads; it changes nothing, so nothing is invalidated.
+ */
+export function useVerifySession() {
+  const data = useConsoleData();
+  const keys = useConsoleKeys();
+  const verify = data.verifySession?.bind(data);
+  const mutation = useMutation({
+    mutationKey: keys.mutation('verify-session'),
+    mutationFn: (id: string) => {
+      if (verify === undefined) return Promise.reject(new Error('verifySession is not offered by this host'));
+      return verify(id);
+    },
+  });
+  return verify === undefined ? null : mutation;
+}
+
 export function useSessions(range: Range) {
   const data = useConsoleData();
   const keys = useConsoleKeys();
@@ -262,13 +282,19 @@ export function useLiveDecisions(filter: DecisionFilter, limit: number, paused: 
   });
   const [fresh, setFresh] = useState<readonly Decision[]>([]);
   const [missed, setMissed] = useState(0);
+  // Whether the stream flows; only an implementation that reports it can say "reconnecting".
+  const [stream, setStream] = useState<StreamStatus>('live');
   const filterKey = JSON.stringify(filter);
   // Reset while rendering when the inputs change (React's "adjusting state" pattern).
   const [seen, setSeen] = useState({ paused, filterKey });
   if (seen.paused !== paused || seen.filterKey !== filterKey) {
     setSeen({ paused, filterKey });
     if (!paused) setMissed(0);
-    if (seen.filterKey !== filterKey) setFresh([]);
+    if (seen.filterKey !== filterKey) {
+      setFresh([]);
+      // A new subscription starts out live until its stream says otherwise.
+      setStream('live');
+    }
   }
   const pausedRef = useRef(paused);
   useEffect(() => {
@@ -276,16 +302,20 @@ export function useLiveDecisions(filter: DecisionFilter, limit: number, paused: 
   }, [paused]);
   useEffect(() => {
     const parsed = JSON.parse(filterKey) as DecisionFilter;
-    return data.subscribeDecisions(parsed, (d) => {
-      if (pausedRef.current) {
-        setMissed((n) => n + 1);
-        return;
-      }
-      setFresh((list) => [d, ...list].slice(0, limit));
-    });
+    return data.subscribeDecisions(
+      parsed,
+      (d) => {
+        if (pausedRef.current) {
+          setMissed((n) => n + 1);
+          return;
+        }
+        setFresh((list) => [d, ...list].slice(0, limit));
+      },
+      setStream,
+    );
   }, [data, filterKey, limit]);
   const items = page.data ? [...fresh, ...page.data.items.filter((d) => !fresh.some((f) => f.id === d.id))].slice(0, limit) : [];
-  return { ...page, items, freshIds: new Set(fresh.map((d) => d.id)), missed };
+  return { ...page, items, freshIds: new Set(fresh.map((d) => d.id)), missed, stream };
 }
 
 export function useApprovals() {
@@ -328,10 +358,11 @@ export function useAnswerApproval() {
   });
 }
 
-export function usePolicies() {
+/** The policies; `enabled: false` asks nothing (a page that needs them only for an edit the person cannot make). */
+export function usePolicies(enabled = true) {
   const data = useConsoleData();
   const keys = useConsoleKeys();
-  return useQuery({ queryKey: keys.policies(), queryFn: ({ signal }) => data.policies({ signal }) });
+  return useQuery({ queryKey: keys.policies(), queryFn: ({ signal }) => data.policies({ signal }), enabled });
 }
 
 /** What adding a rule sends: the rule, the draft version the person saw, and the key of this one add. */
@@ -531,10 +562,11 @@ export function useResolveCase() {
   });
 }
 
-export function useEvidence() {
+/** Evidence; `refreshEvery` (ms) reads it again while a report is being made, until it shows. */
+export function useEvidence(refreshEvery: number | false = false) {
   const data = useConsoleData();
   const keys = useConsoleKeys();
-  return useQuery({ queryKey: keys.evidence(), queryFn: ({ signal }) => data.evidence({ signal }) });
+  return useQuery({ queryKey: keys.evidence(), queryFn: ({ signal }) => data.evidence({ signal }), refetchInterval: refreshEvery });
 }
 
 export function useAudit() {

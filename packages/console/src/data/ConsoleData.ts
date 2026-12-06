@@ -65,6 +65,7 @@ import type {
   SearchHit,
   SecretsPage,
   SessionDetail,
+  SessionVerification,
   SessionsPage,
   ShellInfo,
   UsageReport,
@@ -92,6 +93,9 @@ export interface EditOptions extends CreateOptions {
 
 /** Stops a subscription. */
 export type Unsubscribe = () => void;
+
+/** Whether a decision stream is flowing, or lost its connection and is trying again. */
+export type StreamStatus = 'live' | 'reconnecting';
 
 export interface ConsoleData {
   shell(opts?: RequestOptions): Promise<ShellInfo>;
@@ -122,10 +126,21 @@ export interface ConsoleData {
   inventory(opts?: RequestOptions): Promise<InventoryPage>;
   sessions(q: { readonly range: Range }, opts?: RequestOptions): Promise<SessionsPage>;
   session(id: string, opts?: RequestOptions): Promise<SessionDetail>;
+  /**
+   * Checks a session's hash chain in place against its machine's signed checkpoint
+   * (F-5-7's Verify). Optional: a host without it leaves it out, and the page shows
+   * Verify disabled and tagged Planned. Report a broken chain as a result, not an error.
+   */
+  verifySession?(id: string, opts?: RequestOptions): Promise<SessionVerification>;
   /** A page of decisions, newest first. */
   decisions(q: { readonly filter: DecisionFilter; readonly cursor: string | null; readonly limit: number }, opts?: RequestOptions): Promise<DecisionsPage>;
-  /** New decisions as machines make them, newest last. */
-  subscribeDecisions(filter: DecisionFilter, onDecision: (d: Decision) => void): Unsubscribe;
+  /**
+   * New decisions as machines make them, newest last. `onStatus` is optional both ways:
+   * an implementation that knows its stream dropped calls it with `reconnecting`, and
+   * with `live` once decisions flow again, so Live activity can say "Reconnecting to the
+   * stream…" (F-5-15). One that never calls it is always shown as streaming.
+   */
+  subscribeDecisions(filter: DecisionFilter, onDecision: (d: Decision) => void, onStatus?: (status: StreamStatus) => void): Unsubscribe;
   liveSummary(opts?: RequestOptions): Promise<LiveSummary>;
   approvals(opts?: RequestOptions): Promise<ApprovalsPage>;
   /**
