@@ -34,3 +34,40 @@ pub fn file(path: &str) -> Response {
     }
     Response::error(ApiError::NotFound, "no such file")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::NOT_BUILT;
+
+    /// F-10-6 (build without console files): the page names the build step in
+    /// the board's words, and carries no script and no data.
+    #[test]
+    fn a_build_without_console_files_says_how_to_build_them() {
+        let text: String = {
+            let mut out = String::new();
+            let mut tag = false;
+            for c in NOT_BUILT.chars() {
+                match c {
+                    '<' => tag = true,
+                    '>' => tag = false,
+                    _ if !tag => out.push(c),
+                    _ => {}
+                }
+            }
+            out
+        };
+        assert!(
+            text.contains(
+                "This build of openmoat has no console files. Release builds include them; from \
+                 a source checkout, run pnpm install and pnpm --filter @openmoat/console build, \
+                 then build openmoat again."
+            ),
+            "{text}"
+        );
+        assert!(!NOT_BUILT.contains("<script"), "no script on the page");
+        assert!(
+            !NOT_BUILT.contains("token="),
+            "no token or data on the page"
+        );
+    }
+}

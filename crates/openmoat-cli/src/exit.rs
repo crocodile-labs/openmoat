@@ -54,3 +54,27 @@ pub fn hint_after_error(hint: &'static str) {
 pub fn hint() -> Option<&'static str> {
     HINT.get().copied()
 }
+
+/// The line a failed command's error is printed as (F-10-1, #936): every
+/// command, `serve` included, starts it with `openmoat:`, like every other
+/// line OpenMoat prints; never the old `moat:`.
+pub fn error_line(error: &anyhow::Error) -> String {
+    format!("openmoat: {error:#}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::error_line;
+
+    #[test]
+    fn errors_start_with_openmoat_not_moat() {
+        let error = anyhow::Error::msg("address already in use")
+            .context("openmoat serve: listening on 127.0.0.1:52817");
+        let line = error_line(&error);
+        assert_eq!(
+            line,
+            "openmoat: openmoat serve: listening on 127.0.0.1:52817: address already in use"
+        );
+        assert!(!line.starts_with("moat:"));
+    }
+}

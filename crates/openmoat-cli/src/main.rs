@@ -125,7 +125,7 @@ fn main() -> ExitCode {
         Err(error) if !invoked_as_hook() && broken_pipe(&error) => exit::Code::Ok.into(),
         Err(error) => {
             let style = report::Style::stderr();
-            let line = format!("openmoat: {error:#}");
+            let line = exit::error_line(&error);
             eprintln!("{}", style.tint(report::Mark::Broken, &line));
             if let Some(hint) = exit::hint() {
                 eprintln!("{}", style.dim(hint));
