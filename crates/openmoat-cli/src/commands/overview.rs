@@ -108,16 +108,30 @@ pub fn run() -> Result<Code> {
         println!("`openmoat allow --last --always` for good.");
         return Ok(Code::Ok);
     }
-    let always = match answer("Allow? [o]nce for this session / [a]lways / [n]o ")?.as_str() {
-        "o" | "once" => false,
-        "a" | "always" => true,
-        _ => {
-            println!("Nothing changed.");
-            return Ok(Code::Ok);
-        }
+    let Some(always) = allow_choice(&answer(ALLOW_QUESTION)?) else {
+        println!("Nothing changed.");
+        return Ok(Code::Ok);
     };
     // The exact review shown, not `--last`: a newer review may have arrived meanwhile.
     super::allow::run_for(&event, &action, always)
+}
+
+/// The question for a held call. A session grant lasts [`GRANT_TTL_MS`] (24 hours), so
+/// the choice says so: it is not the console's "Approve once", which lets one exact call
+/// run a single time.
+///
+/// [`GRANT_TTL_MS`]: crate::approvals::GRANT_TTL_MS
+const ALLOW_QUESTION: &str = "Allow? [s]ession (24 h) / [a]lways / [n]o ";
+
+/// The answer to [`ALLOW_QUESTION`]: `Some(false)` for this session, `Some(true)` for
+/// always, `None` for anything else (nothing changes). `o` and `once`, the choice's old
+/// letter and word, still mean the session for one release, so scripts keep working.
+fn allow_choice(answer: &str) -> Option<bool> {
+    match answer {
+        "s" | "session" | "o" | "once" => Some(false),
+        "a" | "always" => Some(true),
+        _ => None,
+    }
 }
 
 /// Say when the default has changes the policy can take; at a terminal, offer
@@ -226,4 +240,36 @@ fn answer(question: &str) -> Result<String> {
     io::stdout().flush()?;
     let line = crate::terminal::read_answer().context("reading the answer")?;
     Ok(line.trim().to_ascii_lowercase())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ALLOW_QUESTION, allow_choice};
+
+    #[test]
+    fn the_question_names_the_session_and_its_24_hours() {
+        assert_eq!(ALLOW_QUESTION, "Allow? [s]ession (24 h) / [a]lways / [n]o ");
+        assert!(!ALLOW_QUESTION.contains("once"), "a grant is not one run");
+    }
+
+    #[test]
+    fn s_and_session_grant_the_session() {
+        assert_eq!(allow_choice("s"), Some(false));
+        assert_eq!(allow_choice("session"), Some(false));
+    }
+
+    #[test]
+    fn the_old_o_still_means_the_session_for_one_release() {
+        assert_eq!(allow_choice("o"), Some(false));
+        assert_eq!(allow_choice("once"), Some(false));
+    }
+
+    #[test]
+    fn always_and_anything_else() {
+        assert_eq!(allow_choice("a"), Some(true));
+        assert_eq!(allow_choice("always"), Some(true));
+        for no in ["", "n", "no", "y", "yes", "sess", "x"] {
+            assert_eq!(allow_choice(no), None, "{no:?} changes nothing");
+        }
+    }
 }

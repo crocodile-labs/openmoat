@@ -131,11 +131,13 @@ denied or held for review) and then whatever needs a person:
 $ openmoat
 Protecting Claude Code (hook + OS sandbox) · today: 14 decisions, 1 denied, 1 reviewed
 Claude Code asked to run "git config core.pager less" (rule git-internals, session 4f2a…)
-Allow? [o]nce for this session / [a]lways / [n]o
+Allow? [s]ession (24 h) / [a]lways / [n]o
 ```
 
 A changed pinned file is shown first, with `Accept these changes? [y/N]`; `y` does what
-`openmoat doctor --accept` does. `o` and `a` do what `openmoat allow` does for that review. When
+`openmoat doctor --accept` does. `s` lets that session run the same call for 24 hours
+(`openmoat allow --last`); it is not one run. `a` allows it for good
+(`openmoat allow --last --always`). The old `o` still means `s` for one release. When
 nothing needs you it says `Nothing needs you.` Questions are asked only at a terminal;
 without one (a script, an agent's shell) it prints the command a person should run and
 changes nothing.
