@@ -1,13 +1,16 @@
 // Policy rollout (F-5-24, ADR-155: PLANNED): publish a serial, open stages that decide who
 // can fetch it, and watch each machine: accepted, fetched and pending acceptance, not
 // fetched, drifted, failed. A rollback is a new serial ("Publish v15 with v12's rules").
-// Machines fetch with `openmoat team update`; `--from <url>` is PLANNED. The console never
-// runs a command on a machine: a drifted or failed machine gets the command to run there.
+// Machines fetch with `openmoat team update`; `--from <url>` is PLANNED, and stages decide
+// who can fetch that way, so the page and its stages are tagged Planned and "Make available
+// to the next stage" is off with its reason. The console never runs a command on a
+// machine: a drifted or failed machine gets the command to run there.
 
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '../../components/Button';
 import { Callout, CmdBox, CmdInline, Dialog, LoadingRows, Panel, QuietAction, StateBlock, TopBarActions, identProps } from '../../components/Parts';
+import { PlannedTag } from '../../components/Planned';
 import { Pill } from '../../components/Pill';
 import type { Tone } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
@@ -47,7 +50,10 @@ export default function RolloutPage() {
       </TopBarActions>
       <div className="page-top">
         <div className="col grow">
-          <h1 className="h1">{m.title}</h1>
+          <div className="row g8">
+            <h1 className="h1">{m.title}</h1>
+            <PlannedTag />
+          </div>
           <p className="sub">{m.sub}</p>
         </div>
       </div>
@@ -83,12 +89,8 @@ export default function RolloutPage() {
                 </Button>
               )}
               {page.stages !== null && page.stages.some((s) => !s.available) && (
-                <Button
-                  onClick={() => {
-                    onAction({ type: 'rollout-next-stage', serial: b.serial });
-                    setDone(m.staged);
-                  }}
-                >
+                // Off: a stage decides who can fetch with `--from <url>`, which is planned.
+                <Button disabled reason={m.plannedWhy}>
                   {m.nextStage}
                 </Button>
               )}
@@ -97,6 +99,11 @@ export default function RolloutPage() {
               {m.note}
             </p>
           </section>
+          <div className="row g8">
+            <span className="lbl">{m.stage.title}</span>
+            <PlannedTag />
+            <span className="meta">{m.plannedWhy}</span>
+          </div>
           {page.stages === null ? (
             <section className="card">
               <span className="strong">{m.stage.all}</span>
@@ -132,7 +139,7 @@ export default function RolloutPage() {
               <CmdInline command={m.update} />
               <span className="meta">{m.fetchToday}</span>
               <span className="mono small">{m.from}</span>
-              <span className="tb">{m.planned}</span>
+              <PlannedTag>{m.planned}</PlannedTag>
             </div>
           </section>
           <Panel title={m.byMachine(page.total)} flush>
@@ -145,7 +152,7 @@ export default function RolloutPage() {
                   <th scope="col">{m.cols.has}</th>
                   <th scope="col">{m.cols.state}</th>
                   <th scope="col">{m.cols.detail}</th>
-                  <th scope="col">
+                  <th scope="col" className="row-act">
                     <span className="sr-only">{m.cols.actions}</span>
                   </th>
                 </tr>
@@ -164,7 +171,7 @@ export default function RolloutPage() {
                       <Pill tone={STATE_TONE[r.state]}>{m.state[r.state]}</Pill>
                     </td>
                     <td className="meta clip">{detailOf(r, b.serial, b.keyHint)}</td>
-                    <td>
+                    <td className="row-act">
                       {(r.state === 'drifted' || r.state === 'failed') && (
                         <Button variant="secondary" aria-expanded={fix === r.id} onClick={() => setFix(fix === r.id ? null : r.id)}>
                           {m.showFix}

@@ -14,7 +14,8 @@ export const m = {
   all: 'All',
   mine: 'Mine',
   week: {
-    title: (p: string) => `This week ${p}…`,
+    /** Complete words on one line; the numbers say the rest. */
+    title: 'This week',
     from: (day: string) => `${day} – today`,
     stopped: 'risky calls stopped',
     answered: 'approvals answered',
@@ -78,7 +79,6 @@ export const m = {
     openCase: 'Open case',
   },
   commands: {
-    allow: 'openmoat allow --last',
     accept: 'openmoat doctor --accept',
     teamUpdate: 'openmoat team update',
     init: 'openmoat init',

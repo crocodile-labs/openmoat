@@ -14,11 +14,15 @@ export function PlannedTag({ children = common.planned }: { readonly children?: 
   return <ToBuild>{children}</ToBuild>;
 }
 
-/** A disabled button and its "Planned" tag. `label` is the button's text, as the boards write it. */
-export function PlannedButton({ label, variant = 'secondary', tag }: { readonly label: string; readonly variant?: ButtonVariant; readonly tag?: ReactNode }) {
+/**
+ * A disabled button and its "Planned" tag. `label` is the button's text, as the boards
+ * write it; `reason` says why it is planned or what it will do (default: that it is
+ * planned).
+ */
+export function PlannedButton({ label, variant = 'secondary', tag, reason }: { readonly label: string; readonly variant?: ButtonVariant; readonly tag?: ReactNode; readonly reason?: string }) {
   return (
     <span className="row g6 planned-control" data-planned="true">
-      <Button variant={variant} disabled reason={common.plannedWhy(label)}>
+      <Button variant={variant} disabled reason={reason ?? common.plannedWhy(label)}>
         {label}
       </Button>
       <PlannedTag>{tag ?? common.planned}</PlannedTag>

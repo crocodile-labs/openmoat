@@ -51,7 +51,7 @@ export function outcomeText(o: ApprovalOutcome, answer: 'approve' | 'decline', m
  * Whether the console may offer Approve and Decline for a held call: only with the relay
  * on (`answerApprovals`, ADR-152 §7), only for a call whose machine takes a relayed
  * answer, and never for the person's own call. Every other call is answered at its
- * machine, with `openmoat allow --last` or the agent's own prompt.
+ * machine, with `openmoat allow <call-id>` (`allowCommand`) or the agent's own prompt.
  */
 export function canRelay(relayOn: boolean, call: { readonly relay?: boolean; readonly own?: boolean }): boolean {
   return relayOn && call.relay === true && call.own !== true;

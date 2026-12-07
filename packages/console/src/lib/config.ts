@@ -14,7 +14,8 @@ export interface ConsoleCapabilities {
    * Relay answers to held calls (ADR-152 §7, PLANNED): Approve and Decline, each with a
    * second confirming click, on a call whose machine takes a relayed answer
    * (`Approval.relay`). Off, and for every other call, the console shows the machine's
-   * own command, `openmoat allow --last`. Off by default until the relay is built.
+   * own command for that call, `openmoat allow <call-id>`. Off by default until the relay
+   * is built.
    */
   readonly answerApprovals: boolean;
   /** Mark findings as reviewed. */
@@ -141,7 +142,11 @@ export type ConsoleAction =
   | { readonly type: 'evidence-share' }
   /** Add a library rule or setting to the team's draft (F-5-22). */
   | { readonly type: 'library-add'; readonly id: string }
-  /** Policy rollout (F-5-24): open the next stage, or publish a new serial with an older one's rules. */
+  /**
+   * Policy rollout (F-5-24): open the next stage (PLANNED with `team update --from <url>`,
+   * ADR-155; the console sends it only once that is built), or publish a new serial with an
+   * older one's rules.
+   */
   | { readonly type: 'rollout-next-stage'; readonly serial: number }
   | { readonly type: 'rollout-republish'; readonly from: number }
   | { readonly type: 'rollout-remind'; readonly machine: string }

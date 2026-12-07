@@ -147,10 +147,14 @@ describe('Inbox', () => {
   });
 
   it('local (F-10-2): every action is a command to copy, no Cloud rows, no week strip', async () => {
-    const { container } = renderConsole({ mode: 'local', data: sample({ scenario: 'personal' }) });
+    const data = sample({ scenario: 'personal' });
+    const held = (await data.approvals()).waiting[0];
+    if (!held) throw new Error('the sample has a held call');
+    const { container } = renderConsole({ mode: 'local', data });
     expect(await screen.findByText(/things? on this machine needs? you/)).toBeTruthy();
     const commands = commandsOn(container);
-    expect(commands).toContain('openmoat allow --last');
+    // The held call by its id, as `openmoat allow <call-id>` takes it.
+    expect(commands).toContain(`openmoat allow ${held.id.slice(0, 6)}`);
     expect(commands).toContain('openmoat init');
     expect(screen.queryByText(/This week/)).toBeNull();
     expect(screen.queryByRole('link', { name: 'Protect a machine' })).toBeNull();
@@ -452,7 +456,7 @@ describe('Cloud pages’ changes', () => {
     const data = sample();
     const save = vi.spyOn(data, 'saveApprovalSettings');
     renderConsole({ route: '/approvals/settings', data });
-    const never = await screen.findByRole('checkbox', { name: /Nobody approves their own call from the console or Slack/ });
+    const never = await screen.findByRole('checkbox', { name: /Nobody approves their own call remotely \(console, Slack or Telegram\)/ });
     // Off but focusable, described by its reason, and a click changes nothing.
     expect(never.getAttribute('aria-disabled')).toBe('true');
     expect((never as HTMLInputElement).disabled).toBe(false);

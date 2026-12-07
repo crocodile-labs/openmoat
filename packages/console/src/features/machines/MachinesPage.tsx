@@ -258,7 +258,7 @@ export default function MachinesPage() {
                 <th scope="col">{m.cols.version(p)}</th>
                 <th scope="col">{m.cols.seen}</th>
                 <th scope="col">{m.cols.status}</th>
-                <th scope="col">
+                <th scope="col" className="row-act">
                   <span className="sr-only">{m.cols.actions}</span>
                 </th>
               </tr>
@@ -288,7 +288,8 @@ export default function MachinesPage() {
                         <span className="meta nowrap">{m.kind[x.kind ?? 'workstation']}</span>
                       </span>
                     </td>
-                    <td className="meta clip">{x.agents.length === 0 ? common.none : x.agents.map((a) => (a.unattended ? m.unattended(a.name) : a.name)).join(', ')}</td>
+                    {/* the agents wrap under each other as the board draws them, so the row fits the card */}
+                    <td className="meta">{x.agents.length === 0 ? common.none : x.agents.map((a) => (a.unattended ? m.unattended(a.name) : a.name)).join(', ')}</td>
                     <td>
                       <Pill tone={PROTECTION_TONE[x.protection]}>{common.protection[x.protection]}</Pill>
                     </td>
@@ -300,7 +301,7 @@ export default function MachinesPage() {
                     <td>
                       <MachineStatusCell machine={x} now={now} />
                     </td>
-                    <td>
+                    <td className="row-act">
                       <Menu
                         label={m.rowMenu(x.name)}
                         align="end"

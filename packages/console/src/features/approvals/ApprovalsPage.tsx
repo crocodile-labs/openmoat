@@ -1,7 +1,8 @@
 // Approvals (F-5-3; local F-10-3): answer a held call with its full context. The console
 // relays an answer only where the relay is on and the call's machine takes it (ADR-152
 // §7, PLANNED, `canRelay`), with a second confirming click; every other call shows its
-// machine's own command, `openmoat allow --last`. A deny never waits, so it is never here.
+// machine's own command for exactly that call, `openmoat allow <call-id>`. A deny never
+// waits, so it is never here.
 
 import { useState } from 'react';
 import type { ReactNode } from 'react';
@@ -15,8 +16,8 @@ import { useApprovals } from '../../data/hooks';
 import type { AnsweredApproval, Approval } from '../../data/types';
 import { hostHref, useConsoleConfig, useNow, usePath } from '../../lib/config';
 import { formatCountdown, formatHm } from '../../lib/format';
-import { keyed } from '../../lib/ids';
-import { common, parts } from '../../messages';
+import { allowCommand, callCode, keyed } from '../../lib/ids';
+import { common } from '../../messages';
 import { Icon } from '../../shell/icons';
 import { m } from './messages';
 
@@ -24,6 +25,9 @@ type View = 'waiting' | 'answered' | 'expired';
 
 function ListItem({ a, on, now, onPick }: { readonly a: Approval; readonly on: boolean; readonly now: number; readonly onPick: () => void }) {
   const { capabilities } = useConsoleConfig();
+  const relay = canRelay(capabilities.answerApprovals, a);
+  // The call's code, as `openmoat allow <call-id>` takes it at the machine.
+  const code = relay ? null : callCode(a.id);
   return (
     <li>
       <button type="button" className="approval-item" aria-current={on || undefined} onClick={onPick}>
@@ -35,7 +39,12 @@ function ListItem({ a, on, now, onPick }: { readonly a: Approval; readonly on: b
         <span className="meta">{`${a.machine} · ${a.agent}`}</span>
         <span className="row g6">
           <span className="meta grow">{a.person}</span>
-          {canRelay(capabilities.answerApprovals, a) ? <Pill tone="info">{m.relay}</Pill> : <Pill tone="grey">{m.atMachine}</Pill>}
+          {code !== null && (
+            <span className="mono meta" title={allowCommand(a.id)}>
+              {code}
+            </span>
+          )}
+          {relay ? <Pill tone="info">{m.relay}</Pill> : <Pill tone="grey">{m.atMachine}</Pill>}
         </span>
       </button>
     </li>
@@ -161,7 +170,7 @@ function Detail({ a, now }: { readonly a: Approval; readonly now: number }) {
       {local ? (
         <div className="col answer-local">
           <span className="strong">{m.fallback.local}</span>
-          <CmdBox lines={[parts.allowLast]} />
+          <CmdBox lines={[allowCommand(a.id)]} />
           <span className="meta">{m.fallback.localNote}</span>
         </div>
       ) : a.own === true ? (
@@ -198,7 +207,7 @@ function Detail({ a, now }: { readonly a: Approval; readonly now: number }) {
         <div className="answer-at-machine">
           <h3 className="st title-sm">{m.fallback.title(a.machine)}</h3>
           <p className="sub sub-2">{m.fallback.body(a.machine, a.agent)}</p>
-          <CmdBox lines={[parts.allowLast]} />
+          <CmdBox lines={[allowCommand(a.id)]} />
           <div className="row mt14">
             {sessionLink !== null && (
               <Link className="btn2" to={sessionLink}>

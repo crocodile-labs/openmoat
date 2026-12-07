@@ -153,8 +153,15 @@ export const parts = {
   notReportedMachine: 'not reported by this machine',
   /** The same, in the local console: this machine did not record it. */
   notRecorded: 'not recorded on this machine',
-  /** How a person answers a held call until the console can relay an answer (ADR-152 §7). */
-  allowLast: 'openmoat allow --last',
+  /**
+   * Why set-up lists `openmoat doctor --accept` on its own line (ADR-148 invariant 4):
+   * nothing leaves a machine until a person at its terminal accepts.
+   */
+  acceptNote: {
+    before: 'You accept on the machine: ',
+    command: 'openmoat doctor --accept',
+    after: ' starts sending, and only a person at the terminal can run it.',
+  },
 } as const;
 
 /** An edit refused because someone else changed the same thing first (`ConflictNotice`). */

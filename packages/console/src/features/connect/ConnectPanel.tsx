@@ -6,6 +6,7 @@
 
 import { Link } from 'react-router';
 import { useBrand } from '../../brand';
+import { AcceptNote } from '../../components/AcceptNote';
 import { CommandBox } from '../../components/CommandBox';
 import { CmdText } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
@@ -17,7 +18,7 @@ import { usePath } from '../../lib/config';
 import { cx } from '../../lib/cx';
 import { docsHref } from '../../lib/href';
 import { formatClock } from '../../lib/format';
-import { common } from '../../messages';
+import { common, parts } from '../../messages';
 import { Icon } from '../../shell/icons';
 import { m } from './messages';
 
@@ -64,6 +65,7 @@ export function ConnectPanel({ home }: { readonly home?: string }) {
   if (connected !== null) {
     return <ConnectedPanel machine={connected.machine} agents={connected.agents} first={e?.first ?? []} home={home ?? to('')} steps />;
   }
+  const lines = e ? commandLines(e.command) : [];
   return (
     <div className="connect-page">
       <section className="connect-card col" aria-labelledby="om-connect" aria-busy={q.isPending || undefined}>
@@ -73,8 +75,10 @@ export function ConnectPanel({ home }: { readonly home?: string }) {
             {m.title}
           </h1>
           <p className="connect-sub">{m.sub}</p>
+          {/* The accept line is a step of its own: say why before it is pasted. */}
+          {lines.includes(parts.acceptNote.command) && <AcceptNote className="connect-sub" />}
         </div>
-        {e ? <CommandBox size="large" copy="primary" label={m.command} lines={commandLines(e.command).map((command) => ({ command }))} /> : <span className="skel connect-skel" />}
+        {e ? <CommandBox size="large" copy="primary" label={m.command} lines={lines.map((command) => ({ command }))} /> : <span className="skel connect-skel" />}
         <div className="grid3 connect-how">
           {m.how.map((h) => (
             <div key={h.n} className="connect-how-item">

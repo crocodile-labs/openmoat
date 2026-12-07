@@ -100,7 +100,7 @@ export default function MachineApprovalsPage() {
                     <th scope="col">{m.cols.os}</th>
                     <th scope="col">{m.cols.why}</th>
                     <th scope="col">{m.cols.protection}</th>
-                    <th scope="col">
+                    <th scope="col" className="row-act">
                       <span className="sr-only">{m.cols.actions}</span>
                     </th>
                   </tr>
@@ -126,7 +126,7 @@ export default function MachineApprovalsPage() {
                         <td>
                           <Pill tone="ok">{m.protectedNow}</Pill>
                         </td>
-                        <td>
+                        <td className="row-act">
                           <span className="row">
                             <Button
                               variant={i === 0 ? 'primary' : 'secondary'}

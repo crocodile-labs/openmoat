@@ -1,12 +1,13 @@
 // Inbox: home. What needs a person, highest risk first (F-5-1 team, F-5-2 Personal,
 // F-10-2 local). Each kind has one place where it is handled; a held call is answered at
-// its machine with `openmoat allow --last` until the console can relay an answer
+// its machine with `openmoat allow <call-id>` until the console can relay an answer
 // (ADR-152 §7, `canRelay`). The local console turns every action into a command to copy.
 
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useBrand, useProduct } from '../../brand';
+import { AcceptNote } from '../../components/AcceptNote';
 import { AnswerControls, canRelay } from '../../components/AnswerControls';
 import { CmdBox, CmdInline, CmdText, IconTile, KpiStrip, LoadingRows, Panel, RowsCard, Seg, StateBlock, TopBarActions, QuietAction } from '../../components/Parts';
 import type { PartTone } from '../../components/Parts';
@@ -17,7 +18,8 @@ import type { Inbox, InboxCall, InboxItem, Protection } from '../../data/types';
 import { hostHref, hostTemplateHref, useConsoleConfig, useNow, usePath } from '../../lib/config';
 import { formatCount, formatCountdown, formatDayTime, formatDuration, formatMinSec, formatDay, formatAgo, formatWeekday } from '../../lib/format';
 import { docsHref } from '../../lib/href';
-import { hexPrefix, keyed, serverLabel } from '../../lib/ids';
+import { inboxPriority, rankInbox } from '../../lib/priority';
+import { allowCommand, hexPrefix, keyed, serverLabel } from '../../lib/ids';
 import { common } from '../../messages';
 import { Icon } from '../../shell/icons';
 import type { IconName } from '../../shell/icons';
@@ -56,10 +58,11 @@ function visible(item: InboxItem, c: { readonly cases: boolean; readonly rollout
 }
 
 function priorityTone(item: InboxItem): PartTone {
-  return item.priority === 'p1' ? 'review' : 'grey';
+  return inboxPriority(item) === 'p1' ? 'review' : 'grey';
 }
 
 function Row({ item, title, meta, action, sub }: { readonly item: InboxItem; readonly title: ReactNode; readonly meta: ReactNode; readonly action?: ReactNode; readonly sub?: ReactNode }) {
+  const priority = inboxPriority(item);
   return (
     <li className="stack">
       <div className="row g14">
@@ -68,7 +71,7 @@ function Row({ item, title, meta, action, sub }: { readonly item: InboxItem; rea
           <div className="row-title">
             <span>{title}</span>
             <Pill tone={priorityTone(item) === 'review' ? 'warn' : 'grey'}>
-              <span aria-label={common.priorityLabel[item.priority]}>{common.priority[item.priority]}</span>
+              <span aria-label={common.priorityLabel[priority]}>{common.priority[priority]}</span>
             </Pill>
           </div>
           <span className="meta trunc">{meta}</span>
@@ -95,7 +98,7 @@ function HeldLine({ call, now }: { readonly call: InboxCall; readonly now: numbe
       ) : (
         <>
           <span className="meta">{it.answerOn(call.machine)}</span>
-          <CmdInline command={m.commands.allow} />
+          <CmdInline command={allowCommand(call.id)} />
         </>
       )}
     </div>
@@ -241,7 +244,7 @@ function PersonalRow({ item, now, local }: { readonly item: InboxItem; readonly 
           item={item}
           title={local ? it.approvals(item.calls.length) : it.approvalsPersonal(item.calls.length)}
           meta={meta}
-          action={cmd(m.commands.allow, local ? <Link className="meta nowrap" to={to('approvals')}>{m.action.approvals}</Link> : <span className="meta">{it.answerOn(first?.machine ?? '')}</span>)}
+          action={cmd(allowCommand(first?.id), local ? <Link className="meta nowrap" to={to('approvals')}>{m.action.approvals}</Link> : <span className="meta">{it.answerOn(first?.machine ?? '')}</span>)}
         />
       );
     }
@@ -268,7 +271,6 @@ function PersonalRow({ item, now, local }: { readonly item: InboxItem; readonly 
 }
 
 function WeekStrip({ inbox }: { readonly inbox: Inbox }) {
-  const p = useProduct();
   const w = inbox.week;
   const cells: { value: string; label: string }[] = [
     { value: formatCount(w.stopped), label: m.week.stopped },
@@ -280,14 +282,14 @@ function WeekStrip({ inbox }: { readonly inbox: Inbox }) {
   if (w.hoursSaved !== undefined && w.hoursSaved !== null) cells.push({ value: m.week.hours(w.hoursSaved), label: m.week.hoursSaved });
   return (
     <KpiStrip
-      label={m.week.title(p)}
+      label={m.week.title}
       valueFirst
       cells={cells}
       head={
         <>
-          {/* the board's whole label and the dates, each on one line */}
+          {/* the label and the dates, each on one line */}
           <h2 className="lbl m0 nowrap">
-            {m.week.title(p)}
+            {m.week.title}
           </h2>
           <span className="meta push nowrap">{m.week.from(`${formatWeekday(w.from)} ${formatDay(w.from)}`)}</span>
         </>
@@ -365,6 +367,8 @@ function NoMachines({ enrol, invite }: { readonly enrol: string | null; readonly
           </h2>
         </div>
         <p className="m0">{e.body(p)}</p>
+        {/* The accept line is a step of its own: say why before it is pasted. */}
+        {enrol !== null && <AcceptNote className="meta m0" />}
         {enrol !== null && <CmdBox label={e.enrol} lines={[enrol, m.commands.accept]} />}
         <div className="col g6">
           <span className="row-title">{e.notInstalled(p)}</span>
@@ -409,7 +413,7 @@ export default function InboxPage() {
   const enrol = info.data?.enrolCommand ?? null;
   const local = mode === 'local';
   const personal = local || inbox?.workspace === 'personal';
-  const items = inbox ? inbox.items.filter((i) => visible(i, capabilities, local)) : [];
+  const items = inbox ? rankInbox(inbox.items.filter((i) => visible(i, capabilities, local))) : [];
   const shown = show === 'mine' ? items.filter((i) => i.mine) : items;
   const noMachines = inbox !== undefined && inbox.setup.machines === 0;
   // "Get set up" stays until a machine reported a decision and, in a team, someone joined.

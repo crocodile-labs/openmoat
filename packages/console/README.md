@@ -32,7 +32,7 @@ shows metadata only or each call's masked text (`--full-text`, F-10-5).
 
 What the local console shows and what it says it cannot:
 
-- Every action is a command to copy (`openmoat allow --last`, `openmoat mcp accept`,
+- Every action is a command to copy (`openmoat allow <call-id>`, `openmoat mcp accept`,
   `openmoat doctor --accept`, `openmoat init`); the browser changes nothing.
 - A value the machine did not record (taint steps, usage) reads "not recorded on this
   machine", never "none" or 0 (F-10-4).
@@ -122,7 +122,8 @@ section shows the whole embedding):
   New rule, Revoke token…) stays in place, disabled, with the boards' dashed "Planned" tag
   (`PlannedButton`, `PlannedTag`); it does nothing. The local console does not draw them.
 - **The approval relay is PLANNED (ADR-152 §7).** Until it is built, every held call is
-  answered at its machine: Approvals and the Inbox show `openmoat allow --last` and no
+  answered at its machine: Approvals and the Inbox show `openmoat allow <call-id>` with
+  that call's code (`allowCommand`; `--last` only where no request id is known) and no
   Approve button. With `answerApprovals` on, a call whose machine takes a relayed answer
   (`Approval.relay`, `InboxCall.relay`) shows Approve and Decline, each with a second,
   confirming click; never for the person's own call (`Approval.own`), and a deny never

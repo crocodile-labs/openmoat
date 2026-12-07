@@ -1,5 +1,5 @@
 // Answering a held call (F-5-3, F-10-3, ADR-152 §7). Until the relay exists, every call is
-// answered at its machine: the console shows `openmoat allow --last` and no Approve
+// answered at its machine: the console shows `openmoat allow <call-id>` and no Approve
 // button. Where the relay is on (the `answerApprovals` capability) and the call's machine
 // takes a relayed answer, Approve is one call for one exact held call, after a second,
 // confirming click; never for the person's own call, and never for a deny.
@@ -18,30 +18,59 @@ async function openCall(machine: string) {
   return screen.findByRole('region', { name: new RegExp(`on ${machine} is waiting on this call`) });
 }
 
+/** The command that approves exactly the held call with request id `id` at its machine. */
+const allowOne = (id: string): string => `openmoat allow ${id.slice(0, 6)}`;
+
+/** The request id of `machine`'s waiting call in `data`. */
+async function heldId(data: ReturnType<typeof sample>, machine: string): Promise<string> {
+  const held = (await data.approvals()).waiting.find((a) => a.machine === machine);
+  if (!held) throw new Error('the sample has held calls');
+  return held.id;
+}
+
 describe('answering a held call: the relay is PLANNED', () => {
   it('by default the console answers nothing: each call shows its machine’s command', async () => {
     const data = sample();
     const answer = vi.spyOn(data, 'answerApproval');
+    const id = await heldId(data, 'lena-air');
     renderConsole({ route: '/approvals', data });
     const call = await openCall('lena-air');
     expect(within(call).queryByRole('button', { name: 'Approve once' })).toBeNull();
     expect(within(call).queryByRole('button', { name: 'Decline' })).toBeNull();
     expect(within(call).getByRole('heading', { name: 'Answer on lena-air' })).toBeTruthy();
-    expect(within(call).getByText('openmoat allow --last')).toBeTruthy();
+    // Exactly this call, by its id: never `--last`, which takes the newest review.
+    expect(within(call).getByText(allowOne(id))).toBeTruthy();
+    expect(within(call).queryByText('openmoat allow --last')).toBeNull();
     expect(answer).not.toHaveBeenCalled();
   });
 
   it('with the relay on but a machine that does not take it, still the command', async () => {
-    renderConsole({ route: '/approvals', capabilities: RELAY });
+    const data = sample();
+    const id = await heldId(data, 'lena-air');
+    renderConsole({ route: '/approvals', data, capabilities: RELAY });
     const call = await openCall('lena-air');
     expect(within(call).queryByRole('button', { name: 'Approve once' })).toBeNull();
-    expect(within(call).getByText('openmoat allow --last')).toBeTruthy();
+    expect(within(call).getByText(allowOne(id))).toBeTruthy();
+  });
+
+  it('the list names each call by the code the machine takes', async () => {
+    const data = sample();
+    const id = await heldId(data, 'lena-air');
+    renderConsole({ route: '/approvals', data });
+    const list = await screen.findByRole('region', { name: 'Held calls' });
+    const item = within(list).getByRole('button', { name: /lena-air/ });
+    expect(within(item).getByText(id.slice(0, 6))).toBeTruthy();
   });
 
   it('the inbox shows the command for each held call, and no buttons', async () => {
-    renderConsole({ route: '/' });
+    const data = sample();
+    const inbox = await data.inbox();
+    const calls = inbox.items.flatMap((i) => (i.kind === 'approvals' ? i.calls : []));
+    expect(calls.length).toBeGreaterThan(1);
+    renderConsole({ route: '/', data });
     const list = await screen.findByRole('region', { name: 'Needs a person' });
-    expect(within(list).getAllByText('openmoat allow --last').length).toBeGreaterThan(0);
+    for (const c of calls) expect(within(list).getByText(allowOne(c.id))).toBeTruthy();
+    expect(within(list).queryByText('openmoat allow --last')).toBeNull();
     expect(within(list).queryByRole('button', { name: 'Approve' })).toBeNull();
   });
 });
@@ -104,7 +133,7 @@ describe('answering a held call: where the relay is on', () => {
     vi.spyOn(data, 'approvals').mockResolvedValue({ ...page, waiting: page.waiting.map((a) => ({ ...a, own: true })) });
     renderConsole({ route: '/approvals', data, capabilities: RELAY });
     const call = await openCall('lena-air');
-    expect(within(call).getByText(/Nobody approves their own call from the console or Slack\. At your own terminal you can, for your own machine\./)).toBeTruthy();
+    expect(within(call).getByText(/Nobody approves their own call remotely \(console, Slack or Telegram\)\. At your own terminal you can, for your own machine\./)).toBeTruthy();
     expect(within(call).queryByRole('button', { name: /Approve once/ })).toBeNull();
   });
 

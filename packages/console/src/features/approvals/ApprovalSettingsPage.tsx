@@ -1,5 +1,5 @@
 // Approval settings (F-5-4, ADR-152 §7): who may answer held calls, the safeguards that
-// always hold (never your own call from the console or Slack; signed, one call, once; a
+// always hold (never your own call remotely: console, Slack or Telegram; signed, one call, once; a
 // deny is never relayed), the team's minimum of approvers (2 is planned until the relay,
 // `answerApprovals`), and what each machine allows (set on the machine, shown read-only).
 // Cloud only, behind `approvalSettings`; the page needs `org.settings.manage`.

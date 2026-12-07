@@ -40,6 +40,7 @@ import type {
   Verdict,
 } from '../types';
 import { distinct, filterMachines } from '../filters';
+import { rankInbox } from '../../lib/priority';
 import { LATEST, MY_TEAM, RULE_TITLES, STREAM_TEMPLATES, TOOL_KINDS, buildFixtures, dayAt } from './fixtures';
 import { createCloudSample } from './cloudSample';
 import { createRandom } from './random';
@@ -80,8 +81,6 @@ export interface SampleData extends ConsoleData {
 export const SAMPLE_START = new Date(2026, 11, 2, 14, 9, 20).getTime();
 
 type Method = Exclude<keyof ConsoleData, 'subscribeDecisions'>;
-
-const PRIORITY_ORDER = { p1: 0, p2: 1, p3: 2 } as const;
 
 /** Acme Labs' fleet as the boards count it (F-5-1, F-5-10): 214 machines, 212 in policy, 2 revoked. */
 const TEAM_MACHINES = 214;
@@ -270,11 +269,12 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
     if (unprotected.length > 0) items.push({ id: 'unprotected', kind: 'unprotected', priority: team ? 'p2' : 'p1', mine: unprotected.some((a) => a.machine === 'maya-mbp'), agents: unprotected.map((a) => ({ agent: a.agent, machine: a.machine })) });
     const silent = silentMachines();
     if (silent.length > 0) items.push({ id: 'silent', kind: 'silent', priority: 'p2', mine: false, machines: silent.map((m) => ({ name: m.name, person: m.person })), since: Math.min(...silent.map((m) => m.lastReportAt)) });
-    if (team) items.push({ id: 'four-eyes:sso', kind: 'four-eyes', priority: 'p3', mine: false, by: 'Lena W.', change: 'disabling SSO', expiresAt: now() + 47 * 3_600_000, changeId: 'chg_sso_off' });
+    // Given P3 as a host might; its type lowers security, so it ranks P1 (`inboxPriority`).
+    if (team) items.push({ id: 'four-eyes:sso', kind: 'four-eyes', priority: 'p3', mine: false, by: 'Lena W.', change: 'disabling SSO', changeType: 'sso-off', expiresAt: now() + 47 * 3_600_000, changeId: 'chg_sso_off' });
     const outdated = outdatedMachines();
     if (outdated.length > 0) items.push({ id: 'outdated', kind: 'outdated', priority: 'p3', mine: outdated.some((m) => m.name === 'maya-mbp'), machines: outdated.map((m) => m.name), from: outdated.map((m) => m.version).sort()[0] ?? LATEST, to: LATEST });
     if (team) items.push({ id: 'case-41', kind: 'case', priority: 'p3', mine: false, caseId: 'CASE-41', rule: 'token-egress', machine: 'maya-mbp', assignee: 'Ravi S.', openedAt: dayAt(start, 3, '10:12') });
-    return items.sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]);
+    return rankInbox(items);
   }
 
   function inbox(): Inbox {

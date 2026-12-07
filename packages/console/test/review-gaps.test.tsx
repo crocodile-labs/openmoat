@@ -83,9 +83,11 @@ describe('the Approvals list head (F-5-3)', () => {
 });
 
 describe('the Inbox week strip (F-5-1)', () => {
-  it('shows the board’s whole label on one line, the dates beside it on one line', async () => {
+  it('shows a whole label on one line, the dates beside it on one line', async () => {
     renderConsole({ route: '/' });
-    const label = await screen.findByRole('heading', { name: 'This week OpenMoat…' });
+    // Complete words, no trailing ellipsis that reads as cut off; the numbers say the rest.
+    const label = await screen.findByRole('heading', { name: 'This week' });
+    expect(label.textContent).not.toContain('…');
     expect(label.classList.contains('nowrap')).toBe(true);
     expect(label.nextElementSibling?.classList.contains('nowrap')).toBe(true);
   });
@@ -216,7 +218,7 @@ describe('approvals v1: read-only until the relay', () => {
 
   it('the own-call rule says where it holds', async () => {
     renderConsole({ route: '/approvals/settings' });
-    expect(await screen.findByText('Nobody approves their own call from the console or Slack')).toBeTruthy();
+    expect(await screen.findByText('Nobody approves their own call remotely (console, Slack or Telegram)')).toBeTruthy();
     expect(screen.getByText('At your own terminal you can, for your own machine.')).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/On every plan|can’t be turned off/);
   });

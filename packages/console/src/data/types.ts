@@ -107,6 +107,12 @@ export interface DayBucket {
 /** How soon an inbox item needs a person: P1 now, P2 today, P3 when there is time. */
 export type InboxPriority = 'p1' | 'p2' | 'p3';
 
+/**
+ * The kind of a change waiting for a second admin: turning SSO or two-factor off,
+ * widening a rule, removing a safeguard, or anything else (`other`).
+ */
+export type FourEyesChange = 'sso-off' | 'two-factor-off' | 'rule-widen' | 'safeguard-off' | 'other';
+
 /** An MCP server as an inbox item or a table names it: its keyed hash, and its name when a machine shares names. */
 export interface McpServerRef {
   /** The server's keyed hash (`McpServerHash`, 64 hex digits). */
@@ -161,7 +167,13 @@ export type InboxItem =
   | (InboxBase & {
       readonly kind: 'four-eyes';
       readonly by: string;
+      /** The change in words ("disabling SSO"); shown, never used to rank it. */
       readonly change: string;
+      /**
+       * What kind of change it is. One that lowers security (`LOWERS_SECURITY` in
+       * `lib/priority.ts`) is P1 whatever `priority` says. Absent: ranked as given.
+       */
+      readonly changeType?: FourEyesChange;
       readonly expiresAt: Millis;
       /**
        * The host's id of the pending change, so "Review change" opens that change (F-6-11)
@@ -183,7 +195,7 @@ export interface Inbox {
   readonly setup: SetupState;
   /** Highest priority first. */
   readonly items: readonly InboxItem[];
-  /** "This week OpenMoat…", from Monday to now. */
+  /** "This week", from Monday to now. */
   readonly week: {
     readonly from: Millis;
     readonly stopped: number;
@@ -648,8 +660,8 @@ export interface Approval {
    */
   readonly relay?: boolean;
   /**
-   * The held call is the signed-in person's own: nobody approves their own call from the
-   * console or Slack. At their own terminal they can, for their own machine.
+   * The held call is the signed-in person's own: nobody approves their own call remotely
+   * (console, Slack or Telegram). At their own terminal they can, for their own machine.
    */
   readonly own?: boolean;
 }

@@ -160,7 +160,7 @@ export default function EvidencePage() {
                       <th scope="col">{m.cols.period}</th>
                       <th scope="col">{m.cols.by}</th>
                       <th scope="col">{m.cols.size}</th>
-                      <th scope="col">
+                      <th scope="col" className="row-act">
                         <span className="sr-only">{m.cols.actions}</span>
                       </th>
                     </tr>
@@ -172,7 +172,7 @@ export default function EvidencePage() {
                         <td>{r.period}</td>
                         <td>{r.by}</td>
                         <td className="meta">{m.size(r.pages, r.packBytes)}</td>
-                        <td>
+                        <td className="row-act">
                           <Button variant="secondary" onClick={() => onAction({ type: 'evidence-download', report: r.id })}>
                             {m.download}
                           </Button>

@@ -508,6 +508,17 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* a table's last column of row actions (a "…" menu, a button), as the boards draw it
+   (F-5-10): only as wide as what it holds, so it sits inside the card's right edge */
+.tbl th.row-act,
+.tbl td.row-act {
+  width: 1px;
+  padding-left: var(--space-2);
+  padding-right: var(--space-3);
+  text-align: right;
+  white-space: nowrap;
+}
+
 /* a machine, host, session or rule id in a table cell (Parts' Ident): one line, never
    broken at a hyphen, cut with an ellipsis past 200px; its title holds the whole value */
 .ident {

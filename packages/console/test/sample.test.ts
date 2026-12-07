@@ -6,6 +6,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { createSampleData } from '../src';
 import type { Decision, SampleScenario, TokenCounts } from '../src';
+import { inboxPriority } from '../src/lib/priority';
 
 const HEX64 = /^[0-9a-f]{64}$/;
 const HEX32 = /^[0-9a-f]{32}$/;
@@ -58,9 +59,14 @@ describe('createSampleData', () => {
             expect(a.approvers.given.length).toBeLessThan(a.approvers.required);
           }
           const inbox = await data.inbox();
+          // Highest priority first, as the console ranks it (a change that lowers security is P1).
           const order = { p1: 0, p2: 1, p3: 2 };
+          const rank = (i: number): number => {
+            const item = inbox.items[i];
+            return item === undefined ? 0 : order[inboxPriority(item)];
+          };
           for (let i = 1; i < inbox.items.length; i += 1) {
-            expect(order[inbox.items[i - 1]?.priority ?? 'p1']).toBeLessThanOrEqual(order[inbox.items[i]?.priority ?? 'p3']);
+            expect(rank(i - 1)).toBeLessThanOrEqual(rank(i));
           }
           const calls = inbox.items.flatMap((i) => (i.kind === 'approvals' ? i.calls : []));
           expect(calls.map((c) => c.id).sort()).toEqual(approvals.waiting.map((a) => a.id).sort());
