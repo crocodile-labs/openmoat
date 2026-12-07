@@ -23,6 +23,7 @@ import { useBrand } from '../brand';
 import { PageChromeContext } from '../components/Parts';
 import type { BreadcrumbMode, Crumb } from '../components/Parts';
 import { useConsoleKeys, useShellInfo, useThisMachine } from '../data/hooks';
+import type { ShellInfo } from '../data/types';
 import { cx } from '../lib/cx';
 import { useConsoleConfig, useNow, usePath } from '../lib/config';
 import { sameOriginHref } from '../lib/href';
@@ -157,6 +158,18 @@ function NavSkeleton() {
 
 const SECTION_ICON: Partial<Record<NavSectionId, string>> = { identity: ICON.members, settings: ICON.settings };
 
+/**
+ * The amber Approvals badge alerts only people who can answer: every held call where the
+ * console relays answers; otherwise (approvals v1, read-only until the relay) only the
+ * signed-in person's own calls, which they answer at their own terminal. The local
+ * console is one person's machine: every call there is theirs.
+ */
+function approvalsBadgeCount(info: ShellInfo | undefined, local: boolean, relay: boolean): number {
+  if (info === undefined) return 0;
+  if (local || relay) return info.approvalsWaiting;
+  return info.approvalsOwn ?? 0;
+}
+
 export function ConsoleShell(props: ConsoleShellProps) {
   const { workspace, user, links = {}, permissions, bellCount, onOpenNotifications, elevation, navLoading = false, hiddenNav, navBadges, extraNav = [], machineName, topBarActions, topBarStart, banner, theme, onThemeChange, children } = props;
   const { mode, base, capabilities } = useConsoleConfig();
@@ -200,7 +213,7 @@ export function ConsoleShell(props: ConsoleShellProps) {
   const groups = useOpenSections(sections, activeId, active?.section ?? null, height - SIDEBAR_CHROME_H - (elevated ? ELEVATION_H : 0));
   const badges: Record<string, NavBadge> = {
     inbox: { count: info.data?.inbox ?? 0 },
-    approvals: { count: info.data?.approvalsWaiting ?? 0, waiting: true },
+    approvals: { count: approvalsBadgeCount(info.data, local, capabilities.answerApprovals), waiting: true },
     ...navBadges,
   };
   const newItems = useNewItems(links, permissions);

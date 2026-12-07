@@ -7,6 +7,7 @@
 import { Link } from 'react-router';
 import { useBrand } from '../../brand';
 import { CommandBox } from '../../components/CommandBox';
+import { CmdText } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
 import { useEnrolment } from '../../data/hooks';
@@ -87,7 +88,7 @@ export function ConnectPanel({ home }: { readonly home?: string }) {
           <span className="sm">{m.checking}</span>
         </div>
         <span className="sm">
-          {m.noOpenMoat} <span className="mono">{m.install}</span>
+          {m.noOpenMoat} <CmdText>{m.install}</CmdText>
           {guide !== null && (
             <>
               {' '}

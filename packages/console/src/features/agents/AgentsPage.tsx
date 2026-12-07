@@ -8,7 +8,7 @@ import { Link } from 'react-router';
 import { useProduct } from '../../brand';
 import { Button } from '../../components/Button';
 import { PlannedButton } from '../../components/Planned';
-import { KpiStrip, LoadingRows, Panel, Select, StateBlock } from '../../components/Parts';
+import { KpiStrip, LoadingRows, Panel, Select, StateBlock, identProps } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
 import { Toggle } from '../../components/Toggle';
@@ -149,7 +149,7 @@ export default function AgentsPage() {
                 rows.map((r) => (
                   <tr key={r.id}>
                     <td>
-                      <Link className="cell-link strong" to={to(`machines/${encodeURIComponent(cloud ? r.machine : 'local')}`)}>
+                      <Link {...identProps(r.machine, 'cell-link strong')} to={to(`machines/${encodeURIComponent(cloud ? r.machine : 'local')}`)}>
                         {r.machine}
                       </Link>
                     </td>

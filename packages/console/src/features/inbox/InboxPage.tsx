@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useBrand, useProduct } from '../../brand';
 import { AnswerControls, canRelay } from '../../components/AnswerControls';
-import { CmdBox, CmdInline, IconTile, KpiStrip, LoadingRows, Panel, RowsCard, Seg, StateBlock, TopBarActions, QuietAction } from '../../components/Parts';
+import { CmdBox, CmdInline, CmdText, IconTile, KpiStrip, LoadingRows, Panel, RowsCard, Seg, StateBlock, TopBarActions, QuietAction } from '../../components/Parts';
 import type { PartTone } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
@@ -285,10 +285,11 @@ function WeekStrip({ inbox }: { readonly inbox: Inbox }) {
       cells={cells}
       head={
         <>
-          <h2 className="lbl m0">
+          {/* the board's whole label and the dates, each on one line */}
+          <h2 className="lbl m0 nowrap">
             {m.week.title(p)}
           </h2>
-          <span className="meta push">{m.week.from(`${formatWeekday(w.from)} ${formatDay(w.from)}`)}</span>
+          <span className="meta push nowrap">{m.week.from(`${formatWeekday(w.from)} ${formatDay(w.from)}`)}</span>
         </>
       }
     />
@@ -390,7 +391,7 @@ function RecentDecisionsEmpty() {
       <p className="sub">{r.none}</p>
       <p className="meta m0">
         {r.watchBefore}
-        <span className="mono">{r.watch}</span>
+        <CmdText>{r.watch}</CmdText>
         {r.watchAfter}
       </p>
     </Panel>

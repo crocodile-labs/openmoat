@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '../../components/Button';
-import { Callout, CmdBox, CmdInline, Dialog, LoadingRows, Panel, QuietAction, StateBlock, TopBarActions } from '../../components/Parts';
+import { Callout, CmdBox, CmdInline, Dialog, LoadingRows, Panel, QuietAction, StateBlock, TopBarActions, identProps } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
 import type { Tone } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
@@ -154,7 +154,7 @@ export default function RolloutPage() {
                 {page.machines.map((r) => (
                   <tr key={r.id}>
                     <td>
-                      <Link className="cell-link strong" to={to(`machines/${encodeURIComponent(r.id)}`)}>
+                      <Link {...identProps(r.name, 'cell-link strong')} to={to(`machines/${encodeURIComponent(r.id)}`)}>
                         {r.name}
                       </Link>
                     </td>

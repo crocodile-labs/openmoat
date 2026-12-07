@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { useProduct } from '../../brand';
 import { StackBars } from '../../components/charts/StackBars';
-import { Callout, Kv, LoadingRows, Panel, Person, TabsFilter, useTrail } from '../../components/Parts';
+import { Callout, CmdText, Ident, Kv, LoadingRows, Panel, Person, TabsFilter, useTrail } from '../../components/Parts';
 import { Pill, VerdictPill } from '../../components/Pill';
 import { PlannedButton } from '../../components/Planned';
 import { ErrorState } from '../../components/States';
@@ -175,7 +175,9 @@ function Calls({ s, tab, local }: { readonly s: SessionDetail; readonly tab: Tab
                 <td>
                   <VerdictPill verdict={e.verdict} />
                 </td>
-                <td className="mono small">{e.rules[0] ?? common.none}</td>
+                <td className="mono small">
+                  <Ident value={e.rules[0] ?? common.none} />
+                </td>
                 {!local && <td className="mono small clip">{callCell(e)}</td>}
                 {!local && (
                   <td className="clip">
@@ -305,7 +307,7 @@ function CloudSession({ s }: { readonly s: SessionDetail }) {
             d.intact(formatCount(verify.data.entries), verify.data.machine)
           ) : (
             <>
-              {d.broken(formatCount(verify.data.brokenAt))} <span className="mono">{d.brokenCommand}</span>.
+              {d.broken(formatCount(verify.data.brokenAt))} <CmdText>{d.brokenCommand}</CmdText>.
             </>
           )}
         </Callout>

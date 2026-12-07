@@ -4,7 +4,7 @@
 // pre-approved. Cloud only (`machineApprovals`); the page needs `machines.manage`.
 
 import { useState } from 'react';
-import { Callout, LoadingRows, Panel, Person, StateBlock } from '../../components/Parts';
+import { Callout, Ident, LoadingRows, Panel, Person, StateBlock } from '../../components/Parts';
 import { Button } from '../../components/Button';
 import { ConflictNotice } from '../../components/ConflictNotice';
 import { Pill } from '../../components/Pill';
@@ -115,11 +115,13 @@ export default function MachineApprovalsPage() {
                   ) : (
                     page.waiting.map((w, i) => (
                       <tr key={w.id}>
-                        <td className="strong">{w.name}</td>
+                        <td className="strong">
+                          <Ident value={w.name} />
+                        </td>
                         <td>
                           <Person name={w.person} />
                         </td>
-                        <td>{w.os}</td>
+                        <td className="nowrap">{w.os}</td>
                         <td>{m.why[w.reason]}</td>
                         <td>
                           <Pill tone="ok">{m.protectedNow}</Pill>
@@ -164,7 +166,9 @@ export default function MachineApprovalsPage() {
                 <tbody>
                   {page.recent.map((r) => (
                     <tr key={r.id}>
-                      <td>{r.name}</td>
+                      <td>
+                        <Ident value={r.name} />
+                      </td>
                       <td>{r.person === null ? <span className="meta">{m.unknown}</span> : r.person.includes(' ') ? <Person name={r.person} /> : r.person}</td>
                       <td>
                         <Pill tone={r.outcome === 'rejected' ? 'grey' : 'ok'}>{m.outcome[r.outcome]}</Pill>

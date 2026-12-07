@@ -508,6 +508,52 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* a machine, host, session or rule id in a table cell (Parts' Ident): one line, never
+   broken at a hyphen, cut with an ellipsis past 200px; its title holds the whole value */
+.ident {
+  display: inline-block;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+/* ---- an off control's reason (components/OffReason.tsx, F-9-7): the control stays
+   focusable, and this line says why while it is hovered or focused. It sits beside the
+   control, never inside it, so the control's 45% opacity does not dim it. ---- */
+.off-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.off-why {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  display: none;
+  width: max-content;
+  max-width: 280px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--bg);
+  font: 400 var(--text-meta) / var(--lh-meta) var(--font);
+  white-space: normal;
+  text-align: left;
+  pointer-events: none;
+}
+.off-wrap:not(.off-group):hover > .off-why,
+.off-wrap:not(.off-group):focus-within > .off-why,
+.off-why.shown {
+  display: block;
+}
+/* a checkbox drawn as a lock (always on) is visually hidden: its row shows the focus */
+.check-row:has(> input.sr-only:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
 
 /* ---- commands: inline to copy, and the light box (cmd_inline(), cmd()) ---- */
 .cmd-inline {
@@ -537,6 +583,14 @@
 .cmd-inline button[data-done] {
   color: var(--accent);
 }
+/* a command inside a sentence (Parts' CmdText): the sentence's size and colour in mono,
+   one unbreakable piece */
+code.cmd-text,
+.tbl code.cmd-text {
+  font-size: inherit;
+  color: inherit;
+  white-space: nowrap;
+}
 .cmd-box {
   display: flex;
   align-items: flex-start;
@@ -546,13 +600,15 @@
   border-radius: 8px;
   background: var(--bg-2);
 }
+/* a command is never wrapped inside a word or a flag: a long one scrolls sideways */
 .cmd-box pre {
   flex: 1;
   min-width: 0;
   margin: 0;
   font: 400 13px / 20px var(--mono);
   color: var(--ink);
-  white-space: pre-wrap;
+  white-space: pre;
+  overflow-x: auto;
 }
 .cmd-box .p {
   color: var(--faint);

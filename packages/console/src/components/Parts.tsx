@@ -4,7 +4,7 @@
 // drawer and dialog over a page, a select and a person. Their styles are @openmoat/ui's,
 // and console.css for the parts only the console draws.
 
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode, SelectHTMLAttributes } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
@@ -14,6 +14,7 @@ import { cx } from '../lib/cx';
 import { common, parts } from '../messages';
 import { Icon } from '../shell/icons';
 import type { IconName } from '../shell/icons';
+import { offControl, refuse } from './OffReason';
 
 export type PartTone = 'grey' | 'info' | 'review' | 'allow' | 'deny';
 
@@ -23,19 +24,64 @@ export interface SegChoice<V extends string> {
   readonly value: V;
   readonly label: ReactNode;
   readonly count?: ReactNode;
+  /**
+   * Why this choice cannot be chosen now (a planned feature, a plan, a read-only
+   * workspace): it stays drawn and focusable, says so on hover and focus, and does nothing.
+   */
+  readonly off?: ReactNode;
 }
 
-/** A segmented group of buttons, one pressed (`seg()`). */
+/**
+ * A segmented group of buttons, one pressed (`seg()`). Without `onChange` it is read-only:
+ * every choice but the pressed one is off. A choice with `off` is off with its reason,
+ * which shows after the group while that choice is hovered or focused (an off choice is
+ * dimmed, so its reason sits outside it).
+ */
 export function Seg<V extends string>({ label, choices, value, onChange }: { readonly label: string; readonly choices: readonly SegChoice<V>[]; readonly value: V; readonly onChange?: (v: V) => void }) {
-  return (
+  const id = useId();
+  const [over, setOver] = useState<V | null>(null);
+  const items = choices.map((c, i) => {
+    const pressed = c.value === value;
+    const isOff = !pressed && (c.off !== undefined || onChange === undefined);
+    return { c, pressed, isOff, off: offControl(`${id}-${i}`, isOff, c.off, undefined, over === c.value) };
+  });
+  const group = (
     <div role="group" aria-label={label} className="seg">
-      {choices.map((c) => (
-        <button key={c.value} type="button" aria-pressed={c.value === value} onClick={() => onChange?.(c.value)} disabled={onChange === undefined && c.value !== value}>
+      {items.map(({ c, pressed, isOff, off }) => (
+        <button
+          key={c.value}
+          type="button"
+          aria-pressed={pressed}
+          aria-disabled={off['aria-disabled']}
+          aria-describedby={off['aria-describedby']}
+          className={isOff && c.off !== undefined ? 'dis' : undefined}
+          onClick={isOff ? refuse : () => onChange?.(c.value)}
+          onMouseEnter={() => setOver(c.value)}
+          onMouseLeave={() => setOver(null)}
+          onFocus={() => setOver(c.value)}
+          onBlur={() => setOver(null)}
+        >
           {c.label}
-          {c.count !== undefined && <span className="seg-n">{c.count}</span>}
+          {/* the space keeps "Waiting 3" two words for a screen reader; the flex gap draws it */}
+          {c.count !== undefined && (
+            <>
+              {' '}
+              <span className="seg-n">{c.count}</span>
+            </>
+          )}
         </button>
       ))}
     </div>
+  );
+  const helpers = items.filter((x) => x.off.helper !== null);
+  if (helpers.length === 0) return group;
+  return (
+    <span className="off-wrap off-group">
+      {group}
+      {helpers.map((x) => (
+        <Fragment key={x.c.value}>{x.off.helper}</Fragment>
+      ))}
+    </span>
   );
 }
 
@@ -169,6 +215,15 @@ export function CmdInline({ command }: { readonly command: string }) {
   );
 }
 
+/**
+ * A command named inside a sentence ("… then run openmoat doctor --accept"): mono, and
+ * one unbreakable piece, so a narrow line never splits it inside a word or a flag
+ * ("doctor -" / "-accept"). Selecting it copies it as written.
+ */
+export function CmdText({ children }: { readonly children: string }) {
+  return <code className="cmd-text">{children}</code>;
+}
+
 /** A button that copies a command (the boards' "Copy" beside a set-up step): its label, then "Copied". */
 export function CopyButton({ command, label }: { readonly command: string; readonly label: string }) {
   const [done, copy] = useCopied();
@@ -202,6 +257,26 @@ export function CmdBox({ lines, label }: { readonly lines: readonly string[]; re
       </button>
     </div>
   );
+}
+
+// ---- identifiers in a table cell ----
+
+/**
+ * A machine, host, session or rule id in a table cell: one line, never broken at its
+ * hyphens ("maya-/mbp"), cut with an ellipsis when its column is narrow. The whole value
+ * stays its text (so its accessible name) and is its `title`, shown on hover.
+ */
+export function Ident({ value, className }: { readonly value: string; readonly className?: string }) {
+  return (
+    <span className={cx('ident', className)} title={value}>
+      {value}
+    </span>
+  );
+}
+
+/** The `className` and `title` that make a link or a cell an `Ident`. */
+export function identProps(value: string, className?: string): { readonly className: string; readonly title: string } {
+  return { className: cx('ident', className), title: value };
 }
 
 // ---- tabs, key-value, a person, a verdict bar ----

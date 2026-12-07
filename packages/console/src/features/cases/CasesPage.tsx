@@ -4,7 +4,7 @@
 import { Link } from 'react-router';
 import { Button } from '../../components/Button';
 import { FilterSelect, SearchBox, plainOptions } from '../../components/Filters';
-import { KpiStrip, LoadingRows, Person, Seg, StateBlock } from '../../components/Parts';
+import { Ident, KpiStrip, LoadingRows, Person, Seg, StateBlock } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
 import type { Tone } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
@@ -135,8 +135,12 @@ export default function CasesPage() {
                       <Person name={c.owner} />
                     </td>
                     <td className="meta">{formatDuration(now - c.openedAt)}</td>
-                    <td>{c.machines.length > 1 ? m.more(c.machines[0] ?? '', c.machines.length - 1) : (c.machines[0] ?? common.none)}</td>
-                    <td className="mono small">{c.rule}</td>
+                    <td>
+                      <Ident value={c.machines.length > 1 ? m.more(c.machines[0] ?? '', c.machines.length - 1) : (c.machines[0] ?? common.none)} />
+                    </td>
+                    <td className="mono small">
+                      <Ident value={c.rule} />
+                    </td>
                   </tr>
                 ))
               )}

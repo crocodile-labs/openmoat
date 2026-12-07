@@ -452,15 +452,40 @@ describe('Cloud pages’ changes', () => {
     const data = sample();
     const save = vi.spyOn(data, 'saveApprovalSettings');
     renderConsole({ route: '/approvals/settings', data });
-    const never = await screen.findByRole('checkbox', { name: /Nobody approves their own call/ });
-    expect((never as HTMLInputElement).disabled).toBe(true);
+    const never = await screen.findByRole('checkbox', { name: /Nobody approves their own call from the console or Slack/ });
+    // Off but focusable, described by its reason, and a click changes nothing.
+    expect(never.getAttribute('aria-disabled')).toBe('true');
+    expect((never as HTMLInputElement).disabled).toBe(false);
+    expect(never.getAttribute('aria-describedby')).toBeTruthy();
+    await user.click(never);
+    expect((never as HTMLInputElement).checked).toBe(true);
     expect(screen.getByText('A deny is never relayed')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: '2 approvers' }));
+    // Approvals v1 (no relay): "2 approvers" is drawn, off and tagged Planned.
+    const two = screen.getByRole('button', { name: '2 approvers' });
+    expect(two.getAttribute('aria-disabled')).toBe('true');
+    expect(two.hasAttribute('disabled')).toBe(false);
+    expect(two.getAttribute('aria-describedby')).toBeTruthy();
+    expect(screen.getAllByText('Planned').length).toBeGreaterThan(0);
+    await user.click(two);
+    expect(two.getAttribute('aria-pressed')).toBe('false');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(save.mock.calls[0]?.[0]).toMatchObject({ minApprovers: 1 });
+    expect(save.mock.calls[0]?.[1]).toMatchObject({ ifVersion: 3 });
+    expect(await screen.findByText(/Saved\. Machines pick up/)).toBeTruthy();
+  });
+
+  it('approval settings: where the console relays answers, 2 approvers can be chosen and saved', async () => {
+    const user = userEvent.setup();
+    const data = sample();
+    const save = vi.spyOn(data, 'saveApprovalSettings');
+    renderConsole({ route: '/approvals/settings', data, capabilities: { answerApprovals: true } });
+    const two = await screen.findByRole('button', { name: '2 approvers' });
+    expect(two.hasAttribute('aria-disabled')).toBe(false);
+    await user.click(two);
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     expect(save.mock.calls[0]?.[0]).toMatchObject({ minApprovers: 2 });
-    expect(save.mock.calls[0]?.[1]).toMatchObject({ ifVersion: 3 });
-    expect(await screen.findByText(/Saved\. Machines pick up/)).toBeTruthy();
   });
 
   it('machine approvals: a waiting machine is protected now; Approve names exactly it', async () => {

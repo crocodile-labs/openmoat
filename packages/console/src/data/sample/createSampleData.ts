@@ -687,7 +687,16 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
       if ((was === null) !== (kind === null)) for (const s of streamStatus) s(kind === null ? 'live' : 'reconnecting');
     },
     shell: (o) =>
-      answer('shell', () => ({ enrolCommand: personal ? null : 'openmoat cloud enrol acme-labs', approvalsWaiting: approvals.filter((a) => a.expiresAt > now()).length, inbox: inboxItems().length }), o),
+      answer(
+        'shell',
+        () => {
+          const waiting = approvals.filter((a) => a.expiresAt > now());
+          // A Personal workspace is one person's: every held call in it is their own.
+          const own = personal ? waiting : waiting.filter((a) => a.own === true);
+          return { enrolCommand: personal ? null : 'openmoat cloud enrol acme-labs', approvalsWaiting: waiting.length, approvalsOwn: own.length, inbox: inboxItems().length };
+        },
+        o,
+      ),
     inbox: (o) => answer('inbox', inbox, o),
     findings: (q, o) => answer('findings', () => findingsPage(q.view, q.type), o),
     markReviewed: (marks) =>

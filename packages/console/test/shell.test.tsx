@@ -60,17 +60,33 @@ describe('the shell (F-0-1)', () => {
     // The old shell's parts are gone: no top-bar switcher, no avatar, no "Find…".
     expect(document.querySelector('.ws-switch, .avatar, .find')).toBeNull();
     expect(screen.queryByText('Find…')).toBeNull();
+    // Approvals v1: the console relays no answer, so nobody is alerted to another
+    // person's held call; the sample's three are none of them Maya's own.
+    expect(await within(nav()).findByRole('link', { name: /^Approvals/ })).toBeTruthy();
+    expect(within(nav()).queryByLabelText(/waiting$/)).toBeNull();
+  });
+
+  it('the amber Approvals badge: every held call where the console relays answers, else only the person’s own', async () => {
+    windowHeight(900);
+    const { unmount } = cloud({ capabilities: { answerApprovals: true } });
     expect(await within(nav()).findByLabelText('3 waiting')).toBeTruthy();
+    unmount();
+    const data = sample();
+    const shellInfo = await data.shell();
+    vi.spyOn(data, 'shell').mockResolvedValue({ ...shellInfo, approvalsOwn: 1 });
+    cloud({ data });
+    expect(await within(nav()).findByLabelText('1 waiting')).toBeTruthy();
+    expect(within(nav()).queryByLabelText('3 waiting')).toBeNull();
   });
 
   it('the fold rule: Home, Observe and Control open when they fit; in a short window Control folds first and sums its waiting badges', async () => {
     windowHeight(900);
-    const { unmount } = cloud();
+    const { unmount } = cloud({ capabilities: { answerApprovals: true } });
     expect(within(nav()).getByRole('button', { name: /^Control/ }).getAttribute('aria-expanded')).toBe('true');
     expect(within(nav()).getByRole('button', { name: /^Identity & access/ }).getAttribute('aria-expanded')).toBe('false');
     unmount();
     windowHeight(768);
-    cloud();
+    cloud({ capabilities: { answerApprovals: true } });
     expect(within(nav()).getByRole('button', { name: /^Home/ }).getAttribute('aria-expanded')).toBe('true');
     expect(within(nav()).getByRole('button', { name: /^Observe/ }).getAttribute('aria-expanded')).toBe('true');
     const control = within(nav()).getByRole('button', { name: /^Control/ });
@@ -352,7 +368,7 @@ describe('the collapsed rail (F-0-3)', () => {
   it('⌘\\ collapses to icons with labels and badges, the mark opens the menu beside it, and ⌘\\ expands again', async () => {
     const user = userEvent.setup();
     windowHeight(900);
-    cloud();
+    cloud({ capabilities: { answerApprovals: true } });
     await user.keyboard('{Meta>}\\{/Meta}');
     expect(document.querySelector('.app-shell')?.hasAttribute('data-collapsed')).toBe(true);
     expect(within(nav()).getByRole('button', { name: 'Expand sidebar' })).toBeTruthy();

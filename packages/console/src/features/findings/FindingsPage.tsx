@@ -8,7 +8,7 @@ import { Banner } from '../../components/Banner';
 import { Button } from '../../components/Button';
 import { ConflictNotice } from '../../components/ConflictNotice';
 import { PlannedButton } from '../../components/Planned';
-import { Callout, CmdInline, Drawer, Kv, LoadingRows, Seg, Select, StateBlock, useTrail } from '../../components/Parts';
+import { Callout, CmdInline, CmdText, Drawer, Kv, LoadingRows, Seg, Select, StateBlock, useTrail } from '../../components/Parts';
 import { Pill, VerdictPill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
 import { conflictOf } from '../../data/ConsoleData';
@@ -316,7 +316,7 @@ export default function FindingsPage() {
         </div>
       )}
       <p className="meta m0">
-        {m.footnote} <span className="mono">{m.why}</span>
+        {m.footnote} <CmdText>{m.why}</CmdText>
       </p>
       {open !== null && <FindingDrawer finding={open} onClose={() => navigate(to('findings'))} />}
     </div>

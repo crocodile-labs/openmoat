@@ -11,7 +11,7 @@ import { Link } from 'react-router';
 import { useProduct } from '../../brand';
 import { FilterSelect, SearchBox, plainOptions } from '../../components/Filters';
 import { VerdictBar } from '../../components/charts/VerdictBar';
-import { LoadingRows, Person, Seg, StateBlock } from '../../components/Parts';
+import { Ident, LoadingRows, Person, Seg, StateBlock } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
 import { distinct, filterSessions, riskOf } from '../../data/filters';
@@ -140,7 +140,9 @@ export default function SessionsPage() {
                   <td>
                     <Person name={s.person} />
                   </td>
-                  <td>{s.machine}</td>
+                  <td>
+                    <Ident value={s.machine} />
+                  </td>
                   <td className="meta nowrap">{formatWhen(s.startedAt, now)}</td>
                   <td className="nowrap">{formatDuration(s.lastCallAt - s.startedAt)}</td>
                   <td className="n">{formatCount(s.calls)}</td>

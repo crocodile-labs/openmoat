@@ -11,7 +11,7 @@ import { Banner } from '../../components/Banner';
 import { Button } from '../../components/Button';
 import { ConflictNotice } from '../../components/ConflictNotice';
 import { DataTable } from '../../components/DataTable';
-import { CmdBox, IconTile, LoadingRows, Seg, StateBlock } from '../../components/Parts';
+import { CmdBox, CmdText, IconTile, LoadingRows, Seg, StateBlock } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
 import type { Tone } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
@@ -222,7 +222,7 @@ function ChangeCard({ s, onAsk, busy }: { readonly s: McpServer; readonly onAsk:
       )}
       {mode === 'cloud' ? (
         <p className="sm accept-note" data-testid="accept-note">
-          {ch.acceptNote} <span className="mono">{MCP_ACCEPT}</span> {ch.acceptNoteEnd}
+          {ch.acceptNote} <CmdText>{MCP_ACCEPT}</CmdText> {ch.acceptNoteEnd}
         </p>
       ) : (
         <div className="col accept-note" data-testid="accept-note">
@@ -309,7 +309,7 @@ export default function McpPage() {
         <h2 className="st">{m.changed.title}</h2>
         <p className="meta">{m.changed.none}</p>
         <p className="meta accept-note" data-testid="accept-note">
-          {m.changed.acceptNote} <span className="mono">{MCP_ACCEPT}</span> {m.changed.acceptNoteEnd}
+          {m.changed.acceptNote} <CmdText>{MCP_ACCEPT}</CmdText> {m.changed.acceptNoteEnd}
         </p>
       </section>
     ) : (

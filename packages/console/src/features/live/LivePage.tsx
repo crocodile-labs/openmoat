@@ -5,7 +5,7 @@
 
 import { useState } from 'react';
 import { Button } from '../../components/Button';
-import { Callout, CmdInline, LoadingRows, Seg, StateBlock } from '../../components/Parts';
+import { Callout, CmdInline, Ident, LoadingRows, Seg, StateBlock } from '../../components/Parts';
 import { VerdictPill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
 import { useLiveDecisions, useLiveSummary, useThisMachineFacts } from '../../data/hooks';
@@ -123,7 +123,9 @@ export default function LivePage() {
                   </td>
                   <td className="meta">{common.toolKind[d.toolKind]}</td>
                   <td className="mono small clip">{callCell(d)}</td>
-                  <td className="mono small">{d.rules.join(', ') || common.none}</td>
+                  <td className="mono small">
+                    <Ident value={d.rules.join(', ') || common.none} />
+                  </td>
                   <td className="meta num">{formatMillis(d.checkMs)}</td>
                 </tr>
               ))}

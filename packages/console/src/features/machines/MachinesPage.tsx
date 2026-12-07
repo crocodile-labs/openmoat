@@ -8,7 +8,7 @@ import { useProduct } from '../../brand';
 import { Button } from '../../components/Button';
 import { FilterSelect, SearchBox, plainOptions } from '../../components/Filters';
 import { Menu } from '../../components/Menu';
-import { Callout, CmdInline, Dialog, KpiStrip, LoadingRows, Person, QuietAction, StateBlock, TopBarActions } from '../../components/Parts';
+import { Callout, CmdInline, CmdText, Dialog, Ident, KpiStrip, LoadingRows, Person, QuietAction, StateBlock, TopBarActions, identProps } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
 import type { Tone } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
@@ -86,8 +86,8 @@ export function RevokeDialog({ machine, onClose }: { readonly machine: Machine; 
     >
       <p className="m0">{m.revoke.body(machine.name, workspaceName ?? '')}</p>
       <p className="meta note-8">
-        {m.revoke.backStart(machine.person)} <span className="mono">{m.revoke.leave}</span>
-        {m.revoke.then} <span className="mono">{enrolLine(enrol)}</span>.
+        {m.revoke.backStart(machine.person)} <CmdText>{m.revoke.leave}</CmdText>
+        {m.revoke.then} <CmdText>{enrolLine(enrol)}</CmdText>.
       </p>
       {revoke.isError && (
         <div className="mt8">
@@ -127,7 +127,7 @@ function Enrolling({ machines, now }: { readonly machines: readonly Machine[]; r
                   <span className="faint row">
                     <Icon name="machine" size={16} />
                   </span>
-                  <span className="row-title">{x.name}</span>
+                  <Ident value={x.name} className="row-title" />
                 </span>
               </td>
               <td>{x.person}</td>
@@ -138,7 +138,7 @@ function Enrolling({ machines, now }: { readonly machines: readonly Machine[]; r
                 {x.status === 'enrolled' ? (
                   <>
                     {e.enrolled(formatAgo(x.lastReportAt, now), x.name)}
-                    <span className="mono">{m.acceptCommand}</span>
+                    <CmdText>{m.acceptCommand}</CmdText>
                     {e.enrolledAfter}
                   </>
                 ) : (
@@ -274,7 +274,7 @@ export default function MachinesPage() {
                 rows.map((x) => (
                   <tr key={x.id}>
                     <td>
-                      <Link className="cell-link strong" to={to(`machines/${encodeURIComponent(x.id)}`)}>
+                      <Link {...identProps(x.name, 'cell-link strong')} to={to(`machines/${encodeURIComponent(x.id)}`)}>
                         {x.name}
                       </Link>
                     </td>
@@ -282,9 +282,10 @@ export default function MachinesPage() {
                       <Person name={x.person} />
                     </td>
                     <td>
+                      {/* the OS and its version on one line, the kind under it */}
                       <span className="cell-stack">
-                        {x.os}
-                        <span className="meta">{m.kind[x.kind ?? 'workstation']}</span>
+                        <span className="nowrap">{x.os}</span>
+                        <span className="meta nowrap">{m.kind[x.kind ?? 'workstation']}</span>
                       </span>
                     </td>
                     <td className="meta clip">{x.agents.length === 0 ? common.none : x.agents.map((a) => (a.unattended ? m.unattended(a.name) : a.name)).join(', ')}</td>

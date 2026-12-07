@@ -252,6 +252,11 @@ export function createCloudSample(ctx: CloudSampleContext) {
   });
 
   const person = (name: string): ActivityEntry['actor'] => ({ kind: 'person', name });
+  /**
+   * How each sample person signs in: an authenticator app, or a password alone for Sam O.
+   * Passkeys are not offered, so no one signs in with one.
+   */
+  const signInOf = (name: string): string => (name === 'Sam O.' ? 'Password' : 'Authenticator');
   const log: ActivityEntry[] = empty
     ? []
     : [
@@ -280,7 +285,7 @@ export function createCloudSample(ctx: CloudSampleContext) {
     return {
       entry,
       email: entry.actor.kind === 'person' ? `${entry.actor.name.split(' ')[0]?.toLowerCase() ?? 'someone'}@acme.example` : null,
-      signIn: entry.actor.kind === 'person' ? 'Passkey' : null,
+      signIn: entry.actor.kind === 'person' ? signInOf(entry.actor.name) : null,
       session: entry.actor.kind === 'person' ? 's_8f2c…' : null,
       place: entry.ip === null ? null : 'San Francisco, US',
       targetEmail: entry.action.startsWith('member.') ? 'sam@acme.example' : null,

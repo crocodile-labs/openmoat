@@ -7,7 +7,7 @@ import { Link, useLocation } from 'react-router';
 import { useProduct } from '../../brand';
 import { Button } from '../../components/Button';
 import { PlannedButton } from '../../components/Planned';
-import { Callout, CmdInline, Kv, LoadingRows, Panel, QuietAction, StateBlock, TopBarActions } from '../../components/Parts';
+import { Callout, CmdInline, CmdText, Kv, LoadingRows, Panel, QuietAction, StateBlock, TopBarActions } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
 import { usePolicies } from '../../data/hooks';
@@ -189,7 +189,7 @@ export default function PoliciesPage({ newRule = false }: { readonly newRule?: b
                       </div>
                     )}
                     <p className="meta note-10">
-                      {m.neverWiden} <span className="mono">{m.draftCommand}</span>. {m.signThen}
+                      {m.neverWiden} <CmdText>{m.draftCommand}</CmdText>. {m.signThen}
                     </p>
                   </Panel>
                 </div>
@@ -205,7 +205,7 @@ export default function PoliciesPage({ newRule = false }: { readonly newRule?: b
             </p>
           ) : (
             <p className="meta m0">
-              {m.fetch.today} <span className="mono">{m.fetch.update}</span> {m.fetch.person} <span className="mono">{m.fetch.from}</span>{' '}
+              {m.fetch.today} <CmdText>{m.fetch.update}</CmdText> {m.fetch.person} <CmdText>{m.fetch.from}</CmdText>{' '}
               <span className="tb">{m.fetch.planned}</span>
             </p>
           )}

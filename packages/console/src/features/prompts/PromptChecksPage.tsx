@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '../../components/Button';
-import { Callout, LoadingRows, Panel, RowsCard, Seg, StateBlock } from '../../components/Parts';
+import { Callout, CmdText, LoadingRows, Panel, RowsCard, Seg, StateBlock } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
 import { PlannedButton } from '../../components/Planned';
 import { ErrorState } from '../../components/States';
@@ -59,7 +59,7 @@ export default function PromptChecksPage() {
       </div>
       {added !== null && (
         <Callout tone="allow" role="status">
-          {m.added.before(added)} <span className="mono">{m.added.command}</span>.
+          {m.added.before(added)} <CmdText>{m.added.command}</CmdText>.
           {capabilities.rolloutLinks && can('policies.publish') && (
             <>
               {' '}

@@ -300,7 +300,7 @@ export default function ApprovalsPage() {
             value={view}
             onChange={setView}
             choices={[
-              { value: 'waiting', label: m.waitingCount(waiting.length) },
+              { value: 'waiting', label: m.waiting, count: waiting.length },
               { value: 'answered', label: m.answeredToday },
               { value: 'expired', label: m.expired },
             ]}
@@ -327,17 +327,16 @@ export default function ApprovalsPage() {
       {header}
       <div className="split">
         <div className="split-side">
-          <section className="card flush" aria-labelledby="om-waiting">
+          {/* No heading beside the tabs: it repeated "Waiting" and wrapped in the 320px
+              column. The count sits in the tab, as the Inbox's All and Mine do. */}
+          <section className="card flush" aria-label={m.heldCalls}>
             <div className="card-head">
-              <h2 className="st grow" id="om-waiting">
-                {m.waitingCount(waiting.length)}
-              </h2>
               <Seg
                 label={m.list}
                 value={view === 'expired' ? 'answered' : view}
                 onChange={setView}
                 choices={[
-                  { value: 'waiting', label: m.waiting },
+                  { value: 'waiting', label: m.waiting, count: waiting.length },
                   { value: 'answered', label: m.answeredToday },
                 ]}
               />

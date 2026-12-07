@@ -13,7 +13,7 @@ const RELAY = { answerApprovals: true } as const;
 
 /** Chooses the waiting call of `machine` in the list, and returns its detail. */
 async function openCall(machine: string) {
-  const list = await screen.findByRole('region', { name: /^Waiting · / });
+  const list = await screen.findByRole('region', { name: 'Held calls' });
   await userEvent.setup().click(within(list).getByRole('button', { name: new RegExp(machine) }));
   return screen.findByRole('region', { name: new RegExp(`on ${machine} is waiting on this call`) });
 }
@@ -104,7 +104,7 @@ describe('answering a held call: where the relay is on', () => {
     vi.spyOn(data, 'approvals').mockResolvedValue({ ...page, waiting: page.waiting.map((a) => ({ ...a, own: true })) });
     renderConsole({ route: '/approvals', data, capabilities: RELAY });
     const call = await openCall('lena-air');
-    expect(within(call).getByText(/You can’t answer your own call/)).toBeTruthy();
+    expect(within(call).getByText(/Nobody approves their own call from the console or Slack\. At your own terminal you can, for your own machine\./)).toBeTruthy();
     expect(within(call).queryByRole('button', { name: /Approve once/ })).toBeNull();
   });
 

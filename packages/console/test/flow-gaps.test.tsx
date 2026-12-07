@@ -90,7 +90,7 @@ describe('F-5-3 approvals: answered by someone else', () => {
     const used: ApprovalOutcome = { status: 'refused', reason: 'used', machine: 'lena-air', person: 'Lena W.' };
     vi.spyOn(data, 'answerApproval').mockResolvedValue(used);
     renderConsole({ route: '/approvals', data, capabilities: RELAY });
-    const list = await screen.findByRole('region', { name: /^Waiting · / });
+    const list = await screen.findByRole('region', { name: 'Held calls' });
     await user.click(within(list).getByRole('button', { name: /lena-air/ }));
     const call = await screen.findByRole('region', { name: /on lena-air is waiting on this call/ });
     await user.click(within(call).getByRole('button', { name: /Approve once/ }));

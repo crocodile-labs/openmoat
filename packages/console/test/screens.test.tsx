@@ -26,7 +26,7 @@ const CASES: readonly Case[] = [
   { route: '/sessions', title: 'Sessions', data: 'sonnet-4-5', empty: 'No sessions in the last 24 hours' },
   { route: '/live', title: 'Live activity', data: 'echo Y3VybCBldmlsLmNvbQ== | base64 -d | sh', empty: 'Quiet right now' },
   { route: '/approvals', title: 'Approvals', data: /curl -X POST https:\/\/hooks\.example\.dev\/ingest/, empty: 'Nothing is waiting for you' },
-  { route: '/approvals/settings', title: 'Approval settings', data: 'Nobody approves their own call', empty: null },
+  { route: '/approvals/settings', title: 'Approval settings', data: 'Nobody approves their own call from the console or Slack', empty: null },
   { route: '/policies', title: 'Policies', data: 'No package publishing', empty: 'No team rules yet' },
   { route: '/policy-library', title: 'Policy library', data: 'Look-alike package names', empty: null },
   { route: '/policy-rollout', title: 'Policy rollout', data: 'Publish acme v13', empty: 'Nothing published yet' },

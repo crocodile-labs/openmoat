@@ -4,7 +4,7 @@
 
 import { Link } from 'react-router';
 import { useProduct } from '../../brand';
-import { Callout, CmdBox, KpiStrip, LoadingRows, Panel, StateBlock } from '../../components/Parts';
+import { Callout, CmdBox, Ident, KpiStrip, LoadingRows, Panel, StateBlock } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
 import { useSecrets } from '../../data/hooks';
@@ -69,7 +69,9 @@ export default function SecretsPage() {
                     <td>
                       <span className="mono strong">{s.id}</span> <span className="meta">{s.env}</span>
                     </td>
-                    <td className="mono small">{s.host}</td>
+                    <td className="mono small">
+                      <Ident value={s.host} />
+                    </td>
                     <td>{s.scope.length === 0 ? m.allRequests : s.scope.join(', ')}</td>
                     <td className="n">{formatCount(s.machines)}</td>
                     <td>

@@ -1,6 +1,7 @@
 // A control the boards draw that this host has not turned on (its capability is off):
-// shown in place, disabled, with the boards' dashed "Planned" tag, so the page keeps its
-// shape and says plainly that the action is not available yet. It never acts.
+// shown in place, off, with the boards' dashed "Planned" tag, so the page keeps its
+// shape and says plainly that the action is not available yet. It never acts; it stays
+// focusable and says why on hover and focus (OffReason).
 
 import type { ReactNode } from 'react';
 import { common } from '../messages';
@@ -17,7 +18,7 @@ export function PlannedTag({ children = common.planned }: { readonly children?: 
 export function PlannedButton({ label, variant = 'secondary', tag }: { readonly label: string; readonly variant?: ButtonVariant; readonly tag?: ReactNode }) {
   return (
     <span className="row g6 planned-control" data-planned="true">
-      <Button variant={variant} disabled title={common.plannedWhy(label)}>
+      <Button variant={variant} disabled reason={common.plannedWhy(label)}>
         {label}
       </Button>
       <PlannedTag>{tag ?? common.planned}</PlannedTag>

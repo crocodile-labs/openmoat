@@ -23,6 +23,20 @@ interface Step {
 
 const s = m.setup;
 
+/**
+ * "brew install, then openmoat init": each command one unbreakable piece, in the line's
+ * own font as the boards draw it (F-3-2), so a narrow card never splits "--accept".
+ */
+function TwoCommands({ cmds }: { readonly cmds: { readonly first: string; readonly then: string; readonly second: string } }) {
+  return (
+    <>
+      <span className="nowrap">{cmds.first}</span>
+      {cmds.then}
+      <span className="nowrap">{cmds.second}</span>
+    </>
+  );
+}
+
 export function SetupCard({ setup, personal, now, enrol }: { readonly setup: SetupState; readonly personal: boolean; readonly now: number; readonly enrol: string | null }) {
   const { mode, links } = useConsoleConfig();
   const to = usePath();
@@ -36,7 +50,7 @@ export function SetupCard({ setup, personal, now, enrol }: { readonly setup: Set
       name: s.install,
       done: installed,
       optional: false,
-      meta: setup.machines > 0 ? s.machines(formatCount(setup.machines)) : setup.installedOn !== null ? s.doneOn(setup.installedOn) : s.installMeta,
+      meta: setup.machines > 0 ? s.machines(formatCount(setup.machines)) : setup.installedOn !== null ? s.doneOn(setup.installedOn) : <TwoCommands cmds={s.installMeta} />,
       ...(installed ? {} : { act: <CopyButton command={m.noMachines.install} label={s.copy} /> }),
     },
     {
@@ -44,7 +58,7 @@ export function SetupCard({ setup, personal, now, enrol }: { readonly setup: Set
       name: s.connect,
       done: setup.firstMachine !== null,
       optional: false,
-      meta: setup.firstMachine ? s.connectedOn(setup.firstMachine.name, sameDay(setup.firstMachine.at) ? s.today : formatDay(setup.firstMachine.at)) : s.connectMeta,
+      meta: setup.firstMachine ? s.connectedOn(setup.firstMachine.name, sameDay(setup.firstMachine.at) ? s.today : formatDay(setup.firstMachine.at)) : <TwoCommands cmds={s.connectMeta} />,
       ...(setup.firstMachine === null && enrol !== null ? { act: <CopyButton command={enrol} label={s.copyCommand} /> } : {}),
     },
     {

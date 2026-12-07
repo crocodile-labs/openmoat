@@ -6,7 +6,7 @@
 
 import { useState } from 'react';
 import { Button } from '../../components/Button';
-import { Callout, CmdInline, KpiStrip, LoadingRows, Panel, PlanGate, Seg, Select } from '../../components/Parts';
+import { Callout, CmdInline, CmdText, Ident, KpiStrip, LoadingRows, Panel, PlanGate, Seg, Select } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
 import { useAudit } from '../../data/hooks';
@@ -109,7 +109,9 @@ export default function AuditExportPage() {
                     ) : (
                       page.checkpoints.map((c) => (
                         <tr key={c.machine}>
-                          <td>{c.machine}</td>
+                          <td>
+                            <Ident value={c.machine} />
+                          </td>
                           <td>{m.checkpoints.latest(formatWhen(c.at, now), c.witnesses)}</td>
                           <td className="mono small">{c.root}</td>
                           <td className="n">{formatCount(c.events)}</td>
@@ -153,7 +155,7 @@ export default function AuditExportPage() {
             </div>
           </div>
           <p className="meta m0">
-            {m.direct} <span className="mono">{m.deliveryFile}</span>
+            {m.direct} <CmdText>{m.deliveryFile}</CmdText>
             {m.directCheck} <CmdInline command={m.deliverStatus} />
           </p>
         </>

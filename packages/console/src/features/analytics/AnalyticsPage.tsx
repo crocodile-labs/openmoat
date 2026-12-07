@@ -8,7 +8,7 @@ import { useProduct } from '../../brand';
 import { StackBars } from '../../components/charts/StackBars';
 import { Button } from '../../components/Button';
 import { PlannedButton } from '../../components/Planned';
-import { Callout, KpiStrip, LoadingRows, Panel, QuietAction, Seg, StateBlock, TopBarActions } from '../../components/Parts';
+import { Callout, Ident, KpiStrip, LoadingRows, Panel, QuietAction, Seg, StateBlock, TopBarActions } from '../../components/Parts';
 import { Pill, VerdictPill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
 import { useAnalytics } from '../../data/hooks';
@@ -71,7 +71,9 @@ function TopRules({ a }: { readonly a: Analytics }) {
         <tbody>
           {a.rules.map((r) => (
             <tr key={r.rule}>
-              <td className="mono small strong">{r.rule}</td>
+              <td className="mono small strong">
+                <Ident value={r.rule} />
+              </td>
               <td>
                 <VerdictPill verdict={r.verdict} />
               </td>

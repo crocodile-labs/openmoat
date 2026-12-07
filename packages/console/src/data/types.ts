@@ -647,7 +647,10 @@ export interface Approval {
    * false: the console shows the machine's own command and never an Approve button.
    */
   readonly relay?: boolean;
-  /** The held call is the signed-in person's own: they may never answer it. */
+  /**
+   * The held call is the signed-in person's own: nobody approves their own call from the
+   * console or Slack. At their own terminal they can, for their own machine.
+   */
   readonly own?: boolean;
 }
 
@@ -840,7 +843,15 @@ export interface SearchHit {
 export interface ShellInfo {
   /** The command a person runs to enrol a machine; `null` in local mode. */
   readonly enrolCommand: string | null;
+  /** Held calls waiting in the workspace (local: on this machine). */
   readonly approvalsWaiting: number;
+  /**
+   * Of those, the signed-in person's own (`Approval.own`). While the console cannot relay
+   * an answer (`answerApprovals` off), the amber Approvals badge counts only these: the
+   * person answers their own call at their own terminal, and nobody else is alerted to a
+   * call they cannot answer. Absent: 0. The local console counts every call as its own.
+   */
+  readonly approvalsOwn?: number;
   /** Things in the inbox, for its badge. */
   readonly inbox: number;
 }

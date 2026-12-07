@@ -115,9 +115,10 @@ export const m = {
     progress: (done: number, total: number) => `${done} of ${total} done`,
     progressPersonal: (done: number, total: number, optional: number) => `${done} of ${total} done · ${optional} optional`,
     install: 'Install',
-    installMeta: 'brew install, then openmoat init',
+    /** Two commands and the word between them; each command is drawn as one piece. */
+    installMeta: { first: 'brew install', then: ', then ', second: 'openmoat init' },
     connect: 'Connect a machine',
-    connectMeta: 'openmoat cloud enrol, then doctor --accept',
+    connectMeta: { first: 'openmoat cloud enrol', then: ', then ', second: 'doctor --accept' },
     first: 'First decision',
     invite: 'Invite (optional)',
     invitePersonal: 'Invite to make it a team',
