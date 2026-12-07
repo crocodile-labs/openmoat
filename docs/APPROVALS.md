@@ -25,6 +25,11 @@ Telegram is the first channel. The design and its threat model are in
   exact command or file (and the content a write carries), and the rules that held it.
   A different command, a changed file content or another session is a new request.
 - **Used once.** After the call runs, the same call needs a new approval.
+- **Each held call has an id.** The agent's message, your phone and the console show the
+  same six characters (`request 5be1c0`). At the machine, `openmoat allow 5be1c0`
+  approves exactly that call for its agent session, as `openmoat allow --last` does for
+  the newest review: it shows the call and asks first. An unknown, expired or already
+  answered id is refused.
 - **It expires.** A request waits 5 minutes unless you chose another time with
   `--expires` (1 to 60 minutes). An answer after that is refused.
 - **Deny holds.** If you press Deny, the same call is denied until the request expires.

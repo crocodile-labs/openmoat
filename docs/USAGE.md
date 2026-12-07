@@ -559,6 +559,23 @@ it: `openmoat allow --last` covers that command until the agent writes the file 
 call that is, and how long ago it was held, then asks `Approve it? [y/N]`; anything but `y`
 approves nothing.
 
+With two calls held at once, the newest may not be the one you read. When an approval
+channel is connected ([APPROVALS.md](APPROVALS.md)), each held call has an id: the six
+characters the agent's message, your phone and the console's Approvals page show
+(`request 5be1c0`). Give it to approve exactly that call:
+
+```bash
+openmoat allow 5be1c0            # that held call: allowed for the rest of its agent session
+openmoat allow 5be1c0 --always   # or a permanent rule, as with --last
+```
+
+It shows the call and asks first, and grants what `--last` grants, with the same refusals
+(a drifted lock, code the session wrote with `--always`, a call without a session id). An
+id that names no held call on this machine, one whose request expired, and one already
+answered over the channel are refused and approve nothing; so is an id that more than one
+held call starts with (give more of it, up to all 32 characters the console shows). Without
+a channel no call is held under an id, and `--last` is the way.
+
 A session grant lasts 24 hours and covers only that agent session: a new session
 needs review again. For Claude Code, `claude --continue` resumes the session. A grant for a
 command also covers only the project it was held in (its repository root, else its
@@ -2005,6 +2022,7 @@ reads `~`. The file must not exist yet, and an agent cannot run it.
 | `openmoat audit evidence [--since …] [--until …] [--host …] [--samples N] [--format json]` | evidence for a window per control of OWASP Top 10 for LLM Applications 2025, SOC 2 and ISO/IEC 27001:2022 Annex A: rules that fired, decisions by verdict, redacted samples, the chain head, and the policy, lock and protections now; evidence, not a certification ([COMPLIANCE.md](COMPLIANCE.md)) |
 | `openmoat audit stats [--since 7d] [--until …] [--host …] [--format json]` | how much OpenMoat got in the way over a window, per agent and over all: calls, p50/p95/p99 decision time and the same per guard phase ([example](#audit-stats-time-per-guard-phase)), verdicts and per 100 calls, calls approved or allowed later, the guard's own failures, and each agent's hook-failure facts; reads the log only ([DISTURBANCE.md](DISTURBANCE.md)) |
 | `openmoat allow --last [--always]` | turn the last `review` (a command or a file action) into a session grant (24 h; a command's only in the project it was held in) or a permanent rule for exactly that command or those paths |
+| `openmoat allow <call-id> [--always]` | the same for exactly one held call, by the id the agent's message, the approver's phone and the console show (`5be1c0`, up to all 32 characters); an unknown, expired or already answered id is refused ([A call needs review](#a-call-needs-review)) |
 | `openmoat allow "<command>" --host <id> --session <id> [--project <dir>]` | approve one exact command for one agent session, in the project of the current directory or `--project` |
 | `openmoat allow --site <host>` · `--dir <path>` · `--remove <id>` | allow a site or a directory until you remove it · take such a rule out again |
 | `openmoat allow … --for <duration>` · `openmoat allow --prune` | end an `--always`, `--site` or `--dir` rule after `30m`, `2h`, `3d`, `1w` (at most 366 days) · remove the rules whose time is up ([Change the policy](#change-the-policy)) |

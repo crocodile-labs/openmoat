@@ -497,8 +497,10 @@ pub struct SecretAddArgs {
 
 #[derive(Debug, Args)]
 pub struct AllowArgs {
-    /// The exact shell command to approve.
-    #[arg(conflicts_with = "last")]
+    /// The exact shell command to approve, or a held call's id (`5be1c0`, as the
+    /// console, the agent's message and the approver's phone show it) to approve
+    /// exactly that call, asking first, as --last does.
+    #[arg(conflicts_with = "last", value_name = "COMMAND|CALL_ID")]
     pub command: Option<String>,
 
     /// Take host, session and command from the most recent `review` in the audit log.

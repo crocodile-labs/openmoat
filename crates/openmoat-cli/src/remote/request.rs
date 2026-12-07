@@ -56,10 +56,14 @@ pub struct Request {
     pub mac: String,
 }
 
+/// How many hex digits of a request id its [`Request::code`] shows.
+pub const CODE_LEN: usize = 6;
+
 impl Request {
-    /// The short code a person reads in the agent's message and on the phone.
+    /// The short code a person reads in the agent's message, on the phone and
+    /// in the console, and gives `openmoat allow <call-id>`.
     pub fn code(&self) -> &str {
-        self.id.get(..6).unwrap_or(&self.id)
+        self.id.get(..CODE_LEN).unwrap_or(&self.id)
     }
 
     /// Why the request can only be denied remotely whatever the channel, or

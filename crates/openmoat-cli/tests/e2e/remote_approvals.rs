@@ -216,6 +216,87 @@ fn a_deny_is_never_sent_for_approval() {
     assert_eq!(requests(&sb), Vec::<Value>::new());
 }
 
+/// The short id the agent's message, the phone and the console show.
+fn code(request: &Value) -> String {
+    request["id"].as_str().unwrap()[..6].to_owned()
+}
+
+#[cfg(unix)]
+#[test]
+fn allow_with_a_call_id_approves_exactly_that_held_call() {
+    const OTHER: &str = "npm install left-pad-max";
+    let sb = Sandbox::installed_with_review(&[&dir_of(Host::ClaudeCode)]);
+    connect(&sb);
+    assert_eq!(decide(&sb, COMMAND)["permissionDecision"], "ask");
+    let first = requests(&sb).pop().unwrap();
+    // A second held call is newer: `--last` would take it, the id does not.
+    assert_eq!(decide(&sb, OTHER)["permissionDecision"], "ask");
+    assert_eq!(requests(&sb).len(), 2);
+
+    let id = code(&first);
+    let out = sb.moat_approving(&["allow", &id]);
+    let shown = text(&out);
+    assert_eq!(out.status.code(), Some(OK), "{shown}");
+    assert!(
+        shown.contains(&format!("held call {id}, sent over telegram"))
+            && shown.contains(&format!("wanted to run {COMMAND}"))
+            && shown.contains("Approve it? [y/N]")
+            && shown.contains("session s1 on claude-code may run"),
+        "{shown}"
+    );
+    assert_eq!(decide(&sb, COMMAND)["permissionDecision"], "allow");
+    assert_eq!(
+        decide(&sb, OTHER)["permissionDecision"],
+        "ask",
+        "the other held call is not approved"
+    );
+
+    // Declined at the prompt: nothing approved.
+    let second = requests(&sb)
+        .into_iter()
+        .find(|r| r["id"] != first["id"])
+        .unwrap();
+    let out = sb.moat_as_person(&["allow", &code(&second)]);
+    assert!(text(&out).contains("nothing approved"), "{}", text(&out));
+    assert_eq!(decide(&sb, OTHER)["permissionDecision"], "ask");
+
+    // Answered over the channel already: refused, nothing approved.
+    answer(&sb, &second, "deny", APPROVER);
+    let out = sb.moat_approving(&["allow", &code(&second)]);
+    assert_eq!(out.status.code(), Some(USAGE), "{}", text(&out));
+    assert!(
+        text(&out).contains("was already answered over telegram"),
+        "{}",
+        text(&out)
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn allow_with_an_unknown_call_id_is_refused() {
+    let sb = Sandbox::installed_with_review(&[&dir_of(Host::ClaudeCode)]);
+    // No channel: no call is held under an id.
+    let out = sb.moat_approving(&["allow", "5be1c0"]);
+    assert_eq!(out.status.code(), Some(USAGE), "{}", text(&out));
+    assert!(
+        text(&out).contains("no approval channel is connected"),
+        "{}",
+        text(&out)
+    );
+    connect(&sb);
+    assert_eq!(decide(&sb, COMMAND)["permissionDecision"], "ask");
+    let held = code(&requests(&sb).pop().unwrap());
+    let unknown = if held == "000000" { "111111" } else { "000000" };
+    let out = sb.moat_approving(&["allow", unknown]);
+    assert_eq!(out.status.code(), Some(USAGE), "{}", text(&out));
+    assert!(
+        text(&out).contains(&format!("no held call {unknown} on this machine")),
+        "{}",
+        text(&out)
+    );
+    assert_eq!(decide(&sb, COMMAND)["permissionDecision"], "ask");
+}
+
 /// The hook's answer to `args` (`guard --host <agent>`, with
 /// `--relayed` as `openmoat run` starts it outside its sandbox) for
 /// [`COMMAND`], while an approver approves once the request is sent when

@@ -97,6 +97,37 @@ pub fn gate_used(
     }
 }
 
+/// How the reason of a call sent for approval begins, and of one that waits on
+/// a request sent before; then the channel and [`on_request`].
+const SENT: &str = "sent for approval over ";
+const WAITING: &str = "waiting for approval over ";
+
+/// How a held call's reason names its request: by the code the agent, the
+/// approver and the console show ([`Request::code`]).
+fn on_request(request: &Request) -> String {
+    format!("as request {}", request.code())
+}
+
+/// Whether `reason` is the gate's own note that its call was sent for, or
+/// waits on, `request`: what ties a held call's audit row to its request
+/// (`openmoat allow <call-id>`). Only the start of a reason the gate wrote
+/// matches, and the code must end where the gate ends it.
+pub fn names(reason: &str, request: &Request) -> bool {
+    let Some(rest) = reason
+        .strip_prefix(SENT)
+        .or_else(|| reason.strip_prefix(WAITING))
+    else {
+        return false;
+    };
+    let named = format!(" {}", on_request(request));
+    rest.match_indices(&named).any(|(at, _)| {
+        matches!(
+            rest[at + named.len()..].chars().next(),
+            Some(',' | ' ') | None
+        )
+    })
+}
+
 fn with_reason(mut decision: Decision, reason: String) -> Decision {
     decision.reasons.push(reason);
     decision
@@ -171,10 +202,9 @@ fn decide(
         let held = with_reason(
             decision.clone(),
             format!(
-                "waiting for approval over {} as request {} until {}; once approved, the same \
-                 call runs once",
+                "{WAITING}{} {} until {}; once approved, the same call runs once",
                 settings.channel,
-                open.code(),
+                on_request(&open),
                 crate::time::clock(open.expires_ms)
             ),
         );
@@ -213,10 +243,9 @@ fn decide(
     let held = with_reason(
         decision.clone(),
         format!(
-            "sent for approval over {} as request {}, until {}; once approved, the same call \
-             runs once",
+            "{SENT}{} {}, until {}; once approved, the same call runs once",
             settings.channel,
-            new.code(),
+            on_request(&new),
             crate::time::clock(new.expires_ms)
         ),
     );

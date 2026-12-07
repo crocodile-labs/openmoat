@@ -1,6 +1,8 @@
 //! `moat allow`: turn a `review` (a shell command or a file action) into a session
 //! grant or a standing rule, allow a site or a directory, until removed or for a
 //! while (`--for`), remove a standing rule, or remove those that ended (`--prune`).
+//! The review is the newest (`--last`) or one held call named by its id
+//! (`openmoat allow 5be1c0`, [`held`]).
 
 use std::io::Write as _;
 use std::path::Path;
@@ -17,6 +19,7 @@ use crate::exit::Code;
 use crate::home::Home;
 use crate::integrity::{self, HookPins};
 use crate::realpath::FsPathResolver;
+use crate::remote::held;
 use crate::render::{self, Deferred};
 use crate::report::{Mark, Style};
 
@@ -43,6 +46,19 @@ pub fn run(args: &AllowArgs) -> Result<Code> {
         return sync_sandboxes();
     }
     let (who, action) = match (&args.command, args.last) {
+        // A held call's id (the console's, the agent's message's): exactly
+        // that call, not the newest review.
+        (Some(id), false) if args.session.is_none() && held::is_call_id(id) => {
+            let remote = crate::remote::Store::of(&home);
+            let (request, channel) = held::find(&remote, id, crate::time::now_ms())?;
+            let event = held::row(&home.open_audit()?, &request)?;
+            let code = request.code();
+            let seen = Seen {
+                label: &format!("held call {code}, sent over {channel}"),
+                again: &format!("openmoat allow {code}"),
+            };
+            return approve_review(&home, &checkpoint, args, &event, seen, out);
+        }
         (Some(command), false) => (
             Who {
                 host: args.host.map(|h| h.id().to_owned()),
@@ -56,60 +72,16 @@ pub fn run(args: &AllowArgs) -> Result<Code> {
         (None, true) => {
             let event = newest_review(&home.open_audit()?)?
                 .context("no recent `review` for a shell command or a file in the audit log")?;
-            let action = reviewed(&event)?;
-            let last = format!(
-                "last review: {} on {} (session {}), {} ago, wanted to {}",
-                event.id,
-                event.host,
-                event.session_id,
-                crate::time::duration(crate::time::now_ms().saturating_sub(event.ts_ms)),
-                approvals::describe(&action)
-            );
-            render::line(&mut out, &last)?;
-            // A permanent rule is an allow, and code the session wrote needs review
-            // whatever allows the command (ADR-039): only a session grant answers it.
-            if args.always && event.rules.iter().any(|r| r == SESSION_WRITTEN_CODE) {
-                out.finish()?;
-                bail!(
-                    "it runs code this session wrote, which needs review whatever a rule allows; run \
-                     `openmoat allow --last` without --always to approve it for this session"
-                );
-            }
-            // The newest review of any agent session: say which one before approving
-            // it, so a person never approves a call they did not see.
-            let taint = !args.always && event.rules.iter().any(|r| r == SESSION_TAINT);
-            let answer = if taint {
-                writeln!(
-                    out,
-                    "  it needs review because the session read untrusted content earlier; `s` \
-                     approves every protected write of this session until it reads \
-                     untrusted content again"
-                )?;
-                super::edit::answer(&mut out, "Approve it? [y/s/N] ")?
-            } else {
-                super::edit::answer(&mut out, "Approve it? [y/N] ")?
+            let seen = Seen {
+                label: "last review",
+                again: "openmoat allow --last",
             };
-            let covers_taint = match answer.as_str() {
-                "y" | "yes" => false,
-                "s" if taint => true,
-                _ => {
-                    writeln!(out, "nothing approved")?;
-                    out.finish()?;
-                    return Ok(Code::Ok);
-                }
-            };
-            // The person read the lock's state before the question; what changed
-            // since is not what they approved over.
-            checkpoint.verify(&home, &[])?;
-            let who = Who::of(&event)?;
-            let approval = Approval {
-                always: args.always,
-                covers_taint,
-                for_ms: args.for_ms,
-            };
-            return approve(&home, &checkpoint, who, &action, approval, out);
+            return approve_review(&home, &checkpoint, args, &event, seen, out);
         }
-        _ => bail!("give a command, or --last to take the most recent review"),
+        _ => bail!(
+            "give a command, a held call's id (`openmoat allow 5be1c0`), or --last to take the \
+             most recent review"
+        ),
     };
     let approval = Approval {
         always: args.always,
@@ -117,6 +89,82 @@ pub fn run(args: &AllowArgs) -> Result<Code> {
         for_ms: args.for_ms,
     };
     approve(&home, &checkpoint, who, &action, approval, out)
+}
+
+/// How the review being approved was chosen: the line that names it
+/// (`last review`, `held call 5be1c0, sent over telegram`), and the command
+/// that takes it again.
+#[derive(Clone, Copy)]
+struct Seen<'a> {
+    label: &'a str,
+    again: &'a str,
+}
+
+/// Approve the call `event` held for review, as `--last` and a held call's id
+/// do: say which call it is, ask, then grant it for its session (or for good
+/// with --always), with the same refusals either way.
+fn approve_review(
+    home: &Home,
+    checkpoint: &integrity::Checkpoint,
+    args: &AllowArgs,
+    event: &Event,
+    seen: Seen<'_>,
+    mut out: Deferred,
+) -> Result<Code> {
+    let action = reviewed(event)?;
+    let named = format!(
+        "{}: {} on {} (session {}), {} ago, wanted to {}",
+        seen.label,
+        event.id,
+        event.host,
+        event.session_id,
+        crate::time::duration(crate::time::now_ms().saturating_sub(event.ts_ms)),
+        approvals::describe(&action)
+    );
+    render::line(&mut out, &named)?;
+    // A permanent rule is an allow, and code the session wrote needs review
+    // whatever allows the command (ADR-039): only a session grant answers it.
+    if args.always && event.rules.iter().any(|r| r == SESSION_WRITTEN_CODE) {
+        out.finish()?;
+        bail!(
+            "it runs code this session wrote, which needs review whatever a rule allows; run \
+             `{}` without --always to approve it for this session",
+            seen.again
+        );
+    }
+    // Say which call it is before approving it, so a person never approves a
+    // call they did not see.
+    let taint = !args.always && event.rules.iter().any(|r| r == SESSION_TAINT);
+    let answer = if taint {
+        writeln!(
+            out,
+            "  it needs review because the session read untrusted content earlier; `s` \
+             approves every protected write of this session until it reads \
+             untrusted content again"
+        )?;
+        super::edit::answer(&mut out, "Approve it? [y/s/N] ")?
+    } else {
+        super::edit::answer(&mut out, "Approve it? [y/N] ")?
+    };
+    let covers_taint = match answer.as_str() {
+        "y" | "yes" => false,
+        "s" if taint => true,
+        _ => {
+            writeln!(out, "nothing approved")?;
+            out.finish()?;
+            return Ok(Code::Ok);
+        }
+    };
+    // The person read the lock's state before the question; what changed
+    // since is not what they approved over.
+    checkpoint.verify(home, &[])?;
+    let who = Who::of(event)?;
+    let approval = Approval {
+        always: args.always,
+        covers_taint,
+        for_ms: args.for_ms,
+    };
+    approve(home, checkpoint, who, &action, approval, out)
 }
 
 /// What an approval writes: a standing rule (`always`), which ends after
