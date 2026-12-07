@@ -208,6 +208,9 @@ jobs:
           path: artifacts
           merge-multiple: true
       - run: rm -f artifacts/*-dist-manifest.json
+      # The one-line installers from the tagged commit: attested below and attached
+      # to the release, so releases/latest/download/install.sh is this release's copy.
+      - run: cp scripts/install.sh scripts/install.ps1 artifacts/
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: artifacts/*
