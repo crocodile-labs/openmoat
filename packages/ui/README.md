@@ -180,7 +180,7 @@ body text).
 | `--ink-2` | `#374151` | `#d1d5db` | body text, table cells, labels |
 | `--muted` | `#5f6673` | `#9ca3af` | secondary lines (the boards' `#6b7280`, see Deviations) |
 | `--quiet` | `#4b5563` | `#c4c9d1` | the boards' quiet grey: `.btn2.quiet`, `.quiet-action`, a `.seg` choice not chosen |
-| `--faint` | `#6b7280` | `#9ca3af` | the least important text (the boards' `#9ca3af`, see Deviations); on the page, cards and strips, not on `--surface-2` |
+| `--faint` | `#646a76` | `#9ca3af` | the least important text (the boards' `#9ca3af`, see Deviations); on the page, cards, strips, `--surface-2`, a hovered list item, a selected row and the amber tint |
 
 ### Brand, actions and focus
 
@@ -212,7 +212,7 @@ tiles and state icons use the set. The boards call them `ok`, `warn`, `bad`, `in
 | Token | Light | Dark | Use |
 |---|---|---|---|
 | `--allow` / `--allow-bg` / `--allow-line` | `#1f7a4f` / `#e7f5ee` / `#b7dfc9` | `#86efac` / `#0f2e1f` / `#22553b` | ok, allowed, healthy |
-| `--review` / `--review-bg` / `--review-line` | `#b45309` / `#fdf3e1` / `#f6d8a8` | `#fcd34d` / `#33270d` / `#5c4415` | warn, held for review |
+| `--review` / `--review-bg` / `--review-line` | `#a94e08` / `#fdf3e1` / `#f6d8a8` | `#fcd34d` / `#33270d` / `#5c4415` | warn, held for review, a hold's countdown (the boards' `#b45309`, see Deviations) |
 | `--review-ink` | `#92400e` | `#fcd34d` | text on `--review-bg` in the shell: the "waiting" badge, the elevation line |
 | `--deny` / `--deny-bg` / `--deny-line` | `#be123c` / `#fde8ec` / `#f3c6cf` | `#fda4af` / `#3b1220` / `#6b2236` | bad, denied, an error |
 | `--deny-strong` / `--on-deny` | `#9f1239` / `#ffffff` | `#fecdd3` / `#1a0a0f` | the danger button on hover / its text |
@@ -573,7 +573,10 @@ Boards: Web-Authorized, Console-EmptyMachines, Console-States, Setup-Easy-2, Acc
 </div>
 ```
 
-Dark in both themes. `.p` is the prompt (not selected with the text), `.d` a comment;
+Dark in both themes. A command line is never wrapped inside a word or a flag: `.code-text`
+(and the light `.cmd`) keep each line whole and scroll sideways when it is longer than
+the box. In running text, `base.css` keeps every `<code>` (outside a `<pre>`) and `<kbd>`
+on one line. `.p` is the prompt (not selected with the text), `.d` a comment;
 `.code.lg` is the larger one of Console-EmptyMachines. `copy()` wires `.cp`: it shows
 "Copied" for a moment, or "Select and copy" where the clipboard is refused.
 
@@ -739,7 +742,9 @@ has the smaller top margin); a folded one shows its waiting sum. `.nav-item` row
 30px, 14px at weight 400; the current one carries `aria-current="page"` and only the soft
 `--nav-selected` fill, with no bar and no bold. `.nav-sub` indents a child row,
 `.nav-badge` is a 12px grey count, `.nav-badge.wait` the amber "waiting" one, and
-`.nav-tag` the plan a row needs. `.nav-skel` (with `.sec`) are the loading rows, made of
+`.nav-tag` the plan a row needs; when a row is short of room the tag shrinks (cut with
+an ellipsis, its `title` naming the plan) and the label stays whole up to three quarters
+of the row, so "Emergency access" beside "Enterprise" reads in full at 248px. `.nav-skel` (with `.sec`) are the loading rows, made of
 `.skel` lines. `.nav-scroll` scrolls the sections while the top row, search and the
 bottom `.ws-control` stay. In the control, `.ws-button` is the 40px workspace button
 (`.ws-name`, `.ws-sub` for local mode's "This machine · read-only", `.ws-chev`), and
@@ -1250,10 +1255,14 @@ uses the nearest token:
 
 - **Muted text** is `#5f6673`, not the boards' `#6b7280`: `#6b7280` is 4.39:1 on
   `--surface-2` (`#f3f4f6`), below 4.5:1, and the website's tab tracks sit on that grey.
-- **Faint text** is `#6b7280` (4.55:1 on the page grey), not the boards' `#9ca3af`
-  (2.54:1 on white): the palette's placeholder, the note under the sign-in card, KPI
-  foot lines, chart axis labels and the "or" divider. The dash of an empty KPI tile is
-  also `--faint`, not `#d1d5db`.
+- **Faint text** is `#646a76`, not the boards' `#9ca3af` (2.54:1 on white): the
+  palette's placeholder, the note under the sign-in card, KPI foot lines, chart axis
+  labels, a machine's kind, the "or" divider. It is 4.76:1 on a hovered list item
+  (`--nav-hover`) and 4.94:1 on `--surface-2`, where `#6b7280` was 4.24:1 and 4.39:1.
+  The dash of an empty KPI tile is also `--faint`, not `#d1d5db`.
+- **The amber** (`--review`) is `#a94e08`, not the boards' `#b45309`: a held call's
+  countdown sits on a hovered or chosen list item, where `#b45309` is 4.40:1 and
+  `#a94e08` 4.87:1.
 - **A comment in the command box** (`.code .d`) is `#9ca3af`, not `#6b7280`, which is
   3.67:1 on `#111827`.
 - **A switch that is off** (`.tg.off`) is `--faint`, not `#d1d5db`, which is 1.47:1 on

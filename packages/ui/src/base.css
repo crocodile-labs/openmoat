@@ -112,6 +112,12 @@ kbd,
 pre {
   font-family: var(--mono);
 }
+/* a command named in a sentence is one piece: a line never breaks inside a word or a
+   flag ("doctor -" / "-accept"). Code in a <pre> keeps the block's own wrapping. */
+:not(pre) > code,
+kbd {
+  white-space: nowrap;
+}
 img,
 svg {
   max-width: 100%;

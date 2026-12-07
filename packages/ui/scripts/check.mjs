@@ -97,8 +97,13 @@ const surfaces = ['--bg', '--bg-2', '--surface', '--surface-2', '--strip'];
 const PAIRS = [
   // body text, links and labels on every surface
   ...['--ink', '--ink-2', '--muted', '--accent'].flatMap((fg) => surfaces.map((bg) => [fg, bg])),
-  // the faintest text: on the page, cards and strips, never on --surface-2
-  ...['--bg', '--bg-2', '--surface', '--strip', '--accent-wash'].map((bg) => ['--faint', bg]),
+  // the faintest text (a machine's kind, a KPI strip's dates, a table head): on the page,
+  // cards and strips, a grey field, a hovered list item (--nav-hover), a selected table
+  // row and an amber tint
+  ...['--bg', '--bg-2', '--surface', '--surface-2', '--strip', '--accent-wash', '--nav-hover', '--row-selected', '--review-bg'].map((bg) => ['--faint', bg]),
+  // the amber of a hold and its countdown (.review-text), on a card, the page, a strip, a
+  // hovered or chosen list item and a selected row
+  ...['--bg', '--bg-2', '--strip', '--nav-hover', '--row-selected', '--accent-wash'].map((bg) => ['--review', bg]),
   ['--accent-strong', '--bg'],
   ['--accent-strong', '--surface'],
   // a chosen chip, the current nav item, a chosen radio card, a done set-up step

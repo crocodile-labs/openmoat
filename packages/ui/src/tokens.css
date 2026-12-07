@@ -137,7 +137,8 @@
   --ink: #111827;
   --ink-2: #374151;
   --muted: #5f6673;
-  --faint: #6b7280;
+  /* 4.5:1 or more on every surface it sits on, a hovered and a selected row included */
+  --faint: #646a76;
   /* the boards' quiet grey: quiet buttons and actions, a segmented choice not chosen */
   --quiet: #4b5563;
   /* brand and actions */
@@ -168,7 +169,8 @@
   --allow: #1f7a4f;
   --allow-bg: #e7f5ee;
   --allow-line: #b7dfc9;
-  --review: #b45309;
+  /* the amber of a hold and its timer: 4.5:1 or more on its tint and on a hovered row */
+  --review: #a94e08;
   --review-bg: #fdf3e1;
   --review-line: #f6d8a8;
   --review-ink: #92400e;
