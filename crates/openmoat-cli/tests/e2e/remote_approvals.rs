@@ -239,7 +239,7 @@ fn allow_with_a_call_id_approves_exactly_that_held_call() {
     assert_eq!(out.status.code(), Some(OK), "{shown}");
     assert!(
         shown.contains(&format!("held call {id}, sent over telegram"))
-            && shown.contains(&format!("wanted to run {COMMAND}"))
+            && shown.contains(&format!("wanted to run \"{COMMAND}\""))
             && shown.contains("Approve it? [y/N]")
             && shown.contains("session s1 on claude-code may run"),
         "{shown}"
