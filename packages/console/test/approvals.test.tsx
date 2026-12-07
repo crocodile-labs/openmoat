@@ -133,7 +133,7 @@ describe('answering a held call: where the relay is on', () => {
     vi.spyOn(data, 'approvals').mockResolvedValue({ ...page, waiting: page.waiting.map((a) => ({ ...a, own: true })) });
     renderConsole({ route: '/approvals', data, capabilities: RELAY });
     const call = await openCall('lena-air');
-    expect(within(call).getByText(/Nobody approves their own call remotely \(console, Slack or Telegram\)\. At your own terminal you can, for your own machine\./)).toBeTruthy();
+    expect(within(call).getByText(/Nobody approves their own call from the console or Slack\. At your own terminal, or in your own Telegram chat, you can, for your own machine\./)).toBeTruthy();
     expect(within(call).queryByRole('button', { name: /Approve once/ })).toBeNull();
   });
 

@@ -456,7 +456,7 @@ describe('Cloud pages’ changes', () => {
     const data = sample();
     const save = vi.spyOn(data, 'saveApprovalSettings');
     renderConsole({ route: '/approvals/settings', data });
-    const never = await screen.findByRole('checkbox', { name: /Nobody approves their own call remotely \(console, Slack or Telegram\)/ });
+    const never = await screen.findByRole('checkbox', { name: /Nobody approves their own call from the console or Slack/ });
     // Off but focusable, described by its reason, and a click changes nothing.
     expect(never.getAttribute('aria-disabled')).toBe('true');
     expect((never as HTMLInputElement).disabled).toBe(false);

@@ -54,7 +54,7 @@ export const m = {
     local: 'Answer on the machine:',
     localNote: 'Answered in the agent or the terminal: first answer wins. Declining is the agent’s own “no”, or letting it expire.',
   },
-  own: 'Nobody approves their own call remotely (console, Slack or Telegram). At your own terminal you can, for your own machine. Here another Approver or Admin answers it; it is waiting for them now.',
+  own: 'Nobody approves their own call from the console or Slack. At your own terminal, or in your own Telegram chat, you can, for your own machine. Here another Approver or Admin answers it; it is waiting for them now.',
   keys: 'A and D open the confirmation; they never answer by themselves.',
   declineAndCase: 'Decline and open case',
   openSession: 'Open session',
@@ -103,7 +103,7 @@ export const m = {
     compare: 'Compare plans',
     always: { title: 'Always on', sub: 'Safeguards the console can’t change.' },
     never: [
-      { label: 'Nobody approves their own call remotely (console, Slack or Telegram)', sub: 'At your own terminal you can, for your own machine.' },
+      { label: 'Nobody approves their own call from the console or Slack', sub: 'At your own terminal, or in your own Telegram chat, you can, for your own machine.' },
       { label: 'The answer is signed, bound to one call and used once', sub: 'The machine re-checks it before it runs anything.' },
       { label: 'A deny is never relayed', sub: 'Denied calls never wait for an answer.' },
     ],

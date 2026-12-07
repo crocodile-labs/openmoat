@@ -660,8 +660,9 @@ export interface Approval {
    */
   readonly relay?: boolean;
   /**
-   * The held call is the signed-in person's own: nobody approves their own call remotely
-   * (console, Slack or Telegram). At their own terminal they can, for their own machine.
+   * The held call is the signed-in person's own: nobody approves their own call from the
+   * console or Slack. At their own terminal, or in their own Telegram chat, they can, for
+   * their own machine.
    */
   readonly own?: boolean;
 }

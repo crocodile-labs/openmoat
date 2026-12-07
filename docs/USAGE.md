@@ -574,7 +574,9 @@ It shows the call and asks first, and grants what `--last` grants, with the same
 id that names no held call on this machine, one whose request expired, and one already
 answered over the channel are refused and approve nothing; so is an id that more than one
 held call starts with (give more of it, up to all 32 characters the console shows). Without
-a channel no call is held under an id, and `--last` is the way.
+a channel no call is held under an id, and `--last` is the way. An argument of 6 to 32
+lowercase hex characters is always read as a call id, never as a command; to approve a
+command spelled that way, add a rule with `openmoat policy edit`.
 
 A session grant lasts 24 hours and covers only that agent session: a new session
 needs review again. For Claude Code, `claude --continue` resumes the session. A grant for a
