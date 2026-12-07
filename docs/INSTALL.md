@@ -68,7 +68,9 @@ What the two install scripts do ([`scripts/install.sh`](../scripts/install.sh),
 
 Options: `sh -s -- --no-init` or `--no-modify-path` skip a question (on Windows,
 `$env:OPENMOAT_NO_INIT = "1"` and `$env:OPENMOAT_NO_MODIFY_PATH = "1"`), and
-`OPENMOAT_VERSION=0.30.0` installs that release instead of the latest.
+`OPENMOAT_VERSION=0.30.0` installs that release instead of the script's own: the latest
+for the copy on `main`, its own release for a copy attached to a release
+([A pinned, verified install](#a-pinned-verified-install)).
 
 To install only an archive whose build attestation was verified, add
 `--require-attestation` (`sh -s -- --require-attestation`) or set
@@ -83,7 +85,9 @@ curl --proto '=https' --tlsv1.2 -LsSf https://raw.githubusercontent.com/crocodil
 
 The two scripts are served from this repository's `main` branch, not from a release, and
 carry no attestation of their own. To read one before it runs, download it first
-(`curl -fsSLO <url>`), then run `sh install.sh` or `.\install.ps1`.
+(`curl -fsSLO <url>`), then run `sh install.sh` or `.\install.ps1`. For a script that
+never changes, with a checksum and an attestation, use a release's own copy
+([A pinned, verified install](#a-pinned-verified-install)).
 
 Other ways to install:
 
@@ -157,6 +161,35 @@ Both match how releases are built: the workflow's `host` job attests every file 
 `actions/attest-build-provenance`, on `ubuntu-24.04`. `gh attestation verify` needs `gh`
 signed in (`gh auth login`), because it reads the attestations through GitHub's API.
 
+### A pinned, verified install
+
+For a fleet, or anywhere a script must be read and approved once and then stay the same:
+`releases/latest/download/install.sh` changes with every release, but each release, from
+0.33.0 on, attaches its own copy of `install.sh` and `install.ps1` that installs that
+release by default (`OPENMOAT_VERSION` still names another), with a `SHA256SUMS` file for
+the two. Every attached file has a build attestation, so check the script before it runs:
+
+```bash
+v=0.33.0
+curl --proto '=https' --tlsv1.2 -fsSLO "https://github.com/crocodile-labs/openmoat/releases/download/v$v/install.sh"
+curl --proto '=https' --tlsv1.2 -fsSLO "https://github.com/crocodile-labs/openmoat/releases/download/v$v/SHA256SUMS"
+sha256sum -c SHA256SUMS --ignore-missing       # macOS: shasum -a 256 -c SHA256SUMS --ignore-missing
+gh attestation verify install.sh --repo crocodile-labs/openmoat \
+  --signer-workflow crocodile-labs/openmoat/.github/workflows/release.yml --deny-self-hosted-runners
+sh install.sh --require-attestation            # installs v0.33.0 and checks its archive's attestation too
+```
+
+`sha256sum -c` shows that the script is the one the release lists; `gh attestation verify`
+shows that OpenMoat's release workflow built that exact file, which a replaced release
+file and its `SHA256SUMS` together cannot fake. Keep the script and its checksum with
+your other approved installers; the same command then installs the same release on
+every machine. On Windows, download `install.ps1` the same way, check it with
+`Get-FileHash install.ps1` against its line in `SHA256SUMS` and with `gh attestation
+verify`, then run `.\install.ps1`.
+
+The copy on `main` keeps installing the latest release, and the README's one-liner uses
+it.
+
 ### What each install path verifies
 
 What each way of installing checks before `openmoat` runs on your machine, and whom you
@@ -169,6 +202,7 @@ release's files does not replace it.
 | Install path | What it checks | Trust boundary |
 |---|---|---|
 | One-line installers (`scripts/install.sh`, `scripts/install.ps1`) with `gh` installed and signed in | The archive's SHA-256 against the release's `.sha256`, then its build attestation: signed by `crocodile-labs/openmoat/.github/workflows/release.yml` on a GitHub-hosted runner. Either failure stops the install. | The script itself, fetched from `main` over HTTPS and not attested; GitHub's attestation store and Sigstore; and whoever can run OpenMoat's release workflow (an attestation says which workflow built a file, not that its source is good). |
+| A release's own copy of the installers (`releases/download/vX.Y.Z/install.sh`, from 0.33.0), checked before it runs ([above](#a-pinned-verified-install)) | The script against the release's `SHA256SUMS` and its own build attestation, before it runs; then, as the one-line installers, the archive's SHA-256 and (with `gh`) its attestation. It installs its own release unless `OPENMOAT_VERSION` names another. | GitHub's attestation store and Sigstore, and whoever can run OpenMoat's release workflow; not the `main` branch, which can change. |
 | One-line installers without `gh` (or signed out, or too old) | The archive's SHA-256 against the release's `.sha256` only, and the script says so. With `--require-attestation` or `OPENMOAT_REQUIRE_ATTESTATION=1` it stops instead. | The script from `main`, and the release's files: anyone who can replace a release's archive and its `.sha256` together gets past the checksum. |
 | Homebrew (`brew install crocodile-labs/tap/openmoat`) | Homebrew checks the downloaded archive against the SHA-256 written in the formula, `Formula/openmoat.rb` in `crocodile-labs/homebrew-tap`, which the release workflow pushes after it builds the release. No attestation is checked. | The tap repository and the token that pushes to it, and the release workflow that writes the formula. |
 | `cargo install openmoat --locked` | Cargo checks each `.crate` it downloads against the checksum in the crates.io index, and `--locked` builds the dependency versions in the published `Cargo.lock`. The binary is built on your machine, so there is no release binary to attest. | crates.io and whoever can publish the `openmoat` crates: the release workflow's crates.io trusted publishing, behind the `release` environment's approval. Every dependency's own publishers too. |

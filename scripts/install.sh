@@ -28,11 +28,20 @@
 #                      install only after the build attestation is verified:
 #                      without a signed-in `gh`, stop before downloading
 # Environment:
-#   OPENMOAT_VERSION=0.30.0            install that release instead of the latest one
+#   OPENMOAT_VERSION=0.30.0            install that release instead of this copy's own
 #   OPENMOAT_REQUIRE_ATTESTATION=1     the same as --require-attestation
+#
+# Which release: this copy's own (`builtin_version` below) unless OPENMOAT_VERSION
+# names another. The copy in git installs the latest release; the copy attached
+# to a release, releases/download/vX.Y.Z/install.sh, installs vX.Y.Z
+# (scripts/stamp-installers.sh writes its tag in; docs/INSTALL.md "A pinned,
+# verified install").
 #
 # POSIX sh. Installs nothing else and needs no root.
 set -eu
+
+# The release this copy installs: `latest`, or the version a release wrote here.
+builtin_version=latest
 
 repo="https://github.com/crocodile-labs/openmoat/releases"
 # Who must have built and signed the archive: the `host` job of release.yml
@@ -58,7 +67,7 @@ for arg in "$@"; do
             echo "  --no-init              do not offer to run openmoat init"
             echo "  --no-modify-path       do not offer to change shell startup files"
             echo "  --require-attestation  install only after gh verifies the build attestation"
-            echo "  OPENMOAT_VERSION=0.30.0 installs that release instead of the latest"
+            echo "  OPENMOAT_VERSION=0.30.0 installs that release instead of this copy's ($builtin_version)"
             echo "  OPENMOAT_REQUIRE_ATTESTATION=1 is the same as --require-attestation"
             exit 0
             ;;
@@ -86,11 +95,18 @@ case "$(uname -s)" in
     *) fail "this script is for macOS and Linux; on Windows use scripts/install.ps1 (docs/INSTALL.md)" ;;
 esac
 
-if [ -n "${OPENMOAT_VERSION:-}" ]; then
-    case "$OPENMOAT_VERSION" in
+# OPENMOAT_VERSION wins; otherwise this copy's own release, or the latest.
+version=${OPENMOAT_VERSION:-}
+if [ -z "$version" ] && [ "$builtin_version" != latest ]; then
+    version=$builtin_version
+fi
+if [ -n "$version" ]; then
+    case "$version" in
         *[!0-9A-Za-z.-]* | "") fail "OPENMOAT_VERSION must look like 0.30.0" ;;
     esac
-    base="$repo/download/v${OPENMOAT_VERSION#v}"
+    version=${version#v}
+    base="$repo/download/v$version"
+    say_dim "Installing OpenMoat $version"
 else
     base="$repo/latest/download"
 fi
@@ -238,7 +254,7 @@ if [ -z "$gh_missing" ]; then
         fail "$archive has no valid build attestation from $attest_workflow (gh's output is above; if gh could not reach GitHub, try again); nothing was installed"
     fi
 else
-    if [ -n "${OPENMOAT_VERSION:-}" ]; then tag=" v${OPENMOAT_VERSION#v}"; else tag=; fi
+    if [ -n "$version" ]; then tag=" v$version"; else tag=; fi
     say "Not checked: the build attestation, because $gh_missing."
     say "  Only the SHA-256 was checked. It comes from the same release as the archive, so it"
     say "  catches a damaged download, not a release whose files were replaced. To check the"

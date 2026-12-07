@@ -19,7 +19,7 @@
 #      per agent, before it changes anything, and `openmoat uninstall` undoes it.
 #
 # Environment:
-#   $env:OPENMOAT_VERSION = "0.30.0"   install that release instead of the latest
+#   $env:OPENMOAT_VERSION = "0.30.0"   install that release instead of this copy's own
 #   $env:OPENMOAT_NO_INIT = "1"        do not offer to run `openmoat init`
 #   $env:OPENMOAT_NO_MODIFY_PATH = "1" do not offer to change PATH
 #   $env:OPENMOAT_REQUIRE_ATTESTATION = "1"
@@ -27,7 +27,16 @@
 #                                      is verified: without a signed-in gh, stop
 #                                      before downloading
 #
+# Which release: this copy's own ($BuiltinVersion below) unless OPENMOAT_VERSION
+# names another. The copy in git installs the latest release; the copy attached
+# to a release, releases/download/vX.Y.Z/install.ps1, installs vX.Y.Z
+# (scripts/stamp-installers.sh writes its tag in; docs/INSTALL.md "A pinned,
+# verified install").
+#
 # Windows PowerShell 5.1 or PowerShell 7. Needs no administrator rights.
+
+# The release this copy installs: 'latest', or the version a release wrote here.
+$BuiltinVersion = 'latest'
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -40,10 +49,18 @@ function Install-OpenMoat {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
     $repo = 'https://github.com/crocodile-labs/openmoat/releases'
+    # OPENMOAT_VERSION wins; otherwise this copy's own release, or the latest.
+    $version = ''
     if ($env:OPENMOAT_VERSION) {
-        $version = $env:OPENMOAT_VERSION.TrimStart('v')
+        $version = $env:OPENMOAT_VERSION
+    } elseif ($BuiltinVersion -ne 'latest') {
+        $version = $BuiltinVersion
+    }
+    if ($version) {
+        $version = $version.TrimStart('v')
         if ($version -notmatch '^[0-9A-Za-z.-]+$') { throw 'OPENMOAT_VERSION must look like 0.30.0' }
         $base = "$repo/download/v$version"
+        Write-Host "Installing OpenMoat $version"
     } else {
         $base = "$repo/latest/download"
     }
@@ -128,7 +145,7 @@ function Install-OpenMoat {
             }
             Write-Host "Build attestation checked: signed by $attestWorkflow"
         } else {
-            $tag = if ($env:OPENMOAT_VERSION) { ' v' + $env:OPENMOAT_VERSION.TrimStart('v') } else { '' }
+            $tag = if ($version) { ' v' + $version } else { '' }
             Write-Host "Not checked: the build attestation, because $ghMissing."
             Write-Host '  Only the SHA-256 was checked. It comes from the same release as the archive, so it'
             Write-Host '  catches a damaged download, not a release whose files were replaced. To check the'
