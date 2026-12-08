@@ -1,4 +1,4 @@
-// Secrets (F-5-17). `p` is the product's name.
+// Secrets. `p` is the product's name.
 export const m = {
   title: 'Secrets',
   help: 'keep a token from the agent',

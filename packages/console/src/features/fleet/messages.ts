@@ -1,4 +1,4 @@
-// Fleet health (F-5-13). `p` is the product's name.
+// Fleet health. `p` is the product's name.
 export const m = {
   title: 'Fleet health',
   help: 'keeping machines healthy',

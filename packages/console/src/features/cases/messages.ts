@@ -1,4 +1,4 @@
-// Cases (F-5-25) and a case (F-5-26).
+// Cases and a case.
 export const m = {
   title: 'Cases',
   sub: 'Findings someone owns until they are closed',

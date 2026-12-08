@@ -67,7 +67,7 @@ export const common = {
   chartChart: 'Show as a chart',
 } as const;
 
-/** What a failed request means for the person, and the one next step (Console-States). */
+/** What a failed request means for the person, and the one next step. */
 export const errors = {
   label: 'Could not load this page',
   offline: {
@@ -128,7 +128,7 @@ export const answering = {
   },
 } as const;
 
-/** The words of the Final parts (`components/Parts.tsx`). */
+/** The words of the shared parts (`components/Parts.tsx`). */
 export const parts = {
   command: 'Command to copy',
   commands: 'Commands to copy',

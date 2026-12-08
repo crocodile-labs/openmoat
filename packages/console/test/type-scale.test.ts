@@ -1,6 +1,6 @@
-// The Final boards' type scale and control sizes (SPEC §4), pinned: @openmoat/ui's tokens
-// must say what the boards draw, so a change to one of them is a deliberate one. The
-// boards: a page title 22/30 600, a section title 15/22 600, body 14/22, meta 12/18, a
+// The app's type scale and control sizes, pinned: @openmoat/ui's tokens must keep these
+// values, so a change to one of them is a deliberate one. The
+// scale: a page title 22/30 600, a section title 15/22 600, body 14/22, meta 12/18, a
 // KPI number 20/28; a 32px button, a 36px field, 36px table heads over 44px rows.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -83,7 +83,7 @@ describe('the type scale', () => {
 });
 
 describe('avatar fills', () => {
-  it('give the boards’ sample people the boards’ colours', () => {
+  it('give the sample people their fixed colours', () => {
     // --avatar-1 red … --avatar-7 ink, in tokens.css's order
     expect(avatarFill('Priya N.')).toBe(1);
     expect(avatarFill('Lena W.')).toBe(2);

@@ -23,7 +23,7 @@
   height: 100vh;
 }
 
-/* ---- the inbox's "Get set up" list (F-3-2, F-3-3): a numbered step per row ---- */
+/* ---- the inbox's "Get set up" list: a numbered step per row ---- */
 .setup-list {
   margin: 0;
   padding: 0 var(--space-4);
@@ -96,7 +96,7 @@
   flex-wrap: wrap;
 }
 
-/* ---- the connect panel (Setup-Easy-2-Connect, Setup-Easy-3-Connected) ---- */
+/* ---- the connect panel: the enrol command, then the first decisions ---- */
 .connect-page {
   display: flex;
   justify-content: center;
@@ -203,7 +203,7 @@
   background: var(--strip);
 }
 
-/* ---- "… is connected" (F-4-15), in the setup page's 720px column: a 24px tick 12px
+/* ---- "… is connected", in the setup page's 720px column: a 24px tick 12px
    before the 28/36 600 title, the 15/24 agents line 6px under it and 28px over the
    "First decisions, live" card (a six-column table), then the 44px button and its hint
    16px apart, 28px under the card. Two-class selectors, so the console's 8px default
@@ -256,7 +256,7 @@
 }
 
 /* ==================================================================================
-   Console v2 (the CloudV2 boards): the sidebar's groups, the inbox, analytics, sessions,
+   The console's screens: the sidebar's groups, the inbox, analytics, sessions,
    inventory, fleet health, approvals, MCP governance, prompt checks and the new rule.
    ================================================================================== */
 
@@ -321,7 +321,7 @@
 }
 
 /* ==================================================================================
-   The page frame inside the shell. The Final content style itself (SPEC §4: the 22/30
+   The page frame inside the shell. The content style itself (the 22/30
    title, 14/22 body, 36px table heads and 44px rows, 20px pills, 32px buttons, the 2px
    segmented control, 8px cards with no shadow) is @openmoat/ui's own, so a host's pages
    outside this frame look the same.
@@ -339,7 +339,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ---- the KPI strip: one card, cells side by side (kpis() on the boards) ---- */
+/* ---- the KPI strip: one card, cells side by side ---- */
 .kpis {
   display: flex;
   align-items: stretch;
@@ -348,7 +348,7 @@
   padding: 0;
   flex-direction: column;
 }
-/* the boards keep 24px under the strip (kpis(mb=24)); the page's gap gives 16 of it */
+/* 24px under the strip; the page's gap gives 16 of it */
 .page > .card.kpis {
   margin-bottom: calc(var(--space-5) - var(--space-4));
 }
@@ -384,7 +384,7 @@
   color: var(--muted);
 }
 
-/* ---- a callout: an icon and a sentence on a tint (callout() on the boards) ---- */
+/* ---- a callout: an icon and a sentence on a tint ---- */
 .callout {
   display: flex;
   align-items: flex-start;
@@ -460,7 +460,7 @@
   color: var(--accent);
 }
 
-/* ---- a card of rows (card_list() and li() on the boards) ---- */
+/* ---- a card of rows ---- */
 .rows {
   margin: 0;
   padding: 0;
@@ -508,8 +508,8 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-/* a table's last column of row actions (a "…" menu, a button), as the boards draw it
-   (F-5-10): only as wide as what it holds, so it sits inside the card's right edge */
+/* a table's last column of row actions (a "…" menu, a button):
+   only as wide as what it holds, so it sits inside the card's right edge */
 .tbl th.row-act,
 .tbl td.row-act {
   width: 1px;
@@ -530,7 +530,7 @@
   vertical-align: bottom;
 }
 
-/* ---- an off control's reason (components/OffReason.tsx, F-9-7): the control stays
+/* ---- an off control's reason (components/OffReason.tsx): the control stays
    focusable, and this line says why while it is hovered or focused. It sits beside the
    control, never inside it, so the control's 45% opacity does not dim it. ---- */
 .off-wrap {
@@ -666,7 +666,7 @@ code.cmd-text,
   box-shadow: inset 0 -2px 0 var(--ink);
 }
 
-/* ---- key and value grid (kv() on the boards) ---- */
+/* ---- key and value grid ---- */
 .kvg {
   display: grid;
   grid-template-columns: var(--kv-key, 128px) minmax(0, 1fr);
@@ -848,7 +848,7 @@ code.cmd-text,
   background: var(--deny);
 }
 
-/* ---- the local console's stopped page (F-10-6) ---- */
+/* ---- the local console's stopped page ---- */
 .stopped-page {
   min-height: 100vh;
   display: flex;
@@ -884,8 +884,8 @@ code.cmd-text,
   }
 }
 
-/* ---- the boards' spacing steps (4/8/12/16/24), as classes: the console writes no inline
-   style. A row and a column space their items 8px apart, as on the boards. This is only
+/* ---- the spacing steps (4/8/12/16/24), as classes: the console writes no inline
+   style. A row and a column space their items 8px apart. This is only
    the default: `:where()` keeps it at one class's weight, as `.row` and `.col` are, so a
    part's own spacing still applies (a page head's title and line 2px apart,
    `.page-top > .col`; a held call's 12px line). It still beats @openmoat/ui's plain
@@ -1099,12 +1099,12 @@ p.sub-2 {
   border-radius: 8px;
   background: var(--bg-2);
 }
-/* a quieter, smaller line in a table cell ("What happens next", F-3-5) */
+/* a quieter, smaller line in a table cell ("What happens next") */
 .sm-quiet {
   font-size: var(--text-sm);
   color: var(--quiet);
 }
-/* the inbox's held calls: one tight table inside the approvals row (F-5-1) */
+/* the inbox's held calls: one tight table inside the approvals row */
 .held-box {
   overflow: hidden;
   border: 1px solid var(--line-soft);

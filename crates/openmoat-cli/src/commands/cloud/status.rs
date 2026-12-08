@@ -208,7 +208,7 @@ fn text(out: &mut Deferred, status: &Status, sink: Option<&CloudSink>, now_ms: i
     Ok(())
 }
 
-/// F-11-3: signing out of the console (or out everywhere) never touches the
+/// Signing out of the console (or out everywhere) never touches the
 /// machine token, so a sending machine says so after the table.
 pub(super) const SIGNED_OUT_NOTE: &str = "Nothing changed on the machine: it keeps checking every \
                                           call and keeps reporting.\nA machine token is not a \

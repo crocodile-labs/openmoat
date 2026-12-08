@@ -1,4 +1,4 @@
-// The parts the Final boards draw every page with (SPEC §4, gen_ch5's helpers): the
+// The parts every page is built from: the
 // segmented control, the KPI strip, callouts, rows in a card, commands to copy, page
 // tabs, the key-and-value grid, the page states (loading, empty, no access, plan) and the
 // drawer and dialog over a page, a select and a person. Their styles are @openmoat/ui's,
@@ -18,7 +18,7 @@ import { offControl, refuse } from './OffReason';
 
 export type PartTone = 'grey' | 'info' | 'review' | 'allow' | 'deny';
 
-// ---- the segmented control: one pressed, the boards' 2px group ----
+// ---- the segmented control: one pressed, in a 2px grey group ----
 
 export interface SegChoice<V extends string> {
   readonly value: V;
@@ -163,7 +163,7 @@ export function RowsCard({ label, title, aside, children }: { readonly label: st
   );
 }
 
-/** A titled card with the boards' 14px head and a padded or flush body (`card()`). */
+/** A titled card with a 14px head and a padded or flush body. */
 export function Panel({ title, aside, flush = false, label, className, children }: { readonly title?: ReactNode; readonly aside?: ReactNode; readonly flush?: boolean; readonly label?: string; readonly className?: string; readonly children: ReactNode }) {
   const id = useId();
   const head = title !== undefined;
@@ -224,7 +224,7 @@ export function CmdText({ children }: { readonly children: string }) {
   return <code className="cmd-text">{children}</code>;
 }
 
-/** A button that copies a command (the boards' "Copy" beside a set-up step): its label, then "Copied". */
+/** A button that copies a command (the "Copy" beside a set-up step): its label, then "Copied". */
 export function CopyButton({ command, label }: { readonly command: string; readonly label: string }) {
   const [done, copy] = useCopied();
   return (
@@ -317,7 +317,7 @@ export function TabsFilter<V extends string>({ label, choices, value, onChange }
   );
 }
 
-/** A grid of keys and values (`kv()`); the key column is 128px, or one of the boards' other widths. */
+/** A grid of keys and values; the key column is 128px, or one of the other set widths. */
 export function Kv({ rows, keyWidth = 128 }: { readonly rows: readonly (readonly [ReactNode, ReactNode])[]; readonly keyWidth?: 80 | 96 | 110 | 120 | 128 | 170 }) {
   return (
     <dl className={cx('kvg', keyWidth !== 128 && `k${keyWidth}`)}>
@@ -332,7 +332,7 @@ export function Kv({ rows, keyWidth = 128 }: { readonly rows: readonly (readonly
 }
 
 /**
- * A select as the boards draw it (`select()`): a 36px field with a chevron. It stays a
+ * A select: a 36px field with a chevron. It stays a
  * native `<select>`, so the browser's list, keyboard and screen-reader support stay too.
  */
 export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
@@ -350,7 +350,7 @@ export function Select({ className, children, ...rest }: SelectHTMLAttributes<HT
 export const AVATAR_FILLS = 7;
 /**
  * The hash's start value. Any value spreads names over the fills; this one gives the
- * boards' sample people the fills the boards draw them in (Maya green, Lena violet,
+ * sample's people their fixed fills (Maya green, Lena violet,
  * Arjun blue, Ravi grey, Sam orange, Priya red, CI ink).
  */
 const AVATAR_SEED = 146;
@@ -364,7 +364,7 @@ export function avatarFill(name: string): number {
 
 /**
  * A team's mark fill from its name, 1 … 7: the avatar fills and the same hash, so the
- * boards' organisations get the boards' marks (Acme Labs blue, Northwind ink). A
+ * sample's organisations get their fixed marks (Acme Labs blue, Northwind ink). A
  * `Workspace` with `markTone: 'name'` is drawn in it; a host's own list of organisations
  * puts `ws-mark a${markFill(name)}` on its marks.
  */
@@ -555,7 +555,7 @@ export interface Crumb {
 /**
  * Where a page's breadcrumb starts: `after-workspace` (the default) puts the workspace's
  * name, or this machine's, first ("Acme Labs / Members"); `full` draws the page's trail
- * alone, for a page that is not inside the workspace (the account settings, F-8-*:
+ * alone, for a page that is not inside the workspace (the account settings:
  * "Settings / Profile").
  */
 export type BreadcrumbMode = 'after-workspace' | 'full';

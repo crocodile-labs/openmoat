@@ -1,4 +1,4 @@
-// Machines (F-5-10; local: this one machine): status, person, OS and kind (CI and server
+// Machines (local: this one machine): status, person, OS and kind (CI and server
 // count as half a seat), protection, team policy, version. Revoking a token is Cloud only
 // (`revokeMachines`), behind a confirming dialog; the machine keeps protecting.
 
@@ -51,7 +51,7 @@ function enrolLine(enrol: string | null): string {
 
 /**
  * A machine's status; a revoked one says who revoked its token and when, where the host
- * says (F-11-5: "Token revoked · by Lena W. · 14:32").
+ * says ("Token revoked · by Lena W. · 14:32").
  */
 export function MachineStatusCell({ machine, now }: { readonly machine: Machine; readonly now: number }) {
   const r = machine.status === 'revoked' ? (machine.revoked ?? null) : null;
@@ -100,7 +100,7 @@ export function RevokeDialog({ machine, onClose }: { readonly machine: Machine; 
   );
 }
 
-/** F-3-5: every machine enrolled and none reporting yet: what happens next for each. */
+/** Every machine enrolled and none reporting yet: what happens next for each. */
 function Enrolling({ machines, now }: { readonly machines: readonly Machine[]; readonly now: number }) {
   const { capabilities } = useConsoleConfig();
   const can = useCan();
@@ -182,7 +182,7 @@ export default function MachinesPage() {
   const c = page?.counts;
   const waiting = page?.items.filter((x) => x.status === 'waiting').length ?? 0;
   const unfiltered = f.search === '' && f.status === 'all' && f.kind === 'all' && f.os === 'all' && f.protection === 'all';
-  // F-3-5: machines enrolled, none reporting yet: each row says what happens next.
+  // Machines enrolled, none reporting yet: each row says what happens next.
   const enrolling = cloud && unfiltered && page !== undefined && page.items.length > 0 && page.items.every((x) => x.status === 'enrolled' || x.status === 'waiting');
 
   return (
@@ -288,7 +288,7 @@ export default function MachinesPage() {
                         <span className="meta nowrap">{m.kind[x.kind ?? 'workstation']}</span>
                       </span>
                     </td>
-                    {/* the agents wrap under each other as the board draws them, so the row fits the card */}
+                    {/* the agents wrap under each other, so the row fits the card */}
                     <td className="meta">{x.agents.length === 0 ? common.none : x.agents.map((a) => (a.unattended ? m.unattended(a.name) : a.name)).join(', ')}</td>
                     <td>
                       <Pill tone={PROTECTION_TONE[x.protection]}>{common.protection[x.protection]}</Pill>

@@ -16,7 +16,7 @@ import { BrowserRouter } from 'react-router';
 import { ConsoleApp, createLocalData, readToken } from '../src';
 import { LocalStopped } from '../src/screens';
 
-/** A link without the run's token: the same page as a stopped console (F-10-6). */
+/** A link without the run's token: the same page as a stopped console. */
 function NoToken() {
   return <LocalStopped />;
 }

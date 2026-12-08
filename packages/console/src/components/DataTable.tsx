@@ -16,7 +16,7 @@ export interface DataTableProps<T> {
   /** Read by screen readers as the table's name. */
   readonly caption: string;
   readonly loading?: boolean;
-  /** How many skeleton rows to show while loading: the board's row count. */
+  /** How many skeleton rows to show while loading: about the page's usual row count. */
   readonly skeletonRows?: number;
   /** Shown in one row when there are no rows. */
   readonly empty?: ReactNode;

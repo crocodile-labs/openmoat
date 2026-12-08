@@ -5,7 +5,7 @@
    1. `:root` holds what is the same in both themes: type, space, shape, sizes, motion,
       layout.
    2. `:root, :root[data-theme='light']` holds the colours and shadows of the light theme,
-      the default. Its values are the design canvas's boards.
+      the default.
    3. `:root[data-theme='dark']` holds the same names with the dark theme's values.
 
    The page picks the theme by setting `data-theme="light"` or `data-theme="dark"` on
@@ -35,7 +35,7 @@
   --h1: clamp(2.4rem, 1.6rem + 3.2vw, 3.75rem);
   --h1-page: clamp(1.75rem, 1.4rem + 1.2vw, 2.1rem);
   --h2: clamp(1.75rem, 1.3rem + 1.6vw, 2.4rem);
-  /* the app's type scale (the Final boards, SPEC §4): size and line height in pairs.
+  /* the app's type scale: size and line height in pairs.
      A page title 22/30 600, a section title 15/22 600, the lead line under an auth
      title 15/24, body text 14/22, meta lines and table heads 12/18, a KPI number 20/28.
      test/type-scale.test.ts in @openmoat/console pins these values. */
@@ -53,7 +53,7 @@
   --lh-kpi-app: 28px;
   --text-dialog-title: 17px;
   --lh-dialog-title: 24px;
-  /* a set-up page's title, 28/36 (F-3-1 "Connect your first machine", F-4-15) */
+  /* a set-up page's title, 28/36 ("Connect your first machine") */
   --h1-setup: 28px;
   --lh-h1-setup: 36px;
   --track-tight: -0.03em;
@@ -77,7 +77,7 @@
   --radius: 12px;
   --radius-lg: 14px;
   --radius-pill: 999px;
-  /* sizes of the app's parts, from the boards */
+  /* sizes of the app's parts */
   --control-h: 40px;
   --control-h-md: 38px;
   /* the app's controls: a 32px button, a 36px field or select, a 44px large one */
@@ -91,7 +91,7 @@
   /* the dashed "Planned" tag (.tb): a 20px pill */
   --tag-h: 20px;
   /* a workspace's mark: 20px in the sidebar, 24px in the workspace menu's rows and the
-     rail, 28px, 32px in the menu's head, 40px on a page (the boards' mark() sizes) */
+     rail, 28px, 32px in the menu's head, 40px on a page */
   --mark-sm: 20px;
   --mark-md: 24px;
   --mark-ml: 28px;
@@ -139,7 +139,7 @@
   --muted: #5f6673;
   /* 4.5:1 or more on every surface it sits on, a hovered and a selected row included */
   --faint: #646a76;
-  /* the boards' quiet grey: quiet buttons and actions, a segmented choice not chosen */
+  /* the quiet grey: quiet buttons and actions, a segmented choice not chosen */
   --quiet: #4b5563;
   /* brand and actions */
   --accent: #1f7a4f;
@@ -189,7 +189,7 @@
   /* an info callout's title: darker than --info, so the title reads above its sentence */
   --info-ink: #0c4a5e;
   /* a person's avatar: one of seven fills, chosen from the name, so people tell apart
-     (the boards' people: Maya green, Lena violet, Arjun blue, Ravi grey, Sam orange,
+     (the sample's people: Maya green, Lena violet, Arjun blue, Ravi grey, Sam orange,
      Priya red, CI ink); the initials are --on-avatar on every fill */
   --avatar-1: #be123c;
   --avatar-2: #7c3aed;
@@ -241,7 +241,7 @@
   --shadow-palette: 0 16px 48px rgba(17, 24, 39, 0.18), 0 0 0 1px rgba(17, 24, 39, 0.06);
 }
 
-/* 3. Dark theme: the site's dark values (Site-DesignSystem), and for the app's new
+/* 3. Dark theme: the website's dark values, and for the app's new
    surfaces values derived from them */
 :root[data-theme='dark'] {
   color-scheme: dark;

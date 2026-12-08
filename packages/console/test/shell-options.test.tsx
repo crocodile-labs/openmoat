@@ -1,8 +1,6 @@
-// The shell's host options, for Cloud to draw the Final boards exactly: a breadcrumb
-// without the workspace (F-8-*), the banner strip under the top bar (F-7-3, F-7-6,
-// F-7-7), the workspace menu opened from a page (F-2-5), the sidebar's open sections
-// (F-0-1, F-5-1, F-5-2, F-6-1, F-7-1), and the avatar and organisation-mark fills (F-6-1,
-// F-0-2). Each is optional: a host that passes none gets the shell as before.
+// The shell's host options for Cloud: a breadcrumb without the workspace, the banner
+// strip under the top bar, the workspace menu opened from a page, the sidebar's open
+// sections, and the avatar and organisation-mark fills. Each is optional: a host that passes none gets the shell as before.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { render, screen, within } from '@testing-library/react';
@@ -38,7 +36,7 @@ function cloud(props: Partial<ConsoleAppProps> & { readonly route?: string } = {
   return renderConsole({ workspaces: [MAYA, ACME, NORTHWIND, CONTOSO], links: LINKS, user: { name: 'Maya R.', initials: 'MR', email: 'maya@acme.example' }, extraRoutes: HOST_PAGES, ...props });
 }
 
-describe('the breadcrumb without the workspace (F-8-*)', () => {
+describe('the breadcrumb without the workspace', () => {
   it('a host route with breadcrumbMode full draws its own trail alone: “Settings / Profile”', async () => {
     cloud({
       route: '/settings/profile',
@@ -82,7 +80,7 @@ describe('the breadcrumb without the workspace (F-8-*)', () => {
   });
 });
 
-describe('the banner slot (F-7-3, F-7-6, F-7-7)', () => {
+describe('the banner slot', () => {
   const strip = (
     <div role="status" className="bn warn">
       A 4th developer joined. You have 14 days to upgrade.
@@ -111,7 +109,7 @@ describe('the banner slot (F-7-3, F-7-6, F-7-7)', () => {
   });
 });
 
-describe('opening the workspace menu from a page (F-2-5)', () => {
+describe('opening the workspace menu from a page', () => {
   function GoToWorkspaces() {
     const menu = useWorkspaceMenu();
     return (
@@ -121,7 +119,7 @@ describe('opening the workspace menu from a page (F-2-5)', () => {
     );
   }
 
-  it('useWorkspaceMenu().open() opens F-0-2; Escape closes it and gives focus back to the page’s button', async () => {
+  it('useWorkspaceMenu().open() opens the workspace menu; Escape closes it and gives focus back to the page’s button', async () => {
     const user = userEvent.setup();
     cloud({ route: '/no-access', extraRoutes: [{ path: 'no-access', element: <GoToWorkspaces /> }] });
     const go = await screen.findByRole('button', { name: 'Go to your workspaces' });
@@ -158,19 +156,19 @@ describe('opening the workspace menu from a page (F-2-5)', () => {
   });
 });
 
-describe('the open sections (F-0-1, F-5-1, F-5-2, F-6-1, F-7-1)', () => {
-  // What the boards draw, read from their aria-expanded sections at 1440×900.
+describe('the open sections', () => {
+  // The sections each page opens with at 1440×900.
   it.each([
-    ['F-0-1 / F-5-1 Inbox', '/', ['Home', 'Observe', 'Control']],
-    ['F-6-1 Members', '/members', ['Home', 'Observe', 'Identity & access']],
-    ['F-7-1 Billing', '/billing', ['Home', 'Observe', 'Settings']],
-  ])('%s at 1440×900 equals the board', async (_board, route, open) => {
+    ['Inbox', '/', ['Home', 'Observe', 'Control']],
+    ['Members', '/members', ['Home', 'Observe', 'Identity & access']],
+    ['Billing', '/billing', ['Home', 'Observe', 'Settings']],
+  ])('%s at 1440×900 opens its sections', async (_page, route, open) => {
     windowHeight(900);
     cloud({ route });
     expect(openSections()).toEqual(open);
   });
 
-  it('F-5-2 Personal inbox at 1440×900 equals the board', () => {
+  it('Personal inbox at 1440×900 opens its sections', () => {
     windowHeight(900);
     cloud({ workspace: MAYA, data: sample({ scenario: 'personal' }) });
     expect(openSections()).toEqual(['Home', 'Observe', 'Control']);
@@ -185,13 +183,13 @@ describe('the open sections (F-0-1, F-5-1, F-5-2, F-6-1, F-7-1)', () => {
     expect(openSections()).toEqual(['Home', 'Observe', 'Settings']);
   });
 
-  it('a shorter window still folds by height: Control first, as the boards do; Home, Observe and the page’s section hold', () => {
+  it('a shorter window still folds by height: Control first; Home, Observe and the page’s section hold', () => {
     const sections = navFor('cloud', [], { kind: 'team', plan: 'Teams' });
     const budget = (h: number): number => h - SIDEBAR_CHROME_H;
     expect([...openSectionsFor(sections, 'inbox', 'home', budget(900))]).toEqual(['home', 'observe', 'control']);
     expect([...openSectionsFor(sections, 'inbox', 'home', budget(790))]).toEqual(['home', 'observe']);
     expect([...openSectionsFor(sections, 'members', 'identity', budget(500))]).toEqual(['home', 'observe', 'identity']);
-    // The boards' own numbers: a row is 31px with its gap, a section label 44px.
+    // The sidebar's sizes: a row is 31px with its gap, a section label 44px.
     expect([NAV_ROW_H, NAV_SECTION_H, SIDEBAR_CHROME_H]).toEqual([31, 44, 128]);
   });
 });
@@ -206,7 +204,7 @@ function light(name: string): string {
   return m[1].trim();
 }
 
-describe('the avatar palette (F-6-1)', () => {
+describe('the avatar palette', () => {
   it.each([
     ['Maya R.', '#1f7a4f'],
     ['Lena W.', '#7c3aed'],
@@ -215,16 +213,16 @@ describe('the avatar palette (F-6-1)', () => {
     ['Sam O.', '#c2410c'],
     ['Priya N.', '#be123c'],
     ['CI', '#111827'],
-  ])('%s is drawn in the board’s %s', (name, hex) => {
+  ])('%s is drawn in %s', (name, hex) => {
     expect(light(`--avatar-${avatarFill(name)}`)).toBe(hex);
   });
 });
 
-describe('organisation marks (F-0-2)', () => {
+describe('organisation marks', () => {
   it.each([
     ['Acme Labs', '#0f6e8c'],
     ['Northwind', '#111827'],
-  ])('markFill gives %s the board’s %s', (name, hex) => {
+  ])('markFill gives %s %s', (name, hex) => {
     expect(light(`--avatar-${markFill(name)}`)).toBe(hex);
   });
 

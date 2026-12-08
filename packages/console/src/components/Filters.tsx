@@ -1,5 +1,5 @@
 // The toolbar parts of a list page (Sessions, Machines, Cases, the activity log, the
-// policy library): the search box and the boards' "Owner: anyone ⌄" filters. The
+// policy library): the search box and the "Owner: anyone ⌄" filters. The
 // segmented filters and underlined tabs are in Parts.tsx.
 
 import { useId } from 'react';
@@ -26,7 +26,7 @@ export interface FilterOption {
 }
 
 /**
- * One filter as the boards draw it ("Owner: anyone ⌄"): a native select whose first
+ * One filter ("Owner: anyone ⌄"): a native select whose first
  * choice is `all` with the "nothing filtered" label, then `options`. A value that is no
  * longer offered (a filter from an old link) still shows, so the person can clear it.
  */

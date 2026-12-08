@@ -1,12 +1,12 @@
-// The bottom-left workspace control and its one menu (F-0-2): the workspace with its plan
+// The bottom-left workspace control and its one menu: the workspace with its plan
 // and members, Upgrade, Settings, Invite members and Switch account, the signed-in e-mail,
 // every workspace of the person with a tick on this one and each one's live line, New
 // workspace and Sign out. In local mode the same control names this machine and its menu
-// holds Appearance, Help and how to stop (ch. 10), with no workspace list.
+// holds Appearance, Help and how to stop, with no workspace list.
 //
 // Each workspace row is a link to the workspace's own address, so ⌘-click opens it in a
 // new tab; ⌘1–9 jumps to the first nine. A row that needs company sign-in calls the
-// host's `onSsoStepUp` on a plain click (F-0-4). Every address comes from the host and is
+// host's `onSsoStepUp` on a plain click. Every address comes from the host and is
 // kept only when it stays in the host's origin.
 
 import { useEffect, useId, useState } from 'react';

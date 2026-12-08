@@ -69,7 +69,7 @@ describe('inbox priority comes from the change’s type', () => {
   });
 });
 
-describe('rollout and publish say what is planned (F-5-24, F-5-21)', () => {
+describe('rollout and publish say what is planned', () => {
   it('rollout: the page and its stages are tagged Planned, and the stage action is off with its reason', async () => {
     const user = userEvent.setup();
     const onAction = vi.fn();
@@ -95,7 +95,7 @@ describe('rollout and publish say what is planned (F-5-24, F-5-21)', () => {
   });
 });
 
-describe('row actions fit inside their card (F-5-10)', () => {
+describe('row actions fit inside their card', () => {
   const css = readFileSync(join(__dirname, '..', 'src/console.css'), 'utf8');
 
   it('the row-action column is only as wide as what it holds', () => {
@@ -133,13 +133,13 @@ describe('row actions fit inside their card (F-5-10)', () => {
 describe('the first set-up step says why the accept line is there (ADR-148)', () => {
   const sentence = 'You accept on the machine: openmoat doctor --accept starts sending, and only a person at the terminal can run it.';
 
-  it('Inbox, no machines yet (F-3-2): beside the enrol commands', async () => {
+  it('Inbox, no machines yet: beside the enrol commands', async () => {
     renderConsole({ route: '/', data: sample({ scenario: 'empty' }) });
     const card = await screen.findByRole('region', { name: 'No machines yet' });
     expect(within(card).getByText((_, el) => el?.tagName === 'P' && el.textContent === sentence)).toBeTruthy();
   });
 
-  it('Connect (F-3-1): under the title, before the command box', async () => {
+  it('Connect: under the title, before the command box', async () => {
     renderConsole({ route: '/connect', data: sample({ scenario: 'empty' }) });
     const note = await screen.findByText((_, el) => el?.tagName === 'P' && el.textContent === sentence);
     expect(note.querySelector('code')?.textContent).toBe('openmoat doctor --accept');

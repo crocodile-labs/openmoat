@@ -1,7 +1,7 @@
-// The list pages' filters, end to end (F-5-6, F-5-10, F-5-25, F-5-29): each one in the
+// The list pages' filters, end to end: each one in the
 // address, sent to the data, and applied again by the page for an implementation that
 // does not know it; the Sessions page's views, rules and saved filters; and the states of
-// a workspace before its first report (F-3-2, F-3-5).
+// a workspace before its first report.
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
@@ -30,7 +30,7 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-describe('Machines (F-5-10): kind and OS', () => {
+describe('Machines: kind and OS', () => {
   it('reads the filters from the address and sends them to the data', async () => {
     const data = sample();
     const machines = vi.spyOn(data, 'machines');
@@ -62,7 +62,7 @@ describe('Machines (F-5-10): kind and OS', () => {
   });
 });
 
-describe('Cases (F-5-25): owner, severity and rule', () => {
+describe('Cases: owner, severity and rule', () => {
   it('filters by owner and severity, offering every owner of the workspace', async () => {
     renderConsole({ route: '/cases?status=all&owner=Ravi%20S.&severity=high' });
     await screen.findByRole('table');
@@ -79,7 +79,7 @@ describe('Cases (F-5-25): owner, severity and rule', () => {
   });
 });
 
-describe('Activity log (F-5-29): person, action and day', () => {
+describe('Activity log: person, action and day', () => {
   it('filters by person and action', async () => {
     renderConsole({ route: '/activity?person=Maya%20R.&action=member.role.changed' });
     await screen.findByRole('table');
@@ -95,7 +95,7 @@ describe('Activity log (F-5-29): person, action and day', () => {
   });
 });
 
-describe('Sessions (F-5-6): views, filters and saved filters', () => {
+describe('Sessions: views, filters and saved filters', () => {
   it('Rule shows the sessions a rule held or denied in', async () => {
     renderConsole({ route: '/sessions?rule=destructive' });
     await screen.findByRole('table');
@@ -152,7 +152,7 @@ describe('the filters’ meaning', () => {
 });
 
 describe('before the first report', () => {
-  it('no machine yet (F-3-2): the enrol commands, Get set up and Recent decisions', async () => {
+  it('no machine yet: the enrol commands, Get set up and Recent decisions', async () => {
     renderConsole({ data: sample({ scenario: 'empty' }) });
     expect(await screen.findByText('Nothing here yet: no machine has reported.')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'No machines yet' })).toBeTruthy();
@@ -162,7 +162,7 @@ describe('before the first report', () => {
     expect(screen.getByRole('region', { name: 'Recent decisions' }).textContent).toContain('openmoat watch');
   });
 
-  it('enrolled, not sending yet (F-3-5): what happens next on each machine, and the inbox row', async () => {
+  it('enrolled, not sending yet: what happens next on each machine, and the inbox row', async () => {
     const data = sample({ scenario: 'enrolled' });
     const view = renderConsole({ route: '/machines', data });
     expect(await screen.findByText('2 enrolled · none reporting yet')).toBeTruthy();
@@ -174,7 +174,7 @@ describe('before the first report', () => {
   });
 });
 
-describe('a host page’s breadcrumb (F-6-3)', () => {
+describe('a host page’s breadcrumb', () => {
   it('names its parent page, linked, then the page', async () => {
     renderConsole({
       route: '/members/join-requests',

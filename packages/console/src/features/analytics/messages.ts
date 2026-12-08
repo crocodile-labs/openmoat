@@ -1,4 +1,4 @@
-// Analytics (F-5-8) and Usage (F-5-9). `p` is the product's name.
+// Analytics and Usage. `p` is the product's name.
 export const m = {
   range: 'Period',
   ranges: { '24h': '24h', '7d': '7d', '30d': '30d', '90d': '90d' },

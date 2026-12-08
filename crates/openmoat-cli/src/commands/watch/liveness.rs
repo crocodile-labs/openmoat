@@ -118,7 +118,7 @@ mod tests {
         assert_eq!(seen.changes(&[(host, missing())], None, style), none);
         let back = seen.changes(&[(host, reported())], None, style);
         assert_eq!(back.len(), 1, "{back:?}");
-        // As the watch board draws them: the mark first, no time.
+        // As `watch` prints them: the mark first, no time.
         assert!(lines[0].starts_with("✗ "), "{lines:?}");
         assert_eq!(
             back[0],

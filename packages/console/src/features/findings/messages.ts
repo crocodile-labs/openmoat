@@ -1,4 +1,4 @@
-// Findings (F-5-5) and a finding's detail, the decoy hit among them (F-5-19).
+// Findings and a finding's detail, the decoy hit among them.
 export const m = {
   title: 'Findings',
   help: 'verdicts and rules',

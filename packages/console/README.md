@@ -1,14 +1,14 @@
 # @openmoat/console
 
-OpenMoat's console: the shell (the sidebar, its workspace menu and the top bar, after the
-Final design's chapter 0), and the daily-use screens of chapter 5 that show what your
+OpenMoat's console: the shell (the sidebar, its workspace menu and the top bar), and the
+daily-use screens that show what your
 machines decided and what needs a person: the Inbox (the first page), Findings (with a
 finding's detail, the decoy hit among them), Cases, Analytics (with Usage and CI runs),
 Machines (each with its Protection tab), Machine approvals, Fleet health, Agents,
 Sessions (each with its replay), Live activity, Approvals (with Approval settings),
 Policies (with New rule), Policy library, Policy rollout, Prompt checks, MCP servers,
 Secrets, Evidence, Audit export, the Activity log, and the "connect your first machine"
-panel; and the local console's own pages of chapter 10. One code base, two modes
+panel; and the local console's own pages. One code base, two modes
 (ADR-151):
 
 - **local**: the console of `openmoat serve`, for one machine. Read-only, no team pages.
@@ -17,8 +17,8 @@ panel; and the local console's own pages of chapter 10. One code base, two modes
 
 Every screen reads through one interface, `ConsoleData` (`src/data/ConsoleData.ts`).
 This package ships two: `createLocalData({ token })`, the local one over `openmoat-api`
-(`src/data/local/`), and `createSampleData()`, an in-memory one with the organisation the
-design boards show. The Cloud one lives outside this package.
+(`src/data/local/`), and `createSampleData()`, an in-memory one with a sample
+organisation (Acme Labs). The Cloud one lives outside this package.
 
 `local/` is the page `openmoat serve` embeds (ADR-157): `pnpm build` writes it to
 `dist-local/` after the library. It reads the run's token from the link's fragment
@@ -26,16 +26,16 @@ design boards show. The Cloud one lives outside this package.
 mode on `createLocalData`, which sends every request to the same origin with the token as
 a bearer token, refuses every change (`forbidden`), and polls `decisions?after=` every
 2 seconds for live activity. When the server stops (Ctrl-C) or the token is refused, the
-page becomes "This console stopped" (`LocalStopped`, F-10-6), with `openmoat serve` to
+page becomes "This console stopped" (`LocalStopped`), with `openmoat serve` to
 run again; a link without a token shows the same page. The top bar says whether this run
-shows metadata only or each call's masked text (`--full-text`, F-10-5).
+shows metadata only or each call's masked text (`--full-text`).
 
 What the local console shows and what it says it cannot:
 
 - Every action is a command to copy (`openmoat allow <call-id>`, `openmoat mcp accept`,
   `openmoat doctor --accept`, `openmoat init`); the browser changes nothing.
 - A value the machine did not record (taint steps, usage) reads "not recorded on this
-  machine", never "none" or 0 (F-10-4).
+  machine", never "none" or 0.
 - A machine's Protection tab shows the agents' own OS sandboxes, from the inventory the
   API serves; the other rows (sandboxed start, strict mode, managed hooks, the proxy,
   decoys, the gate) read "not recorded on this machine", with `openmoat status`, which
@@ -57,7 +57,7 @@ The playground runs the whole console on sample data. Its bar at the bottom righ
 switches between Cloud and local mode, between a team, a personal workspace and an
 organisation with no machines yet, turns the approval relay on (PLANNED: Approve and
 Decline on held calls whose machine would take them), and makes every request fail, so
-you can compare each screen and each state with its board.
+you can see each screen in each of its states.
 
 ## Use it
 
@@ -118,8 +118,8 @@ section shows the whole embedding):
   starts with all of them off (`openmoat serve` is read-only) and keeps the Cloud-only
   ones off whatever the host passes (`CLOUD_ONLY`, `capabilitiesFor`); Cloud mode starts
   with all on but Slack and the relay. A host turns a page off until its API serves it.
-  In Cloud, a control the boards draw whose capability is off (Export CSV, Mark reviewed,
-  New rule, Revoke token…) stays in place, disabled, with the boards' dashed "Planned" tag
+  In Cloud, a control whose capability is off (Export CSV, Mark reviewed,
+  New rule, Revoke token…) stays in place, disabled, with a dashed "Planned" tag
   (`PlannedButton`, `PlannedTag`); it does nothing. The local console does not draw them.
 - **The approval relay is PLANNED (ADR-152 §7).** Until it is built, every held call is
   answered at its machine: Approvals and the Inbox show `openmoat allow <call-id>` with
@@ -137,7 +137,7 @@ section shows the whole embedding):
 - `onAction` carries out what the console offers but the host does (a CSV download, the
   policy editor, an export, an evidence report, a library rule into the draft, a rollout
   stage, prompt checks into the draft): `ConsoleAction` lists them.
-- `onSessionExpired` shows the host's sign-in over the page (F-9-3) when a change the
+- `onSessionExpired` shows the host's sign-in over the page when a change the
   person sent is refused as `unauthorised`; New rule keeps its form meanwhile and says
   "You were signed out. Sign in again; this form is kept."
 - Optional parts of `ConsoleData` a host may add later: `verifySession(id)` checks a
@@ -148,14 +148,14 @@ section shows the whole embedding):
   "Token revoked · by Lena W. · 14:32" on a revoked machine's row; an inbox four-eyes
   row's `changeId` opens that change through `links.pendingChange`.
 - `@openmoat/console/screens` exports each screen, `ConnectPanel`, `ConnectedPanel` and
-  `LocalStopped`, for a host that composes its own routes. `ConnectedPanel` is F-4-15's
-  "… is connected" from props alone (`machine`, `agents`, `first` decisions, `home`), for
+  `LocalStopped`, for a host that composes its own routes. `ConnectedPanel` is the set-up
+  flow's "… is connected" from props alone (`machine`, `agents`, `first` decisions, `home`), for
   a setup flow that has its own enrolment: a tick and the 28/36 title, the agents line,
   the "First decisions, live" card with its six-column table (Time, Verdict, Agent, Tool,
   Call, Rule) and "Go to the console ›", in a 720px column. It draws no setup steps,
   since the host's setup header shows them; pass `steps` to draw them above the panel, as
   the console's own /connect does.
-- `PlannedTag` is the boards' dashed tag (`.tb`): a 20px pill, 11px 500 in the quiet
+- `PlannedTag` is the dashed "Planned" tag (`.tb`): a 20px pill, 11px 500 in the quiet
   ink, a dashed `--line-2` border on `--bg-2`.
 - A page head (`PageHeader`, `.page-top`) keeps its title and line 2px apart inside the
   console's rows and columns: the console's 8px default gap (`.main :where(.row, .col)`)
@@ -165,11 +165,11 @@ section shows the whole embedding):
   `Dialog`, `Avatar`, `avatarFill`, `markFill`, `Icon` with `ICON`'s names such as `plus`,
   `PlannedButton`), put quiet actions in the top bar (`TopBarActions`, `QuietAction`),
   set their breadcrumb (`useTrail(trail)` after the workspace, `useTrail(trail, 'full')`
-  on its own) and open the workspace menu (`useWorkspaceMenu().open()`, F-2-5's "Go to
-  your workspaces"). An info callout's bold title is set in `--info-ink`.
+  on its own) and open the workspace menu (`useWorkspaceMenu().open()`, for a "Go to
+  your workspaces" link). An info callout's bold title is set in `--info-ink`.
 - `avatarFill(name)` picks a person's fill (1 … 7, `.avatar.a1` … `.a7`) and
   `markFill(name)` an organisation's (`.ws-mark.a1` … `.a7`), the same name always the
-  same colour: the boards' people and organisations get the boards' colours (Maya R.
+  same colour: the sample's people and organisations get fixed colours (Maya R.
   green, Lena W. violet, Arjun K. blue, Ravi S. grey, Sam O. orange, Priya N. red; Acme
   Labs blue, Northwind ink).
 - The list pages keep their filters in the address (`/machines?kind=ci&os=macOS%2015`,
@@ -257,9 +257,9 @@ starting with one `/`, or a full URL of the same origin. Any other (`javascript:
 |---|---|
 | `workspace`, `workspaces` | `{ id, name, kind: 'personal' \| 'team', role, plan, href, markTone?, members?, live?, needsSso? }`. `markTone` colours a team's mark: `info` (the default, blue), `ok`, `warn`, `bad`, `grey`, or `name` for a fill picked from its name (`markFill`). `members` gives "Teams · 6 members"; `live` is the row's live line `{ text, tone?: 'plain' \| 'waiting' \| 'sign-in' }` (`waiting` amber, `sign-in` a lock), `null` when it failed to load (shown "—"). A Personal workspace hides the team-only rows; `plan` (one of `PLANS`) puts a plan tag on rows above it. At 7 workspaces the menu gets a filter field |
 | `onSwitchWorkspace(id)` | Told before a same-tab switch |
-| `onSsoStepUp(id)` | A row with `needsSso` was chosen: the host shows the company sign-in step-up (F-2-5) instead of the shell navigating |
+| `onSsoStepUp(id)` | A row with `needsSso` was chosen: the host shows the company sign-in step-up instead of the shell navigating |
 | `user` | `{ name, initials, email? }`: the e-mail in the menu, the initials on a Personal workspace's mark |
-| `links` | `{ upgrade?, settings?, invite?, switchAccount?, newWorkspace?, signOut?, notifications?, newCase?, joinRequests?, pendingChanges?, pendingChange?, signingKey?, machineTokens?, slack? }`: the host's pages. A menu row shows only with its link; `upgrade` is also "Compare plans" on a plan's state, `joinRequests` and `pendingChanges` the inbox's "Answer" and "Review change", `pendingChange` a template with `{id}` (`/acme-labs/changes/{id}`) that "Review change" opens for a row with a `changeId` (the list otherwise), `invite` also the Personal inbox's "Invite" (F-2-4), `signingKey` Policies' "Signing key ›", `machineTokens` the quiet action on Machines, `slack` the Slack line on Approvals |
+| `links` | `{ upgrade?, settings?, invite?, switchAccount?, newWorkspace?, signOut?, notifications?, newCase?, joinRequests?, pendingChanges?, pendingChange?, signingKey?, machineTokens?, slack? }`: the host's pages. A menu row shows only with its link; `upgrade` is also "Compare plans" on a plan's state, `joinRequests` and `pendingChanges` the inbox's "Answer" and "Review change", `pendingChange` a template with `{id}` (`/acme-labs/changes/{id}`) that "Review change" opens for a row with a `changeId` (the list otherwise), `invite` also the Personal inbox's "Invite", `signingKey` Policies' "Signing key ›", `machineTokens` the quiet action on Machines, `slack` the Slack line on Approvals |
 | `permissions` | `'billing.manage'`, `'members.manage'`, `'policies.edit'`, `'cases.manage'`. Upgrade needs `billing.manage` and a plan below Enterprise; Invite and "Invite people" `members.manage`; "New rule" `policies.edit` (and `policyDrafts`); "New case" `cases.manage` (and `cases`). Left out, every linked row shows |
 | `onSignOut`, `onSwitchAccount` | Sign out and Switch account as buttons (the `links` forms otherwise) |
 | `bellCount`, `onOpenNotifications` | The bell's unread count; a plain click calls `onOpenNotifications` (the `links.notifications` link opens otherwise) |
@@ -268,11 +268,11 @@ starting with one `/`, or a full URL of the same origin. Any other (`javascript:
 | `hiddenNav` | Nav row ids the role cannot use: hidden, not greyed out. Pages without a row take theirs too (`approval-settings`, `ci-runs`, `PAGES`). A deep link to one shows "You don’t have access to …", the permission it needs and who to ask (`accessContact`) |
 | `grants`, `accessContact` | The person's permissions, for the controls on a page; who a person without access asks |
 | `navBadges` | `{ [rowId]: { count, waiting? } }` for rows the host owns (Machine approvals) |
-| `extraNav`, `extraRoutes` | The host's own rows and pages. A route's `breadcrumb` sets the top bar's trail after the workspace for a page under another: `[{ text: 'Members', to: 'members' }, { text: 'Join requests' }]` (each `to` relative to the console's mount). With `breadcrumbMode: 'full'` the trail stands alone, for a page outside the workspace: `[{ text: 'Settings', to: 'settings' }, { text: 'Profile' }]` reads "Settings / Profile" (F-8-1) |
+| `extraNav`, `extraRoutes` | The host's own rows and pages. A route's `breadcrumb` sets the top bar's trail after the workspace for a page under another: `[{ text: 'Members', to: 'members' }, { text: 'Join requests' }]` (each `to` relative to the console's mount). With `breadcrumbMode: 'full'` the trail stands alone, for a page outside the workspace: `[{ text: 'Settings', to: 'settings' }, { text: 'Profile' }]` reads "Settings / Profile" |
 | `machineName` | Local mode: this machine's name |
 | `topBarActions` | Quiet actions at the right of the top bar, after the page's own |
 | `topBarStart` | A quiet note after the breadcrumb ("Sample data"); the right side stays for actions |
-| `banner` | A strip full width under the top bar, above the page (the billing banners of F-7-3, F-7-6 and F-7-7, a preview note). The host draws it and gives it its role (`status`, or `alert`); it stays while the person moves between pages. Left out, nothing is drawn |
+| `banner` | A strip full width under the top bar, above the page (a billing banner, a preview note). The host draws it and gives it its role (`status`, or `alert`); it stays while the person moves between pages. Left out, nothing is drawn |
 | `theme`, `onThemeChange` | `'light' \| 'dark' \| 'system'`; the local menu's Appearance sets it (on `<html data-theme>` when the host does not) |
 | `brand` | White-label branding (below) |
 
@@ -282,8 +282,7 @@ workspace; a row with a capability (Cases, Machine approvals, Policy rollout and
 library, Evidence, Audit export, the Activity log) shows only while it is on. Sections
 fold to fit the window: Home, Observe and Control start open, and the page's own section;
 when they do not fit, Control folds, while Home, Observe and the page's section stay open
-(at a 900px window this is what the boards draw: F-0-1, F-5-1, F-6-1, F-7-1). The
-person's own opening and closing then wins.
+(at a 900px window, on the Inbox, Members and Billing, nothing folds). The person's own opening and closing then wins.
 
 Keyboard: ⌘K (Ctrl+K) opens the palette, ⌘\ collapses the sidebar to its rail, ⌘O opens
 the workspace menu (then ⌘1–9 jumps to a workspace), Escape closes a menu or the palette
@@ -309,7 +308,7 @@ and gives focus back to what opened it. Focus stays inside an open menu or the p
 - `productName` is text (the shell's help link names it), never HTML.
 - `logo` is a React node the host drew, or `{ src, allowDataUrl? }`: a same-origin
   address, or a base64 `data:image/…` URL only with `allowDataUrl`. `BrandLogo` draws it
-  on a host's own pages; the Final shell itself shows no logo.
+  on a host's own pages; the shell itself shows no logo.
 - `docsUrl`, `supportUrl`, `statusUrl` and `legal` must be https.
 - `colors` are `#rgb` or `#rrggbb` values for `accent`, `accentStrong`, `onAccent`,
   `sidebar`, `navSelected`, `navHover` and `focus`, written onto the shell's wrapper as

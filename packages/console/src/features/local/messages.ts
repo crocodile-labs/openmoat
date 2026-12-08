@@ -1,4 +1,4 @@
-// The local console's own words (chapter 10).
+// The local console's own words.
 export const m = {
   stopped: {
     title: 'This console stopped',

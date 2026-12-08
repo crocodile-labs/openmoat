@@ -1,4 +1,4 @@
-// The palette's contents (F-0-5): the console's pages that match, then what
+// The palette's contents: the console's pages that match, then what
 // ConsoleData.search finds, grouped as machines, people, sessions, rules and approvals.
 // Search runs on this workspace's ConsoleData under its cache scope, so it never shows
 // another workspace's results; it lists only what the data returns, so results the role

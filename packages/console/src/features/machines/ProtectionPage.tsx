@@ -1,4 +1,4 @@
-// A machine's protection (F-5-18): the agents' OS sandbox, sandboxed start (confine),
+// A machine's protection: the agents' OS sandbox, sandboxed start (confine),
 // strict mode, managed hooks, the proxy service, decoys, the second-factor gate and the
 // Windows agent account. Each "off" shows the one command that turns it on, run on the
 // machine; the console runs nothing. A row the machine did not report reads "not
@@ -29,7 +29,7 @@ interface Line {
   readonly command: string | null;
 }
 
-/** The rows of the page, in the board's order. */
+/** The rows of the page, in order. */
 export function protectionLines(p: MachineProtection): readonly Line[] {
   const sandbox: Switch = p.sandbox === null ? null : p.sandbox.on.length > 0 ? 'on' : 'off';
   return [

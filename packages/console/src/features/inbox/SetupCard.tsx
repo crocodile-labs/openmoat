@@ -1,4 +1,4 @@
-// "Get set up" (F-3-2, F-3-3, and on the Inbox until set-up is done): the steps as a list
+// "Get set up" (on the Inbox until set-up is done): the steps as a list
 // in a card, each with its number (a tick once done), what it is and its one action.
 // Install, connect a machine and the first decision are required; inviting is optional
 // (and counted apart in a Personal workspace, where it makes the workspace a team).
@@ -25,7 +25,7 @@ const s = m.setup;
 
 /**
  * "brew install, then openmoat init": each command one unbreakable piece, in the line's
- * own font as the boards draw it (F-3-2), so a narrow card never splits "--accept".
+ * own font, so a narrow card never splits "--accept".
  */
 function TwoCommands({ cmds }: { readonly cmds: { readonly first: string; readonly then: string; readonly second: string } }) {
   return (

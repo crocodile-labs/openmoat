@@ -18,8 +18,8 @@ import {
 
 const at = (d: string): number => new Date(d).getTime();
 
-describe('formatting, as the boards write it', () => {
-  it('writes the boards’ examples', () => {
+describe('formatting', () => {
+  it('writes counts, durations and times', () => {
     expect(formatCount(48210)).toBe('48,210');
     expect(formatCompact(9412)).toBe('9.4k');
     expect(formatCompact((9412 * 2) / 3)).toBe('6.3k');
@@ -41,7 +41,7 @@ describe('formatting, as the boards write it', () => {
     expect(shortId('4f2a91c0-5d1b-4c8e-a7f3-0b6e2d9c7c1e')).toBe('4f2a91c0-…-7c1e');
   });
 
-  it('writes the v2 boards’ times, tokens and changes', () => {
+  it('writes wait times, tokens and changes', () => {
     expect(formatMinSec(38_000)).toBe('38 s');
     expect(formatMinSec(112_000)).toBe('1 m 52 s');
     expect(formatHoursMinutes(139 * 60_000)).toBe('2 h 19 m');

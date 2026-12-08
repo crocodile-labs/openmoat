@@ -1,5 +1,5 @@
-// The workspace menu (F-0-2), opened from a page: a host's page inside the shell asks for
-// it with `useWorkspaceMenu().open()` (Cloud's F-2-5 "Go to your workspaces"). The shell
+// The workspace menu, opened from a page: a host's page inside the shell asks for
+// it with `useWorkspaceMenu().open()` (Cloud's "Go to your workspaces"). The shell
 // provides it; outside a shell, or where the shell has no menu, `available` is false and
 // `open` does nothing.
 
@@ -14,7 +14,7 @@ export interface WorkspaceMenuControl {
 
 export const WorkspaceMenuContext = createContext<WorkspaceMenuControl>({ available: false, open: () => undefined });
 
-/** Opens the shell's workspace menu from a page (F-0-2). */
+/** Opens the shell's workspace menu from a page. */
 export function useWorkspaceMenu(): WorkspaceMenuControl {
   return useContext(WorkspaceMenuContext);
 }

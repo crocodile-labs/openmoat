@@ -262,8 +262,8 @@ fn status_with_a_revoked_token_says_so_and_names_the_next_step() {
     assert!(!shown.contains("Next:"), "{shown}");
 }
 
-/// F-11-3: after the person signs out of the console, a sending machine's
-/// status says nothing changed on it, in the board's words, including that a
+/// After the person signs out of the console, a sending machine's status says
+/// nothing changed on it, including that a
 /// machine token is not a browser session.
 #[test]
 fn status_after_sign_out_says_a_machine_token_is_not_a_browser_session() {

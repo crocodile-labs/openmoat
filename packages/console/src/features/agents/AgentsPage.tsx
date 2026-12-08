@@ -1,6 +1,6 @@
-// Agents (F-5-14): every agent install, its protection score, our hook, other tools'
-// hooks, MCP count and drift; the Protection column opens the machine's Protection tab
-// (F-5-18). The agents OpenMoat installs into come from the facts (hosts.json).
+// Agents: every agent install, its protection score, our hook, other tools'
+// hooks, MCP count and drift; the Protection column opens the machine's Protection tab.
+// The agents OpenMoat installs into come from the facts (hosts.json).
 
 import hosts from '@openmoat/facts/hosts.json';
 import { useState } from 'react';

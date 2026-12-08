@@ -1,4 +1,4 @@
-// Approval settings (F-5-4, ADR-152 §7): who may answer held calls, the safeguards that
+// Approval settings (ADR-152 §7): who may answer held calls, the safeguards that
 // always hold (never your own call from the console or Slack; your own terminal or Telegram
 // chat can, for your own machine; signed, one call, once; a
 // deny is never relayed), the team's minimum of approvers (2 is planned until the relay,

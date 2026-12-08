@@ -1,4 +1,4 @@
-// Prompt checks (F-5-20, ADR-154): the stage per policy (off, monitor, enforce), the four
+// Prompt checks (ADR-154): the stage per policy (off, monitor, enforce), the four
 // rules (prompt-secret, prompt-private-key, prompt-card, prompt-personal-data), each review
 // or deny, and the agents' prompt hooks. PLANNED: until a host reports `available`, the
 // controls are shown and not editable, and counts stay empty. Counts are verdicts and
@@ -26,7 +26,7 @@ export default function PromptChecksPage() {
   const q = usePromptChecks();
   const s = q.data;
   const cloud = mode === 'cloud';
-  // The team draft the stage and verdicts go into (F-5-20: "Add to draft v14").
+  // The team draft the stage and verdicts go into ("Add to draft v14").
   const drafting = cloud && capabilities.policyDrafts && can('policies.edit');
   const policies = usePolicies(drafting);
   const draft = policies.data?.draft ?? null;

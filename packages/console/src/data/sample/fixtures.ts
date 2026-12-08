@@ -1,7 +1,7 @@
-// The sample organisation the design boards show (Acme Labs, 16 machines), as data:
-// the same machines, agents, rules and counts, with times relative to `now` so the
+// The sample organisation (Acme Labs, 16 machines), as data: its machines, agents,
+// rules and counts, with times relative to `now` so the
 // tables read "Today 14:06" whenever the playground runs. Metadata only, except the
-// calls the boards show as text, which come from machines that send full text. The
+// calls shown as text, which come from machines that send full text. The
 // protocol v1.1 groups (taint, sessions, usage, identities, team) are on for some
 // machines only, as each person chooses (ADR-153), so the screens show both cases.
 
@@ -32,16 +32,16 @@ const HOUR = 60 * MIN;
 /** The newest release, from the facts (ADR-160): machines below it are outdated. */
 export const LATEST: string = release.version;
 
-/** A release `minors` minor versions before the newest, with `patch`: the boards' 0.31.0 and 0.29.4 when the newest is 0.32.0. */
+/** A release `minors` minor versions before the newest, with `patch`: 0.31.0 and 0.29.4 when the newest is 0.32.0. */
 export function releaseBefore(minors: number, patch = 0): string {
   const [major = 0, minor = 0] = LATEST.split('.').map(Number);
   return `${major}.${Math.max(0, minor - minors)}.${patch}`;
 }
 
-/** The release one behind the newest, which the boards' outdated machines run. */
+/** The release one behind the newest, which the sample's outdated machines run. */
 export const PREVIOUS: string = releaseBefore(1);
 
-/** The team bundle the boards draw: acme v13, with v14 in draft. */
+/** The sample's team bundle: acme v13, with v14 in draft. */
 export const BUNDLE = { name: 'acme', serial: 13 } as const;
 
 /** The people in Maya's own group (Platform), for the Sessions page's "My team" view. */
@@ -68,10 +68,10 @@ export interface SessionExtra {
 export interface Fixtures {
   readonly machines: Machine[];
   readonly inventory: InventoryRow[];
-  /** Maya's Personal workspace: her one machine and its agents (F-5-2). */
+  /** Maya's Personal workspace: her one machine and its agents. */
   readonly personalMaya: Machine;
   readonly personalInventory: InventoryRow[];
-  /** A team whose two machines enrolled and none reports yet (F-3-5). */
+  /** A team whose two machines enrolled and none reports yet. */
   readonly enrolling: Machine[];
   readonly decisions: Decision[];
   readonly findings: Finding[];
@@ -155,7 +155,7 @@ export function buildFixtures(now: number, rnd: Random): Fixtures {
     return call.shown === 'text' ? { ...base, tool } : base;
   };
 
-  // The machines of F-5-10, and those the other boards name (the inbox's silent and
+  // The Machines page's rows, and those the other pages name (the inbox's silent and
   // outdated machines, the MCP server's, the cases'). Ages are before `now`.
   const silentSince = now - dayAt(now, 1, '09:12');
   const machines: Machine[] = [
@@ -200,16 +200,16 @@ export function buildFixtures(now: number, rnd: Random): Fixtures {
       ...(kind ? { kind } : {}),
     };
   }
-  // F-3-5: two machines enrolled, none reporting yet: Maya's waits for her to accept on it,
+  // Two machines enrolled, none reporting yet: Maya's waits for her to accept on it,
   // Lena's for an admin's approval.
   const enrolling: Machine[] = [
     m('maya-mbp', 'Maya R.', 'macOS 15', [['Claude Code', false]], 'hook-and-os-sandbox', null, LATEST, 2 * MIN, 'enrolled', false),
     m('lena-air', 'Lena W.', 'macOS 14', [['Cursor', false]], 'hook-and-os-sandbox', null, LATEST, 0, 'waiting', false),
   ];
-  // Maya's Personal workspace (F-5-2): her one machine, with the four agents that board draws.
+  // Maya's Personal workspace: her one machine, with its four agents.
   const personalMaya: Machine = m('maya-mbp', 'Maya R.', 'macOS 15', [['Claude Code', false], ['Codex', false], ['Cursor', false], ['Gemini CLI', false]], 'hook-and-os-sandbox', null, PREVIOUS, 12_000, 'reporting', true);
 
-  // The agent installs of F-5-14 (and F-5-11's two on maya-mbp), with the boards' versions.
+  // The Agents page's installs (two on maya-mbp), with their versions.
   const inventory: InventoryRow[] = [
     inv('maya-mbp', 'Claude Code', '2.1', ['settings.json', 'user'], 'hook-and-os-sandbox', 96, 'pinned', 1, 4, 4),
     inv('maya-mbp', 'Codex', '0.63', ['config.toml', 'user'], 'hook-and-os-sandbox', 92, 'pinned', 0, 2, 2),
@@ -224,7 +224,7 @@ export function buildFixtures(now: number, rnd: Random): Fixtures {
     inv('ci-runner-05', 'Codex', '0.63', ['config.toml', 'system'], 'hook-and-os-sandbox', 90, 'pinned', 0, 1, 1),
     inv('ci-runner-07', 'Codex', '0.63', ['config.toml', 'system'], 'hook-and-os-sandbox', 90, 'pinned', 0, 1, 1),
   ];
-  // Maya's Personal workspace: the agents F-5-2 lists on maya-mbp.
+  // Maya's Personal workspace: the agents on maya-mbp.
   const personalInventory: InventoryRow[] = [
     inventory[0] as InventoryRow,
     inventory[1] as InventoryRow,
@@ -258,7 +258,7 @@ export function buildFixtures(now: number, rnd: Random): Fixtures {
     };
   }
 
-  // Live activity (F-5-15), newest first. maya-mbp sends full text; a decoy read never
+  // Live activity, newest first. maya-mbp sends full text; a decoy read never
   // sends its path; the other machines send keyed hashes.
   const decisions: Decision[] = [
     decision(today('14:09:12'), 'deny', 'maya-mbp', 'Claude Code', 'Read', hashed('0c11a8'), 'canary', 0.9),
@@ -321,11 +321,11 @@ export function buildFixtures(now: number, rnd: Random): Fixtures {
     taint,
     rules,
   });
-  // The sessions of F-5-6, with its calls, denies and lengths. The two the board starts
-  // after the sample's "now" (14:40, 14:12) start earlier here, still live; a Low row's
-  // small grey share is left to the agent (defer), which keeps it Low as the board says.
+  // The Sessions page's rows, with their calls, denies and lengths. The two live ones
+  // start before the sample's "now"; a Low row's
+  // small grey share is left to the agent (defer), which keeps it Low.
   const samRow = row('c7d2', 'Claude Code', 'sonnet-4-5', 'sam-thinkpad', 'Sam O.', today('11:50'), 139 * MIN, true, v(398, 0, 12, 2), 'private', ['token-egress', 'destructive', 'package-near-miss', 'mcp-tool-held', 'canary']);
-  // Maya's live session, the one the local console's session board (F-10-4) opens.
+  // Maya's live session, the one the local console's session page opens.
   const mayaRow = row('4f2a', 'Claude Code', 'opus-4-5', 'maya-mbp', 'Maya R.', today('13:50'), 19 * MIN, true, v(250, 1, 2, 1), 'untrusted', ['secrets-paths', 'injected-input', 'session-taint']);
   const sessionRows: SessionRow[] = [
     samRow,

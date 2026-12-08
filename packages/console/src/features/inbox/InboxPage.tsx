@@ -1,5 +1,5 @@
-// Inbox: home. What needs a person, highest risk first (F-5-1 team, F-5-2 Personal,
-// F-10-2 local). Each kind has one place where it is handled; a held call is answered at
+// Inbox: home. What needs a person, highest risk first, for a team, a Personal
+// workspace and the local console. Each kind has one place where it is handled; a held call is answered at
 // its machine with `openmoat allow <call-id>` until the console can relay an answer
 // (ADR-152 §7, `canRelay`). The local console turns every action into a command to copy.
 
@@ -193,7 +193,7 @@ function TeamRow({ item, now }: { readonly item: InboxItem; readonly now: number
         />
       );
     case 'four-eyes': {
-      // The change itself (F-6-11) when the host can link one; the list otherwise.
+      // The change itself when the host can link one; the list otherwise.
       const href = hostTemplateHref(links.pendingChange, item.changeId) ?? hostHref(links.pendingChanges);
       return <Row item={item} title={it.fourEyes(item.by, item.change)} meta={it.fourEyesSub(formatDuration(item.expiresAt - now))} action={href === null ? undefined : <Link className="btn2" to={href}>{a.reviewChange}</Link>} />;
     }
@@ -278,7 +278,7 @@ function WeekStrip({ inbox }: { readonly inbox: Inbox }) {
     { value: w.medianAnswerMs === null ? common.none : formatMinSec(w.medianAnswerMs), label: m.week.median },
     { value: `${formatCount(w.inPolicy)} / ${formatCount(w.machines)}`, label: w.machines === 1 ? m.week.inPolicyOne : m.week.inPolicy },
   ];
-  // The estimate shows only when an Admin turned it on (F-6-22); the four above are measured.
+  // The estimate shows only when an Admin turned it on; the four above are measured.
   if (w.hoursSaved !== undefined && w.hoursSaved !== null) cells.push({ value: m.week.hours(w.hoursSaved), label: m.week.hoursSaved });
   return (
     <KpiStrip
@@ -352,7 +352,7 @@ function YourAgents({ inbox, local }: { readonly inbox: Inbox; readonly local: b
   );
 }
 
-/** "No machines yet" (F-3-2, F-3-3): the enrol commands, the install command, the guide and an invite. */
+/** "No machines yet": the enrol commands, the install command, the guide and an invite. */
 function NoMachines({ enrol, invite }: { readonly enrol: string | null; readonly invite: string | null }) {
   const p = useProduct();
   const e = m.noMachines;
@@ -387,7 +387,7 @@ function NoMachines({ enrol, invite }: { readonly enrol: string | null; readonly
   );
 }
 
-/** "Recent decisions" before the first one (F-3-2): where they will appear, and how to watch them live. */
+/** "Recent decisions" before the first one: where they will appear, and how to watch them live. */
 function RecentDecisionsEmpty() {
   const r = m.recent;
   return (

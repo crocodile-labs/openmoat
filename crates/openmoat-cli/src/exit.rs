@@ -55,7 +55,7 @@ pub fn hint() -> Option<&'static str> {
     HINT.get().copied()
 }
 
-/// The line a failed command's error is printed as (F-10-1, #936): every
+/// The line a failed command's error is printed as (#936): every
 /// command, `serve` included, starts it with `openmoat:`, like every other
 /// line OpenMoat prints; never the old `moat:`.
 pub fn error_line(error: &anyhow::Error) -> String {

@@ -1,4 +1,4 @@
-// A session (F-5-7; local F-10-4): its replay of verdicts, its calls, and its taint chain
+// A session: its replay of verdicts, its calls, and its taint chain
 // as rule ids and kinds only (secret_read, untrusted_content, injected_input), never a
 // path, host or text. What the machine did not send is "not reported by this machine"
 // (Cloud) or "not recorded on this machine" (local), never "none" or 0 (ADR-157 §2).

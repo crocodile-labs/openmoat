@@ -1,4 +1,4 @@
-// Prompt checks (F-5-20, ADR-154: PLANNED, off by default).
+// Prompt checks (ADR-154: PLANNED, off by default).
 export const m = {
   title: 'Prompt checks',
   sub: 'Checked on the machine, deterministically, before the prompt reaches the model. The default is off.',

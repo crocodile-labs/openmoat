@@ -1,5 +1,5 @@
 // A control that is drawn but off: a capability the host has not turned on, a feature
-// above the plan, a read-only workspace (F-9-7: "change controls stay visible but off,
+// above the plan, a read-only workspace ("change controls stay visible but off,
 // with the reason on hover and focus"). Every such control in the console goes through
 // this one helper, so each one:
 // - stays in the focus order: `aria-disabled="true"`, never the native `disabled`, which

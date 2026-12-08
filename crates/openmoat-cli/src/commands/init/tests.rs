@@ -9,7 +9,7 @@ use crate::home::{Home, write_private};
 use crate::install::{HostConfig, Recorded};
 use crate::render::Deferred;
 
-/// F-4-5 (a): no agent found says so, with the way on, and sets none up.
+/// No agent found says so, with the way on, and sets none up.
 #[test]
 fn no_agents_found_says_so_and_sets_none_up() {
     let mut out = Deferred::capturing();
@@ -27,7 +27,7 @@ fn no_agents_found_says_so_and_sets_none_up() {
     );
 }
 
-/// F-4-5 (b): a file that cannot be written gets the `doctor` hint under the
+/// A file that cannot be written gets the `doctor` hint under the
 /// error; an error that is not about a file gets none.
 #[test]
 fn a_file_error_gets_the_doctor_hint() {

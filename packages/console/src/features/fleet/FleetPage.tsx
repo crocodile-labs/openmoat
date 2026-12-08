@@ -1,4 +1,4 @@
-// Fleet health (F-5-13; local: this machine): unprotected agents, a hook that can fail
+// Fleet health (local: this machine): unprotected agents, a hook that can fail
 // open, outdated, silent and drifted machines, each with its real fix command, run on the
 // machine. Groups and "E-mail fixes" are Cloud's.
 
@@ -24,14 +24,14 @@ function detail(i: FleetIssue, p: string): string {
   return m.issue[i.kind];
 }
 
-/** Issues about an agent rather than a machine: they also open the Agents page (F-5-14). */
+/** Issues about an agent rather than a machine: they also open the Agents page. */
 const AGENT_ISSUES: ReadonlySet<FleetIssueKind> = new Set(['unprotected', 'not-trusted']);
 
 function Issue({ issue }: { readonly issue: FleetIssue }) {
   const p = useProduct();
   const to = usePath();
   const { mode } = useConsoleConfig();
-  // Each target opens its machine (F-5-11); the local console's one machine is `machines/local`.
+  // Each target opens its machine; the local console's one machine is `machines/local`.
   const machineHref = (machine: string): string => to(`machines/${encodeURIComponent(mode === 'cloud' ? machine : 'local')}`);
   const targets = issue.targets.map((t) => ({ key: `${t.machine}/${t.agent ?? ''}`, machine: t.machine, label: t.agent === null ? t.machine : `${t.machine} · ${t.agent}` }));
   return (

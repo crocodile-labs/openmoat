@@ -1,4 +1,4 @@
-// The command palette (F-0-5): a modal dialog with one combobox over grouped results.
+// The command palette: a modal dialog with one combobox over grouped results.
 // The first result is selected; Up and Down move, Enter opens, ⌘/Ctrl+Enter opens in a
 // new tab, Escape closes. Focus stays in the dialog while it is open (Tab goes nowhere
 // else) and returns to where it was when it closes. A query with no results says so.

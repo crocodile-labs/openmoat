@@ -1,6 +1,6 @@
-// The shell (the Final design's chapter 0): F-0-1 the sidebar and top bar, F-0-2 the
-// workspace menu, F-0-3 the collapsed rail and the loading nav, F-0-4 elevation and the
-// SSO step-up, F-0-5 the command palette, F-0-6 the New menu, local mode, white-label
+// The shell: the sidebar and top bar, the workspace menu, the collapsed rail and the
+// loading nav, elevation and the SSO step-up, the command palette, the New menu, local
+// mode, white-label
 // branding, and the THREAT_MODEL's Console rows for the shell.
 import brandFacts from '@openmoat/facts/brand.json';
 import { QueryClient } from '@tanstack/react-query';
@@ -41,8 +41,8 @@ function cloud(props: Partial<ConsoleAppProps> & { readonly route?: string } = {
   return renderConsole({ workspaces: [MAYA, ACME, NORTHWIND, CONTOSO], links: LINKS, bellCount: 5, user: { name: 'Maya R.', initials: 'MR', email: 'maya@acme.example' }, ...props });
 }
 
-describe('the shell (F-0-1)', () => {
-  it('renders the sidebar, the top bar and the bottom control; Inbox first, sections in the Final order and sentence case', async () => {
+describe('the shell', () => {
+  it('renders the sidebar, the top bar and the bottom control; Inbox first, sections in order and sentence case', async () => {
     windowHeight(900);
     cloud();
     expect(sections()).toEqual(['Home', 'Observe', 'Control', 'Identity & access', 'Settings']);
@@ -185,7 +185,7 @@ describe('the shell (F-0-1)', () => {
   });
 });
 
-describe('local mode (ch. 10)', () => {
+describe('local mode', () => {
   it('the same shell: local rows only, no bell or New, the bottom control names this machine', async () => {
     const user = userEvent.setup();
     renderConsole({ mode: 'local', data: sample({ scenario: 'personal' }), machineName: 'maya-mbp' });
@@ -216,7 +216,7 @@ describe('local mode (ch. 10)', () => {
   });
 });
 
-describe('the workspace menu (F-0-2)', () => {
+describe('the workspace menu', () => {
   it('holds the header, the actions, the e-mail, every workspace with a tick and its live line, New workspace and Sign out, in order', async () => {
     const user = userEvent.setup();
     cloud();
@@ -282,7 +282,7 @@ describe('the workspace menu (F-0-2)', () => {
     expect(screen.queryByRole('menu')).toBeNull();
   });
 
-  it('a row that needs company sign-in calls the host’s step-up instead of navigating (F-0-4 b)', async () => {
+  it('a row that needs company sign-in calls the host’s step-up instead of navigating', async () => {
     const user = userEvent.setup();
     const onSsoStepUp = vi.fn();
     const onSwitchWorkspace = vi.fn();
@@ -339,7 +339,7 @@ describe('the workspace menu (F-0-2)', () => {
   });
 });
 
-describe('just-in-time elevation (F-0-4 a)', () => {
+describe('just-in-time elevation', () => {
   it('an amber line counts down above the control; End now calls the host and asks nothing; at zero it is gone', async () => {
     const user = userEvent.setup();
     const data = sample();
@@ -364,7 +364,7 @@ describe('just-in-time elevation (F-0-4 a)', () => {
   });
 });
 
-describe('the collapsed rail (F-0-3)', () => {
+describe('the collapsed rail', () => {
   it('⌘\\ collapses to icons with labels and badges, the mark opens the menu beside it, and ⌘\\ expands again', async () => {
     const user = userEvent.setup();
     windowHeight(900);
@@ -397,7 +397,7 @@ describe('the collapsed rail (F-0-3)', () => {
   });
 });
 
-describe('the New menu (F-0-6)', () => {
+describe('the New menu', () => {
   it('items by capability and role: everyone protects a machine; a Developer sees only that', async () => {
     const user = userEvent.setup();
     const { unmount } = cloud();
@@ -420,7 +420,7 @@ describe('the New menu (F-0-6)', () => {
   });
 });
 
-describe('the command palette (F-0-5)', () => {
+describe('the command palette', () => {
   it('⌘K opens it with the first result selected; the arrows move; Enter opens; Escape closes and gives focus back', async () => {
     const user = userEvent.setup();
     cloud();

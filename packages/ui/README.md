@@ -7,19 +7,17 @@ so all of them look and behave the same (ADR-151). None of them uses it yet: the
 moves into this repository next and switches to it then, and the console and Cloud are
 built on it from the start.
 
-The source of truth for every part is the design canvas. Its console, sign-in and Cloud
-boards (`Acct-*`, `Console-*`, `Web-*`, `Setup-*`) share one CSS vocabulary, and this
-package uses **the boards' own class names** for it (`.btn`, `.btn2`, `.card`, `.pill.ok`,
-`.bn.warn`, `.code`, `.tbl`, `tr.sel`, `.kv`, `.radio.on`, `.tg.off` and the rest), so a
-board's markup and an app's markup read the same. Parts the boards draw with inline
-styles (the sign-in card, the console shell, KPI tiles) have plain names of their own.
-The website's parts that are not on those boards (page header, link cards, panels, chips,
-terminal blocks) keep the names they had.
+The console, the sign-in pages, the account pages and Cloud share one CSS vocabulary of
+short class names (`.btn`, `.btn2`, `.card`, `.pill.ok`, `.bn.warn`, `.code`, `.tbl`,
+`tr.sel`, `.kv`, `.radio.on`, `.tg.off` and the rest), so every app's markup reads the
+same. Larger parts (the sign-in card, the console shell, KPI tiles) have plain names of
+their own. The website's own parts (page header, link cards, panels, chips, terminal
+blocks) keep the names they had.
 
 [`gallery/index.html`](gallery/index.html) shows every token and every part, each
-labelled with its board, and rebuilds four boards from the package's classes alone
-(Web-LogIn, Web-Verify, Acct-1-1-SeatBanner, Console-States). Open it from disk next to
-the canvas to compare.
+labelled with where it is used, and rebuilds four full screens from the package's classes
+alone (log in, verify, an account page with the seat banner, the console's page states).
+Open it from disk to check a change.
 
 The package is private and at version 0.0.0 until its first users are on it; it is not
 on npm yet. Licence: MIT OR Apache-2.0.
@@ -68,7 +66,7 @@ Starlight theme); the components do not need it.
 
 ### Theme
 
-Light is the default and is the boards' theme. Set the theme on `<html>` before the page
+Light is the default theme. Set the theme on `<html>` before the page
 paints, so it never flashes the wrong one; this inline script in `<head>` applies the
 choice `theme()` stored, or else the system's setting:
 
@@ -147,7 +145,7 @@ on a missing `LICENSE`.
 
 Every token is a CSS custom property on `:root`: use it as `var(--name)`. Colours and
 shadows have a light and a dark value; the rest are the same in both themes. The light
-values are the boards'; the dark values are the site's dark theme (Site-DesignSystem),
+values are the app's; the dark values are the website's dark theme,
 and for the app's new surfaces values derived from it. `scripts/check.mjs` holds the two
 themes to the same names, every token to one definition, and every text colour to a
 contrast of at least 4.5:1 on the surfaces it sits on in both themes (WCAG 2.x AA for
@@ -178,9 +176,9 @@ body text).
 |---|---|---|---|
 | `--ink` | `#111827` | `#f3f4f6` | headings and main text |
 | `--ink-2` | `#374151` | `#d1d5db` | body text, table cells, labels |
-| `--muted` | `#5f6673` | `#9ca3af` | secondary lines (the boards' `#6b7280`, see Deviations) |
-| `--quiet` | `#4b5563` | `#c4c9d1` | the boards' quiet grey: `.btn2.quiet`, `.quiet-action`, a `.seg` choice not chosen |
-| `--faint` | `#646a76` | `#9ca3af` | the least important text (the boards' `#9ca3af`, see Deviations); on the page, cards, strips, `--surface-2`, a hovered list item, a selected row and the amber tint |
+| `--muted` | `#5f6673` | `#9ca3af` | secondary lines (not `#6b7280`, see Deviations) |
+| `--quiet` | `#4b5563` | `#c4c9d1` | the quiet grey: `.btn2.quiet`, `.quiet-action`, a `.seg` choice not chosen |
+| `--faint` | `#646a76` | `#9ca3af` | the least important text (not `#9ca3af`, see Deviations); on the page, cards, strips, `--surface-2`, a hovered list item, a selected row and the amber tint |
 
 ### Brand, actions and focus
 
@@ -206,18 +204,18 @@ body text).
 ### Status and verdicts
 
 Each status is a text colour, the tint it sits on and that tint's border; pills, banners,
-tiles and state icons use the set. The boards call them `ok`, `warn`, `bad`, `info` and
+tiles and state icons use the set. The classes call them `ok`, `warn`, `bad`, `info` and
 `grey`; the tokens keep the verdict names.
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
 | `--allow` / `--allow-bg` / `--allow-line` | `#1f7a4f` / `#e7f5ee` / `#b7dfc9` | `#86efac` / `#0f2e1f` / `#22553b` | ok, allowed, healthy |
-| `--review` / `--review-bg` / `--review-line` | `#a94e08` / `#fdf3e1` / `#f6d8a8` | `#fcd34d` / `#33270d` / `#5c4415` | warn, held for review, a hold's countdown (the boards' `#b45309`, see Deviations) |
+| `--review` / `--review-bg` / `--review-line` | `#a94e08` / `#fdf3e1` / `#f6d8a8` | `#fcd34d` / `#33270d` / `#5c4415` | warn, held for review, a hold's countdown (not `#b45309`, see Deviations) |
 | `--review-ink` | `#92400e` | `#fcd34d` | text on `--review-bg` in the shell: the "waiting" badge, the elevation line |
 | `--deny` / `--deny-bg` / `--deny-line` | `#be123c` / `#fde8ec` / `#f3c6cf` | `#fda4af` / `#3b1220` / `#6b2236` | bad, denied, an error |
 | `--deny-strong` / `--on-deny` | `#9f1239` / `#ffffff` | `#fecdd3` / `#1a0a0f` | the danger button on hover / its text |
 | `--defer` / `--defer-bg` | `#4b5563` / `#f1f2f4` | `#d1d5db` / `#23272e` | grey, left to the agent, neutral |
-| `--draft-line` | `#cbd5e1` | `#4b5563` | a dashed draft border for a host's own parts (`.tb` draws `--line-2` on `--bg-2`, as the Final boards do) |
+| `--draft-line` | `#cbd5e1` | `#4b5563` | a dashed draft border for a host's own parts (`.tb` draws `--line-2` on `--bg-2`) |
 | `--info` / `--info-bg` / `--info-line` | `#0f6e8c` / `#e6f2f8` / `#bfe0ee` | `#7dd3fc` / `#0e2a36` / `#1d4b5e` | information, silent machines |
 | `--on-info` | `#ffffff` | `#0f1115` | text on `--info` (the workspace mark) |
 | `--info-ink` | `#0c4a5e` | `#bae6fd` | an info callout's title on `--info-bg` (8.6:1 light, 11.4:1 dark) |
@@ -246,7 +244,7 @@ beside it.
 
 ### Command box and terminal
 
-Both are dark in both themes. The command box (`.code`) is the boards'; the terminal
+Both are dark in both themes. The command box (`.code`) is the app's; the terminal
 block (`.term`) is the website's.
 
 | Token | Light | Dark | Use |
@@ -281,10 +279,10 @@ block (`.term`) is the website's.
 | `--shadow-term` | `0 12px 32px rgba(16, 24, 40, 0.14)` | a terminal window over the page |
 | `--shadow-card` | `0 1px 2px rgba(17, 24, 39, 0.03)` | cards, KPI tiles |
 | `--shadow-raised` | `0 12px 32px rgba(17, 24, 39, 0.08)` | the sign-in card |
-| `--shadow-modal` | `0 20px 50px rgba(17, 24, 39, 0.1)` | a payment form over the page (Acct-1-3, Acct-3-3) |
-| `--shadow-dialog` | `0 30px 70px rgba(17, 24, 39, 0.3)` | a confirm dialog (Acct-4-3, Acct-8-2) |
-| `--shadow-menu` | `0 6px 24px rgba(17, 24, 39, 0.1)` with a 1px ring | the shell's menus (F-0-2, F-0-6) |
-| `--shadow-palette` | `0 16px 48px rgba(17, 24, 39, 0.18)` with a 1px ring | the command palette (F-0-5) |
+| `--shadow-modal` | `0 20px 50px rgba(17, 24, 39, 0.1)` | a payment form over the page |
+| `--shadow-dialog` | `0 30px 70px rgba(17, 24, 39, 0.3)` | a confirm dialog |
+| `--shadow-menu` | `0 6px 24px rgba(17, 24, 39, 0.1)` with a 1px ring | the shell's menus |
+| `--shadow-palette` | `0 16px 48px rgba(17, 24, 39, 0.18)` with a 1px ring | the command palette |
 
 The dark theme uses black shadows of the same shapes.
 
@@ -294,14 +292,14 @@ The dark theme uses black shadows of the same shapes.
 |---|---|---|
 | `--font` | `Inter, system-ui, -apple-system, 'Segoe UI', …` | all text; inside the app's surfaces it points to `--font-app` |
 | `--mono` | `'Geist Mono', ui-monospace, …` | code; inside the app's surfaces it points to `--mono-app` |
-| `--font-app` | `Inter, system-ui, -apple-system, 'Segoe UI', …` | the boards' text |
-| `--mono-app` | `'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace` | the boards' code |
+| `--font-app` | `Inter, system-ui, -apple-system, 'Segoe UI', …` | the app's text |
+| `--mono-app` | `'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace` | the app's code |
 | `--text-xs` | `11px` | labels, table headers, nav sections |
 | `--text-tiny` | `11.5px` | key hints, badges, the note under the sign-in card |
 | `--text-meta` | `12px` | KPI foot lines, pills |
 | `--text-small` | `12.5px` | `.sm`, KPI labels, the copy button |
 | `--text-sm` | `13px` | field labels, chips |
-| `--text-body` | `14px` | the app's body: buttons, tables, banners (the boards' 14/22 with `--lh-body`) |
+| `--text-body` | `14px` | the app's body: buttons, tables, banners (14/22 with `--lh-body`) |
 | `--text-md` | `14px` | inputs, `.sub`, nav items |
 | `--text-lg` | `16px` | lead text |
 | `--text-auth-title` | `20px` | the sign-in card's title, digit boxes |
@@ -310,9 +308,9 @@ The dark theme uses black shadows of the same shapes.
 | `--h1-page` | `clamp(1.75rem, 1.4rem + 1.2vw, 2.1rem)` | the website's inner page title |
 | `--h2` | `clamp(1.75rem, 1.3rem + 1.6vw, 2.4rem)` | the website's section title (`.section-title`) |
 
-The app's type scale is the Final boards' (SPEC §4), each size with its line height.
-`test/type-scale.test.ts` in `@openmoat/console` pins these values, so they cannot drift
-from the boards unnoticed.
+The app's type scale, each size with its line height.
+`test/type-scale.test.ts` in `@openmoat/console` pins these values, so they cannot
+change unnoticed.
 
 | Token | Value | Use |
 |---|---|---|
@@ -324,7 +322,7 @@ from the boards unnoticed.
 | `--lh-meta` | `18px` | `.meta`, `.lbl`, pills, field hints (with `--text-meta` 12px) |
 | `--text-kpi-app` / `--lh-kpi-app` | `20px` / `28px` | a number in the KPI strip |
 | `--text-dialog-title` / `--lh-dialog-title` | `17px` / `24px` | a dialog's title |
-| `--h1-setup` / `--lh-h1-setup` | `28px` / `36px` | a set-up page's title (F-3-1, F-4-15), 600 like `.h1` |
+| `--h1-setup` / `--lh-h1-setup` | `28px` / `36px` | a set-up page's title, 600 like `.h1` |
 | `--track-tight` | `-0.03em` | letter spacing of large titles |
 | `--track-title` | `-0.02em` | `.h1`, KPI values |
 | `--track-label` | `0.08em` | `.lbl`, table headers, nav sections |
@@ -342,7 +340,7 @@ from the boards unnoticed.
 | `--radius-lg` | `14px`: the sign-in card |
 | `--radius-pill` | `999px`: pills and chips |
 | `--control-h` | `40px`: the website's 40px buttons (`.btn-primary`, `.btn-ghost`) |
-| `--control-h-md` | `38px`: the older boards' buttons (no part uses it now) |
+| `--control-h-md` | `38px`: the older 38px buttons (no part uses it now) |
 | `--btn-h` | `32px`: `.btn`, `.btn2`, `.btnd`, `.btnd2`, `.search` |
 | `--field-h` | `36px`: `.in`, `.select` |
 | `--control-h-lg` | `44px`: `.btn.lg`, `.in.lg` (sign-in and set-up) |
@@ -395,14 +393,14 @@ adds two helpers:
 <span class="sr-only">Opens in a new tab</span>   <!-- read by screen readers only -->
 ```
 
-## The boards' shared style block
+## The app's shared classes
 
-The `Acct-*` and `Console-*` boards carry one `<style>` block; each class below renders
-as it does there. "Boards" names where each is used.
+The account pages and the console share one set of classes. "Used on" names where each
+is used.
 
 ### Type and text: `.x` `.h1` `.h2` `.st` `.sub` `.meta` `.lead` `.sm` `.lbl` `.mono` `.step` `.tb`
 
-Boards: every Acct-* and Console-* board.
+Used on: every account and console page.
 
 ```html
 <div class="x">                       <!-- the app's fonts (Inter, JetBrains Mono) and ink -->
@@ -410,7 +408,7 @@ Boards: every Acct-* and Console-* board.
   <span class="tb">Planned</span>                  <!-- a dashed tag for what is not built: 20px, 11px 500, quiet ink -->
   <h1 class="h1">Overview</h1>                     <!-- 22/30, 600 -->
   <h2 class="h2">Who counts as a developer</h2>    <!-- 15/22, 600: a card's title -->
-  <h3 class="st">Waiting · 3</h3>                  <!-- the same, the boards' name -->
+  <h3 class="st">Waiting · 3</h3>                  <!-- the same, a second name -->
   <p class="sub">Every decision your machines made, in one place.</p>  <!-- 14/22 faint -->
   <span class="meta">Mon 30 Nov – today</span>     <!-- 12/18 faint -->
   <p class="sub lead">Enter the code we sent.</p>  <!-- 15/24: under an auth title -->
@@ -421,15 +419,15 @@ Boards: every Acct-* and Console-* board.
 </div>
 ```
 
-`.x`, `.app-shell` and `.auth-page` set the boards' base, 14/22 text in ink, and point
+`.x`, `.app-shell` and `.auth-page` set the app's base, 14/22 text in ink, and point
 `--font` and `--mono` at the app's families, so every part inside them follows. Inside
-them a link is its colour alone, as on the boards; a link in running text (one with no
+them a link is its colour alone; a link in running text (one with no
 class) underlines on hover. `.label` is the older 11px uppercase label; `.eyebrow` is
-that label spaced a little wider, over a title (Web-Authorize, Console-States).
+that label spaced a little wider, over a title (device authorisation, the console's page states).
 
 ### Layout: `.col` `.row` `.grid2` `.grid3` `.grid4`
 
-Boards: every Acct-* and Console-* board.
+Used on: every account and console page.
 
 ```html
 <div class="col">…</div>     <!-- a column, 12px apart -->
@@ -444,7 +442,7 @@ grids fall to one column under 720px.
 
 ### Buttons: `.btn` `.btn2` `.btnd` `.btnd2` `.dis`
 
-Boards: every Acct-* and Console-* board; Web-* for the 38px secondary buttons.
+Used on: every account and console page; the website's sign-in pages for the 38px secondary buttons.
 
 ```html
 <button class="btn" type="button">Upgrade</button>              <!-- primary, 32px -->
@@ -462,8 +460,8 @@ Boards: every Acct-* and Console-* board; Web-* for the 38px secondary buttons.
 spinner before its label (it turns only when motion is allowed); keep the label, and
 change it to say what is happening.
 
-A button is 32px, 500 14px, with 6px corners (the Final boards' `.btn`); `.lg` is the
-44px one of the sign-in and set-up boards. The website's 40px buttons are
+A button is 32px, 500 14px, with 6px corners; `.lg` is the
+44px one of the sign-in and set-up pages. The website's 40px buttons are
 `.btn.btn-primary` and `.btn.btn-ghost`; `.btn-sm` brings any of them to 32px:
 
 ```html
@@ -474,7 +472,7 @@ A button is 32px, 500 14px, with 6px corners (the Final boards' `.btn`); `.lg` i
 
 ### Card: `.card`
 
-Boards: every Acct-* and Console-* board.
+Used on: every account and console page.
 
 ```html
 <div class="card col">
@@ -483,13 +481,13 @@ Boards: every Acct-* and Console-* board.
 </div>
 ```
 
-16px 20px of padding, 8px corners and a hairline border, no shadow (the Final boards).
+16px 20px of padding, 8px corners and a hairline border, no shadow.
 `.card.flush` (or `.card-flush`) has no padding, for a table or rows that run to its
 edges. `.card-title` and `.card-sub` are the website's card title and line.
 
 ### Fields: `.field` `.in`
 
-Boards: Web-SignUp, Web-LogIn, Web-Forgot, Acct-7-*, Acct-9-2, Console-NameYourTeam.
+Used on: sign-up, log-in, forgot password, the account settings, the console's "Name your team".
 
 ```html
 <div class="field">
@@ -507,18 +505,18 @@ Boards: Web-SignUp, Web-LogIn, Web-Forgot, Acct-7-*, Acct-9-2, Console-NameYourT
 ```
 
 `.in` is 36px with 6px corners and a soft green ring on focus; `.in.lg` is the 44px one
-of the sign-in boards. A label is 14px, 500. `aria-invalid="true"` turns its border red. A label is `.field > label`
+of the sign-in pages. A label is 14px, 500. `aria-invalid="true"` turns its border red. A label is `.field > label`
 or `.field > .l`; `.field-head` puts a link or pill at its right. `.divider` is the "or"
 line between two ways in; `.check` a check box with its text.
 
 ### Choice cards and switches: `.radio` `.on` `.dot` `.tg` `.off`
 
-Boards: Acct-1-2, Acct-4-1, Acct-9-*, Console-Policies, Console-Organisation.
+Used on: plan and billing choices, the account settings, the console's Policies and Organisation pages.
 
 ```html
 <label class="radio"><input class="dot" type="radio" name="plan" checked> Teams</label>
 <label class="radio"><input class="dot" type="radio" name="plan"> Business</label>
-<div class="radio on"><span class="dot"></span> As drawn on a board</div>
+<div class="radio on"><span class="dot"></span> A static chosen card</div>
 
 <button class="tg" type="button" role="switch" aria-checked="true" aria-label="Remote approvals"></button>
 <button class="tg" type="button" role="switch" aria-checked="false" aria-label="Full command text"></button>
@@ -529,7 +527,7 @@ unless it is `.off` or `aria-checked="false"`; its hit area reaches 44px tall.
 
 ### Pills: `.pill` with `.ok` `.warn` `.bad` `.info` `.grey`
 
-Boards: every Acct-* and Console-* board.
+Used on: every account and console page.
 
 ```html
 <span class="pill ok">Teams free</span>
@@ -542,7 +540,7 @@ Boards: every Acct-* and Console-* board.
 <span class="pill line">on the machine</span>     <!-- outlined, on white -->
 ```
 
-A pill is 20px, 500 12/18. `.warn` writes in `--review-ink` on its tint, as the boards do.
+A pill is 20px, 500 12/18. `.warn` writes in `--review-ink` on its tint.
 
 The website's verdict names work too: `.allow` (as `.ok`), `.review` (as `.warn`),
 `.deny` (as `.bad`), `.defer` and `.neutral` (as `.grey`). Inside a pill `.dot` is a
@@ -550,7 +548,7 @@ small dot in the pill's colour. The tint classes take effect on `.pill` and `.bn
 
 ### Banners: `.bn` with `.warn` `.bad` `.info` `.ok`
 
-Boards: Acct-1-1, Acct-3-2, Acct-4-4, Acct-5-2, Console-States, Web-Verify.
+Used on: the account pages' plan and billing notices, the console's page states, verify code.
 
 ```html
 <div class="bn warn"><b>4 of 3 free developers.</b><span>Teams stays free up to 3.</span>
@@ -560,11 +558,11 @@ Boards: Acct-1-1, Acct-3-2, Acct-4-4, Acct-5-2, Console-States, Web-Verify.
 ```
 
 A banner is a row in a status's tint with its border. `.prose` makes it running text
-without a border (Console-States); `.plain` is the grey strip; `.grey` the neutral tint.
+without a border (the console's page states); `.plain` is the grey strip; `.grey` the neutral tint.
 
 ### Command box: `.code` `.p` `.d` `.cp`
 
-Boards: Web-Authorized, Console-EmptyMachines, Console-States, Setup-Easy-2, Acct-9-*.
+Used on: device authorised, the console's empty Machines page and page states, set-up, the account settings.
 
 ```html
 <div class="code">
@@ -577,12 +575,12 @@ Dark in both themes. A command line is never wrapped inside a word or a flag: `.
 (and the light `.cmd`) keep each line whole and scroll sideways when it is longer than
 the box. In running text, `base.css` keeps every `<code>` (outside a `<pre>`) and `<kbd>`
 on one line. `.p` is the prompt (not selected with the text), `.d` a comment;
-`.code.lg` is the larger one of Console-EmptyMachines. `copy()` wires `.cp`: it shows
+`.code.lg` is the larger one of the empty Machines page. `copy()` wires `.cp`: it shows
 "Copied" for a moment, or "Select and copy" where the clipboard is refused.
 
 ### Table: `.tbl` and `tr.sel`
 
-Boards: Acct-1-1, Acct-2-1, Acct-6-1, Acct-7-4, Acct-9-1, every Console-* list.
+Used on: the account pages' tables, every console list.
 
 ```html
 <div class="tbl-wrap">
@@ -597,7 +595,7 @@ Boards: Acct-1-1, Acct-2-1, Acct-6-1, Acct-7-4, Acct-9-1, every Console-* list.
 <p class="empty-row">No decisions yet.</p>
 ```
 
-The Final boards' table: a 36px header of 12px, 500, sentence-case labels in the faint
+The table: a 36px header of 12px, 500, sentence-case labels in the faint
 grey; 14/22 cells in 44px rows (`.tbl.dense`: 36px); a soft line between rows and none
 under the last. `tr.sel` (or `aria-selected="true"`) marks the selected row; `.n`
 right-aligns a number in tabular figures, `.num` in the monospace font; `.tbl-wrap` lets a
@@ -606,7 +604,7 @@ before it has rows.
 
 ### Definition list: `.kv`
 
-Boards: Acct-2-1, Acct-6-2, Acct-9-*, Web-Authorize, Console-States.
+Used on: the account pages, device authorisation, the console's page states.
 
 ```html
 <dl class="kv"><dt>Plan</dt><dd>Teams</dd><dt>Next invoice</dt><dd>1 Jan</dd></dl>
@@ -614,11 +612,11 @@ Boards: Acct-2-1, Acct-6-2, Acct-9-*, Web-Authorize, Console-States.
 ```
 
 The key column is 170px; set `--kv-key` on the list to change it. `.ruled` adds the rules
-above and below (Web-Authorize). Under 480px keys sit above their values.
+above and below (device authorisation). Under 480px keys sit above their values.
 
 ### Tick and cross lists: `.tick` `.xl`
 
-Boards: Acct-1-2, Acct-4-2, Acct-4-3, Acct-8-*.
+Used on: plan changes and the confirm dialogs of the account pages.
 
 ```html
 <ul class="tick"><li>Teams stays free up to 3</li></ul>
@@ -632,8 +630,8 @@ website's tick list in a soft circle is `.ticks`.
 
 ### Sign-in page and card: `.auth-page` `.auth-card` `.auth-body` `.auth-foot` `.auth-note`
 
-Boards: Web-SignUp, Web-LogIn, Web-Forgot, Web-Verify, Web-Authorize, Web-Consent,
-Web-Authorized.
+Used on: sign-up, log-in, forgot password, verify code, device authorisation, consent,
+device authorised.
 
 ```html
 <div class="auth-page">                   <!-- grey page, green glow, centred -->
@@ -652,8 +650,8 @@ Web-Authorized.
 </div>
 ```
 
-`.auth-page.plain` drops the glow (Web-Authorized). `.auth-title.lg` is the 26px title of
-Web-Authorize. `.brand` is the logo with "OpenMoat" beside it.
+`.auth-page.plain` drops the glow (device authorised). `.auth-title.lg` is the 26px title of
+device authorisation. `.brand` is the logo with "OpenMoat" beside it.
 
 The logo takes its colours from the tokens through its parts' classes:
 
@@ -668,7 +666,7 @@ The logo takes its colours from the tokens through its parts' classes:
 
 ### Digit boxes: `.digits`
 
-Boards: Web-Verify, Acct-7-2.
+Used on: verify code, the account settings' code check.
 
 ```html
 <fieldset class="digits">
@@ -679,12 +677,12 @@ Boards: Web-Verify, Acct-7-2.
 </fieldset>
 ```
 
-Each box is 42 × 48. The box being typed in has the boards' 2px green border, through
+Each box is 42 × 48. The box being typed in has a 2px green border, through
 `.cur` or focus; that border is its focus mark.
 
 ### Device code: `.devcode`
 
-Board: Web-Authorize.
+Used on: device authorisation.
 
 ```html
 <div class="devcode" role="img" aria-label="Code W D J B, M J H T">
@@ -697,7 +695,7 @@ Board: Web-Authorize.
 
 ### The shell: `.app-shell` `.side-nav` `.side-top` `.side-btn` `.side-count` `.nav-search` `.nav-scroll` `.nav-sec` `.nav-item` `.nav-label` `.nav-badge` `.nav-tag` `.nav-skel` `.ws-control` `.ws-button` `.elev-line` `.top-bar` `.top-crumbs` `.top-actions` `.quiet-action` `.ws-mark` `.avatar` `.main`
 
-Boards: the Final design's chapter 0 (F-0-1 Shell, F-0-3 Collapsed, F-0-4 Elevation).
+Used on: the console shell, open, collapsed and with an elevation.
 
 ```html
 <div class="app-shell">
@@ -774,7 +772,7 @@ right side stays for the page's actions. `.kbd` is a key hint;
 
 ### The collapsed rail: `.app-shell[data-collapsed]` `.rail-btn` `.rail-count` `.rail-div` `.rail-group`
 
-Board: F-0-3. The sidebar becomes a 56px rail: 36×30 `.rail-btn` icons (`.ws` the
+The sidebar becomes a 56px rail: 36×30 `.rail-btn` icons (`.ws` the
 workspace mark at the bottom), each count kept as a `.rail-count` (`.wait` amber), sections
 split by `.rail-div` inside a `.rail-group`. A rail button's `data-tip` is drawn beside it
 on hover and keyboard focus; its `aria-label` says the same.
@@ -792,7 +790,7 @@ on hover and keyboard focus; its `aria-label` says the same.
 
 ### The shell's menus: `.shell-menu` `.shell-menu-head` `.shell-menu-title` `.shell-menu-meta` `.shell-menu-line` `.shell-menu-item` `.shell-menu-div` `.ws-row-text` `.ws-live` `.ws-tick` `.ws-filter`
 
-Boards: F-0-2 (the workspace menu), F-0-6 (New), the local menu (ch. 10). White, 8px
+Used on: the workspace menu, the New menu, the local menu. White, 8px
 corners, 6px inside, `--shadow-menu`, 44px `.shell-menu-item` rows (`.accent` for
 Upgrade and New workspace, `.static` for a row that is not a control), `.shell-menu-div`
 dividers in `--nav-hover`. `.bottom` anchors it above the workspace control, `.beside`
@@ -818,7 +816,7 @@ more.
 
 ### KPI tile: `.kpi` `.kpi-label` `.kpi-value` `.kpi-foot`
 
-Boards: Console-Overview, Console-EmptyMachines, Acct-1-1.
+Used on: the overview, the empty Machines page, the account pages.
 
 ```html
 <div class="grid4">
@@ -834,7 +832,7 @@ data yet. The website's larger stat card is `.card.stat` with `.l`, `.v` and `.s
 
 ### Charts: `.spark` `.bar-chart` `.bar` `.legend` `.progress`
 
-Board: Console-Overview.
+Used on: the overview.
 
 ```html
 <div class="spark" role="img" aria-label="Decisions, rising">
@@ -862,7 +860,7 @@ bar chart is 150px with grid lines every 50px; heights are the data, set inline.
 
 ### Status tiles, compact: `.tiles.compact`
 
-Board: Console-Overview ("What needs attention").
+Used on: the overview ("What needs attention").
 
 ```html
 <div class="tiles compact">
@@ -872,7 +870,7 @@ Board: Console-Overview ("What needs attention").
 
 ### Set-up steps: `.setup-steps` `.setup-step`
 
-Boards: Console-Overview, Console-EmptyMachines.
+Used on: the overview, the empty Machines page.
 
 ```html
 <ol class="setup-steps">
@@ -885,7 +883,7 @@ Boards: Console-Overview, Console-EmptyMachines.
 
 ### Empty state and state icon: `.empty` `.empty-title` `.state-icon`
 
-Boards: Console-States, Console-EmptyMachines, Web-Forgot.
+Used on: the console's page states, the empty Machines page, forgot password.
 
 ```html
 <div class="empty dashed">
@@ -896,12 +894,12 @@ Boards: Console-States, Console-EmptyMachines, Web-Forgot.
 ```
 
 `.state-icon` is a 48px rounded square in a status tint (`.ok`, `.warn`, `.bad`,
-`.info`, or grey); `.round` is the 44px circle of Web-Forgot, `.lg` the 56px one of
-Console-EmptyMachines. `.empty.dashed` adds the dashed frame.
+`.info`, or grey); `.round` is the 44px circle of forgot password, `.lg` the 56px one of
+the empty Machines page. `.empty.dashed` adds the dashed frame.
 
 ### Loading: `.skel` `.skel-row` `.skel-tile` `.spin` `.topbar-progress`
 
-No board draws a loading state; these are built from the boards' tokens and sizes.
+Loading states are built from the same tokens and sizes.
 
 ```html
 <div class="topbar-progress" role="progressbar" aria-label="Loading"></div>
@@ -918,7 +916,7 @@ of the window; `.contained` keeps it inside a positioned box.
 
 ### Range picker: `.seg.outline`
 
-Board: Console-Overview.
+Used on: the overview.
 
 ```html
 <div class="seg outline" role="group" aria-label="Range">
@@ -935,7 +933,7 @@ React; a page written by hand uses the same markup.
 
 ### Page frame: `.page` `.page-snug` `.page-tight` `.page-top` `.grid6` `.grid-wide` `.grid-detail` `.grid4.wide`
 
-Boards: every Console-* board.
+Used on: every console page.
 
 ```html
 <div class="page">
@@ -951,11 +949,11 @@ Boards: every Console-* board.
 
 `.page` is the column of a screen's sections, 16px apart (`.page-snug` 14px, `.page-tight`
 12px). `.page-top` is the title row: the title and its line at the left, actions pushed
-right. `.grid6` holds six KPI tiles (Console-Overview); `.grid-wide` is the 2.1 : 1 pair of
-Console-Overview and Console-Analytics; `.grid-detail` the 1.5 : 1 pair of
-Console-SessionDetail; `.grid4.wide` four cards 16px apart. Under 1100px the pairs stack.
+right. `.grid6` holds six KPI tiles (the overview); `.grid-wide` is the 2.1 : 1 pair of
+the overview and Analytics; `.grid-detail` the 1.5 : 1 pair of
+a session's detail; `.grid4.wide` four cards 16px apart. Under 1100px the pairs stack.
 `.app-shell[data-collapsed]` is the sidebar collapsed to its icons, and `.ws-mark.personal`
-the switcher's mark of a personal workspace (Console-Overview-Personal): round and
+the switcher's mark of a personal workspace: round and
 neutral, so it never reads as a team's. A team's mark is `--info` blue, or another
 status tint with `.ws-mark.ok`, `.ws-mark.warn`, `.ws-mark.bad` or `.ws-mark.grey`, so a
 person in several teams tells them apart:
@@ -970,7 +968,7 @@ person in several teams tells them apart:
 
 `.small` is 12px; `.strong` weight 600; `.nowrap` keeps a line whole; `.clip` cuts one
 line with an ellipsis (a cell with it is at most 300px wide). The four `-text` classes
-colour a word in a status colour (Console-Approvals' ✓ and ✕, Console-Policies' "✓
+colour a word in a status colour (Approvals' ✓ and ✕, Policies' "✓
 stricter only"). `.plain-list` is a list with no bullets or indent; `.link-button` a
 button that reads as a quiet link ("Hide when done", "See answered approvals →",
 `.link-button.strong` the green one). For muted text use `.sm` or `.faint`; a `p.sm` has
@@ -978,8 +976,7 @@ no margin.
 
 ### Card variants: `.card-head` `.card-flush` `.card-bar` `.card-foot` `.state-card` `.skel-block`
 
-Boards: Console-Findings, Console-Machines, Console-Secrets, Console-SessionDetail,
-Console-States.
+Used on: Findings, Machines, Secrets, a session's detail, the console's page states.
 
 ```html
 <section class="card card-flush">
@@ -994,15 +991,15 @@ Console-States.
 ```
 
 `.card-head` is a card's title row (a `.push` element sits at its right). `.card-flush`
-drops the padding so a table runs to the edges; its first column gets the boards' 16px.
+drops the padding so a table runs to the edges; its first column gets 16px.
 `.card-bar` is a ruled title strip, `.card-foot` a padded line under a table.
-`.state-card` is Console-States' 28px card for an empty or error state; `.skel-block` a
+`.state-card` is the 28px card for an empty or error state; `.skel-block` a
 card of skeleton lines while a section loads. In a `.kv`, each `dt` and `dd` pair may sit
 in its own `div`.
 
 ### Table rows: `.tbl.tall` `.tbl.compact` `.cell-stack` `.cell-link` `.cell-check` `.row-fresh`
 
-Boards: Console-Findings, Machines, Sessions (50px rows), Console-Live (44px rows).
+Used on: Findings, Machines, Sessions (50px rows), Live activity (44px rows).
 
 ```html
 <table class="tbl tall"><tbody>
@@ -1013,11 +1010,11 @@ Boards: Console-Findings, Machines, Sessions (50px rows), Console-Live (44px row
 </tbody></table>
 ```
 
-`.row-fresh` tints a row that just arrived (Console-Live, Setup-Easy-3-Connected).
+`.row-fresh` tints a row that just arrived (Live activity, the set-up's first decisions).
 
 ### Toolbar and filters: `.toolbar` `.toolbar-wrap` `.toolbar-stack` `.toolbar-sep` `.filter` `.filter-strong` `.filter-sm` `.filter-count` `.select` `.search`
 
-Boards: Console-Findings, Console-Machines, Console-Agents, Console-Sessions, Console-Live.
+Used on: Findings, Machines, Agents, Sessions, Live activity.
 
 ```html
 <div class="toolbar toolbar-wrap">
@@ -1032,9 +1029,9 @@ Boards: Console-Findings, Console-Machines, Console-Agents, Console-Sessions, Co
 </div>
 ```
 
-`.filter` is the boards' 8px chip: grey, the pressed one light blue, or solid blue with
+`.filter` is the 8px chip: grey, the pressed one light blue, or solid blue with
 `.filter-strong` (the first group on Findings and Sessions); `.filter-sm` the 30px one.
-The website's round `.chip` stays for the site. `.select` is the boards' select: a 36px
+The website's round `.chip` stays for the site. `.select` is the select: a 36px
 field with a 14px chevron. On a native `<select>` it keeps the browser's list, keyboard
 and screen-reader support; wrap it in `.select-wrap` with the chevron icon after it:
 
@@ -1044,13 +1041,13 @@ and screen-reader support; wrap it in `.select-wrap` with the chevron icon after
 ```
 
 On a button, `.select` is a menu button that looks like a select, its chevron inside
-(`.select.wide` the 170px one of Console-Agents). `.search` is a 32px search field with
+(`.select.wide` the 170px one of Agents). `.search` is a 32px search field with
 its icon (`.search.wide` fills the row). `.toolbar-wrap` wraps, `.toolbar-stack` stacks
 its rows.
 
 ### Tabs: `.tabs` `.tab`
 
-Boards: Console-Approvals, Console-SessionDetail.
+Used on: Approvals, a session's detail.
 
 ```html
 <div class="tabs" role="tablist" aria-label="Approvals">
@@ -1061,7 +1058,7 @@ Boards: Console-Approvals, Console-SessionDetail.
 
 ### Tags and badges: `.rule-tag` `.pill.fixed` `.pill.sev-critical` `.live-badge` `.info-badge`
 
-Boards: Console-Live, Console-Findings, Console-SessionDetail, Console-Secrets.
+Used on: Live activity, Findings, a session's detail, Secrets.
 
 ```html
 <span class="rule-tag">secrets-paths</span>
@@ -1076,21 +1073,21 @@ Boards: Console-Live, Console-Findings, Console-SessionDetail, Console-Secrets.
 
 ### Variants: `.kpi-value.info` `.kpi-value.ok` `.code.compact` `.code-line` `.cp.primary` `.bar-chart.tall` `.bar-labels.tall` `.bar-ok.soft` `.bar-value` `.setup-step.optional`
 
-- `.kpi-value.info` and `.ok` colour a number blue or green (Console-Machines' "Silent",
-  Console-MCP's "Through the gateway").
-- `.code.compact` is the 40px command bar in a title row (Console-Machines);
+- `.kpi-value.info` and `.ok` colour a number blue or green (Machines' "Silent",
+  MCP servers' "Through the gateway").
+- `.code.compact` is the 40px command bar in a title row (Machines);
   `pre.code-text` holds several commands, one `.code-line` each; `.cp.primary` is the
-  green Copy of Console-Machines and Setup-Easy-2-Connect.
-- `.bar-chart.tall` with `.bar-labels.tall` is Console-Analytics' 250px chart, each bar
+  green Copy of Machines and the set-up's connect step.
+- `.bar-chart.tall` with `.bar-labels.tall` is Analytics' 250px chart, each bar
   46px wide under its `.bar-value`; `.bar-ok.soft` is a lighter bar beside the largest.
 - `.setup-step.optional` is a dashed step that is not needed to finish
-  (Console-Overview-Personal).
+  (a Personal workspace's overview).
 - A `button.radio` is a choice card that is a button with `role="radio"`.
 
 ### Menu: `.menu` `.menu-list` `.menu-end` `.menu-item` `.menu-item-active` `.menu-check`
 
-Boards: "Mark 1 as reviewed ⌄" (Console-Findings), the filter selects
-(Console-Machines, Agents, Sessions). The shell's own menus are `.shell-menu` (above).
+Used on: "Mark 1 as reviewed ⌄" (Findings), the filter selects
+(Machines, Agents, Sessions). The shell's own menus are `.shell-menu` (above).
 
 ```html
 <span class="menu">
@@ -1107,7 +1104,7 @@ Escape back to the button) is the page's to drive; `@openmoat/console`'s `Menu` 
 
 ### Command palette: `.palette-backdrop` `.palette` `.palette-input` `.palette-list` `.palette-group` `.palette-item` `.palette-item-active` `.palette-empty` `.palette-foot`
 
-Board: F-0-5. A 640px dialog over the dimmed page: a 52px search field, results in
+A 640px dialog over the dimmed page: a 52px search field, results in
 groups (`.palette-group` labels), 40px `.palette-item` rows with an outline icon, the
 title and a `.meta` line, the selected one in `--nav-hover` with an ↵ key hint, and a
 `.palette-foot` of key hints. `.palette-empty` is the no-results state.
@@ -1130,7 +1127,7 @@ title and a `.meta` line, the selected one in `--nav-hover` with an ↵ key hint
 
 ## Website parts
 
-These are the website's (Site-DesignSystem), not on the console boards.
+These are the website's own parts.
 
 ### Page header
 
@@ -1149,7 +1146,7 @@ These are the website's (Site-DesignSystem), not on the console boards.
 ```
 
 `.page-head .sub` keeps the website's 15px lead line. `.section-title` is the website's
-large section title (it was `.h2` before the boards' `.h2` took the name).
+large section title (it was `.h2` before the app's `.h2` took the name).
 
 ### Link cards, stat card, panel
 
@@ -1195,7 +1192,7 @@ panels and opens the tab a link's `#id` names; a framework page sets `aria-selec
 `event.detail.index`; a vertical list (`aria-orientation="vertical"`) takes the up and
 down arrows.
 
-`.seg` is the Final boards' segmented control: a 2px grey group of 28px choices (the group
+`.seg` is the segmented control: a 2px grey group of 28px choices (the group
 is 32px), the chosen one white with a hairline. It also takes a `role="group"` of
 `aria-pressed` buttons; `.seg-n` is a count after a choice's label.
 
@@ -1232,12 +1229,12 @@ success, `.deny`, `.review` and `.defer` a verdict, and `.pre` keeps a line's sp
 - **Focus.** Every interactive class shows a 2px `--focus` ring for the keyboard
   (`:focus-visible`), on the command box and the terminal in `--term-focus`. Focus a
   script moves (to a heading after navigation) shows none (`:focus:not(:focus-visible)`).
-  The digit boxes' 2px green border is their focus mark, as on the boards.
+  The digit boxes' 2px green border is their focus mark.
 - **Contrast.** Every text colour is at least 4.5:1 on what it sits on, in both themes
   (`scripts/check.mjs`).
 - **Hit areas.** The switch (`.tg`) and the help link reach 44px through an invisible
-  margin, and the shell's menu rows are 44px (`--menu-item-h`). The boards set the others
-  below 44px, and the package keeps the boards' sizes (all are above WCAG 2.2's 24px
+  margin, and the shell's menu rows are 44px (`--menu-item-h`). The others are
+  below 44px, and the package keeps those sizes (all are above WCAG 2.2's 24px
   minimum): buttons 32px (`.btn`, `.btn2`, `.btnd`, `.btnd2`), fields and selects 36px,
   the search field 32px, the segmented control 32px (28px choices inside a 2px group),
   the 40px buttons and workspace control, nav rows and the sidebar's search 30px, the sidebar's icon
@@ -1248,19 +1245,19 @@ success, `.deny`, `.review` and `.defer` a verdict, and `.pre` keeps a line's sp
   `prefers-reduced-motion: no-preference`; under `reduce` every animation and
   transition stops.
 
-## Deviations from the boards
+## Deviations from the reference design
 
-Where a board value could not be reproduced as a reusable, accessible part, the package
+Where a reference value could not be reproduced as a reusable, accessible part, the package
 uses the nearest token:
 
-- **Muted text** is `#5f6673`, not the boards' `#6b7280`: `#6b7280` is 4.39:1 on
+- **Muted text** is `#5f6673`, not the reference `#6b7280`: `#6b7280` is 4.39:1 on
   `--surface-2` (`#f3f4f6`), below 4.5:1, and the website's tab tracks sit on that grey.
-- **Faint text** is `#646a76`, not the boards' `#9ca3af` (2.54:1 on white): the
+- **Faint text** is `#646a76`, not the reference `#9ca3af` (2.54:1 on white): the
   palette's placeholder, the note under the sign-in card, KPI foot lines, chart axis
   labels, a machine's kind, the "or" divider. It is 4.76:1 on a hovered list item
   (`--nav-hover`) and 4.94:1 on `--surface-2`, where `#6b7280` was 4.24:1 and 4.39:1.
   The dash of an empty KPI tile is also `--faint`, not `#d1d5db`.
-- **The amber** (`--review`) is `#a94e08`, not the boards' `#b45309`: a held call's
+- **The amber** (`--review`) is `#a94e08`, not the reference `#b45309`: a held call's
   countdown sits on a hovered or chosen list item, where `#b45309` is 4.40:1 and
   `#a94e08` 4.87:1.
 - **A comment in the command box** (`.code .d`) is `#9ca3af`, not `#6b7280`, which is
@@ -1268,28 +1265,28 @@ uses the nearest token:
 - **A switch that is off** (`.tg.off`) is `--faint`, not `#d1d5db`, which is 1.47:1 on
   white, below the 3:1 a control needs to be seen.
 - **The sign-in card's padding** sits on `.auth-body`, with the foot strip after it; the
-  boards that have no foot (Web-Verify, Web-Authorize) also use `.auth-body`.
-- **One value per part where boards differ slightly:** the Web-Verify notice uses `.bn.warn.prose` (radius 10px, the board 8px); Web-Authorize's
-  Deny button is `.btnd2` (pink border; the board's is grey); the OAuth buttons on
-  Web-LogIn are `.btn2` (13.5px; the board's 14px); the Console-Overview range picker's
-  frame radius is 9px as drawn.
-- **Board names scoped to where the boards use them:** `.ok`, `.warn`, `.bad`, `.info`
+  cards that have no foot (verify code, device authorisation) also use `.auth-body`.
+- **One value per part where the reference differs slightly:** the verify-code notice uses `.bn.warn.prose` (radius 10px, the reference 8px); device authorisation's
+  Deny button is `.btnd2` (pink border; the reference's is grey); the OAuth buttons on
+  log-in are `.btn2` (13.5px; the reference's 14px); the overview's range picker's
+  frame radius is 9px.
+- **Short class names scoped to where they are used:** `.ok`, `.warn`, `.bad`, `.info`
   and `.grey` tint `.pill` and `.bn` (and colour `.kpi-value`, `.spark`, `.legend .key`,
-  `.state-icon` and `.ws-mark`), not any element; the boards use them nowhere else.
-- **A Personal workspace's mark** is a round accent circle with the person's initials
-  (F-0-2), so in the workspace menu the shape tells it apart from every team's square.
-- **A field's focus** keeps the 2px `--focus` ring as well as the boards' green border
+  `.state-icon` and `.ws-mark`), not any element; nothing else uses them.
+- **A Personal workspace's mark** is a round accent circle with the person's initials,
+  so in the workspace menu the shape tells it apart from every team's square.
+- **A field's focus** keeps the 2px `--focus` ring as well as the green border
   and halo, so the keyboard's place is never shown by a faint tint alone.
-- **Links in the app** carry no underline, as on the boards; a link in running text
+- **Links in the app** carry no underline; a link in running text
   underlines on hover, and every link has the focus ring.
 
-What changed for the parts that share a name with the Final boards (SPEC §4), so a host's
+What changed for the parts that share a name with the app's classes, so a host's
 pages match them without their own overrides: `.h1` is 22/30 600 (was 28px 700); `.sub`
 is 14/22 in `--faint`; `.lbl` is 12/18 500 in sentence case (the uppercase label is
 `.label`); `.btn` and its kin are 32px, 500 14px, 6px corners (the website's 40px buttons
 are `.btn.btn-primary` and `.btn.btn-ghost`, unchanged); `.card` has 8px corners and no
 shadow; `.in` is 36px; `.pill` is 20px 500; `.tbl` has a 36px header of 12px sentence-case
-labels on white and 44px rows of 14/22; `.seg` is the boards' 2px grey group; the app's
+labels on white and 44px rows of 14/22; `.seg` is a 2px grey group; the app's
 body is 14/22.
 
 ## Checks
@@ -1317,10 +1314,10 @@ pnpm -w check                        # every package, through Turborepo
 
 ## Adding a part
 
-1. Use the board's own class name when the boards have one. Add its classes to
+1. Use the existing short class name when there is one. Add its classes to
    `components.css`, using tokens for every colour, size and duration; add a token to
    `tokens.css`, in both themes, if none fits.
-2. Document it here with its full markup and its boards, and every new token in its
+2. Document it here with its full markup and where it is used, and every new token in its
    table.
-3. Show it in `gallery/index.html`, labelled with its board.
+3. Show it in `gallery/index.html`, labelled with where it is used.
 4. Run `pnpm -w check`.

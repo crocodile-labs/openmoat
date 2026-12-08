@@ -1,4 +1,4 @@
-// Live activity (F-5-15; local F-10-5): every decision as machines make it. New rows are
+// Live activity: every decision as machines make it. New rows are
 // tinted for a moment; Pause keeps the table still and counts what arrives meanwhile.
 // The local console says whether it shows keyed hashes (the default) or each call's
 // masked text (`openmoat serve --full-text`).

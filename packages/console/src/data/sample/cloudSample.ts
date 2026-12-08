@@ -1,4 +1,4 @@
-// The sample's Cloud pages (chapter 5 boards): approval settings, machine approvals,
+// The sample's Cloud pages: approval settings, machine approvals,
 // cases, evidence, audit export, the activity log, CI runs, the policy library and
 // rollout, and each machine's protection. The same people and machines as the rest of
 // the sample; metadata only (keyed hashes, rule ids), as Cloud holds them.

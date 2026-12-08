@@ -1,4 +1,4 @@
-// Sessions (F-5-6): every agent session and what was decided. The model shows only from
+// Sessions: every agent session and what was decided. The model shows only from
 // machines that report usage (protocol v1.1, opt-in); otherwise "—". Risk follows the
 // verdicts: a deny is High, a review Medium, everything allowed Low.
 //

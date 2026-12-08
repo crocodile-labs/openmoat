@@ -233,7 +233,7 @@ export function useRevokeMachine() {
 }
 
 /**
- * Checks a session's chain against its machine's signed checkpoint (F-5-7), where the
+ * Checks a session's chain against its machine's signed checkpoint, where the
  * host can (`ConsoleData.verifySession`); `null` when it cannot, so the page keeps Verify
  * planned. A check reads; it changes nothing, so nothing is invalidated.
  */

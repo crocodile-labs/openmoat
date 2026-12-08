@@ -3,18 +3,18 @@
    refuses a colour written here directly or a var() that names no token.
    The README shows each part's markup, and gallery/index.html shows every part.
 
-   The class names are the design canvas's own: the Acct-* and Console-* boards share
-   one style block (.x .mono .step .tb .h1 .h2 .sub .sm .lbl .card .col .row .grid2/3/4
+   The app's short class names: the account pages and the console share
+   one set of classes (.x .mono .step .tb .h1 .h2 .sub .sm .lbl .card .col .row .grid2/3/4
    .btn .btn2 .btnd .btnd2 .dis .in .field .pill .bn .code .cp .tbl .kv .tick .xl .radio
-   .dot .tg), and those names render here exactly as on the boards. Parts the boards
-   draw inline (the sign-in card, the console shell, KPI tiles, loading states) have
-   plain names of their own. The website's parts that are not on those boards (page
+   .dot .tg), and those names render here the same everywhere. Larger
+   parts (the sign-in card, the console shell, KPI tiles, loading states) have
+   plain names of their own. The website's own parts (page
    header, link cards, panels, tiles, chips, segmented tabs, terminal blocks) keep their
-   names; where the website used a board name with another look, that look lives on
+   names; where the website used one of these names with another look, that look lives on
    under a scoped selector, named in the comment beside it. */
 
 /* ==================================================================================
-   Type, text and layout (boards: .x .mono .h1 .h2 .sub .sm .lbl .step .tb .col .row
+   Type, text and layout (.x .mono .h1 .h2 .sub .sm .lbl .step .tb .col .row
    .grid2 .grid3 .grid4)
    ================================================================================== */
 
@@ -30,7 +30,7 @@
   line-height: var(--lh-body);
   color: var(--ink);
 }
-/* inside the app a link is its colour alone, as on the boards; a link in running text
+/* inside the app a link is its colour alone; a link in running text
    (one with no class of its own) underlines on hover, so it is not told by colour only */
 .x a,
 .app-shell a,
@@ -45,7 +45,7 @@
 .mono {
   font-family: var(--mono);
 }
-/* the page title: 22/30, 600 (the boards' .h1) */
+/* the page title: 22/30, 600 */
 .h1 {
   margin: 0;
   font-size: var(--h1-app);
@@ -54,7 +54,7 @@
   letter-spacing: var(--track-h1-app);
   color: var(--ink);
 }
-/* a section or card title: 15/22, 600 (the boards' .st); .st is the boards' name */
+/* a section or card title: 15/22, 600; .st is a second name for it */
 .h2,
 .st {
   margin: 0;
@@ -81,7 +81,7 @@
   font-weight: 600;
   letter-spacing: -0.01em;
 }
-/* the website's large section title (before the boards, `.h2` meant this) */
+/* the website's large section title (before the app's `.h2`, `.h2` meant this) */
 .section-title {
   margin: 0;
   font-size: var(--h2);
@@ -90,7 +90,7 @@
   letter-spacing: var(--track-tight);
   text-wrap: balance;
 }
-/* the line under a page title: 14/22 in the faint grey (the boards' .sub) */
+/* the line under a page title: 14/22 in the faint grey */
 .sub {
   margin: 0;
   font-size: var(--text-md);
@@ -115,13 +115,13 @@
   text-transform: uppercase;
   color: var(--muted);
 }
-/* a small label over a value or a list: 12/18, 500, sentence case (the boards' .lbl) */
+/* a small label over a value or a list: 12/18, 500, sentence case */
 .lbl {
   margin: 0;
   font: 500 var(--text-meta) / var(--lh-meta) var(--font);
   color: var(--faint);
 }
-/* an eyebrow over a title is spaced a little wider (Web-Authorize, Console-States) */
+/* an eyebrow over a title is spaced a little wider (device authorisation, the page states) */
 .eyebrow {
   letter-spacing: var(--track-eyebrow);
 }
@@ -137,7 +137,7 @@
   font-weight: 700;
   letter-spacing: 0.02em;
 }
-/* a dashed tag for what is not built yet (the Final boards' "Planned" tag): a 20px pill,
+/* a dashed tag for what is not built yet (the "Planned" tag): a 20px pill,
    11px 500 in the quiet ink, a dashed --line-2 border on --bg-2 */
 .tb {
   display: inline-flex;
@@ -240,7 +240,7 @@
 }
 
 /* ==================================================================================
-   Buttons (boards: .btn primary, .btn2 secondary, .btnd danger, .btnd2 danger outline,
+   Buttons (.btn primary, .btn2 secondary, .btnd danger, .btnd2 danger outline,
    .dis disabled; 38px)
    ================================================================================== */
 .btn,
@@ -281,7 +281,7 @@
   background: var(--strip);
   color: var(--ink-2);
 }
-/* a quiet button: no border, no fill (the boards' .btn.qt) */
+/* a quiet button: no border, no fill */
 .btn2.quiet {
   border-color: transparent;
   background: transparent;
@@ -322,7 +322,7 @@
 .btn-block {
   width: 100%;
 }
-/* the 44px button of the sign-in and set-up boards (the boards' .btn.big) */
+/* the 44px button of the sign-in and set-up pages */
 .btn.lg,
 .btn2.lg,
 .btnd.lg,
@@ -330,7 +330,7 @@
   min-height: var(--control-h-lg);
   padding: 0 var(--space-4);
   font-size: var(--text-lead);
-}/* the website's buttons, 40px, and the sign-in boards' 40px primary: .btn with
+}/* the website's buttons, 40px, and the sign-in pages' 40px primary: .btn with
    .btn-primary or .btn-ghost; .btn-sm is the 32px one */
 .btn.btn-primary,
 .btn.btn-ghost {
@@ -382,7 +382,7 @@
   border: 2px solid currentColor;
   border-top-color: transparent;
 }
-/* the stand-alone spinner (Setup-Easy-2-Connect: "Waiting for maya-mbp…") */
+/* the stand-alone spinner (the set-up's connect step: "Waiting for maya-mbp…") */
 .spin {
   width: 18px;
   height: 18px;
@@ -391,9 +391,9 @@
 }
 
 /* ==================================================================================
-   Cards (board: .card) and the website's card parts
+   Cards (.card) and the website's card parts
    ================================================================================== */
-/* the boards' card: a hairline border, 8px corners, no shadow */
+/* the card: a hairline border, 8px corners, no shadow */
 .card {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -487,7 +487,7 @@ a.card:hover {
 }
 
 /* ==================================================================================
-   Forms (boards: .field .in .radio .on .dot .tg .off)
+   Forms (.field .in .radio .on .dot .tg .off)
    ================================================================================== */
 .field {
   display: flex;
@@ -527,7 +527,7 @@ a.card:hover {
   line-height: var(--lh-meta);
   color: var(--deny);
 }
-/* a text field: 36px, 6px corners (the boards' .in); .lg is the sign-in boards' 44px one */
+/* a text field: 36px, 6px corners; .lg is the sign-in pages' 44px one */
 .in {
   height: var(--field-h);
   padding: 0 12px;
@@ -570,7 +570,7 @@ a.card:hover {
   margin: 3px 0 0;
   accent-color: var(--accent);
 }
-/* "or" between two ways in (Web-LogIn, Web-SignUp) */
+/* "or" between two ways in (log-in, sign-up) */
 .divider {
   display: flex;
   align-items: center;
@@ -665,10 +665,10 @@ button.tg {
 }
 
 /* ==================================================================================
-   Pills, banners and the command box (boards: .pill .ok .warn .bad .info .grey, .bn,
+   Pills, banners and the command box (.pill .ok .warn .bad .info .grey, .bn,
    .code .p .d, .cp)
    ================================================================================== */
-/* a 20px pill, 12/18 500 (the boards' .pill) */
+/* a 20px pill, 12/18 500 */
 .pill {
   display: inline-flex;
   align-items: center;
@@ -679,7 +679,7 @@ button.tg {
   font: 500 var(--text-meta) / var(--lh-meta) var(--font);
   white-space: nowrap;
 }
-/* an outlined pill on white (the boards' .p-line) */
+/* an outlined pill on white */
 .pill.line {
   background: var(--surface);
   color: var(--muted);
@@ -751,7 +751,7 @@ button.tg {
 .bn.ok {
   border: 1px solid var(--allow-line);
 }
-/* running text in a tint, borderless (Console-States, Web-Verify) */
+/* running text in a tint, borderless (the page states, verify code) */
 .bn.prose {
   display: block;
   padding: 12px 14px;
@@ -815,12 +815,12 @@ button.tg {
 }
 
 /* ==================================================================================
-   Tables and lists (boards: .tbl th td tr.sel, .kv, .tick .xl)
+   Tables and lists (.tbl th td tr.sel, .kv, .tick .xl)
    ================================================================================== */
 .tbl-wrap {
   overflow-x: auto;
 }
-/* the boards' table: 14/22 cells in 44px rows (36px .dense), a 36px head of 12px
+/* the table: 14/22 cells in 44px rows (36px .dense), a 36px head of 12px
    sentence-case labels in the faint grey, hairlines between rows, none under the last */
 .tbl {
   width: 100%;
@@ -850,7 +850,7 @@ button.tg {
 .tbl tbody tr:last-child td {
   border-bottom: 0;
 }
-/* a number column, right-aligned in tabular figures (the boards' .n) */
+/* a number column, right-aligned in tabular figures */
 .tbl .n {
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -891,7 +891,7 @@ button.tg {
   margin: 0;
   min-width: 0;
 }
-/* ruled above and below (Web-Authorize) */
+/* ruled above and below (device authorisation) */
 .kv.ruled {
   padding: 14px 0;
   border-top: 1px solid var(--line);
@@ -1016,7 +1016,7 @@ a.tile {
   background: var(--defer-bg);
   color: var(--defer);
 }
-/* the console's "What needs attention" rows (Console-Overview) */
+/* the console's "What needs attention" rows (the overview) */
 .tiles.compact .tile {
   padding: 12px 14px;
   border-radius: var(--radius-md);
@@ -1088,7 +1088,7 @@ a.tile {
 }
 
 /* ---- segmented tabs: a role=tablist of role=tab buttons; controls.js drives them ---- */
-/* the boards' segmented control: a 2px grey group of 28px choices, the chosen one white
+/* the segmented control: a 2px grey group of 28px choices, the chosen one white
    with a hairline (its 32px group is the hit area) */
 .seg {
   display: inline-flex;
@@ -1133,7 +1133,7 @@ a.tile {
 [role='tabpanel'][hidden] {
   display: none !important;
 }
-/* the console's range picker: outlined, the chosen one in the info tint (Console-Overview) */
+/* the console's range picker: outlined, the chosen one in the info tint (the overview) */
 .seg.outline {
   padding: 3px;
   background: var(--surface);
@@ -1245,7 +1245,8 @@ a.tile {
 }
 
 /* ==================================================================================
-   The sign-in pages (Web-SignUp, LogIn, Verify, Forgot, Authorize, Consent, Authorized)
+   The sign-in pages (sign-up, log-in, verify code, forgot password, device authorisation,
+   consent, device authorised)
    ================================================================================== */
 .brand {
   display: flex;
@@ -1363,7 +1364,7 @@ a.tile {
   }
 }
 
-/* ---- digit boxes: a one-time code, one box per digit (Web-Verify, Acct-7-2) ---- */
+/* ---- digit boxes: a one-time code, one box per digit (verify code, the account settings) ---- */
 .digits {
   display: flex;
   justify-content: center;
@@ -1385,14 +1386,14 @@ a.tile {
   color: var(--ink);
   font: 600 var(--text-auth-title) var(--font);
 }
-/* the box being typed in: the board's 2px green border, which is also the focus mark */
+/* the box being typed in: a 2px green border, which is also the focus mark */
 .digits input.cur,
 .digits input:focus {
   outline: none;
   border: 2px solid var(--accent);
 }
 
-/* ---- device code: the letters a terminal shows, one box each (Web-Authorize) ---- */
+/* ---- device code: the letters a terminal shows, one box each (device authorisation) ---- */
 .devcode {
   display: flex;
   justify-content: center;
@@ -1513,7 +1514,7 @@ a.tile {
 
 /* ==================================================================================
    The console shell: the quiet sidebar, its collapsed rail, the bottom workspace
-   control and its menu, the 44px top bar (the Final design's chapter 0, F-0-1 … F-0-6)
+   control and its menu, the 44px top bar
    ================================================================================== */
 .app-shell {
   position: relative;
@@ -1899,7 +1900,7 @@ a.tile {
   padding: 24px 32px;
 }
 /* a workspace's mark: a rounded square with its letter, its corners a quarter of its
-   side and its letter 0.55 of it, as the boards' mark() draws it (20px; .md 24px, .ml
+   side and its letter 0.55 of it (20px; .md 24px, .ml
    28px, .lg 32px, .xl 40px) */
 .ws-mark {
   --mark: var(--mark-sm);
@@ -1932,7 +1933,7 @@ a.tile {
   background: var(--line);
   color: var(--ink-2);
 }
-/* ---- the shell's menus (F-0-2, F-0-6, the local menu): white, 6px inside, 44px rows ---- */
+/* ---- the shell's menus (the local menu): white, 6px inside, 44px rows ---- */
 .shell-menu {
   position: absolute;
   z-index: 50;
@@ -2075,7 +2076,7 @@ a.tile {
 .ws-filter {
   margin: 4px 4px 6px;
 }
-/* ---- the collapsed rail (F-0-3): 56px, icons only, badges kept ---- */
+/* ---- the collapsed rail: 56px, icons only, badges kept ---- */
 .app-shell[data-collapsed] .side-nav {
   align-items: center;
   gap: 2px;
@@ -2179,7 +2180,7 @@ a.tile {
 button.avatar {
   cursor: pointer;
 }
-/* a person's 24px avatar beside their name (the boards' person()) */
+/* a person's 24px avatar beside their name */
 .avatar.sm {
   width: var(--avatar-sm);
   height: var(--avatar-sm);
@@ -2261,8 +2262,8 @@ button.avatar {
 }
 
 /* ==================================================================================
-   Console content: KPI tiles, charts, set-up steps, empty states (Console-Overview,
-   Console-EmptyMachines, Console-States)
+   Console content: KPI tiles, charts, set-up steps, empty states (the overview,
+   the empty Machines page, the page states)
    ================================================================================== */
 .kpi {
   display: flex;
@@ -2525,7 +2526,7 @@ button.avatar {
 
 /* ==================================================================================
    Console controls: the page frame, filters, toolbars, tabs, menus and the Find
-   palette, and the variants the console's screens share (Console-* boards). The local
+   palette, and the variants the console's screens share. The local
    console and OpenMoat Cloud build their pages from these.
    ================================================================================== */
 
@@ -2565,7 +2566,7 @@ button.avatar {
 .page.page-tight {
   gap: var(--space-3);
 }
-/* the title row (the boards' page_header()): the 22/30 title and its 14/22 line 2px
+/* the title row: the 22/30 title and its 14/22 line 2px
    apart, the page's own controls at the right, 24px above what follows */
 .page-top {
   display: flex;
@@ -2665,7 +2666,7 @@ td.clip {
 }
 
 /* ---- cards: a title row, a flush card whose table runs to its edges, a bar ---- */
-/* a card's title row; on a flush card it is the boards' .card-h: 14px 20px over a
+/* a card's title row; on a flush card it is 14px 20px over a
    soft line */
 .card-head {
   display: flex;
@@ -2771,7 +2772,7 @@ td.clip {
   margin: 0 4px;
   background: var(--line);
 }
-/* the boards' filter chips: 8px corners on grey; the chosen one light or solid blue */
+/* the filter chips: 8px corners on grey; the chosen one light or solid blue */
 .filter {
   display: inline-flex;
   align-items: center;
@@ -2800,7 +2801,7 @@ td.clip {
 .filter-count {
   font-family: var(--mono);
 }
-/* a select as the boards draw it: a 36px field with a 14px chevron at its right. A
+/* a select: a 36px field with a 14px chevron at its right. A
    native <select class="select"> keeps the browser's own list and keyboard; put it in
    a .select-wrap with the chevron icon after it. On a button, .select is a menu button
    that looks like one ("All protection ⌄", the chevron inside the button). */
@@ -2887,7 +2888,7 @@ select.select {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-halo);
 }
-/* underlined tabs over a page (Console-Approvals, Console-SessionDetail) */
+/* underlined tabs over a page (Approvals, session detail) */
 .tabs {
   display: flex;
   gap: var(--space-1);
@@ -2962,7 +2963,7 @@ select.select {
   color: var(--info);
 }
 
-/* ---- variants of the board parts ---- */
+/* ---- variants of the shared parts ---- */
 .kpi-value.info {
   color: var(--info);
 }
@@ -2977,13 +2978,13 @@ pre.code-text {
 .code-line {
   display: block;
 }
-/* the 40px command bar in a page's title row (Console-Machines) */
+/* the 40px command bar in a page's title row (Machines) */
 .code.compact {
   height: 40px;
   padding: 0 6px 0 14px;
   font-size: var(--text-small);
 }
-/* the green Copy of the enrol and connect boards */
+/* the green Copy of the enrol and connect pages */
 .cp.primary {
   border: 0;
   background: var(--button);
@@ -2992,7 +2993,7 @@ pre.code-text {
 .cp.primary:hover {
   background: var(--button-hover);
 }
-/* Console-Analytics: a 250px chart, its value above each 46px bar */
+/* Analytics: a 250px chart, its value above each 46px bar */
 .bar-chart.tall {
   height: 250px;
   gap: 28px;
@@ -3018,7 +3019,7 @@ pre.code-text {
   font: 600 var(--text-tiny) var(--mono);
   color: var(--ink);
 }
-/* a step that is not needed to finish (Console-Overview-Personal) */
+/* a step that is not needed to finish (a Personal workspace's overview) */
 .setup-step.optional {
   border-style: dashed;
 }
@@ -3090,7 +3091,7 @@ a.menu-item:hover {
   background: var(--surface-2);
 }
 
-/* ---- the command palette (F-0-5): "Search ⌘K" open over a dimmed page ---- */
+/* ---- the command palette: "Search ⌘K" open over a dimmed page ---- */
 .palette-backdrop {
   position: fixed;
   inset: 0;
@@ -3203,8 +3204,8 @@ a.menu-item:hover {
 }
 
 /* ==================================================================================
-   Loading: skeleton lines, rows and tiles, and a thin bar at the top of the page. No
-   board draws them; they are built from the boards' tokens. They move only when the
+   Loading: skeleton lines, rows and tiles, and a thin bar at the top of the page. They
+   are built from the same tokens. They move only when the
    person has not asked for reduced motion.
    ================================================================================== */
 .skel {

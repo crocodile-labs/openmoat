@@ -7,7 +7,7 @@ export interface Definition {
   readonly mono?: boolean;
 }
 
-/** A `.kv` definition list; `columns` lays the pairs out across, as on Console-SessionDetail. */
+/** A `.kv` definition list; `columns` lays the pairs out across, as on a session's detail. */
 export function DefinitionList({ items, layout = 'rows', className }: { readonly items: readonly Definition[]; readonly layout?: 'rows' | 'columns'; readonly className?: string }) {
   return (
     <dl className={cx(layout === 'rows' ? 'kv' : 'kv-columns', className)}>

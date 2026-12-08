@@ -1,7 +1,7 @@
-// How the console writes numbers, durations and times, as the boards write them:
+// How the console writes numbers, durations and times:
 // "48,210", "9.4k", "3.1 ms", "22 min", "12 s ago", "Today 14:06", "3:41".
 // Every function is pure and total: any finite input gives a string, and a value that
-// is not finite gives the em dash the boards use for "no value".
+// is not finite gives the em dash the console uses for "no value".
 
 const NONE = '—';
 const DAY = 86_400_000;
@@ -61,7 +61,7 @@ export function formatDurationWords(ms: number): string {
   return plural(Math.floor(h / 24), 'day');
 }
 
-/** A short wait in minutes and seconds, as the boards write an approval time: "38 s", "1 m 52 s", "12 m 05 s". */
+/** A short wait in minutes and seconds, as an approval time is written: "38 s", "1 m 52 s", "12 m 05 s". */
 export function formatMinSec(ms: number): string {
   if (!Number.isFinite(ms) || ms < 0) return NONE;
   const s = Math.round(ms / 1000);
@@ -80,7 +80,7 @@ export function formatHoursMinutes(ms: number): string {
   return h > 0 ? `${h} h ${String(m).padStart(2, '0')} m` : `${m} m`;
 }
 
-/** Tokens as the usage boards write them: 412_600_000 → "412.6M", 84_000 → "84k". */
+/** Tokens as Usage writes them: 412_600_000 → "412.6M", 84_000 → "84k". */
 export function formatTokens(n: number): string {
   if (!Number.isFinite(n)) return NONE;
   if (Math.abs(n) >= 999_950) return `${(n / 1_000_000).toFixed(n >= 100_000_000 ? 1 : 2).replace(/\.?0+$/, '')}M`;

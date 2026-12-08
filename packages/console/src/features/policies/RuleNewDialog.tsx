@@ -1,4 +1,4 @@
-// A new rule for the team bundle's draft (F-5-23), over the Policies page. A rule can
+// A new rule for the team bundle's draft, over the Policies page. A rule can
 // narrow an allow, hold a call for review, or deny it: there is no allow, so a draft only
 // gets stricter. It can start as a shadow rule, which records what it would hold and
 // holds nothing (ADR-155 §6). It is sent against the draft's version; if someone saved
@@ -53,7 +53,7 @@ export function RuleNewDialog({ draft, bundle }: { readonly draft: NonNullable<P
   // One key per rule the person means to add, reused by a retry; a send against a newer version is a new request.
   const [key] = useState(newIdempotencyKey);
   const conflict = conflictOf(add.error);
-  // F-9-3: the session ended while the form was open. The form stays as it is; the host
+  // The session ended while the form was open. The form stays as it is; the host
   // signs the person in again over it, and "Add" sends the same rule after.
   const onSessionExpired = useConsoleConfig().onSessionExpired ?? null;
   const signedOut = add.isError && errorKind(add.error) === 'unauthorised';

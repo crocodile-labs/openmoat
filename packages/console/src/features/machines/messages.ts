@@ -1,5 +1,5 @@
-// Machines (F-5-10), a machine (F-5-11) and its protection (F-5-18), and machine
-// approvals (F-5-12). `p` is the product's name.
+// Machines, a machine and its protection, and machine
+// approvals. `p` is the product's name.
 export const m = {
   title: 'Machines',
   help: 'enrolment and protection levels',
@@ -42,7 +42,7 @@ export const m = {
   notJoined: '—',
   status: { reporting: 'Active', silent: 'Silent', 'lock-drift': 'Lock drift', waiting: 'Waiting for approval', enrolled: 'Not sending yet', revoked: 'Revoked' },
   acceptCommand: 'openmoat doctor --accept',
-  /** F-3-5: machines enrolled and none reporting yet, each with what happens next. */
+  /** Machines enrolled and none reporting yet, each with what happens next. */
   enrolling: {
     sub: (n: number) => `${n} enrolled · none reporting yet`,
     next: 'What happens next',
@@ -60,7 +60,7 @@ export const m = {
   noMatch: 'No machine matches. Clear the search or a filter to see every machine.',
   revoke: {
     title: (machine: string) => `Revoke ${machine}’s token?`,
-    /** F-11-5's words, with F-5-10's timing: the token is refused, the machine keeps enforcing. */
+    /** The token is refused, the machine keeps enforcing. */
     body: (machine: string, ws: string) =>
       `Its events are refused from now on, until someone enrols it again. ${machine} stops sending${ws === '' ? '' : ` to ${ws}`} within 30 seconds. The machine keeps enforcing its own policy; its events wait in its local log.`,
     /** "To bring it back, Maya R. runs `openmoat cloud leave`, then `openmoat cloud enrol acme-labs`." */
@@ -136,7 +136,7 @@ export const m = {
     gate: 'Second-factor gate',
     gateOff: 'not set up',
     account: 'Windows agent account',
-    /** "not on macOS" (F-5-18): the OS family, the first word of what the machine reports. */
+    /** "not on macOS": the OS family, the first word of what the machine reports. */
     accountNa: (os: string | null) => {
       const family = os?.trim().split(/\s+/)[0] ?? '';
       return family === '' ? 'not on this system' : `not on ${family}`;
@@ -167,7 +167,7 @@ export const m = {
     personalNever: 'Personal workspaces never need approval',
     off: { label: 'Off (default)', sub: 'Every enrolled machine reports at once.' },
     on: { label: 'On for machines outside SSO and verified domains', sub: 'SSO sign-ins and verified-domain members are pre-approved.' },
-    /** The third basis, an enrol key (F-6-21), is planned: shown with its tag. */
+    /** The third basis, an enrol key, is planned: shown with its tag. */
     enrolKeyBasis: 'Enrol keys as well:',
     waiting: (n: number) => `Not reporting yet · ${n}`,
     enforcing: (n: number) => (n === 1 ? 'it is enforcing now' : n === 2 ? 'both are enforcing now' : 'they are enforcing now'),

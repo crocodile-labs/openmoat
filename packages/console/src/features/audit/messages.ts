@@ -1,4 +1,4 @@
-// Audit export (F-5-28).
+// Audit export.
 export const m = {
   title: 'Audit export',
   sub: 'Take every decision out, and check it against each machine’s signed log',

@@ -7,9 +7,9 @@ import type { ReactNode } from 'react';
 import type { ExtraNavItem } from './nav';
 
 /**
- * The colour of a team's mark, in the boards' status names; `info` (blue) is the default.
+ * The colour of a team's mark, in the status names; `info` (blue) is the default.
  * `name` picks one of the avatar fills from the workspace's name (`markFill`), so each
- * organisation keeps its own colour: Acme Labs blue, Northwind ink, as the boards draw them.
+ * organisation keeps its own colour: Acme Labs blue, Northwind ink.
  */
 export type WorkspaceMarkTone = 'info' | 'ok' | 'warn' | 'bad' | 'grey' | 'name';
 
@@ -52,37 +52,37 @@ export type ShellPermission = 'billing.manage' | 'members.manage' | 'policies.ed
 
 /** The host's own pages the shell links to. Each must be a same-origin address; a row without one is not shown. */
 export interface ShellLinks {
-  /** The plans page (F-7-2). */
+  /** The plans page. */
   readonly upgrade?: string;
-  /** The person's settings (F-8-1). */
+  /** The person's settings. */
   readonly settings?: string;
-  /** Invite members (F-6-2), or name the team first from a Personal workspace (F-2-4). */
+  /** Invite members, or name the team first from a Personal workspace. */
   readonly invite?: string;
-  /** Sign in as another account (F-1-3), when the host has no `onSwitchAccount`. */
+  /** Sign in as another account, when the host has no `onSwitchAccount`. */
   readonly switchAccount?: string;
-  /** Create a workspace (F-2-3). */
+  /** Create a workspace. */
   readonly newWorkspace?: string;
-  /** The signed-out page (F-11-2), when the host has no `onSignOut`. */
+  /** The signed-out page, when the host has no `onSignOut`. */
   readonly signOut?: string;
-  /** The notifications panel or page (F-9-1). */
+  /** The notifications panel or page. */
   readonly notifications?: string;
-  /** A new case (F-5-26). */
+  /** A new case. */
   readonly newCase?: string;
-  /** The join requests to answer (F-6-3), for the inbox's "asked to join" row. */
+  /** The join requests to answer, for the inbox's "asked to join" row. */
   readonly joinRequests?: string;
-  /** The changes waiting for a second admin (F-6-10), for the inbox's four-eyes row. */
+  /** The changes waiting for a second admin, for the inbox's four-eyes row. */
   readonly pendingChanges?: string;
   /**
-   * One pending change (F-6-11), as a template with `{id}` where the change's id goes
+   * One pending change, as a template with `{id}` where the change's id goes
    * (`/acme-labs/changes/{id}`). The inbox's four-eyes row opens it when the row names its
    * change (`changeId`); otherwise the row falls back to `pendingChanges`.
    */
   readonly pendingChange?: string;
-  /** The team's signing key (F-6-14), for the Policies page's "Signing key" link. */
+  /** The team's signing key, for the Policies page's "Signing key" link. */
   readonly signingKey?: string;
-  /** Tokens and enrol keys (F-6-21), a quiet action on Machines. */
+  /** Tokens and enrol keys, a quiet action on Machines. */
   readonly machineTokens?: string;
-  /** Slack approvals (F-6-19), named on Approvals. */
+  /** Slack approvals, named on Approvals. */
   readonly slack?: string;
 }
 
@@ -111,7 +111,7 @@ export interface ConsoleShellProps {
   readonly workspaces?: readonly Workspace[];
   /** Told which workspace the person switches to in this tab, before the navigation. */
   readonly onSwitchWorkspace?: (id: string) => void;
-  /** A row that needs company sign-in was chosen: show the step-up (F-0-4, F-2-5). */
+  /** A row that needs company sign-in was chosen: show the step-up. */
   readonly onSsoStepUp?: (id: string) => void;
   readonly user?: ConsoleUser;
   /** The host's pages in the workspace menu, the bell and New. */
@@ -141,12 +141,12 @@ export interface ConsoleShellProps {
   readonly topBarActions?: ReactNode;
   /**
    * A quiet note after the breadcrumb (a host's notice, the playground's "Sample data").
-   * The top bar's right side stays for the page's own actions, as on the boards.
+   * The top bar's right side stays for the page's own actions.
    */
   readonly topBarStart?: ReactNode;
   /**
-   * A strip across the page under the top bar, above the page's content (the billing
-   * banners of F-7-3, F-7-6 and F-7-7, a preview note). The host draws the strip itself
+   * A strip across the page under the top bar, above the page's content (a billing
+   * banner, a preview note). The host draws the strip itself
    * and gives it its role (`status`, or `alert` for one the person must act on now); it
    * stays while the person moves between pages. Left out, nothing is drawn.
    */

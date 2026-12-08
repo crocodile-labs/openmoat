@@ -1,4 +1,4 @@
-// CI runs (F-5-31, ADR-153: PLANNED): the merge check's results from CI runners that share
+// CI runs (ADR-153: PLANNED): the merge check's results from CI runners that share
 // them (`share: check_diff`): the repository as a keyed hash, and pass or fail per rule id
 // per run. With none yet, the two steps that start it. Cloud only (`ciRuns`), reached from
 // Analytics; it has no nav row.

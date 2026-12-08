@@ -1,4 +1,4 @@
-// The activity log (F-5-29) and one entry (F-5-30).
+// The activity log and one entry.
 export const m = {
   title: 'Activity log',
   sub: (days: number) => `Who did what in this console, when, from where. Append-only and hash-chained; kept ${days} days.`,

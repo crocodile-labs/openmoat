@@ -1,4 +1,4 @@
-// The policy library (F-5-22): the default policy's rules and settings, and team rules to
+// The policy library: the default policy's rules and settings, and team rules to
 // start from, grouped as the new-rule form groups them. "Add" puts one into the team
 // draft (the host carries it out, `library-add`); it needs `policies.edit`.
 

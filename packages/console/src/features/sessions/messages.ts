@@ -1,4 +1,4 @@
-// Sessions (F-5-6) and a session (F-5-7; local F-10-4). `p` is the product's name.
+// Sessions and a session. `p` is the product's name.
 export const m = {
   title: 'Sessions',
   help: 'session taint',

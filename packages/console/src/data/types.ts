@@ -153,7 +153,7 @@ interface InboxBase {
 export type InboxItem =
   | (InboxBase & { readonly kind: 'approvals'; readonly calls: readonly InboxCall[] })
   | (InboxBase & { readonly kind: 'mcp-new'; readonly server: McpServerRef; readonly person: string; readonly machine: string; readonly agent: string; readonly tools: number })
-  /** `holding`: how many machines hold the changed tool (F-5-1's "held on 18 machines"); optional. */
+  /** `holding`: how many machines hold the changed tool ("held on 18 machines"); optional. */
   | (InboxBase & { readonly kind: 'mcp-changed'; readonly server: McpServerRef; readonly tool: string; readonly pinned: string; readonly seen: string; readonly holding?: number })
   | (InboxBase & { readonly kind: 'rollout-drift'; readonly bundle: string; readonly serial: number; readonly machines: readonly string[] })
   | (InboxBase & { readonly kind: 'silent'; readonly machines: readonly { readonly name: string; readonly person: string }[]; readonly since: Millis })
@@ -161,9 +161,9 @@ export type InboxItem =
   | (InboxBase & { readonly kind: 'unprotected'; readonly agents: readonly { readonly agent: string; readonly machine: string }[] })
   | (InboxBase & { readonly kind: 'drift'; readonly machines: readonly string[] })
   | (InboxBase & { readonly kind: 'case'; readonly caseId: string; readonly rule: string; readonly machine: string; readonly assignee: string; readonly openedAt: Millis })
-  /** Someone asked to join the team (Cloud; answered on the host's join-requests page, F-6-3). */
+  /** Someone asked to join the team (Cloud; answered on the host's join-requests page). */
   | (InboxBase & { readonly kind: 'join-request'; readonly person: string; readonly email: string; readonly domain: string | null; readonly at: Millis })
-  /** A change that needs a second admin (Cloud four-eyes; the host's pending change, F-6-11). */
+  /** A change that needs a second admin (Cloud four-eyes; the host's pending change). */
   | (InboxBase & {
       readonly kind: 'four-eyes';
       readonly by: string;
@@ -176,13 +176,13 @@ export type InboxItem =
       readonly changeType?: FourEyesChange;
       readonly expiresAt: Millis;
       /**
-       * The host's id of the pending change, so "Review change" opens that change (F-6-11)
+       * The host's id of the pending change, so "Review change" opens that change
        * through `links.pendingChange`. Absent: the row opens the list (`links.pendingChanges`).
        */
       readonly changeId?: string;
     })
   /**
-   * A machine enrolled whose person has not accepted on it yet (F-3-5): it sends nothing
+   * A machine enrolled whose person has not accepted on it yet: it sends nothing
    * until `openmoat doctor --accept` runs there.
    */
   | (InboxBase & { readonly kind: 'enrolled'; readonly machine: string; readonly enrolledAt: Millis });
@@ -206,7 +206,7 @@ export interface Inbox {
     readonly machines: number;
     /**
      * An estimate of the hours the checks saved, shown as a fifth number only when an
-     * Admin turned "Show an estimate of time saved" on (F-6-22, off by default); `null`
+     * Admin turned "Show an estimate of time saved" on (off by default); `null`
      * or absent otherwise.
      */
     readonly hoursSaved?: number | null;
@@ -330,9 +330,9 @@ export interface UsageReport {
 // ---- Machines ----
 
 /**
- * `waiting`: enrolled and enforcing, not reporting until an admin approves it (F-5-12).
+ * `waiting`: enrolled and enforcing, not reporting until an admin approves it.
  * `enrolled`: enrolled, not sending yet, until its person runs `openmoat doctor --accept`
- * on it (F-3-5); `lastReportAt` is then when it enrolled.
+ * on it; `lastReportAt` is then when it enrolled.
  */
 export type MachineStatus = 'reporting' | 'silent' | 'lock-drift' | 'waiting' | 'enrolled' | 'revoked';
 
@@ -356,13 +356,13 @@ export interface Machine {
   /** Absent: a workstation. */
   readonly kind?: MachineKind;
   /**
-   * Who revoked its token and when (Cloud, F-11-5), for "Token revoked · by Lena W. · 14:32"
+   * Who revoked its token and when (Cloud), for "Token revoked · by Lena W. · 14:32"
    * on its row. Optional: absent or `null`, a revoked row says "Revoked" only.
    */
   readonly revoked?: { readonly by: string; readonly at: Millis } | null;
 }
 
-/** The Machines page's filters besides the search (F-5-10); each absent or `all` filters nothing. */
+/** The Machines page's filters besides the search; each absent or `all` filters nothing. */
 export interface MachineFilter {
   readonly search: string;
   readonly protection: Protection | 'all';
@@ -396,7 +396,7 @@ export interface MachineDetail {
   readonly token: { readonly hint: string; readonly valid: boolean };
   /** Who revoked the token and when (Cloud); absent while it is valid. */
   readonly revoked?: { readonly by: string; readonly at: Millis } | null;
-  /** The policy it runs (F-5-11): the bundle's acceptance and signature, and the machine's own policy. */
+  /** The policy it runs: the bundle's acceptance and signature, and the machine's own policy. */
   readonly policy?: {
     readonly bundle: { readonly name: string; readonly serial: number; readonly accepted: boolean; readonly keyHint: string | null } | null;
     /** The lock: matches, or files drifted from it; `null` when not reported. */
@@ -412,7 +412,7 @@ export interface MachineDetail {
   readonly mcp?: readonly { readonly server: McpServerRef; readonly pin: string | null; readonly tools: number | null; readonly changed: number }[];
 }
 
-// ---- Protection (F-5-18): sandbox and confine per machine ----
+// ---- Protection: sandbox and confine per machine ----
 
 /** One protection on a machine: on, off, or not for this OS; `null`: the machine did not report it. */
 export type Switch = 'on' | 'off' | 'not-applicable' | null;
@@ -534,7 +534,7 @@ export interface SessionRow {
 export interface SessionsPage {
   readonly items: readonly SessionRow[];
   /**
-   * The people in the viewer's own groups, for the "My team" view (F-5-6). Absent or
+   * The people in the viewer's own groups, for the "My team" view. Absent or
    * `null` where the workspace has no groups or the host does not say: the view is not
    * offered.
    */
@@ -584,7 +584,7 @@ export interface SessionDetail {
 }
 
 /**
- * A session's chain checked against its machine's signed checkpoint (F-5-7's Verify):
+ * A session's chain checked against its machine's signed checkpoint (Verify):
  * intact, with how many entries were checked, or broken, with the first entry that does
  * not link to the one before.
  */
@@ -880,12 +880,12 @@ export interface Enrolment {
 }
 
 // ==================================================================================
-// Cloud's pages (chapter 5): approval settings, machine approvals, cases, evidence,
+// Cloud's pages: approval settings, machine approvals, cases, evidence,
 // audit export, the activity log, CI runs, the policy library and rollout. Each is
 // behind its capability, so the local console never asks for one.
 // ==================================================================================
 
-// ---- Approval settings (F-5-4, ADR-152 §7; tables approval_policies, approval_votes) ----
+// ---- Approval settings (ADR-152 §7; tables approval_policies, approval_votes) ----
 
 export type ApproverRole = 'admin' | 'approver';
 
@@ -909,7 +909,7 @@ export interface ApprovalSettingsInput {
   readonly minApprovers: 1 | 2;
 }
 
-// ---- Machine approvals (F-5-12, migration 0018) ----
+// ---- Machine approvals (migration 0018) ----
 
 /** Why a machine waits for an admin. */
 export type MachineWaitReason = 'password-sign-in' | 'personal-domain' | 'unknown-device';
@@ -935,7 +935,7 @@ export interface MachineApprovals {
   }[];
 }
 
-// ---- Cases (F-5-25, F-5-26; migration 0012) ----
+// ---- Cases (migration 0012) ----
 
 export type CaseStatus = 'open' | 'investigating' | 'resolved';
 export type CaseSeverity = 'high' | 'medium' | 'low';
@@ -953,7 +953,7 @@ export interface CaseRow {
   readonly rule: string;
 }
 
-/** The Cases page's filters (F-5-25); each absent or `all` filters nothing. */
+/** The Cases page's filters; each absent or `all` filters nothing. */
 export interface CaseFilter {
   readonly status: CaseStatus | 'all';
   /** The owner's name as the workspace shows it ("Ravi S."). */
@@ -1006,7 +1006,7 @@ export interface ResolveCaseInput {
   readonly note: string;
 }
 
-// ---- Evidence (F-5-27; migration 0017) ----
+// ---- Evidence (migration 0017) ----
 
 export interface EvidencePage {
   /** The hash chain over the period: entries, gaps, and whether it verified. */
@@ -1021,7 +1021,7 @@ export interface EvidencePage {
   readonly pack: boolean;
 }
 
-// ---- Audit export (F-5-28) ----
+// ---- Audit export ----
 
 export type AuditSinkId = 'splunk' | 'sentinel' | 'datadog' | 'otlp' | 'webhook';
 
@@ -1045,7 +1045,7 @@ export interface AuditPage {
   }[];
 }
 
-// ---- The activity log (F-5-29, F-5-30; migration 0007) ----
+// ---- The activity log (migration 0007) ----
 
 export interface ActivityEntry {
   readonly id: string;
@@ -1065,7 +1065,7 @@ export interface ActivityEntry {
 /** Which days the activity log shows: today, the last 7 or 30 days, or every kept day. */
 export type ActivityDay = 'today' | '7d' | '30d' | 'all';
 
-/** The activity log's filters (F-5-29); each absent or `all` filters nothing. */
+/** The activity log's filters; each absent or `all` filters nothing. */
 export interface ActivityFilter {
   readonly search: string;
   /** A person's name, or `system` or `break-glass` for an entry without one. */
@@ -1099,7 +1099,7 @@ export interface ActivityEntryDetail {
   readonly verified: boolean;
 }
 
-// ---- CI runs (F-5-31; table ci_runs, share: check_diff, ADR-153) ----
+// ---- CI runs (table ci_runs, share: check_diff, ADR-153) ----
 
 export interface CiRun {
   readonly id: string;
@@ -1114,7 +1114,7 @@ export interface CiRunsPage {
   readonly items: readonly CiRun[];
 }
 
-// ---- The policy library (F-5-22) ----
+// ---- The policy library ----
 
 export interface LibraryEntry {
   readonly id: string;
@@ -1137,7 +1137,7 @@ export interface LibraryPage {
   readonly teamSettings: number;
 }
 
-// ---- Policy rollout (F-5-24, ADR-155) ----
+// ---- Policy rollout (ADR-155) ----
 
 /** Where a machine is with a published serial: accepted, fetched and waiting for its person, not fetched, drifted or failed. */
 export type RolloutState = 'accepted' | 'pending' | 'not-fetched' | 'drifted' | 'failed';

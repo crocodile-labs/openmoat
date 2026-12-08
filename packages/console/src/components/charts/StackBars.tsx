@@ -34,7 +34,7 @@ export interface StackBarsProps {
   readonly format?: (n: number) => string;
 }
 
-/** The plot's height in pixels (the boards: 150px). */
+/** The plot's height in pixels. */
 const HEIGHT = 150;
 
 export function StackBars({ series, buckets, label, bucketHeader, format = formatCount }: StackBarsProps) {

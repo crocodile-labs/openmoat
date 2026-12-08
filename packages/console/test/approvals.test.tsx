@@ -1,4 +1,4 @@
-// Answering a held call (F-5-3, F-10-3, ADR-152 §7). Until the relay exists, every call is
+// Answering a held call (ADR-152 §7). Until the relay exists, every call is
 // answered at its machine: the console shows `openmoat allow <call-id>` and no Approve
 // button. Where the relay is on (the `answerApprovals` capability) and the call's machine
 // takes a relayed answer, Approve is one call for one exact held call, after a second,

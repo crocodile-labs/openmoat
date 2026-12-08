@@ -1,4 +1,4 @@
-// Usage (F-5-9): tokens, opt-in per machine (`share: usage`, ADR-153). An agent or a count
+// Usage: tokens, opt-in per machine (`share: usage`, ADR-153). An agent or a count
 // that was not reported reads "not reported", never 0; with nothing shared at all the
 // page says how to turn it on.
 

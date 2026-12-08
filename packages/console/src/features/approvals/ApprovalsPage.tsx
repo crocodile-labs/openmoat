@@ -1,4 +1,4 @@
-// Approvals (F-5-3; local F-10-3): answer a held call with its full context. The console
+// Approvals: answer a held call with its full context. The console
 // relays an answer only where the relay is on and the call's machine takes it (ADR-152
 // §7, PLANNED, `canRelay`), with a second confirming click; every other call shows its
 // machine's own command for exactly that call, `openmoat allow <call-id>`. A deny never

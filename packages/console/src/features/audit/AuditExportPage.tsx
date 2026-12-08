@@ -1,4 +1,4 @@
-// Audit export (F-5-28): take every decision out (JSON lines or CSV), check each machine's
+// Audit export: take every decision out (JSON lines or CSV), check each machine's
 // latest checkpoint against Cloud's copy (`openmoat audit verify --checkpoint <file>`),
 // see the gaps a machine reported, and stream to a SIEM (Business+; otherwise the plan's
 // state, and each machine can send directly with ~/.moat/delivery.yaml on any plan).

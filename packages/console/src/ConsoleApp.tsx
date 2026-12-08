@@ -72,8 +72,8 @@ export interface ExtraRoute {
   readonly path: string;
   readonly element: ReactNode;
   /**
-   * The top bar's breadcrumb after the workspace, for a page under another (F-6-3:
-   * `[{ text: 'Members', to: 'members' }, { text: 'Join requests' }]`). Each `to` is
+   * The top bar's breadcrumb after the workspace, for a page under another (the join
+   * requests: `[{ text: 'Members', to: 'members' }, { text: 'Join requests' }]`). Each `to` is
    * relative to the console's mount; the last crumb is the page. Left out, the nav row's
    * name. A page can also set it while it shows with `useTrail`.
    */
@@ -81,7 +81,7 @@ export interface ExtraRoute {
   /**
    * Where `breadcrumb` starts: after the workspace's name (`after-workspace`, the
    * default), or on its own (`full`) for a page outside the workspace, as the account
-   * settings draw it (F-8-1: `[{ text: 'Settings', to: 'settings' }, { text: 'Profile' }]`
+   * settings use it (`[{ text: 'Settings', to: 'settings' }, { text: 'Profile' }]`
    * reads "Settings / Profile").
    */
   readonly breadcrumbMode?: BreadcrumbMode;
@@ -133,7 +133,7 @@ export interface ConsoleAppProps extends Omit<ConsoleShellProps, 'children'> {
   /** Who a person without access asks, as one phrase ("Maya R. (Owner) or Lena W. (Admin)"). */
   readonly accessContact?: string;
   /**
-   * Shows the host's sign-in over the page (F-9-3) when a change the person sent was
+   * Shows the host's sign-in over the page when a change the person sent was
    * refused as `unauthorised` (New rule's "Add to draft"); the form is kept meanwhile.
    */
   readonly onSessionExpired?: () => void;
@@ -210,7 +210,7 @@ function Guard({ id, children }: { readonly id: string; readonly children: React
   return <>{children}</>;
 }
 
-/** The local console's quiet line in the top bar: what this page shows and where (F-10-2). */
+/** The local console's quiet line in the top bar: what this page shows and where. */
 function LocalMetaLine() {
   const facts = useThisMachineFacts(true);
   const fullText = facts.data?.fullText === true;
@@ -226,7 +226,7 @@ function LocalMetaLine() {
 
 /**
  * The local console's API answers no more (the server stopped) or refuses this tab's
- * token: the whole page becomes "This console stopped" (F-10-6).
+ * token: the whole page becomes "This console stopped".
  */
 function useLocalStopped(mode: ConsoleMode): boolean {
   const info = useShellInfo();

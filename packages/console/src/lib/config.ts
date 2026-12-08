@@ -36,19 +36,19 @@ export interface ConsoleCapabilities {
   readonly rolloutLinks: boolean;
   /** Cloud's cases: open one from a session or a declined approval, and list open ones in the inbox. */
   readonly cases: boolean;
-  /** Who may answer held calls, and the safeguards (F-5-4, ADR-152 §7). */
+  /** Who may answer held calls, and the safeguards (ADR-152 §7). */
   readonly approvalSettings: boolean;
-  /** Approve machines before they report (F-5-12, migration 0018). */
+  /** Approve machines before they report (migration 0018). */
   readonly machineApprovals: boolean;
-  /** The policy library: add OpenMoat's stricter rules to the team draft (F-5-22). */
+  /** The policy library: add OpenMoat's stricter rules to the team draft. */
   readonly policyLibrary: boolean;
-  /** Auditor reports and packs (F-5-27). */
+  /** Auditor reports and packs. */
   readonly evidence: boolean;
-  /** Audit export, SIEM streams and checkpoints (F-5-28). */
+  /** Audit export, SIEM streams and checkpoints. */
   readonly auditExport: boolean;
-  /** The console's own activity log (F-5-29, F-5-30). */
+  /** The console's own activity log. */
   readonly activityLog: boolean;
-  /** The merge check's results from CI (F-5-31, ADR-153). */
+  /** The merge check's results from CI (ADR-153). */
   readonly ciRuns: boolean;
 }
 
@@ -132,32 +132,32 @@ export const CLOUD_CAPABILITIES: ConsoleCapabilities = {
  */
 export type ConsoleAction =
   | { readonly type: 'export'; readonly screen: 'analytics' | 'findings' | 'inventory' }
-  /** Export the decisions, checkpoints or the activity log for a range (F-5-28, F-5-29). */
+  /** Export the decisions, checkpoints or the activity log for a range. */
   | { readonly type: 'export-audit'; readonly what: 'decisions' | 'checkpoints' | 'activity'; readonly format: 'jsonl' | 'csv'; readonly days: 30 | 90 | 365 }
-  /** Connect a SIEM stream (Business+, F-5-28). */
+  /** Connect a SIEM stream (Business+). */
   | { readonly type: 'connect-sink'; readonly sink: AuditSinkId }
-  /** Generate an auditor report: the PDF, or the pack that verifies offline (F-5-27). */
+  /** Generate an auditor report: the PDF, or the pack that verifies offline. */
   | { readonly type: 'evidence-report'; readonly kind: 'pdf' | 'pack'; readonly period: string; readonly frameworks: readonly string[] }
   | { readonly type: 'evidence-download'; readonly report: string }
   | { readonly type: 'evidence-share' }
-  /** Add a library rule or setting to the team's draft (F-5-22). */
+  /** Add a library rule or setting to the team's draft. */
   | { readonly type: 'library-add'; readonly id: string }
   /**
-   * Policy rollout (F-5-24): open the next stage (PLANNED with `team update --from <url>`,
+   * Policy rollout: open the next stage (PLANNED with `team update --from <url>`,
    * ADR-155; the console sends it only once that is built), or publish a new serial with an
    * older one's rules.
    */
   | { readonly type: 'rollout-next-stage'; readonly serial: number }
   | { readonly type: 'rollout-republish'; readonly from: number }
   | { readonly type: 'rollout-remind'; readonly machine: string }
-  /** A new case (F-5-26), from the New menu or the Cases page. */
+  /** A new case, from the New menu or the Cases page. */
   | { readonly type: 'new-case' }
   /**
-   * Put prompt checks in the team draft (F-5-20, ADR-154 PLANNED): the stage and each
+   * Put prompt checks in the team draft (ADR-154 PLANNED): the stage and each
    * rule's verdict. Offered only where the host reports prompt checks `available`.
    */
   | { readonly type: 'prompt-checks-draft'; readonly serial: number; readonly stage: PromptCheckStage; readonly verdicts: Readonly<Record<PromptCheckRule, 'review' | 'deny'>> }
-  /** Told when Verify runs the session's chain check (F-5-7); the result comes from `ConsoleData.verifySession`. */
+  /** Told when Verify runs the session's chain check; the result comes from `ConsoleData.verifySession`. */
   | { readonly type: 'verify-session'; readonly session: string }
   | { readonly type: 'policy-view-diff'; readonly serial: number }
   | { readonly type: 'policy-download'; readonly serial: number }
@@ -198,7 +198,7 @@ export interface ConsoleConfig {
    */
   readonly viewer: string | null;
   /**
-   * The host signs the person in again over the page (F-9-3), told when a change the person
+   * The host signs the person in again over the page, told when a change the person
    * sent was refused as `unauthorised`; the form stays as it was. `null`: the host has none,
    * and the page only says so.
    */

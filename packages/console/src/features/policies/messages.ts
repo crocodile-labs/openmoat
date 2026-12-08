@@ -1,4 +1,4 @@
-// Policies (F-5-21), New rule (F-5-23), the policy library (F-5-22) and rollout (F-5-24).
+// Policies, New rule, the policy library and rollout.
 // `p` is the product's name.
 export const m = {
   title: 'Policies',

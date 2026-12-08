@@ -1,4 +1,4 @@
-// Live activity (F-5-15; local F-10-5).
+// Live activity.
 export const m = {
   title: 'Live activity',
   help: 'openmoat watch',
@@ -22,7 +22,7 @@ export const m = {
   quiet: { title: 'Quiet right now', body: 'No calls in the last minute. Calls show here within a second of each decision.' },
   footnote: 'cmd#… is a keyed hash: that machine sends metadata only; text shows only from full-text machines. The same stream in a terminal:',
   watch: 'openmoat watch',
-  /** F-10-5: the local console's default run shows keyed hashes; `--full-text` the masked text. */
+  /** The local console's default run shows keyed hashes; `--full-text` the masked text. */
   metadataOnly: { title: 'Metadata only', body: 'Each call is a keyed hash. Start with --full-text to see the text.' },
   fullText: { title: 'Full text on', body: 'Each call’s text, masked as the audit log records it. Anyone with the link can read it.' },
 } as const;

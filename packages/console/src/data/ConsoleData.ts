@@ -128,7 +128,7 @@ export interface ConsoleData {
   session(id: string, opts?: RequestOptions): Promise<SessionDetail>;
   /**
    * Checks a session's hash chain in place against its machine's signed checkpoint
-   * (F-5-7's Verify). Optional: a host without it leaves it out, and the page shows
+   * (Verify). Optional: a host without it leaves it out, and the page shows
    * Verify disabled and tagged Planned. Report a broken chain as a result, not an error.
    */
   verifySession?(id: string, opts?: RequestOptions): Promise<SessionVerification>;
@@ -138,7 +138,7 @@ export interface ConsoleData {
    * New decisions as machines make them, newest last. `onStatus` is optional both ways:
    * an implementation that knows its stream dropped calls it with `reconnecting`, and
    * with `live` once decisions flow again, so Live activity can say "Reconnecting to the
-   * stream…" (F-5-15). One that never calls it is always shown as streaming.
+   * stream…". One that never calls it is always shown as streaming.
    */
   subscribeDecisions(filter: DecisionFilter, onDecision: (d: Decision) => void, onStatus?: (status: StreamStatus) => void): Unsubscribe;
   liveSummary(opts?: RequestOptions): Promise<LiveSummary>;
@@ -169,7 +169,7 @@ export interface ConsoleData {
   search(query: string, opts?: RequestOptions): Promise<readonly SearchHit[]>;
   enrolment(opts?: RequestOptions): Promise<Enrolment>;
   /**
-   * A machine's sandbox and confine state (F-5-18, inventory and `share: local_state`).
+   * A machine's sandbox and confine state (inventory and `share: local_state`).
    * A protection the machine did not report is `null`, never "off".
    */
   machineProtection(id: string, opts?: RequestOptions): Promise<MachineProtection>;

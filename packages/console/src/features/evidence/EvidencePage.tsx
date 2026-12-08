@@ -1,4 +1,4 @@
-// Evidence (F-5-27): an auditor's report for a period (SOC 2, ISO 27001, OWASP LLM), as a
+// Evidence: an auditor's report for a period (SOC 2, ISO 27001, OWASP LLM), as a
 // PDF and a pack that verifies offline (`openmoat audit verify pack.zip`), the control
 // mapping with counts, and witnessed checkpoints. Where the plan has only the summary, the
 // pack is absent. Cloud only (`evidence`); needs `evidence.export`.

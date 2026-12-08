@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>@openmoat/ui gallery</title>
-<!-- Every token and every part of @openmoat/ui, each labelled with the design-canvas board
-     it comes from, and four boards rebuilt from the package's classes alone. Open this file
+<!-- Every token and every part of @openmoat/ui, each labelled with where it is used,
+     and four full screens rebuilt from the package's classes alone. Open this file
      straight from disk (file://): it loads nothing from the network. Inter and JetBrains
      Mono are not bundled, so where they are not installed the system fonts stand in; apps
      load the two fonts themselves (README "Fonts"). -->
@@ -48,7 +48,7 @@
 <header class="g-head">
   <svg class="logo" width="28" height="28" viewBox="0 0 64 64" aria-hidden="true"><circle class="logo-body" cx="32" cy="32" r="30"/><circle class="logo-eye" cx="22" cy="24" r="8"/><circle class="logo-eye" cx="42" cy="24" r="8"/><circle class="logo-pupil" cx="23" cy="25" r="4"/><circle class="logo-pupil" cx="43" cy="25" r="4"/><path class="logo-water" d="M2 40 Q12 34 22 40 T42 40 T62 40 V62 H2Z"/></svg>
   <h1>@openmoat/ui gallery</h1>
-  <span class="sm">Every token and part, labelled with its canvas board. System fonts stand in for Inter and JetBrains Mono here.</span>
+  <span class="sm">Every token and part, labelled with where it is used. System fonts stand in for Inter and JetBrains Mono here.</span>
   <button class="btn2 push" type="button" data-theme-toggle aria-pressed="false">Dark theme</button>
 </header>
 
@@ -63,9 +63,9 @@
   <div class="g-block"><p class="g-src">Type, space, shape, sizes, motion</p><div class="g-demo"><div class="g-grid" id="values"></div></div></div>
 </section>
 
-<!-- ================================================================ shared board block -->
-<section class="g-sec" aria-labelledby="s-board">
-  <h2 id="s-board">The boards' shared style block (Acct-* and Console-*)</h2>
+<!-- ================================================================ shared classes -->
+<section class="g-sec" aria-labelledby="s-shared">
+  <h2 id="s-shared">The app's shared classes</h2>
 
   <div class="g-block"><p class="g-src">.x .h1 (22/30 600) .h2 and .st (15/22 600) .sub (14/22) .meta (12/18) .lead (15/24) .sm .lbl .mono .step .tb</p><div class="g-demo g-col">
     <div class="row"><span class="step">Upgrade · 1 of 5</span><span class="sm">Sample data · OpenMoat Cloud</span><span class="tb">to build</span></div>
@@ -110,14 +110,14 @@
     <div class="card col g-w"><div class="row"><h2 class="h2">Who counts as a developer</h2><span class="sm push">this month</span></div><p class="sm" style="margin: 0;">CI machines count as half a developer.</p></div>
   </div></div>
 
-  <div class="g-block"><p class="g-src">.field .in (Web-LogIn, Web-SignUp: label with a link or pill, hint, error, "or" divider, check box)</p><div class="g-demo g-col">
+  <div class="g-block"><p class="g-src">.field .in (log-in, sign-up: label with a link or pill, hint, error, "or" divider, check box)</p><div class="g-demo g-col">
     <div class="col g-w">
       <div class="field">
         <div class="field-head"><label for="g-email">E-mail address</label><span class="pill grey xs">Last used</span></div>
         <input class="in" id="g-email" type="email" value="maya@acme.example">
       </div>
       <div class="field">
-        <div class="field-head"><label for="g-pw">Password</label><a href="#s-board">Forgot?</a></div>
+        <div class="field-head"><label for="g-pw">Password</label><a href="#s-shared">Forgot?</a></div>
         <input class="in" id="g-pw" type="password" placeholder="15 characters or more" aria-describedby="g-pw-hint">
         <span class="field-hint" id="g-pw-hint">15 characters or more.</span>
       </div>
@@ -137,7 +137,7 @@
       <legend class="sr-only">Plan</legend>
       <label class="radio"><input class="dot" type="radio" name="g-plan" checked><span><b>Teams</b><br><span class="sm">Up to 3 developers free</span></span></label>
       <label class="radio"><input class="dot" type="radio" name="g-plan"><span><b>Business</b><br><span class="sm">SSO and audit export</span></span></label>
-      <div class="radio on"><span class="dot"></span><span>As drawn on the board: a static "on" card</span></div>
+      <div class="radio on"><span class="dot"></span><span>A static "on" card</span></div>
       <div class="radio"><span class="dot"></span><span>A static card, not chosen</span></div>
     </fieldset>
     <div class="row">
@@ -153,8 +153,8 @@
     <span class="pill allow">allow</span><span class="pill review">review</span><span class="pill deny"><span class="dot"></span>deny</span><span class="pill defer">defer</span><span class="pill neutral">2 agents</span>
   </div></div>
 
-  <div class="g-block"><p class="g-src">.bn .warn .bad .info .ok (Acct-1-1, Acct-3-2, Acct-5-2); .bn.prose and .bn.plain (Console-States, Web-Verify)</p><div class="g-demo g-col">
-    <div class="bn warn"><b>4 of 3 free developers.</b><span>Teams stays free up to 3.</span><a class="btn btn-sm push" href="#s-board">Upgrade</a><span class="sm">Dismiss</span></div>
+  <div class="g-block"><p class="g-src">.bn .warn .bad .info .ok (account notices); .bn.prose and .bn.plain (the page states, verify code)</p><div class="g-demo g-col">
+    <div class="bn warn"><b>4 of 3 free developers.</b><span>Teams stays free up to 3.</span><a class="btn btn-sm push" href="#s-shared">Upgrade</a><span class="sm">Dismiss</span></div>
     <div class="bn bad"><b>Payment failed.</b><span>We'll try again on 5 Dec.</span></div>
     <div class="bn info"><b>Silent 26 h.</b><span>The machine keeps enforcing.</span></div>
     <div class="bn ok"><b>Upgraded.</b><span>Acme Labs is on Teams.</span></div>
@@ -163,13 +163,13 @@
     <div class="bn info prose">Silent does not mean unprotected. The machine keeps enforcing its last accepted policy.</div>
   </div></div>
 
-  <div class="g-block"><p class="g-src">.code .p .d .cp (Web-Authorized, Console-EmptyMachines .code.lg, Console-States)</p><div class="g-demo g-col">
+  <div class="g-block"><p class="g-src">.code .p .d .cp (device authorised, the empty Machines page .code.lg, the page states)</p><div class="g-demo g-col">
     <div class="code g-w"><span class="code-text"><span class="p">$</span> openmoat doctor --accept</span><button class="cp" type="button" data-copy="openmoat doctor --accept">Copy</button></div>
     <div class="code lg g-w"><span class="code-text"><span class="p">$</span> openmoat cloud enrol acme-labs</span><button class="cp" type="button" data-copy="openmoat cloud enrol acme-labs">Copy</button></div>
     <div class="code g-w"><span class="code-text"><span class="p">$</span> openmoat audit deliver status<br><span class="d"># then</span><br><span class="p">$</span> openmoat audit deliver flush</span></div>
   </div></div>
 
-  <div class="g-block"><p class="g-src">.tbl (th 36px 12px sentence case, td 44px 14/22, .dense 36px, .n, tr.sel), .kv (.kv.ruled: Web-Authorize), .tick, .tick.xl</p><div class="g-demo g-col">
+  <div class="g-block"><p class="g-src">.tbl (th 36px 12px sentence case, td 44px 14/22, .dense 36px, .n, tr.sel), .kv (.kv.ruled: device authorisation), .tick, .tick.xl</p><div class="g-demo g-col">
     <div class="card g-w" style="padding: 0; overflow: hidden;">
       <table class="tbl">
         <thead><tr><th>Person</th><th>Machines</th><th class="num">Events</th></tr></thead>
@@ -198,7 +198,7 @@
 <section class="g-sec" aria-labelledby="s-auth">
   <h2 id="s-auth">Sign-in parts</h2>
 
-  <div class="g-block"><p class="g-src">Web-SignUp, Web-LogIn, Web-Forgot: .auth-page (green glow), .auth-card, .auth-body, .auth-foot, .auth-note</p><div class="g-demo">
+  <div class="g-block"><p class="g-src">sign-up, log-in, forgot password: .auth-page (green glow), .auth-card, .auth-body, .auth-foot, .auth-note</p><div class="g-demo">
     <div class="auth-page" style="min-height: 0; width: 100%;">
       <div class="auth-card">
         <div class="auth-body">
@@ -215,7 +215,7 @@
     </div>
   </div></div>
 
-  <div class="g-block"><p class="g-src">Web-Authorize (.auth-card.wide, .brand, .eyebrow, .auth-title.lg, .devcode), Web-Consent (.auth-card.xwide)</p><div class="g-demo">
+  <div class="g-block"><p class="g-src">device authorisation (.auth-card.wide, .brand, .eyebrow, .auth-title.lg, .devcode), consent (.auth-card.xwide)</p><div class="g-demo">
     <div class="auth-page" style="min-height: 0; width: 100%;">
       <div class="auth-card wide"><div class="auth-body">
         <div class="brand"><svg class="logo" width="28" height="28" viewBox="0 0 64 64" aria-hidden="true"><circle class="logo-body" cx="32" cy="32" r="30"/><circle class="logo-eye" cx="22" cy="24" r="8"/><circle class="logo-eye" cx="42" cy="24" r="8"/><circle class="logo-pupil" cx="23" cy="25" r="4"/><circle class="logo-pupil" cx="43" cy="25" r="4"/><path class="logo-water" d="M2 40 Q12 34 22 40 T42 40 T62 40 V62 H2Z"/></svg>OpenMoat</div>
@@ -227,14 +227,14 @@
     </div>
   </div></div>
 
-  <div class="g-block"><p class="g-src">Web-Authorized: .auth-page.plain (no glow)</p><div class="g-demo">
+  <div class="g-block"><p class="g-src">device authorised: .auth-page.plain (no glow)</p><div class="g-demo">
     <div class="auth-page plain" style="min-height: 0; width: 100%;">
       <h2 class="auth-title">Terminal authorized</h2>
       <div class="code lg" style="width: min(100%, 520px); box-sizing: border-box;"><span class="code-text"><span class="p">$</span> openmoat doctor --accept</span><button class="cp" type="button" data-copy="openmoat doctor --accept">Copy</button></div>
     </div>
   </div></div>
 
-  <div class="g-block"><p class="g-src">Web-Verify: .digits (input.cur is the active box, as the fourth on the board)</p><div class="g-demo">
+  <div class="g-block"><p class="g-src">verify code: .digits (input.cur is the active box, here the fourth)</p><div class="g-demo">
     <fieldset class="digits">
       <legend class="sr-only">6-digit code</legend>
       <input aria-label="Digit 1" value="4" inputmode="numeric" maxlength="1"><input aria-label="Digit 2" value="1" inputmode="numeric" maxlength="1"><input aria-label="Digit 3" value="9" inputmode="numeric" maxlength="1"><input class="cur" aria-label="Digit 4" inputmode="numeric" maxlength="1"><input aria-label="Digit 5" inputmode="numeric" maxlength="1"><input aria-label="Digit 6" inputmode="numeric" maxlength="1">
@@ -246,7 +246,7 @@
 <section class="g-sec" aria-labelledby="s-console">
   <h2 id="s-console">Console parts</h2>
 
-  <div class="g-block"><p class="g-src">F-0-1, F-0-4: .side-nav, .side-top with .side-btn and .side-count, .nav-search, .nav-scroll, .nav-sec (.first), .nav-item (aria-current, .nav-sub), .nav-label, .nav-badge (.wait), .nav-tag, .nav-skel (.sec), .ws-control, .ws-control-row, .ws-button, .ws-name, .ws-sub, .ws-chev, .elev-line, .top-bar, .top-crumbs, .top-actions, .quiet-action, .ws-mark (.md .ml .lg .xl .machine), .avatar, .icon-btn, .help-link</p><div class="g-demo">
+  <div class="g-block"><p class="g-src">The shell and its elevation line: .side-nav, .side-top with .side-btn and .side-count, .nav-search, .nav-scroll, .nav-sec (.first), .nav-item (aria-current, .nav-sub), .nav-label, .nav-badge (.wait), .nav-tag, .nav-skel (.sec), .ws-control, .ws-control-row, .ws-button, .ws-name, .ws-sub, .ws-chev, .elev-line, .top-bar, .top-crumbs, .top-actions, .quiet-action, .ws-mark (.md .ml .lg .xl .machine), .avatar, .icon-btn, .help-link</p><div class="g-demo">
     <nav class="side-nav" aria-label="Sample console" style="height: 560px;">
       <div class="side-top">
         <button class="side-btn" type="button" aria-label="Collapse sidebar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 5h16v14H4zM9.5 5v14"/></svg></button><span class="grow"></span>
@@ -287,7 +287,7 @@
     </div>
   </div></div>
 
-  <div class="g-block"><p class="g-src">F-0-3: .app-shell[data-collapsed], .rail-btn (.ws), .rail-count (.wait), .rail-div, .rail-group; F-0-2, F-0-6: .shell-menu (.bottom .beside .below .beside-top), .shell-menu-head, .shell-menu-title, .shell-menu-meta, .shell-menu-line, .shell-menu-item (.accent .static), .shell-menu-div, .ws-row-text, .ws-live (.waiting), .ws-tick, .ws-filter</p><div class="g-demo">
+  <div class="g-block"><p class="g-src">The collapsed rail: .app-shell[data-collapsed], .rail-btn (.ws), .rail-count (.wait), .rail-div, .rail-group; the workspace and New menus: .shell-menu (.bottom .beside .below .beside-top), .shell-menu-head, .shell-menu-title, .shell-menu-meta, .shell-menu-line, .shell-menu-item (.accent .static), .shell-menu-div, .ws-row-text, .ws-live (.waiting), .ws-tick, .ws-filter</p><div class="g-demo">
     <div class="app-shell" data-collapsed style="min-height: 0; height: 520px;">
       <nav class="side-nav" aria-label="Sample rail">
         <button class="rail-btn" type="button" aria-label="Expand sidebar" data-tip="Expand sidebar">⇥</button>
@@ -320,7 +320,7 @@
     </div>
   </div></div>
 
-  <div class="g-block"><p class="g-src">Console-Overview, Acct-1-1: .kpi (.kpi-label, .kpi-value .bad .warn, .kpi-foot); Console-EmptyMachines: .kpi-value.none</p><div class="g-demo g-col">
+  <div class="g-block"><p class="g-src">the overview, the account pages: .kpi (.kpi-label, .kpi-value .bad .warn, .kpi-foot); the empty Machines page: .kpi-value.none</p><div class="g-demo g-col">
     <div class="grid4">
       <div class="kpi"><span class="kpi-label">Decisions</span><span class="kpi-value">48,210</span><span class="kpi-foot">checked before running</span></div>
       <div class="kpi"><span class="kpi-label">Denied</span><span class="kpi-value bad">61</span><span class="kpi-foot">never ran</span></div>
@@ -329,7 +329,7 @@
     </div>
   </div></div>
 
-  <div class="g-block"><p class="g-src">Console-Overview: .seg.outline range, .bar-chart, .legend, .spark, .tiles.compact, .progress, .setup-steps</p><div class="g-demo g-col">
+  <div class="g-block"><p class="g-src">the overview: .seg.outline range, .bar-chart, .legend, .spark, .tiles.compact, .progress, .setup-steps</p><div class="g-demo g-col">
     <div class="seg outline" role="group" aria-label="Range"><button type="button" aria-pressed="false">24 hours</button><button type="button" aria-pressed="true">7 days</button><button type="button" aria-pressed="false">30 days</button></div>
     <section class="card col g-w" aria-label="Decisions over time" style="gap: 10px;">
       <div class="row" style="align-items: flex-start;"><div><h3 class="h2">Decisions over time</h3><p class="sm mono" style="margin: 3px 0 0;">last 7 days · 48,210 decisions</p></div>
@@ -362,13 +362,13 @@
     </ol>
   </div></div>
 
-  <div class="g-block"><p class="g-src">Console-States, Console-EmptyMachines: .empty (.dashed), .empty-title, .state-icon (.ok .warn .bad .info, .round, .lg)</p><div class="g-demo">
+  <div class="g-block"><p class="g-src">the page states, the empty Machines page: .empty (.dashed), .empty-title, .state-icon (.ok .warn .bad .info, .round, .lg)</p><div class="g-demo">
     <div class="empty dashed g-w"><span class="state-icon ok" aria-hidden="true">✓</span><h3 class="empty-title">Nothing is waiting for you</h3><p>Held calls show here within a second.</p></div>
     <div class="card empty g-w"><span class="state-icon lg info" aria-hidden="true">▭</span><h3 class="empty-title">No machines yet</h3><p>Run this on a machine with OpenMoat installed.</p></div>
     <span class="state-icon warn" aria-hidden="true">!</span><span class="state-icon bad" aria-hidden="true">×</span><span class="state-icon" aria-hidden="true">·</span>
   </div></div>
 
-  <div class="g-block"><p class="g-src">Loading (no board draws it; built from the boards' tokens): .topbar-progress, .spin, .skel-tile, .skel-row, .skel</p><div class="g-demo g-col">
+  <div class="g-block"><p class="g-src">Loading (built from the same tokens): .topbar-progress, .spin, .skel-tile, .skel-row, .skel</p><div class="g-demo g-col">
     <div class="box" style="height: 24px;" aria-busy="true"><div class="topbar-progress contained" role="progressbar" aria-label="Loading"></div></div>
     <div class="row"><span class="spin" aria-hidden="true"></span><b>Waiting for maya-mbp…</b><span class="sm">checking automatically</span></div>
     <div class="grid4" aria-busy="true" aria-label="Loading the numbers">
@@ -387,7 +387,7 @@
 <section class="g-sec" aria-labelledby="s-controls">
   <h2 id="s-controls">Console controls</h2>
 
-  <div class="g-block"><p class="g-src">Every Console-* board: .page (.page-snug, .page-tight), .page-top, .grid6, .grid-wide, .grid-detail, .grid4.wide; .ws-mark.personal (round, the person's initials); a team's mark in .ok .warn .bad .grey</p><div class="g-demo g-col">
+  <div class="g-block"><p class="g-src">Every console page: .page (.page-snug, .page-tight), .page-top, .grid6, .grid-wide, .grid-detail, .grid4.wide; .ws-mark.personal (round, the person's initials); a team's mark in .ok .warn .bad .grey</p><div class="g-demo g-col">
     <div class="page g-w">
       <div class="page-top">
         <div class="col"><h3 class="h1">Findings <a class="help-link" href="#s-controls" aria-label="Learn more: verdicts and rules">?</a></h3><p class="sub">Calls your machines denied or held, grouped for review.</p></div>
@@ -410,7 +410,7 @@
     <div class="row"><button class="link-button" type="button">Hide when done</button><button class="link-button strong" type="button">See answered approvals →</button></div>
   </div></div>
 
-  <div class="g-block"><p class="g-src">Console-Secrets, Findings, SessionDetail, States: .card-head, .card-flush, .card-bar, .card-foot, .state-card, .skel-block; .tbl.tall, .tbl.compact, .cell-stack, .cell-link, .cell-check, .row-fresh, .kv with div pairs</p><div class="g-demo g-col">
+  <div class="g-block"><p class="g-src">Secrets, Findings, session detail, page states: .card-head, .card-flush, .card-bar, .card-foot, .state-card, .skel-block; .tbl.tall, .tbl.compact, .cell-stack, .cell-link, .cell-check, .row-fresh, .kv with div pairs</p><div class="g-demo g-col">
     <section class="card card-flush g-w" aria-label="Brokered on your machines">
       <div class="card-head"><div><h3 class="h2">Brokered on your machines</h3><p class="sm">The agent sees a placeholder.</p></div><span class="pill grey push">5</span></div>
       <table class="tbl tall"><thead><tr><th class="cell-check"><input type="checkbox" aria-label="Select all"></th><th>Machine</th><th>Call</th></tr></thead><tbody>
@@ -424,7 +424,7 @@
     <div class="card skel-block g-w" aria-busy="true" aria-label="Loading"><span class="skel"></span><span class="skel"></span><span class="skel short"></span></div>
   </div></div>
 
-  <div class="g-block"><p class="g-src">Console-Findings, Machines, Agents, Live: .toolbar (.toolbar-wrap, .toolbar-stack), .toolbar-sep, .filter (.filter-strong, .filter-sm, .filter-count), .search (.wide), .select (.wide); Console-Approvals: .tabs, .tab</p><div class="g-demo g-col">
+  <div class="g-block"><p class="g-src">Findings, Machines, Agents, Live activity: .toolbar (.toolbar-wrap, .toolbar-stack), .toolbar-sep, .filter (.filter-strong, .filter-sm, .filter-count), .search (.wide), .select (.wide); Approvals: .tabs, .tab</p><div class="g-demo g-col">
     <div class="card card-flush g-w">
       <div class="toolbar toolbar-wrap">
         <div class="chips" role="group" aria-label="Status"><button class="filter filter-strong" type="button" aria-pressed="true">Needs review <span class="filter-count">5</span></button><button class="filter filter-strong" type="button" aria-pressed="false">All <span class="filter-count">23</span></button></div>
@@ -437,7 +437,7 @@
     <div class="tabs g-w" role="tablist" aria-label="Approvals"><button class="tab" type="button" role="tab" aria-selected="true">Waiting <span class="pill warn xs">2</span></button><button class="tab" type="button" role="tab" aria-selected="false" tabindex="-1">Answered today 6</button><button class="tab" type="button" role="tab" aria-selected="false" tabindex="-1">Expired 1</button></div>
   </div></div>
 
-  <div class="g-block"><p class="g-src">Console-Live, Findings, Secrets: .rule-tag, .pill.fixed, .pill.sev-critical, .live-badge (.paused), .info-badge; variants: .code.compact, .code-line, .cp.primary, .bar-chart.tall, .bar-labels.tall, .bar-ok.soft, .bar-value, .setup-step.optional, button.radio</p><div class="g-demo g-col">
+  <div class="g-block"><p class="g-src">Live activity, Findings, Secrets: .rule-tag, .pill.fixed, .pill.sev-critical, .live-badge (.paused), .info-badge; variants: .code.compact, .code-line, .cp.primary, .bar-chart.tall, .bar-labels.tall, .bar-ok.soft, .bar-value, .setup-step.optional, button.radio</p><div class="g-demo g-col">
     <div class="row"><span class="rule-tag">secrets-paths</span><span class="pill bad fixed">✕ deny</span><span class="pill ok fixed">✓ allow</span><span class="pill sev-critical">Critical</span></div>
     <div class="row"><span class="live-badge" role="status"><span class="dot" aria-hidden="true"></span>Streaming · 41 calls/min</span><span class="live-badge paused" role="status"><span class="dot" aria-hidden="true"></span>Paused · 3 new</span><span class="info-badge">No secret value ever reaches this console</span></div>
     <div class="code compact g-w"><pre class="code-text"><span class="code-line"><span class="p">$ </span>openmoat cloud enrol acme-labs</span></pre><span class="tb">to build</span><button class="cp primary" type="button">Copy</button></div>
@@ -447,7 +447,7 @@
     <div class="col g-w" role="radiogroup" aria-label="Plan"><button class="radio on" type="button" role="radio" aria-checked="true"><span class="dot" aria-hidden="true"></span><span>Teams</span></button></div>
   </div></div>
 
-  <div class="g-block"><p class="g-src">Findings, Machines: .menu, .menu-list (.menu-end), .menu-item (.menu-item-active), .menu-check; F-0-5: .palette-backdrop, .palette, .palette-input, .palette-list, .palette-group, .palette-item (.palette-item-active, .meta), .palette-empty, .palette-foot</p><div class="g-demo g-col">
+  <div class="g-block"><p class="g-src">Findings, Machines: .menu, .menu-list (.menu-end), .menu-item (.menu-item-active), .menu-check; the command palette: .palette-backdrop, .palette, .palette-input, .palette-list, .palette-group, .palette-item (.palette-item-active, .meta), .palette-empty, .palette-foot</p><div class="g-demo g-col">
     <div class="box" style="height: 140px;">
       <span class="menu"><button class="select" type="button" aria-haspopup="menu" aria-expanded="true">All protection ⌄</button>
         <span class="menu-list" role="menu" aria-label="Protection" tabindex="-1"><button class="menu-item menu-item-active" type="button" role="menuitemradio" aria-checked="true"><span class="menu-check" aria-hidden="true">✓</span><span class="col"><span>All protection</span></span></button><button class="menu-item" type="button" role="menuitemradio" aria-checked="false"><span class="menu-check" aria-hidden="true"></span><span class="col"><span>Hook only</span><span class="sm">1 machine</span></span></button></span></span>
@@ -473,9 +473,9 @@
 
 <!-- ================================================================ website parts -->
 <section class="g-sec" aria-labelledby="s-site">
-  <h2 id="s-site">Website parts (Site-DesignSystem)</h2>
+  <h2 id="s-site">Website parts</h2>
 
-  <div class="g-block"><p class="g-src">Site-DesignSystem: page header, section titles, label</p><div class="g-demo g-col">
+  <div class="g-block"><p class="g-src">Website: page header, section titles, label</p><div class="g-demo g-col">
     <a class="back" href="#s-site">← Machines</a>
     <header class="page-head">
       <div class="titles">
@@ -493,14 +493,14 @@
     <span class="label">A label</span>
   </div></div>
 
-  <div class="g-block"><p class="g-src">Site-DesignSystem: buttons, 40px (and the sign-in boards' 40px primary)</p><div class="g-demo">
+  <div class="g-block"><p class="g-src">Website: buttons, 40px (and the sign-in pages' 40px primary)</p><div class="g-demo">
     <button class="btn btn-primary" type="button">Protect them</button>
     <a class="btn btn-ghost" href="#s-site">Read the docs</a>
     <button class="btn btn-ghost btn-sm" type="button">Small</button>
     <button class="btn btn-primary" type="button" disabled>Not now</button>
   </div></div>
 
-  <div class="g-block"><p class="g-src">Site-DesignSystem: link cards, card title, stat card</p><div class="g-demo g-col">
+  <div class="g-block"><p class="g-src">Website: link cards, card title, stat card</p><div class="g-demo g-col">
     <div class="card"><p class="card-title">Codex</p><p class="card-sub">Hook installed · protected</p></div>
     <div class="link-cards">
       <a class="card" href="#s-site"><b>Install</b><span>One command per system.</span></a>
@@ -509,7 +509,7 @@
     <div class="card stat g-w"><span class="l">Calls decided</span><span class="v">1,284</span><span class="s">in the last 24 hours</span></div>
   </div></div>
 
-  <div class="g-block"><p class="g-src">Site-DesignSystem: panel</p><div class="g-demo g-col">
+  <div class="g-block"><p class="g-src">Website: panel</p><div class="g-demo g-col">
     <section class="panel g-w">
       <div class="panel-bar"><h2 class="card-title">Held calls</h2><span class="meta">3 waiting</span></div>
       <div class="panel-body">A panel's body.</div>
@@ -517,7 +517,7 @@
     <p class="caption">Held calls expire after 10 minutes.</p>
   </div></div>
 
-  <div class="g-block"><p class="g-src">Site-DesignSystem: status tiles</p><div class="g-demo">
+  <div class="g-block"><p class="g-src">Website: status tiles</p><div class="g-demo">
     <div class="tiles g-w">
       <div class="tile deny">Denied <b>12</b></div>
       <div class="tile review">Held for review <b>3</b></div>
@@ -527,7 +527,7 @@
     </div>
   </div></div>
 
-  <div class="g-block"><p class="g-src">Site-DesignSystem: chips and segmented tabs</p><div class="g-demo g-col">
+  <div class="g-block"><p class="g-src">Website: chips and segmented tabs</p><div class="g-demo g-col">
     <div class="chips">
       <button class="chip" type="button" aria-pressed="true">All <span class="count">1,284</span></button>
       <button class="chip" type="button" aria-pressed="false">Denied <span class="count">12</span></button>
@@ -541,7 +541,7 @@
     <div role="tabpanel" id="p-week" aria-labelledby="t-week" class="sm" hidden>The week's panel.</div>
   </div></div>
 
-  <div class="g-block"><p class="g-src">Site-DesignSystem: command line, tick list, terminal, copy button</p><div class="g-demo g-col">
+  <div class="g-block"><p class="g-src">Website: command line, tick list, terminal, copy button</p><div class="g-demo g-col">
     <code class="cmd g-w">openmoat allow --last</code>
     <ul class="ticks"><li>No account needed</li><li>Nothing leaves this machine</li></ul>
     <div class="term g-w">
@@ -557,12 +557,12 @@
   </div></div>
 </section>
 
-<!-- ================================================================ boards -->
-<section class="g-sec" aria-labelledby="s-boards">
-  <h2 id="s-boards">Boards, rebuilt from the package's classes</h2>
-  <p class="sub">Each frame is 1440 × 900, like the board. Open the board beside it to compare.</p>
+<!-- ================================================================ full screens -->
+<section class="g-sec" aria-labelledby="s-screens">
+  <h2 id="s-screens">Full screens, rebuilt from the package's classes</h2>
+  <p class="sub">Each frame is 1440 × 900.</p>
 
-  <div class="g-block"><p class="g-src">Web-LogIn</p><div class="frame-wrap"><div class="frame">
+  <div class="g-block"><p class="g-src">Log in</p><div class="frame-wrap"><div class="frame">
     <div class="auth-page">
       <div class="auth-card">
         <div class="auth-body">
@@ -581,19 +581,19 @@
             <input class="in" id="b-email" type="email" value="maya@acme.example">
           </div>
           <div class="field">
-            <div class="field-head"><label for="b-pw">Password</label><a href="#s-boards">Forgot?</a></div>
+            <div class="field-head"><label for="b-pw">Password</label><a href="#s-screens">Forgot?</a></div>
             <input class="in" id="b-pw" type="password" value="correct-horse-battery">
           </div>
           <button class="btn btn-primary" type="button">Continue <span aria-hidden="true">›</span></button>
           <button class="btn2" type="button">Sign in with SSO (SAML)</button>
         </div>
-        <div class="auth-foot">Don't have an account? <a href="#s-boards">Sign up</a></div>
+        <div class="auth-foot">Don't have an account? <a href="#s-screens">Sign up</a></div>
       </div>
       <p class="auth-note">openmoat.dev/login · Sample data · OpenMoat Cloud <span class="tb">to build</span></p>
     </div>
   </div></div></div>
 
-  <div class="g-block"><p class="g-src">Web-Verify</p><div class="frame-wrap"><div class="frame">
+  <div class="g-block"><p class="g-src">Verify code</p><div class="frame-wrap"><div class="frame">
     <div class="auth-page">
       <div class="auth-card">
         <div class="auth-body" style="align-items: center;">
@@ -603,52 +603,52 @@
             <legend class="sr-only">6-digit code</legend>
             <input aria-label="Digit 1" value="4" inputmode="numeric" maxlength="1"><input aria-label="Digit 2" value="1" inputmode="numeric" maxlength="1"><input aria-label="Digit 3" value="9" inputmode="numeric" maxlength="1"><input class="cur" aria-label="Digit 4" inputmode="numeric" maxlength="1"><input aria-label="Digit 5" inputmode="numeric" maxlength="1"><input aria-label="Digit 6" inputmode="numeric" maxlength="1">
           </fieldset>
-          <span class="sm">Didn't get a code? <a href="#s-boards" style="font-weight: 600; text-decoration: none;">Resend (22)</a></span>
+          <span class="sm">Didn't get a code? <a href="#s-screens" style="font-weight: 600; text-decoration: none;">Resend (22)</a></span>
           <div class="bn warn prose btn-block" style="box-sizing: border-box; text-align: center; border-color: var(--review-line); border-radius: var(--radius-sm);">New browser for this account. The code proves the e-mail is yours; it enrols no machine.</div>
           <button class="btn btn-primary btn-block" type="button">Continue <span aria-hidden="true">›</span></button>
-          <a href="#s-boards" style="font-size: 13.5px; font-weight: 600; color: var(--ink-2); text-decoration: none;">Use another method</a>
-          <a href="#s-boards" style="font-size: 13.5px; font-weight: 600; color: var(--ink-2); text-decoration: none;">Back</a>
+          <a href="#s-screens" style="font-size: 13.5px; font-weight: 600; color: var(--ink-2); text-decoration: none;">Use another method</a>
+          <a href="#s-screens" style="font-size: 13.5px; font-weight: 600; color: var(--ink-2); text-decoration: none;">Back</a>
         </div>
       </div>
       <p class="auth-note">openmoat.dev/verify · Sample data · OpenMoat Cloud <span class="tb">to build</span></p>
     </div>
   </div></div></div>
 
-  <div class="g-block"><p class="g-src">Acct-1-1-SeatBanner: the console shell with a banner</p><div class="frame-wrap"><div class="frame">
+  <div class="g-block"><p class="g-src">An account page: the console shell with a banner</p><div class="frame-wrap"><div class="frame">
     <div class="app-shell">
       <nav class="side-nav" aria-label="Console">
         <button class="nav-search" type="button" aria-label="Search, shortcut Command K"><span>Search</span><kbd>⌘K</kbd></button>
         <p class="nav-sec" style="margin-top: 14px;">Overview</p>
-        <a class="nav-item" href="#s-boards" aria-current="page"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/></svg><span class="nav-label">Overview</span></a>
-        <a class="nav-item" href="#s-boards"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l9 16H3zM12 10v4M12 17v.5"/></svg><span class="nav-label">Findings</span></a>
-        <a class="nav-item" href="#s-boards"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/></svg><span class="nav-label">Analytics</span></a>
+        <a class="nav-item" href="#s-screens" aria-current="page"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/></svg><span class="nav-label">Overview</span></a>
+        <a class="nav-item" href="#s-screens"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l9 16H3zM12 10v4M12 17v.5"/></svg><span class="nav-label">Findings</span></a>
+        <a class="nav-item" href="#s-screens"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/></svg><span class="nav-label">Analytics</span></a>
         <p class="nav-sec" style="margin-top: 14px;">Observe</p>
-        <a class="nav-item" href="#s-boards"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v12H3zM8 20h8M12 16v4"/></svg><span class="nav-label">Machines</span></a>
-        <a class="nav-item" href="#s-boards"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4zM8 10l2 2-2 2M12 14h4"/></svg><span class="nav-label">Agents</span></a>
-        <a class="nav-item" href="#s-boards"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/></svg><span class="nav-label">Sessions</span></a>
-        <a class="nav-item" href="#s-boards"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span class="nav-label">Live activity</span></a>
+        <a class="nav-item" href="#s-screens"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v12H3zM8 20h8M12 16v4"/></svg><span class="nav-label">Machines</span></a>
+        <a class="nav-item" href="#s-screens"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4zM8 10l2 2-2 2M12 14h4"/></svg><span class="nav-label">Agents</span></a>
+        <a class="nav-item" href="#s-screens"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/></svg><span class="nav-label">Sessions</span></a>
+        <a class="nav-item" href="#s-screens"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span class="nav-label">Live activity</span></a>
         <p class="nav-sec" style="margin-top: 14px;">Control</p>
-        <a class="nav-item" href="#s-boards"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6zM9 12l2 2 4-4"/></svg><span class="nav-label">Approvals</span><span class="nav-badge">2</span></a>
-        <a class="nav-item" href="#s-boards"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h5"/></svg><span class="nav-label">Policies</span></a>
-        <a class="nav-item" href="#s-boards"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16 5l4 1-3 15-4-1z"/></svg><span class="nav-label">Policy library</span></a>
-        <a class="nav-item" href="#s-boards"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg><span class="nav-label">MCP servers</span></a>
-        <a class="nav-item" href="#s-boards"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z"/></svg><span class="nav-label">Secrets</span></a>
+        <a class="nav-item" href="#s-screens"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6zM9 12l2 2 4-4"/></svg><span class="nav-label">Approvals</span><span class="nav-badge">2</span></a>
+        <a class="nav-item" href="#s-screens"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h5"/></svg><span class="nav-label">Policies</span></a>
+        <a class="nav-item" href="#s-screens"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16 5l4 1-3 15-4-1z"/></svg><span class="nav-label">Policy library</span></a>
+        <a class="nav-item" href="#s-screens"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg><span class="nav-label">MCP servers</span></a>
+        <a class="nav-item" href="#s-screens"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z"/></svg><span class="nav-label">Secrets</span></a>
         <p class="nav-sec" style="margin-top: 14px;">Identity &amp; access</p>
-        <a class="nav-item" href="#s-boards"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM21 19v-1a4 4 0 0 0-3-3.9M15.5 3.1a3.5 3.5 0 0 1 0 6.8"/></svg><span class="nav-label">Members</span></a>
-        <a class="nav-item" href="#s-boards"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 13.5a4 4 0 1 1 1.2-1.2L20 20.5M16.5 17l2-2"/></svg><span class="nav-label">API keys</span></a>
-        <a class="nav-item" href="#s-boards"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg><span class="nav-label">SSO</span></a>
+        <a class="nav-item" href="#s-screens"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM21 19v-1a4 4 0 0 0-3-3.9M15.5 3.1a3.5 3.5 0 0 1 0 6.8"/></svg><span class="nav-label">Members</span></a>
+        <a class="nav-item" href="#s-screens"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 13.5a4 4 0 1 1 1.2-1.2L20 20.5M16.5 17l2-2"/></svg><span class="nav-label">API keys</span></a>
+        <a class="nav-item" href="#s-screens"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg><span class="nav-label">SSO</span></a>
         <p class="nav-sec" style="margin-top: 14px;">Settings</p>
-        <a class="nav-item" href="#s-boards"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"/></svg><span class="nav-label">Audit export</span></a>
-        <a class="nav-item" href="#s-boards"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18v12H3zM3 10h18M7 15h3"/></svg><span class="nav-label">Billing</span></a>
-        <a class="nav-item" href="#s-boards"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg><span class="nav-label">Organisation</span></a>
-        <a class="nav-item" href="#s-boards"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v5l3 2M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg><span class="nav-label">Activity log</span></a>
+        <a class="nav-item" href="#s-screens"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"/></svg><span class="nav-label">Audit export</span></a>
+        <a class="nav-item" href="#s-screens"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18v12H3zM3 10h18M7 15h3"/></svg><span class="nav-label">Billing</span></a>
+        <a class="nav-item" href="#s-screens"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg><span class="nav-label">Organisation</span></a>
+        <a class="nav-item" href="#s-screens"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v5l3 2M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg><span class="nav-label">Activity log</span></a>
       </nav>
       <div class="app-body">
         <header class="top-bar">
           <span class="step">Upgrade · 1 of 5</span><span class="sm">Sample data · OpenMoat Cloud</span><span class="tb">to build</span>
         </header>
         <main class="main" style="padding: 22px 32px;">
-          <div class="bn warn"><b>4 of 3 free developers.</b><span>Teams stays free up to 3. You have 14 days (until 16 Dec) to upgrade; nobody is blocked and every machine keeps enforcing.</span><a class="btn push" href="#s-boards" style="min-height: 32px;">Upgrade</a><span class="sm">Dismiss</span></div>
+          <div class="bn warn"><b>4 of 3 free developers.</b><span>Teams stays free up to 3. You have 14 days (until 16 Dec) to upgrade; nobody is blocked and every machine keeps enforcing.</span><a class="btn push" href="#s-screens" style="min-height: 32px;">Upgrade</a><span class="sm">Dismiss</span></div>
           <div class="row" style="align-items: flex-end;"><div class="col" style="gap: 4px;"><h1 class="h1">Overview</h1><p class="sub">Every decision your machines made, in one place.</p></div></div>
           <div class="grid4">
             <div class="kpi" style="gap: 4px;"><span class="kpi-label">Decisions</span><span class="kpi-value">8,412</span><span class="sm">today</span></div>
@@ -674,7 +674,7 @@
     </div>
   </div></div></div>
 
-  <div class="g-block"><p class="g-src">Console-States</p><div class="frame-wrap"><div class="frame">
+  <div class="g-block"><p class="g-src">The console's page states</p><div class="frame-wrap"><div class="frame">
     <div class="x col" style="height: 900px; box-sizing: border-box; padding: 40px 48px; gap: 20px; background: var(--bg-2);">
       <div class="row" style="align-items: baseline;"><h2 class="h1">Empty and error states</h2><span class="sm" style="font-size: 13px;">Each says what happened, what still works, and the one next step.</span><span class="sm faint push" style="font-size: 12px;">Sample data · OpenMoat Cloud</span><span class="tb">to build</span></div>
       <div class="grid3 grow" style="gap: 20px;">
@@ -702,7 +702,7 @@
             <span class="state-icon ok" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6zM9 12l2 2 4-4"/></svg></span>
             <h3 class="empty-title">Nothing is waiting for you</h3>
             <p>When an agent's call is held for review on a machine that allows remote approval, it shows here within a second.</p>
-            <a href="#s-boards" style="font-size: 13.5px; font-weight: 600; text-decoration: none;">See answered approvals →</a>
+            <a href="#s-screens" style="font-size: 13.5px; font-weight: 600; text-decoration: none;">See answered approvals →</a>
           </div>
           <div class="bn bad prose"><strong>Approval not accepted by the machine.</strong> sam-thinkpad lets only <span class="mono">runs-later</span> be approved remotely, and this call was held by <span class="mono">git-internals</span>. It stays held for Sam. Nothing ran.</div>
         </section>

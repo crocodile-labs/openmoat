@@ -1,9 +1,9 @@
-// The console's frame (the Final design's chapter 0, F-0-1 … F-0-6): a quiet sidebar with
+// The console's frame: a quiet sidebar with
 // collapse, the bell and New at the top, "Search ⌘K", the five folding sections (Inbox
 // first), and one bottom-left control for the workspace and the person; its 56px rail
 // when collapsed; a 44px top bar with the breadcrumb and quiet actions; and the host's
-// optional `banner`, full width under the top bar (F-7-3, F-7-6, F-7-7). A page opens the
-// workspace menu with `useWorkspaceMenu().open()` (F-2-5). Local mode
+// optional `banner`, full width under the top bar. A page opens the
+// workspace menu with `useWorkspaceMenu().open()`. Local mode
 // keeps the same frame, names this machine at the bottom, and has no bell, New or
 // workspace list.
 //

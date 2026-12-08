@@ -1,4 +1,4 @@
-// Secrets (F-5-17): the brokered secrets, as keyed hashes and counts in Cloud and by the
+// Secrets: the brokered secrets, as keyed hashes and counts in Cloud and by the
 // machine's own names locally, never a value; and the denies of a placeholder or a token
 // sent where it should not go.
 
@@ -46,7 +46,7 @@ export default function SecretsPage() {
             cells={[
               { value: formatCount(page.items.length), label: t.brokered, sub: t.brokeredFoot },
               { value: `${formatCount(page.machinesUsing)} of ${formatCount(page.machines)}`, label: t.machines, sub: <Link to={to('machines')}>{t.machinesLink}</Link> },
-              // Each deny is a finding (F-5-5): the rule opens them there.
+              // Each deny is a finding: the rule opens them there.
               { value: formatCount(page.denied.placeholderEgress), label: t.placeholder, sub: <Link to={to('findings')} aria-label={t.inFindings(t.placeholderRule)}>{t.placeholderRule}</Link> },
               { value: formatCount(page.denied.tokenEgress), label: t.token, sub: <Link to={to('findings')} aria-label={t.inFindings(t.tokenRule)}>{t.tokenRule}</Link> },
             ]}

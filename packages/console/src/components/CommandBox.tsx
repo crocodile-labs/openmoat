@@ -12,7 +12,7 @@ export interface CommandLine {
 
 export interface CommandBoxProps {
   readonly lines: readonly CommandLine[];
-  /** `primary`: a green Copy button, as on the enrol and connect boards. */
+  /** `primary`: a green Copy button, as on the enrol and connect pages. */
   readonly copy?: 'dark' | 'primary';
   /** `compact`: the 40px bar in a page header. `large`: the connect panel. */
   readonly size?: 'compact' | 'normal' | 'large';

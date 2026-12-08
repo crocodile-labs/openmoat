@@ -1,5 +1,5 @@
-// A control the boards draw that this host has not turned on (its capability is off):
-// shown in place, off, with the boards' dashed "Planned" tag, so the page keeps its
+// A control of the page that this host has not turned on (its capability is off):
+// shown in place, off, with the dashed "Planned" tag, so the page keeps its
 // shape and says plainly that the action is not available yet. It never acts; it stays
 // focusable and says why on hover and focus (OffReason).
 
@@ -15,8 +15,8 @@ export function PlannedTag({ children = common.planned }: { readonly children?: 
 }
 
 /**
- * A disabled button and its "Planned" tag. `label` is the button's text, as the boards
- * write it; `reason` says why it is planned or what it will do (default: that it is
+ * A disabled button and its "Planned" tag. `label` is the button's text;
+ * `reason` says why it is planned or what it will do (default: that it is
  * planned).
  */
 export function PlannedButton({ label, variant = 'secondary', tag, reason }: { readonly label: string; readonly variant?: ButtonVariant; readonly tag?: ReactNode; readonly reason?: string }) {

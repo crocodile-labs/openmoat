@@ -1,5 +1,5 @@
-// Inbox (F-5-1 team, F-5-2 Personal, F-10-2 local), and the set-up card and "no machines
-// yet" of chapter 3 (F-3-2, F-3-3). `p` is the brand's product name.
+// Inbox (a team, a Personal workspace, the local console), and the set-up card and
+// "no machines yet". `p` is the brand's product name.
 const s = (n: number): string => (n === 1 ? '' : 's');
 
 export const m = {

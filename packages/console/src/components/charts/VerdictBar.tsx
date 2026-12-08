@@ -1,4 +1,4 @@
-// Small bars of shares: the verdicts of a session (`bar()` on the boards) and one share of
+// Small bars of shares: the verdicts of a session and one share of
 // a whole (Usage's token split). Their widths are computed, so they are inline here; the
 // numbers are said in words for screen readers.
 

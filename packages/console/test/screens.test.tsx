@@ -1,4 +1,4 @@
-// Every screen's states (the Final boards, chapter 5): loading (skeleton rows), the data,
+// Every screen's states: loading (skeleton rows), the data,
 // empty, and error; and the detail screens' not-found.
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -7,7 +7,7 @@ import { pendingData, renderConsole, sample } from './helpers';
 interface Case {
   readonly route: string;
   readonly title: string;
-  /** Text the board shows once the data is there. */
+  /** Text the screen shows once the data is there. */
   readonly data: string | RegExp;
   /** Text shown with no data (the "empty" sample organisation); `null`: the page has no empty state. */
   readonly empty: string | RegExp | null;
@@ -71,7 +71,7 @@ describe('detail screens', () => {
   it('a session: its calls, why each was decided, and its taint chain', async () => {
     const data = sample();
     const row = (await data.sessions({ range: '7d' })).items.find((s) => s.machine === 'sam-thinkpad' && s.agent === 'Claude Code');
-    if (!row) throw new Error('the sample has the board’s session');
+    if (!row) throw new Error('the sample has Sam’s Claude Code session');
     renderConsole({ route: `/sessions/${row.id}`, data });
     expect(await screen.findByRole('heading', { level: 1, name: 'Claude Code session on sam-thinkpad' })).toBeTruthy();
     expect(screen.getByText('412 calls checked · 12 held · 2 denied · metadata only')).toBeTruthy();

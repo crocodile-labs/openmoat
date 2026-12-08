@@ -1,4 +1,4 @@
-// Agents (F-5-14). `p` is the product's name.
+// Agents. `p` is the product's name.
 export const m = {
   title: 'Agents',
   help: 'how each agent is protected',

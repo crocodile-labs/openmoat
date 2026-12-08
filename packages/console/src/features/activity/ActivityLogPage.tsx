@@ -1,4 +1,4 @@
-// The activity log (F-5-29) and one entry (F-5-30, `activity/<id>`, in a drawer): every
+// The activity log and one entry (`activity/<id>`, in a drawer): every
 // person's action in this console, append-only and hash-chained, just-in-time and
 // break-glass entries among them. Agent decisions are not here. Cloud only
 // (`activityLog`); needs `audit.read`.
@@ -23,7 +23,7 @@ import { m } from './messages';
 
 const DAYS: readonly ActivityDay[] = ['today', '7d', '30d', 'all'];
 
-/** The page's filters in the address (`?person=Maya%20R.&action=member.role.changed&day=7d`); the day starts at today, as on the board. */
+/** The page's filters in the address (`?person=Maya%20R.&action=member.role.changed&day=7d`); the day starts at today. */
 const FILTERS = {
   search: { key: 'q', fallback: '' as string },
   person: { key: 'person', fallback: 'all' as string },

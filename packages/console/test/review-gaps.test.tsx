@@ -1,6 +1,6 @@
 // The design review's gaps (changelog 953): identifiers on one line, the Approvals list
 // head, the Inbox week label, commands never split inside a word or a flag, controls that
-// are off but stay focusable and say why (F-9-7), approvals v1 read-only until the relay,
+// are off but stay focusable and say why, approvals v1 read-only until the relay,
 // and the sample's sign-in methods.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -37,7 +37,7 @@ function rule(source: string, selector: string): string {
   return source.slice(start, source.indexOf('}', start));
 }
 
-describe('identifiers stay on one line (F-5-10)', () => {
+describe('identifiers stay on one line', () => {
   it('Machines: each name is one line with its whole value in its title and name; OS and version stay together', async () => {
     renderConsole({ route: '/machines' });
     const link = await screen.findByRole('link', { name: 'ci-runner-02' });
@@ -71,7 +71,7 @@ describe('identifiers stay on one line (F-5-10)', () => {
   });
 });
 
-describe('the Approvals list head (F-5-3)', () => {
+describe('the Approvals list head', () => {
   it('has no "Waiting · 3" heading; the Waiting tab carries the count, as the Inbox’s tabs do', async () => {
     renderConsole({ route: '/approvals' });
     const list = await screen.findByRole('region', { name: 'Held calls' });
@@ -82,7 +82,7 @@ describe('the Approvals list head (F-5-3)', () => {
   });
 });
 
-describe('the Inbox week strip (F-5-1)', () => {
+describe('the Inbox week strip', () => {
   it('shows a whole label on one line, the dates beside it on one line', async () => {
     renderConsole({ route: '/' });
     // Complete words, no trailing ellipsis that reads as cut off; the numbers say the rest.
@@ -134,7 +134,7 @@ describe('commands are never split inside a word or a flag', () => {
   });
 });
 
-describe('a control that is off stays focusable and says why (F-9-7)', () => {
+describe('a control that is off stays focusable and says why', () => {
   it('Button: Tab reaches it, its reason describes it, and Enter, Space or a click do nothing', async () => {
     const user = userEvent.setup();
     const onClick = vi.fn();
@@ -190,7 +190,7 @@ describe('a control that is off stays focusable and says why (F-9-7)', () => {
     expect(why?.classList.contains('shown')).toBe(false);
   });
 
-  it('a Planned button in a page (Revoke, F-11-5) is reached by Tab and says why', async () => {
+  it('a Planned button in a page (Revoke) is reached by Tab and says why', async () => {
     const user = userEvent.setup();
     const data = sample();
     const revoke = vi.spyOn(data, 'revokeMachine');

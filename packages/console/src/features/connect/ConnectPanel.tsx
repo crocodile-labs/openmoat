@@ -1,4 +1,4 @@
-// "Connect your first machine" (F-3-1) and "… is connected" (F-4-15): the enrol
+// "Connect your first machine" and "… is connected": the enrol
 // command, then the first decisions as they arrive.
 // The panel asks ConsoleData.enrolment() again every two seconds until a machine is
 // connected. Cloud's setup flow shows it on its own page; the console has it at /connect,
@@ -115,17 +115,17 @@ export interface ConnectedProps {
   readonly agents: readonly string[];
   /** Its first decisions, newest first: keyed hashes, "path not sent" for file tools. */
   readonly first: readonly Decision[];
-  /** Where "Go to the console ›" leads: the workspace's Inbox (F-5-1, Personal F-5-2). */
+  /** Where "Go to the console ›" leads: the workspace's Inbox. */
   readonly home: string;
   /**
    * Draw the three setup steps (Sign up, Connect a machine, Done) above the panel. Off by
-   * default: on F-4-15 the steps sit in the setup page's own header, which the host
+   * default: in a host's setup flow the steps sit in the setup page's own header, which the host
    * draws. The console's own /connect page, which has no such header, turns it on.
    */
   readonly steps?: boolean;
 }
 
-/** One first decision as F-4-15's table row: time, verdict, agent, tool, call, rule. */
+/** One first decision as a table row: time, verdict, agent, tool, call, rule. */
 function FirstRow({ d, fresh }: { readonly d: Decision; readonly fresh: boolean }) {
   return (
     <tr className={fresh ? 'row-fresh' : undefined}>
@@ -144,7 +144,7 @@ function FirstRow({ d, fresh }: { readonly d: Decision; readonly fresh: boolean 
 }
 
 /**
- * F-4-15's "… is connected", as the board draws it in the setup page's main column: a
+ * "… is connected", in the setup page's main column: a
  * tick and the 28/36 title, the agents line ("metadata only · each call decided on the
  * machine"), the "First decisions, live" card with its six-column table, then "Go to the
  * console ›" and the invite hint.
@@ -201,7 +201,7 @@ function ConnectedContent({ machine, agents, first, home }: Omit<ConnectedProps,
 }
 
 /**
- * F-4-15's "Connected" on its own, for a host's setup flow (Cloud mounts it in its setup
+ * "… is connected" on its own, for a host's setup flow (Cloud mounts it in its setup
  * page's main column with what its enrolment returned). It reads no data; render it
  * inside a React Router. `steps` adds the setup steps for a page without its own header.
  */

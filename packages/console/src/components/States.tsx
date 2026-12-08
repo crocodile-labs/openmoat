@@ -1,4 +1,4 @@
-// Empty and error states (Console-States): each says what happened, what still works,
+// Empty and error states: each says what happened, what still works,
 // and the one next step.
 
 import { Component } from 'react';

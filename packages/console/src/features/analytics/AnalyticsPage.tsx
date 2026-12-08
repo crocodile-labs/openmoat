@@ -1,4 +1,4 @@
-// Analytics (F-5-8): calls checked, denied and held, the approval median, the prompt load
+// Analytics: calls checked, denied and held, the approval median, the prompt load
 // (`openmoat audit stats`), the top rules and severity. The chart has its numbers in a
 // table too. The CSV holds counts and rule ids only (Cloud, `exportData`).
 

@@ -1,7 +1,7 @@
-// One machine (F-5-11; local: `machines/local`): its agents and their protection, its
+// One machine (local: `machines/local`): its agents and their protection, its
 // policy, lock and bundle serial, its MCP servers, what it shares and with which key, and
 // its last report. Revoking its token is Cloud only, behind a confirming dialog. Its
-// Protection tab is ProtectionPage (F-5-18).
+// Protection tab is ProtectionPage.
 
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
@@ -221,7 +221,7 @@ export default function MachineDetailPage() {
     );
   }
   const canRevoke = mode === 'cloud' && capabilities.revokeMachines && can('machines.manage') && detail.token.valid;
-  // The host turned revoking off: the board's button stays, disabled and tagged Planned.
+  // The host turned revoking off: the button stays, disabled and tagged Planned.
   const revokePlanned = mode === 'cloud' && !capabilities.revokeMachines && can('machines.manage') && detail.token.valid;
   const revoked = detail.revoked ?? null;
   return (

@@ -1,4 +1,4 @@
-// The top "New" icon's small menu (F-0-6): Protect a machine for everyone, Invite people
+// The top "New" icon's small menu: Protect a machine for everyone, Invite people
 // with `members.manage`, New rule with `policies.edit` (and policy drafts on), New case
 // with `cases.manage` (and cases on). Items the role cannot use are hidden; a Developer
 // sees one.

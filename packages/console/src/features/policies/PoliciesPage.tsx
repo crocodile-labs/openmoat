@@ -1,6 +1,6 @@
-// Policies (F-5-21; local: read-only): the team bundle in force (serial, signer, lock,
+// Policies (local: read-only): the team bundle in force (serial, signer, lock,
 // acceptance), the draft to download and sign, and its deny and review rules. New rule
-// (F-5-23) opens over it. Machines fetch a bundle with `openmoat team update [<folder>]`;
+// opens over it. Machines fetch a bundle with `openmoat team update [<folder>]`;
 // `--from <url>` is PLANNED (ADR-155). The flow is Download to sign → Upload signed bundle
 // (PLANNED: an upload becomes a draft) → Publish.
 
@@ -60,7 +60,7 @@ function Group({ title, sub, rules }: { readonly title: string; readonly sub: st
   );
 }
 
-/** The `policies/new` route: Policies with the new-rule dialog open over it (F-5-23). */
+/** The `policies/new` route: Policies with the new-rule dialog open over it. */
 export function NewRulePage() {
   return <PoliciesPage newRule />;
 }
@@ -79,7 +79,7 @@ export default function PoliciesPage({ newRule = false }: { readonly newRule?: b
   const canEdit = !local && capabilities.policyDrafts && can('policies.edit');
   const canPublish = !local && capabilities.rolloutLinks && can('policies.publish');
   const draft = p?.draft ?? null;
-  // The team's signing key is the host's page (F-6-14); no link without one, and none locally.
+  // The team's signing key is the host's page; no link without one, and none locally.
   const signingKey = local ? null : hostHref(links.signingKey);
   return (
     <div className="page">

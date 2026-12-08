@@ -1,4 +1,4 @@
-// The shell's outline icons (the Final design's set): 24×24 paths drawn with the current
+// The shell's outline icons: 24×24 paths drawn with the current
 // colour at a 1.5 stroke.
 
 export const ICON = {
@@ -34,7 +34,7 @@ export const ICON = {
   approvals: 'M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6zM9 12l2 2 4-4',
   members:
     'M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM21 19v-1a4 4 0 0 0-3-3.9M15.5 3.1a3.5 3.5 0 0 1 0 6.8',
-  // The pages' own icons (the boards' inbox rows, states and buttons).
+  // The pages' own icons (the inbox rows, states and buttons).
   mcp: 'M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4',
   agents: 'M4 5h16v14H4zM8 10l2 2-2 2M12 14h4',
   rollout: 'M4 12h12M12 6l6 6-6 6M20 4v16',

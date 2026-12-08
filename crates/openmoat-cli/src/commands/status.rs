@@ -148,7 +148,7 @@ pub fn run(args: &StatusArgs) -> Result<Code> {
     Ok(if healthy { Code::Ok } else { Code::Usage })
 }
 
-/// F-4-21: the section heading over the newest decisions, as the board writes it.
+/// The section heading over the newest decisions.
 const LATEST_DECISIONS: &str = "Latest decisions";
 
 /// The heading of the newest decisions; the table follows it.

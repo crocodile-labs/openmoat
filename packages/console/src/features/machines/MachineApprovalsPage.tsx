@@ -1,4 +1,4 @@
-// Machine approvals (F-5-12, migration 0018): an optional team setting, off by default.
+// Machine approvals (migration 0018): an optional team setting, off by default.
 // A waiting machine is protected now (it enforces from its first call); approval only
 // decides when it starts reporting. SSO, a verified domain and an enrol key are
 // pre-approved. Cloud only (`machineApprovals`); the page needs `machines.manage`.
@@ -175,7 +175,7 @@ export default function MachineApprovalsPage() {
                       </td>
                       <td>
                         {r.how !== null ? m.how[r.how] : r.by !== null ? (r.outcome === 'rejected' ? m.by(r.by) : m.approvedBy(r.by)) : ''}
-                        {/* Enrol keys are planned (F-6-21): a host that reports one still sees it tagged. */}
+                        {/* Enrol keys are planned: a host that reports one still sees it tagged. */}
                         {r.how === 'enrol-key' && (
                           <>
                             {' '}

@@ -39,8 +39,8 @@ pub fn file(path: &str) -> Response {
 mod tests {
     use super::NOT_BUILT;
 
-    /// F-10-6 (build without console files): the page names the build step in
-    /// the board's words, and carries no script and no data.
+    /// A build without the console files: the page names the build step, and
+    /// carries no script and no data.
     #[test]
     fn a_build_without_console_files_says_how_to_build_them() {
         let text: String = {

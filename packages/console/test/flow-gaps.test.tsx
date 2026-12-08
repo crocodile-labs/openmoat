@@ -1,7 +1,7 @@
-// The flows the FINAL boards draw end to end (chapters 4, 5, 10 and 11), each built and
+// The console's flows end to end (set-up, daily use, the local console, sign-out), each built and
 // tested, or shown as planned on screen: a link to the very thing a row is about, the
 // states a page passes through (reconnecting, paused, verified, ready), and a control a
-// host has turned off drawn disabled with the boards' "Planned" tag, never a claim.
+// host has turned off drawn disabled with the "Planned" tag, never a claim.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -33,8 +33,8 @@ async function aSession(data = sample()) {
   return { data, row };
 }
 
-describe('F-5-1 inbox: each row opens the thing it is about', () => {
-  it('four-eyes opens the very change (F-6-11) through the host’s template', async () => {
+describe('inbox: each row opens the thing it is about', () => {
+  it('four-eyes opens the very change through the host’s template', async () => {
     renderConsole({ links: { pendingChange: '/acme-labs/changes/{id}', pendingChanges: '/acme-labs/changes' } });
     await screen.findByText(/Four-eyes: Lena W\. proposes disabling SSO/);
     expect(hrefOf('Review change')).toBe('/acme-labs/changes/chg_sso_off');
@@ -66,7 +66,7 @@ describe('F-5-1 inbox: each row opens the thing it is about', () => {
   });
 });
 
-describe('F-5-2 Personal inbox', () => {
+describe('Personal inbox', () => {
   it('nothing waiting: “Everything is handled” on this person’s machine', async () => {
     const data = sample({ scenario: 'personal' });
     const inbox = await data.inbox();
@@ -76,14 +76,14 @@ describe('F-5-2 Personal inbox', () => {
     expect(screen.getByText('Nothing waiting on maya-mbp. Every agent protected.')).toBeTruthy();
   });
 
-  it('“Invite one person…” opens the host’s name-your-team page (F-2-4)', async () => {
+  it('“Invite one person…” opens the host’s name-your-team page', async () => {
     renderConsole({ data: sample({ scenario: 'personal' }), workspace: MAYA, links: { invite: '/~maya/name-your-team' } });
     expect(await screen.findByText(/Invite one person and this becomes a team inbox/)).toBeTruthy();
     expect(hrefOf('Invite')).toBe('/~maya/name-your-team');
   });
 });
 
-describe('F-5-3 approvals: answered by someone else', () => {
+describe('approvals: answered by someone else', () => {
   it('the machine refuses a second answer, and the page says nothing else ran', async () => {
     const user = userEvent.setup();
     const data = sample({ relay: true });
@@ -117,7 +117,7 @@ describe('a control the host turned off: disabled, tagged Planned, and it does n
     });
   }
 
-  it('the local console does not draw Cloud’s export at all (F-5-5’s local note)', async () => {
+  it('the local console does not draw Cloud’s export at all (local note)', async () => {
     renderConsole({ route: '/findings', mode: 'local', data: sample({ scenario: 'personal' }) });
     await screen.findByRole('heading', { level: 1, name: 'Findings' });
     expect(screen.queryByRole('button', { name: 'Export CSV' })).toBeNull();
@@ -142,7 +142,7 @@ describe('a control the host turned off: disabled, tagged Planned, and it does n
   });
 });
 
-describe('F-5-6 sessions', () => {
+describe('sessions', () => {
   it('no session matches the filters: say so, and Clear filters brings them back', async () => {
     const user = userEvent.setup();
     renderConsole({ route: '/sessions?range=7d&q=no-such-agent-anywhere' });
@@ -165,7 +165,7 @@ describe('F-5-6 sessions', () => {
   });
 });
 
-describe('F-5-7 Verify', () => {
+describe('Verify', () => {
   it('the host checks the chain; the page shows “Chain intact”', async () => {
     const user = userEvent.setup();
     const { data, row } = await aSession();
@@ -199,7 +199,7 @@ describe('F-5-7 Verify', () => {
   });
 });
 
-describe('F-5-10, F-5-11, F-11-5 a revoked machine', () => {
+describe('a revoked machine', () => {
   it('its row says who revoked the token and when', async () => {
     renderConsole({ route: '/machines?status=revoked' });
     const row = (await screen.findByRole('link', { name: 'old-laptop' })).closest('tr');
@@ -225,7 +225,7 @@ describe('F-5-10, F-5-11, F-11-5 a revoked machine', () => {
   });
 });
 
-describe('F-5-12 machine approvals: the enrol-key basis is planned', () => {
+describe('machine approvals: the enrol-key basis is planned', () => {
   it('the setting and the recent row tag it', async () => {
     renderConsole({ route: '/machine-approvals' });
     expect((await screen.findByTestId('enrol-key-basis')).textContent).toBe('Enrol keys as well: Planned');
@@ -235,7 +235,7 @@ describe('F-5-12 machine approvals: the enrol-key basis is planned', () => {
   });
 });
 
-describe('F-5-13 fleet health: to the machine, and to Agents', () => {
+describe('fleet health: to the machine, and to Agents', () => {
   it('each target opens its machine; agent issues open Agents', async () => {
     renderConsole({ route: '/fleet' });
     const target = await screen.findByRole('link', { name: 'Open ravi-linux · Gemini CLI' });
@@ -250,7 +250,7 @@ describe('F-5-13 fleet health: to the machine, and to Agents', () => {
   });
 });
 
-describe('F-5-15 live activity', () => {
+describe('live activity', () => {
   it('a dropped stream says “Reconnecting to the stream…”, and comes back', async () => {
     const data = sample();
     let report: ((s: StreamStatus) => void) | undefined;
@@ -279,7 +279,7 @@ describe('F-5-15 live activity', () => {
   });
 });
 
-describe('F-5-16 MCP: names only where a machine shares them', () => {
+describe('MCP: names only where a machine shares them', () => {
   it('a server whose machine sets share_names shows its name; another, a keyed hash', async () => {
     renderConsole({ route: '/mcp' });
     const named = await screen.findByRole('region', { name: 'postgres-mcp' });
@@ -291,7 +291,7 @@ describe('F-5-16 MCP: names only where a machine shares them', () => {
   });
 });
 
-describe('F-5-17 secrets: to Findings and Machines', () => {
+describe('secrets: to Findings and Machines', () => {
   it('each deny opens Findings; the machine count opens Machines', async () => {
     renderConsole({ route: '/secrets' });
     expect((await screen.findByRole('link', { name: 'placeholder-egress · deny: see these denies in Findings' })).getAttribute('href')).toBe('/findings');
@@ -300,7 +300,7 @@ describe('F-5-17 secrets: to Findings and Machines', () => {
   });
 });
 
-describe('F-5-18 protection: the Windows agent account', () => {
+describe('protection: the Windows agent account', () => {
   it('on Windows: off, with its command', async () => {
     renderConsole({ route: '/machines/sam-thinkpad/protection' });
     const row = (await screen.findByText('Windows agent account')).closest('li');
@@ -317,7 +317,7 @@ describe('F-5-18 protection: the Windows agent account', () => {
   });
 });
 
-describe('F-5-20 prompt checks (ADR-154, planned)', () => {
+describe('prompt checks (ADR-154, planned)', () => {
   it('while planned: “Add to draft” is drawn disabled and tagged, and adds nothing', async () => {
     const user = userEvent.setup();
     const onAction = vi.fn();
@@ -354,7 +354,7 @@ describe('F-5-20 prompt checks (ADR-154, planned)', () => {
   });
 });
 
-describe('F-5-21 policies: the signing key and rollout', () => {
+describe('policies: the signing key and rollout', () => {
   it('“Signing key ›” is the host’s page; “Rollout ›” the rollout', async () => {
     renderConsole({ route: '/policies', links: { signingKey: '/acme-labs/settings/signing-key' } });
     expect((await screen.findByRole('link', { name: 'Signing key ›' })).getAttribute('href')).toBe('/acme-labs/settings/signing-key');
@@ -368,7 +368,7 @@ describe('F-5-21 policies: the signing key and rollout', () => {
   });
 });
 
-describe('F-5-22, F-5-23', () => {
+describe('policy library and new rule', () => {
   it('the library: no rule matches the search', async () => {
     const user = userEvent.setup();
     renderConsole({ route: '/policy-library' });
@@ -400,7 +400,7 @@ describe('F-5-22, F-5-23', () => {
   });
 });
 
-describe('F-5-27 evidence', () => {
+describe('evidence', () => {
   it('“PDF ready” once the report shows under Past reports', async () => {
     const user = userEvent.setup();
     const data = sample();
@@ -425,7 +425,7 @@ describe('F-5-27 evidence', () => {
   });
 });
 
-describe('F-5-30 a log entry', () => {
+describe('a log entry', () => {
   it('a broken chain says where, and what to do', async () => {
     const data = sample();
     const entry = (await data.activity({ search: '' })).items[0];
@@ -446,14 +446,14 @@ describe('F-5-30 a log entry', () => {
   });
 });
 
-describe('F-5-31 CI runs', () => {
+describe('CI runs', () => {
   it('the page says it is planned (ADR-153)', async () => {
     renderConsole({ route: '/ci' });
     expect((await screen.findByTestId('ci-planned')).textContent).toBe('PLANNED (ADR-153)Sharing merge-check results from CI runners (share: check_diff) is planned.');
   });
 });
 
-describe('F-10-2 … F-10-5 the local console', () => {
+describe('the local console', () => {
   it('a changed MCP definition is accepted on the machine: openmoat mcp accept', async () => {
     renderConsole({ mode: 'local', data: sample({ scenario: 'personal' }) });
     const row = (await screen.findByText('MCP tool definition changed')).closest('li');
@@ -475,7 +475,7 @@ describe('F-10-2 … F-10-5 the local console', () => {
     expect(screen.getByText('When an agent’s call is held for review on this machine, it shows here within 2 seconds.')).toBeTruthy();
   });
 
-  it('a session without taint steps: the board’s words, never “none”', async () => {
+  it('a session without taint steps: says so, never “none”', async () => {
     const data = sample({ scenario: 'personal' });
     const row = (await data.sessions({ range: '7d' })).items[0];
     if (!row) throw new Error('the sample has sessions');
@@ -498,7 +498,7 @@ describe('F-10-2 … F-10-5 the local console', () => {
   });
 });
 
-describe('F-4-15 “Connected”, for a host’s setup flow', () => {
+describe('“Connected”, for a host’s setup flow', () => {
   it('renders the agents line, the first decisions and “Go to the console ›” from props alone', async () => {
     const data = sample();
     const first = (await data.decisions({ filter: {}, cursor: null, limit: 3 })).items;

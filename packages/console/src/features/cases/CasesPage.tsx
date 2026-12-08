@@ -1,4 +1,4 @@
-// Cases (F-5-25): findings someone owns until they are closed. Cloud only (`cases`);
+// Cases: findings someone owns until they are closed. Cloud only (`cases`);
 // the page needs `cases.view`, opening and assigning `cases.manage`.
 
 import { Link } from 'react-router';

@@ -19,7 +19,7 @@ export function isModelName(s: string): boolean {
   return MODEL_NAME.test(s);
 }
 
-/** A keyed hash as the boards write it: `cmd#5be1c0`, `sess#c7d2`. Anything but hex shows as `prefix#?`. */
+/** A keyed hash as the console writes it: `cmd#5be1c0`, `sess#c7d2`. Anything but hex shows as `prefix#?`. */
 export function keyed(prefix: 'cmd' | 'sess' | 'path' | 'repo' | 'mcp' | 'tool' | 'host' | 'write', hash: string, digits = 6): string {
   return `${prefix}#${HEX.test(hash) ? hash.slice(0, digits) : '?'}`;
 }

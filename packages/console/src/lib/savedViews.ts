@@ -1,4 +1,4 @@
-// A person's saved filters for a list page ("Save current filters", F-5-6). For now they
+// A person's saved filters for a list page ("Save current filters"). For now they
 // live in this browser only, under the workspace's cache scope and the person, so another
 // workspace or another person on the same browser does not see them; the page says so.
 // A view holds the page's filters as they appear in the address, nothing else.

@@ -1,10 +1,10 @@
-// Three parts drawn as the Final boards draw them, with @openmoat/ui's and the console's
+// Three parts' exact styles, with @openmoat/ui's and the console's
 // real style sheets loaded, so the cascade is the one a browser applies:
-// - a page head's title and its line 2px apart (F-6-22, F-8-*) wherever it sits in the
+// - a page head's title and its line 2px apart wherever it sits in the
 //   console's 8px rows and columns, and the other parts' own gaps kept too;
-// - ConnectedPanel as F-4-15: no steps of its own unless asked, a 28/36 600 title after a
+// - ConnectedPanel in a host's setup flow: no steps of its own unless asked, a 28/36 600 title after a
 //   24px tick, the first decisions in a six-column table;
-// - PlannedTag (`.tb`) as the boards' dashed tag: 20px, 11px 500, the quiet ink.
+// - PlannedTag (`.tb`), the dashed tag: 20px, 11px 500, the quiet ink.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { render, screen, within } from '@testing-library/react';
@@ -86,7 +86,7 @@ describe('a page head inside the console’s rows and columns', () => {
     expect(gap('col')).toBe('8px');
     expect(gap('g4')).toBe('4px');
     expect(gap('g16')).toBe('16px');
-    // F-5-1's held-call line and F-5-8's list line: 12px and 10px on the boards
+    // the inbox's held-call line and Analytics' list line: 12px and 10px
     expect(gap('held')).toBe('12px');
     expect(gap('list')).toBe('10px');
   });
@@ -98,7 +98,7 @@ describe('a page head inside the console’s rows and columns', () => {
   });
 });
 
-describe('ConnectedPanel (F-4-15)', () => {
+describe('ConnectedPanel', () => {
   it('draws no steps of its own by default: the host’s setup header shows them', async () => {
     render(
       <MemoryRouter>
@@ -205,7 +205,7 @@ describe('ConnectedPanel (F-4-15)', () => {
 });
 
 describe('PlannedTag (.tb)', () => {
-  it('is the boards’ dashed tag: a 20px pill, 11px 500, the quiet ink on --bg-2', () => {
+  it('is a dashed tag: a 20px pill, 11px 500, the quiet ink on --bg-2', () => {
     render(<PlannedTag />);
     const tag = screen.getByText('Planned');
     expect(tag.tagName).toBe('SPAN');
@@ -216,13 +216,13 @@ describe('PlannedTag (.tb)', () => {
     expect(css(tag, 'font-size')).toBe('11px');
     expect(css(tag, 'font-weight')).toBe('500');
     expect(css(tag, 'border-top-style')).toBe('dashed');
-    // #d1d5db, #4b5563 and #f7f8fa: the boards' dashed line, quiet ink and grey
+    // #d1d5db, #4b5563 and #f7f8fa: the dashed line, quiet ink and grey
     expect(css(tag, 'border-top-color')).toBe('rgb(209, 213, 219)');
     expect(css(tag, 'color')).toBe('rgb(75, 85, 99)');
     expect(css(tag, 'background-color')).toBe('rgb(247, 248, 250)');
   });
 
-  it('the sizes it uses are the boards’', () => {
+  it('the sizes it uses are the tokens’', () => {
     const tokens = readFileSync(require.resolve('@openmoat/ui/tokens.css'), 'utf8');
     expect(tokens).toMatch(/--tag-h: 20px;/);
     expect(tokens).toMatch(/--text-xs: 11px;/);

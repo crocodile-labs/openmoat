@@ -1,4 +1,4 @@
-// The local console when `openmoat serve` is gone (F-10-6, a): the server stopped (Ctrl-C),
+// The local console when `openmoat serve` is gone: the server stopped (Ctrl-C),
 // or this tab's link has no token. It names the one next step and says the machine is
 // still protected; the page reads nothing and needs no data.
 

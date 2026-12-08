@@ -6,8 +6,8 @@ use openmoat_core::{Action, Decision, Verdict};
 use super::{LATEST_DECISIONS, latest_decisions};
 use crate::report::{Paths, Printer, Style};
 
-/// F-4-21: `openmoat status` ends with "Latest decisions" over the newest
-/// decisions, as the board draws them; with none, no heading at all.
+/// `openmoat status` ends with "Latest decisions" over the newest decisions;
+/// with none, no heading at all.
 #[test]
 fn status_heads_the_newest_decisions_latest_decisions() {
     let store = Store::open_in_memory().unwrap();

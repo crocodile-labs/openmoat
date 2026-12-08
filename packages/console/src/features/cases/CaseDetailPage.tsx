@@ -1,4 +1,4 @@
-// A case (F-5-26): its timeline (machines' decisions and answers as metadata, and people's
+// A case: its timeline (machines' decisions and answers as metadata, and people's
 // notes), owner, assignee, the log entries it cites with their chain links, and Resolve
 // (Fixed, Benign, Accepted risk), sent against the version the person saw. Notes and
 // resolving need `cases.manage`; everyone else reads.

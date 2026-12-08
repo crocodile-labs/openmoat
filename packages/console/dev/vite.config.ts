@@ -1,5 +1,5 @@
 // The playground: `pnpm --filter @openmoat/console dev` serves dev/index.html, which runs
-// ConsoleApp on createSampleData() in either mode, to compare with the design boards.
+// ConsoleApp on createSampleData() in either mode.
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 

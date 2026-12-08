@@ -1,4 +1,4 @@
-// The sidebar: five sections and their rows, in the Final design's order (F-0-1, Inbox
+// The sidebar: five sections and their rows, in order (Inbox
 // first), and the rules that decide which rows show and which sections start open.
 //
 // Which rows show is never written per workspace. It follows from where the console runs
@@ -167,8 +167,8 @@ export const NAV: readonly NavSection[] = [
 export const DEFAULT_OPEN: readonly NavSectionId[] = ['home', 'observe', 'control'];
 
 /**
- * The default sections that never fold for height: Home and Observe. The boards draw
- * them open on every workspace page (F-0-1, F-5-1, F-6-1, F-7-1); only Control gives its
+ * The default sections that never fold for height: Home and Observe. They stay
+ * open on every workspace page; only Control gives its
  * room to the page's own section.
  */
 export const ALWAYS_OPEN: readonly NavSectionId[] = ['home', 'observe'];
@@ -262,15 +262,14 @@ export const SIDEBAR_CHROME_H = 16 + 30 + 34 + 48;
 export const ELEVATION_H = 30;
 
 /**
- * The sections that start open (F-0-1): Home, Observe and Control, and the page's own
+ * The sections that start open: Home, Observe and Control, and the page's own
  * section. While they do not fit `budget` pixels, Control folds; Home, Observe and the
  * page's section always stay open (the nav scrolls when even they do not fit).
  *
- * At a 900px window this is the boards' own rule (fin_common `_open_sections`): there
- * the boards never need to fold Observe, the tallest case (Identity & access on Teams)
- * fitting once Control folds. A browser window on a 900px screen is shorter than the
- * boards' frame, though, and folding Observe there drew Members and Billing unlike
- * F-6-1 and F-7-1; so Observe holds at every height.
+ * At a 900px-tall frame Observe never needs to fold, the tallest case (Identity &
+ * access on Teams) fitting once Control folds. A browser window on a 900px screen is
+ * shorter than that, though, and folding Observe there would change how Members and
+ * Billing look; so Observe holds at every height.
  */
 export function openSectionsFor(sections: readonly NavSection[], activeId: string | null, activeSection: NavSectionId | null, budget: number): Set<NavSectionId> {
   const open = sections.filter((s) => DEFAULT_OPEN.includes(s.id) || s.id === activeSection).map((s) => s.id);

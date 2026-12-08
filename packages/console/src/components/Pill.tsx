@@ -24,7 +24,7 @@ export function RuleTag({ children }: { readonly children: ReactNode }) {
   return <span className="rule-tag">{children}</span>;
 }
 
-/** The boards' dashed "to build" tag, for something this console cannot do yet. */
+/** The dashed "to build" tag, for something this console cannot do yet. */
 export function ToBuild({ children = common.toBuild }: { readonly children?: ReactNode }) {
   return <span className="tb">{children}</span>;
 }

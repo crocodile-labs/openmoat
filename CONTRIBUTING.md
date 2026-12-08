@@ -251,8 +251,8 @@ since its last run.
 
 | Package | What it is |
 |---|---|
-| `packages/ui` | `@openmoat/ui`, the design system: tokens, class-based components named as on the design canvas's boards, three DOM controls, a gallery page ([its README](packages/ui/README.md)) |
-| `packages/console` | `@openmoat/console`, the console's shell and shared screens for `openmoat serve` and OpenMoat Cloud, on one `ConsoleData` interface. `pnpm --filter @openmoat/console dev` runs it on sample data, in either mode, to compare with the design boards. Its `build` also writes `dist-local/`, the local console's page (`local/`), which `crates/openmoat-api` embeds in the `openmoat` binary |
+| `packages/ui` | `@openmoat/ui`, the design system: tokens, class-based components with short class names (`.btn`, `.card`, `.pill`), three DOM controls, a gallery page ([its README](packages/ui/README.md)) |
+| `packages/console` | `@openmoat/console`, the console's shell and shared screens for `openmoat serve` and OpenMoat Cloud, on one `ConsoleData` interface. `pnpm --filter @openmoat/console dev` runs it on sample data, in either mode, to see every screen and state. Its `build` also writes `dist-local/`, the local console's page (`local/`), which `crates/openmoat-api` embeds in the `openmoat` binary |
 | `sdk/js` | `@openmoat/sdk`, the JavaScript SDK; built and tested by `scripts/ci/sdk-js.sh` and published by `release.yml` with npm, as before the workspace |
 
 You need Node 22.22 or later (the console's router and test runner need it; CI uses

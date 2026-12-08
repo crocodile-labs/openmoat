@@ -1,5 +1,5 @@
-// Findings (F-5-5): denied and held calls with their severity, for review; and a finding's
-// detail in a drawer (`findings/<id>`), the decoy hit (rule `canary`, F-5-19) among them.
+// Findings: denied and held calls with their severity, for review; and a finding's
+// detail in a drawer (`findings/<id>`), the decoy hit (rule `canary`) among them.
 // Marking reviewed and the CSV are Cloud only; the local console is read-only.
 
 import { useMemo, useState } from 'react';

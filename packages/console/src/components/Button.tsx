@@ -25,7 +25,7 @@ export interface ButtonProps extends Omit<ComponentPropsWithRef<'button'>, 'type
 }
 
 /**
- * A button in one of the boards' four styles. Pending sets `aria-busy`, which
+ * A button in one of the four styles. Pending sets `aria-busy`, which
  * `@openmoat/ui` draws as a spinner before the label. Disabled and pending buttons stay
  * in the focus order (`aria-disabled`, never the native `disabled`) and refuse clicks;
  * a disabled one with a `reason` says why on hover and focus.

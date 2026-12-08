@@ -45,7 +45,7 @@ use refuse::{refuse_repin, refuse_writable_binary};
 /// file OpenMoat needs and what is wrong with it.
 const FILE_ERROR_HINT: &str = "Run `openmoat doctor` to see what to fix.";
 
-/// F-4-5 (a): no agent on this machine. The policy, lock and audit log are
+/// No agent on this machine. The policy, lock and audit log are
 /// still set up; the person installs an agent or names one with `--hosts`.
 const NO_AGENTS: &str = "· No agents found; pass --hosts to set one up";
 
@@ -59,7 +59,7 @@ pub fn run(args: &InitArgs) -> Result<Code> {
     result
 }
 
-/// The line under `error` (F-4-5 (b)): a file that could not be read or
+/// The line under `error`: a file that could not be read or
 /// written gets the `doctor` hint; any other error stands alone.
 fn hint_for(error: &anyhow::Error) -> Option<&'static str> {
     error

@@ -1,7 +1,7 @@
 // An in-memory ConsoleData for development, tests and the gallery. Deterministic: the
 // same seed and start time give the same data. It waits a realistic, seeded delay before
 // each answer and can be told to fail, so every screen's loading and error states can be
-// seen. Metadata only, except the calls the boards show from full-text machines.
+// seen. Metadata only, except the calls shown from full-text machines.
 
 import { ConsoleDataError } from '../ConsoleData';
 import type { ConsoleData, ConsoleDataErrorKind, RequestOptions, StreamStatus, Unsubscribe } from '../ConsoleData';
@@ -48,7 +48,7 @@ import { createRandom } from './random';
 /** Which organisation the sample shows. */
 /**
  * Which organisation the sample shows: Acme Labs, Maya's Personal workspace, a team with
- * no machine yet (F-3-2), or one whose machines enrolled and none reports yet (F-3-5).
+ * no machine yet, or one whose machines enrolled and none reports yet.
  */
 export type SampleScenario = 'team' | 'personal' | 'empty' | 'enrolled';
 
@@ -67,7 +67,7 @@ export interface SampleOptions {
   readonly connectAfter?: number;
   /** The held calls' machines take an answer relayed from the console (ADR-152 §7, PLANNED); default: none does. */
   readonly relay?: boolean;
-  /** An Admin turned "Show an estimate of time saved" on (F-6-22); default off. */
+  /** An Admin turned "Show an estimate of time saved" on; default off. */
   readonly hoursSaved?: boolean;
 }
 
@@ -82,7 +82,7 @@ export const SAMPLE_START = new Date(2026, 11, 2, 14, 9, 20).getTime();
 
 type Method = Exclude<keyof ConsoleData, 'subscribeDecisions'>;
 
-/** Acme Labs' fleet as the boards count it (F-5-1, F-5-10): 214 machines, 212 in policy, 2 revoked. */
+/** Acme Labs' whole fleet: 214 machines, 212 in policy, 2 revoked. */
 const TEAM_MACHINES = 214;
 const TEAM_OFF_POLICY = 2;
 /** Revoked machines beyond the one the sample lists (old-laptop). */
@@ -126,7 +126,7 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
   const enrolling = scenario === 'enrolled';
   const empty = scenario === 'empty' || enrolling;
   const mine = (machine: string): boolean => !personal || machine === 'maya-mbp';
-  // Maya's Personal workspace is her one machine with its own agents (F-5-2).
+  // Maya's Personal workspace is her one machine with its own agents.
   const machines = enrolling ? fx.enrolling : empty ? [] : personal ? [fx.personalMaya] : fx.machines;
   const inventory = empty ? [] : personal ? fx.personalInventory : fx.inventory;
   const decisions = empty ? [] : fx.decisions.filter((d) => mine(d.machine));
@@ -144,7 +144,7 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
   const findingVersion = (id: string): number => findingChanges.get(id)?.version ?? 1;
   /** The first outcome per idempotency key, and the request it answered. */
   const answersByKey = new Map<string, { readonly request: string; readonly outcome: unknown }>();
-  /** Revoked tokens: who revoked each and when (F-11-5). The sample's old laptop was revoked by Lena W. */
+  /** Revoked tokens: who revoked each and when. The sample's old laptop was revoked by Lena W. */
   const revoked = new Map<string, { readonly by: string; readonly at: number }>(
     machines.filter((m) => m.status === 'revoked').map((m) => [m.id, { by: 'Lena W.', at: m.lastReportAt + 60_000 }] as const),
   );
@@ -247,7 +247,7 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
         })),
       });
     }
-    // In the boards' order (F-5-1, F-5-2); the sort below keeps it within a priority.
+    // In the sample's order; the sort below keeps it within a priority.
     for (const s of mcp) {
       if (s.team?.decision === 'pending' && s.added) {
         items.push({ id: `mcp-new:${s.server.id}`, kind: 'mcp-new', priority: 'p1', mine: false, server: s.server, person: s.added.person, machine: s.added.machine, agent: s.added.agent, tools: s.pin?.tools ?? 0 });
@@ -264,7 +264,7 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
     if (bundle && behind.length > 0) items.push({ id: 'rollout', kind: 'rollout-drift', priority: 'p2', mine: false, bundle: bundle.name, serial: bundle.serial, machines: behind.map((m) => m.name) });
     const drift = machines.filter((m) => m.status === 'lock-drift');
     if (drift.length > 0) items.push({ id: 'drift', kind: 'drift', priority: 'p2', mine: false, machines: drift.map((m) => m.name) });
-    // One person's unprotected agent is theirs to fix now (P1, F-5-2); in a team it is one of the fleet's (P2, F-5-1).
+    // One person's unprotected agent is theirs to fix now (P1); in a team it is one of the fleet's (P2).
     const unprotected = inventory.filter((a) => a.protection === 'none');
     if (unprotected.length > 0) items.push({ id: 'unprotected', kind: 'unprotected', priority: team ? 'p2' : 'p1', mine: unprotected.some((a) => a.machine === 'maya-mbp'), agents: unprotected.map((a) => ({ agent: a.agent, machine: a.machine })) });
     const silent = silentMachines();
@@ -467,7 +467,7 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
     return {
       items,
       facets: { os: distinct(machines.map((m) => m.os)) },
-      // A team's list is the boards' page of a 214-machine fleet (F-5-10): its counts are the
+      // A team's list is one page of a 214-machine fleet: its counts are the
       // fleet's, and the rows this sample holds add what the person changes (a revoke).
       counts: (() => {
         const shown = machines.map(withRevoked);
@@ -504,7 +504,7 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
   function fleet(): FleetHealth {
     return {
       machines: team ? TEAM_MACHINES : machines.length,
-      // F-5-13's groups (their machine counts are the fleet's, beyond the rows listed here)
+      // Fleet health's groups (their machine counts are the fleet's, beyond the rows listed here)
       groups: team
         ? [
             { name: 'Platform', machines: 38, score: 98, issues: { outdated: 1 } },

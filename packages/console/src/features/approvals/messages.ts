@@ -1,4 +1,4 @@
-// Approvals (F-5-3, F-10-3) and Approval settings (F-5-4). `p` is the product's name.
+// Approvals and Approval settings. `p` is the product's name.
 const s = (n: number): string => (n === 1 ? '' : 's');
 
 export const m = {

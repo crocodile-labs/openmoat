@@ -1,5 +1,5 @@
 // A machine's token is revoked with one call for exactly that machine, after a
-// confirming dialog, and only in Cloud mode with `machines.manage` (F-5-10, F-5-11).
+// confirming dialog, and only in Cloud mode with `machines.manage`.
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -14,7 +14,7 @@ describe('one machine', () => {
     await user.click(await screen.findByRole('button', { name: 'Revoke token…' }));
     expect(revoke).not.toHaveBeenCalled();
     const dialog = screen.getByRole('dialog', { name: 'Revoke ravi-mbp’s token?' });
-    // F-11-5's words: the token is refused; the machine keeps enforcing; the way back.
+    // The token is refused; the machine keeps enforcing; the way back.
     expect(dialog.textContent).toContain('Its events are refused from now on, until someone enrols it again.');
     expect(dialog.textContent).toContain('The machine keeps enforcing its own policy');
     expect(dialog.textContent).toContain('To bring it back, Ravi S. runs openmoat cloud leave, then openmoat cloud enrol acme-labs.');

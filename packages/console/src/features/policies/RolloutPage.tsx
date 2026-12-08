@@ -1,4 +1,4 @@
-// Policy rollout (F-5-24, ADR-155: PLANNED): publish a serial, open stages that decide who
+// Policy rollout (ADR-155: PLANNED): publish a serial, open stages that decide who
 // can fetch it, and watch each machine: accepted, fetched and pending acceptance, not
 // fetched, drifted, failed. A rollback is a new serial ("Publish v15 with v12's rules").
 // Machines fetch with `openmoat team update`; `--from <url>` is PLANNED, and stages decide

@@ -1,4 +1,4 @@
-// CI runs (F-5-31).
+// CI runs.
 export const m = {
   title: 'CI runs',
   sub: 'The merge check’s results in CI: which rules passed or failed on each run',

@@ -1,6 +1,6 @@
 // The playground: the whole console on sample data. The bar at the top of the page
 // switches the mode, the sample organisation, and makes every request fail, so each
-// screen's states can be compared with its board.
+// screen's states can be seen.
 import '@fontsource/inter/400.css';
 import '@fontsource/inter/500.css';
 import '@fontsource/inter/600.css';
