@@ -115,6 +115,27 @@ class Banned(unittest.TestCase):
         self.assertEqual(problems("docs/X.md", text), [])
 
 
+# Built from parts so this file holds no screen id itself.
+SCREEN_ID = "F-" + "5-10"
+
+
+class DesignIds(unittest.TestCase):
+    def test_a_screen_id_fails_anywhere_on_the_line(self):
+        for text in (
+            f"// the machines list ({SCREEN_ID})\n",
+            f"describe('{SCREEN_ID} machines', () => {{\n",
+            f"/// {SCREEN_ID}: the token is refused\n",
+        ):
+            self.assertEqual(len(check_facts.check_design_ids(text)), 1, text)
+
+    def test_other_ids_and_ignored_lines_pass(self):
+        text = (
+            "ADR-152, CVE-2024-1234, F-35, GHSA-abcd-efgh, ref-1-2\n"
+            f"{SCREEN_ID} on purpose check-facts: ignore\n"
+        )
+        self.assertEqual(check_facts.check_design_ids(text), [])
+
+
 class Repository(unittest.TestCase):
     def test_the_repository_passes(self):
         facts = check_facts.load_facts()
@@ -123,6 +144,9 @@ class Repository(unittest.TestCase):
             text = (check_facts.ROOT / name).read_text(encoding="utf-8")
             failures += [f"{name}:{n}: {p}" for n, p in check_facts.check_file(name, text, facts)]
         self.assertEqual(failures, [])
+
+    def test_no_tracked_file_names_a_design_screen(self):
+        self.assertEqual(check_facts.design_id_failures(), [])
 
 
 if __name__ == "__main__":

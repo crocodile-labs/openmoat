@@ -17,8 +17,12 @@ TypeScript, TSX and Astro files git tracks for:
 - commands that are wrong wherever they appear: `cloud enrol ... && ... doctor
   --accept` on one line, `team keygen`, an openmoat.dev `/device` page.
 
-Accepted ADRs, CHANGELOG.md and its fragments are history and are not checked. A line
-that must name something else on purpose ends with `check-facts: ignore`.
+It also reads every text file git tracks, of any kind, for a screen id of the private
+design files (`F-<chapter>-<screen>`): code, tests and docs describe the screen itself.
+
+Accepted ADRs, CHANGELOG.md and its fragments are history and are not checked (the
+screen-id check reads the ADRs too). A line that must name something else on purpose
+ends with `check-facts: ignore`.
 
     python3 scripts/ci/check-facts.py
 """
@@ -68,19 +72,53 @@ BANNED = (
     ),
 )
 SHELL_STOPS = {"|", "||", "&&", ";", ">", ">>", "<", "2>&1", "&"}
+# A screen id of the private design files: the letter F, a chapter and a screen number.
+DESIGN_ID = re.compile(r"\bF-\d+-\d+\b")
+DESIGN_ID_SKIPPED = ("CHANGELOG.md", "changelog.d/")
 
 
 def load(name):
     return json.loads((FACTS / name).read_text(encoding="utf-8"))
 
 
-def tracked_files():
+def all_tracked_files():
     out = subprocess.run(
         ["git", "-C", str(ROOT), "ls-files", "-z"], check=True, capture_output=True
     ).stdout.decode("utf-8")
-    for name in out.split("\0"):
+    return [name for name in out.split("\0") if name]
+
+
+def tracked_files():
+    for name in all_tracked_files():
         if name.endswith(EXTENSIONS) and not name.startswith(SKIPPED):
             yield name
+
+
+def check_design_ids(text):
+    """(line number, problem) for each screen id of the design files in `text`."""
+    problems = []
+    for number, line in enumerate(text.splitlines(), 1):
+        if IGNORE in line:
+            continue
+        for match in DESIGN_ID.finditer(line):
+            problems.append(
+                (number, f"'{match.group(0)}' is a design screen id: describe the screen instead")
+            )
+    return problems
+
+
+def design_id_failures():
+    """Every screen id of the design files in a tracked text file, as `file:line: problem`."""
+    failures = []
+    for name in all_tracked_files():
+        if name.startswith(DESIGN_ID_SKIPPED):
+            continue
+        try:
+            text = (ROOT / name).read_text(encoding="utf-8")
+        except (UnicodeDecodeError, FileNotFoundError, IsADirectoryError):
+            continue  # a binary file, or one deleted but not yet staged
+        failures += [f"{name}:{n}: {p}" for n, p in check_design_ids(text)]
+    return failures
 
 
 def prose_lines(text):
@@ -256,6 +294,7 @@ def main():
         text = (ROOT / name).read_text(encoding="utf-8")
         for number, problem in check_file(name, text, facts):
             failures.append(f"{name}:{number}: {problem}")
+    failures += design_id_failures()
     if failures:
         print("\n".join(failures))
         print(f"\n{len(failures)} hand-copied fact(s); see ADR-160 and spec/facts/.")
