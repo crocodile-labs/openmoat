@@ -92,7 +92,9 @@ pub fn poll(
                 }
             },
             Err(Failure::Retry(_)) => wait = (wait * 2).min(MAX_BACKOFF).max(interval),
-            Err(Failure::Refused(why)) => bail!("OpenMoat Cloud refused the sign-in: {why}"),
+            Err(why @ (Failure::Refused(_) | Failure::TokenRefused)) => {
+                bail!("OpenMoat Cloud refused the sign-in: {why}")
+            }
         }
     }
 }

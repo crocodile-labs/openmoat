@@ -181,6 +181,8 @@ Device Authorization Grant, RFC 8628), a sign-in for a machine without a browser
    optionally, the machine's own computer name (`hostname`, see below).
 2. Cloud answers `EnrolStarted`: a device code, which the machine keeps and never shows,
    a short user code, the URL to open, how long the codes last, and how often to poll.
+   The URL is `https://`, or plain `http://` to the machine itself (`localhost`,
+   `127.0.0.1`, `[::1]`) for a Cloud a developer runs locally (`HttpsUrl`).
 3. The person opens the URL on any device, signs in and enters the user code.
 4. Meanwhile the machine sends `EnrolPoll` with the device code every `interval`
    seconds. Each `EnrolPollResult` status is one of:
@@ -202,7 +204,9 @@ Device Authorization Grant, RFC 8628), a sign-in for a machine without a browser
 The token is the machine's alone and can be revoked from the console. Cloud answers a
 revoked or expired token with HTTP 401; the machine then pauses its Cloud sink, and
 `openmoat cloud status` names the token as refused, with `cloud leave` and `cloud enrol`
-as the next step. In the protocol
+as the next step. `openmoat cloud status --check` asks at once: `POST <api>/v1/machines/check`
+with the token and no body, answered by its status alone (`204` accepted, `401` refused);
+it carries no message. In the protocol
 types, the device code's and the token's `Debug` output shows no part of them.
 
 ### The computer name

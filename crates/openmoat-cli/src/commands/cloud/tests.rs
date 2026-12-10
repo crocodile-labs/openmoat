@@ -290,6 +290,49 @@ fn status_after_sign_out_says_a_machine_token_is_not_a_browser_session() {
 }
 
 #[test]
+fn status_check_asks_cloud_about_the_token_and_says_what_it_answered() {
+    use super::status::{TokenCheck, check_token, shown_checked};
+    use crate::cloud::Failure;
+    let (_dir, home) = home();
+    enrolled_home(&home);
+    let stored = Stored::load(&home.delivery_dir()).unwrap().unwrap();
+
+    let mut cloud = FakeCloud::answering(vec![]);
+    assert_eq!(check_token(&stored, Some(&cloud)), TokenCheck::Accepted);
+    cloud.leave_answer = Err(Failure::TokenRefused);
+    assert_eq!(check_token(&stored, Some(&cloud)), TokenCheck::Refused);
+    cloud.leave_answer = Err(Failure::Retry("cannot reach".to_owned()));
+    assert_eq!(
+        check_token(&stored, Some(&cloud)),
+        TokenCheck::Unreachable("cannot reach".to_owned())
+    );
+    assert!(matches!(
+        check_token(&stored, None),
+        TokenCheck::Unreachable(_)
+    ));
+
+    let accepted = shown_checked(&home, 5_000, Some(TokenCheck::Accepted)).unwrap();
+    assert!(
+        accepted.contains("  Token           accepted by Cloud just now"),
+        "{accepted}"
+    );
+    let refused = shown_checked(&home, 5_000, Some(TokenCheck::Refused)).unwrap();
+    assert!(refused.contains("Cloud refuses its token"), "{refused}");
+    assert!(
+        refused.contains("  openmoat cloud leave\n  openmoat cloud enrol acme-labs"),
+        "{refused}"
+    );
+    // Unasked, nothing is said about the token: status reads files only.
+    assert!(
+        !super::status::shown(&home, 5_000)
+            .unwrap()
+            .contains("  Token ")
+    );
+    // The token itself is never printed.
+    assert!(!refused.contains(stored.token.as_str()));
+}
+
+#[test]
 fn a_cloud_at_1_0_is_not_sent_the_leave_message() {
     let (_dir, home) = home();
     enrolled_home(&home);

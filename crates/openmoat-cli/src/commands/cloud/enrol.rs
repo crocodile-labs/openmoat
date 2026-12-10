@@ -59,8 +59,12 @@ pub fn enrol(args: &CloudEnrolArgs) -> Result<Code> {
     let home = Home::locate()?;
     home.require_exists()?;
     let org = OrgSlug::new(&args.org).map_err(anyhow::Error::msg)?;
-    let endpoint = HttpEndpoint::new(cloud::api(&args.api)?)?;
-    let api = args.api.trim_end_matches('/').to_owned();
+    let named = cloud::api_url(
+        args.api.as_deref(),
+        std::env::var(cloud::API_ENV).ok().as_deref(),
+    );
+    let endpoint = HttpEndpoint::new(cloud::api(&named)?)?;
+    let api = named.trim_end_matches('/').to_owned();
     let current = read_optional(&home.delivery_config_path())?;
     if Stored::record(&home.delivery_dir())?.is_some() {
         bail!("this machine is enrolled already; `openmoat cloud leave` first");
@@ -116,7 +120,20 @@ pub(super) fn run(
         hostname: plan.name.clone(),
     };
     let started = endpoint.start(&start).map_err(|e| {
-        anyhow::Error::msg(format!("cannot start the sign-in with {}: {e}", plan.api))
+        let hint = if e.to_string() == "HTTP 404" {
+            format!(
+                ". {} has no workspace `{}`: copy the enrol command from the workspace's \
+                 console (its address ends in /{}), and for a Cloud of your own add \
+                 `--api <its API>`",
+                plan.api, plan.org, plan.org
+            )
+        } else {
+            String::new()
+        };
+        anyhow::Error::msg(format!(
+            "cannot start the sign-in with {}: {e}{hint}",
+            plan.api
+        ))
     })?;
     show_code(plan, &started, out)?;
     let (enrolled, protocol) = match cloud::poll(endpoint, clock, &started)? {

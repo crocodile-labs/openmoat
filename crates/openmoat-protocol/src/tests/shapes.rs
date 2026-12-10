@@ -61,6 +61,19 @@ fn samples() -> Vec<String> {
         "https://a\"b",
         "https://a\\b",
         "https://api.openmoat.dev/v1?x=1#y",
+        "http://localhost",
+        "http://localhost:5193/cli/authorize?user_code=WDJB-MJHT",
+        "http://127.0.0.1:8080",
+        "http://[::1]:8080/api",
+        "http://localhost:",
+        "http://localhost:123456",
+        "http://localhost.example",
+        "http://localhost@example.com",
+        "http://localhost:80@example.com",
+        "http://localhostx/",
+        "http://127.0.0.10",
+        "http://localhost/a b",
+        "http://localhost#",
         "policy.yaml",
         "packs/no-curl.yaml",
         "openmoat-team.yaml.sig",
@@ -131,4 +144,49 @@ fn no_identifier_takes_a_path_a_host_name_or_a_command() {
             assert!(!check(text), "{name} takes `{text}`");
         }
     }
+}
+
+#[test]
+fn a_plain_http_url_names_this_machine_and_nothing_else() {
+    use crate::enrol::HttpsUrl;
+    // Through deserialising, the path a URL received from Cloud takes.
+    let parse =
+        |s: &str| serde_json::from_value::<HttpsUrl>(serde_json::Value::String(s.to_owned()));
+    let takes = |s: &str| parse(s).is_ok();
+    for url in [
+        "http://localhost",
+        "http://localhost:5193/cli/authorize?user_code=WDJB-MJHT",
+        "http://127.0.0.1:8080",
+        "http://[::1]:8080/api",
+        "http://localhost/@example.com",
+        "http://localhost?@example.com",
+    ] {
+        assert!(takes(url), "refuses `{url}`");
+        assert!(parse(url).unwrap().is_loopback_http());
+    }
+    // Each of these names, or could be read as naming, another host.
+    for url in [
+        "http://example.com",
+        "http://localhost.example",
+        "http://localhost@example.com",
+        "http://localhost:80@example.com",
+        "http://localhost:@example.com",
+        "http://localhostx/",
+        "http://127.0.0.10",
+        "http://127.0.0.1.nip.io",
+        "http://[::1]x",
+        "http://localhost\\@example.com",
+        "http://localhost/\\example.com",
+        "http://LOCALHOST",
+        "HTTP://localhost",
+        "http://localhost:123456",
+        "http://localhost/a b",
+    ] {
+        assert!(!takes(url), "takes `{url}`");
+    }
+    assert!(
+        !parse("https://api.openmoat.dev")
+            .unwrap()
+            .is_loopback_http()
+    );
 }

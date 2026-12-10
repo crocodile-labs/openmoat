@@ -4,9 +4,13 @@
 //!
 //! - Cloud's answers to the sign-in's start and polls, read version first
 //!   (`openmoat_protocol::read_message`), must report errors and never panic;
-//!   what reads writes back and reads again as the same value;
+//!   what reads writes back and reads again as the same value; a page address
+//!   that reads is `https://`, or plain `http://` to this machine only;
+//! - what a Cloud reads from a machine (picks 3, 4 and 5: the sign-in's start
+//!   and poll, and `machine-leave`), the same way: a Cloud server decodes
+//!   them with this crate;
 //! - a `share:` list (comma-separated names, `share_names` from the first
-//!   byte's low bit) must parse or be refused without panicking; a list
+//!   byte's high bit) must parse or be refused without panicking; a list
 //!   that parses names only known groups, names each once and turns names
 //!   on only beside `identities`; and the v1.1 example batch limited to it
 //!   keeps each addition only when its group is on.
@@ -15,7 +19,8 @@
 
 use libfuzzer_sys::fuzz_target;
 use openmoat_protocol::decision::{DecisionBatch, Events};
-use openmoat_protocol::enrol::{EnrolPollResult, EnrolStarted};
+use openmoat_protocol::enrol::{EnrolPoll, EnrolPollResult, EnrolStart, EnrolStarted};
+use openmoat_protocol::report::MachineLeave;
 use openmoat_protocol::{Group, Limit as _, Share, read_message};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -67,9 +72,22 @@ fuzz_target!(|data: &[u8]| {
     let Some((&pick, bytes)) = data.split_first() else {
         return;
     };
-    match pick % 3 {
-        0 => round_trip::<EnrolStarted>(bytes),
+    match pick & 0x7f {
+        0 => {
+            round_trip::<EnrolStarted>(bytes);
+            if let Ok(started) = read_message::<EnrolStarted>(bytes) {
+                let page = started.verification_uri.as_str();
+                let local = ["http://localhost", "http://127.0.0.1", "http://[::1]"]
+                    .iter()
+                    .any(|host| page.starts_with(host));
+                assert!(page.starts_with("https://") || local, "{page:?}");
+                assert_eq!(started.verification_uri.is_loopback_http(), local);
+            }
+        }
         1 => round_trip::<EnrolPollResult>(bytes),
+        3 => round_trip::<EnrolStart>(bytes),
+        4 => round_trip::<EnrolPoll>(bytes),
+        5 => round_trip::<MachineLeave>(bytes),
         _ => {
             if let Ok(text) = std::str::from_utf8(bytes) {
                 share(pick & 0x80 != 0, text);

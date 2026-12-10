@@ -53,15 +53,61 @@ shaped!(
     |s| chars(s, 4, 16, |c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '-')
 );
 
+/// A URL character: printable ASCII other than space, quotes, `<`, `>` and `\`.
+fn url_char(c: char) -> bool {
+    c.is_ascii_graphic() && !matches!(c, '"' | '<' | '>' | '\\')
+}
+
+/// The hosts a plain-http URL may name: this machine, for an OpenMoat Cloud run
+/// on it while developing.
+const LOOPBACK_HOSTS: [&str; 3] = ["localhost", "127.0.0.1", "[::1]"];
+
+/// `http://` to this machine: a loopback host, an optional port of 1 to 5
+/// digits, then nothing, or `/`, `?` or `#` and up to 2000 URL characters.
+/// Nothing after the host but the port and the path can name another host
+/// (`localhost.example`, `localhost@example` are refused).
+fn loopback_http(s: &str) -> bool {
+    let Some(rest) = s.strip_prefix("http://") else {
+        return false;
+    };
+    let Some(rest) = LOOPBACK_HOSTS
+        .iter()
+        .find_map(|host| rest.strip_prefix(host))
+    else {
+        return false;
+    };
+    let rest = match rest.strip_prefix(':') {
+        Some(port) => {
+            let digits = port.chars().take_while(char::is_ascii_digit).count();
+            if !(1..=5).contains(&digits) {
+                return false;
+            }
+            &port[digits..]
+        }
+        None => rest,
+    };
+    rest.is_empty() || (rest.starts_with(['/', '?', '#']) && chars(&rest[1..], 0, 2000, url_char))
+}
+
 shaped!(
-    /// An `https://` URL the command prints or calls.
+    /// A URL the command prints or calls: `https://`, or plain `http://` to
+    /// this machine (`localhost`, `127.0.0.1`, `[::1]`) for an OpenMoat Cloud
+    /// a developer runs locally. A receiver still decides whether to call a
+    /// plain-http one (the CLI only does in a debug build).
     HttpsUrl,
-    "an https URL: `https://`, then up to 2040 printable ASCII characters other than space, quotes, `<`, `>` and `\\`",
-    "^https://[!#-;=?-\\[\\]-~]{1,2040}$",
-    |s| s.strip_prefix("https://").is_some_and(|rest| {
-        chars(rest, 1, 2040, |c| c.is_ascii_graphic() && !matches!(c, '"' | '<' | '>' | '\\'))
-    })
+    "an https URL (`https://`, then up to 2040 printable ASCII characters other than space, quotes, `<`, `>` and `\\`), or `http://` to localhost, 127.0.0.1 or [::1] with an optional port, then optionally `/`, `?` or `#` and up to 2000 such characters",
+    "^(https://[!#-;=?-\\[\\]-~]{1,2040}|http://(localhost|127\\.0\\.0\\.1|\\[::1\\])(:[0-9]{1,5})?([/?#][!#-;=?-\\[\\]-~]{0,2000})?)$",
+    |s| s.strip_prefix("https://").is_some_and(|rest| chars(rest, 1, 2040, url_char))
+        || loopback_http(s)
 );
+
+impl HttpsUrl {
+    /// Whether it is plain `http://` to this machine.
+    #[must_use]
+    pub fn is_loopback_http(&self) -> bool {
+        self.as_str().starts_with("http://")
+    }
+}
 
 shaped!(
     secret

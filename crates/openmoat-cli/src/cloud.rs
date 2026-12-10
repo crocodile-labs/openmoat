@@ -6,7 +6,7 @@
 //! Everything Cloud is sent is built from `openmoat-protocol`'s types; every
 //! request goes through a [`CloudEndpoint`], which the tests replace with an
 //! in-process fake. The API's address is the one the person named
-//! (`--api`, default [`DEFAULT_API`]), over https; plain http only to this
+//! (`--api`, else `OPENMOAT_CLOUD_API`, else [`DEFAULT_API`]), over https; plain http only to this
 //! machine and only in a debug build, for the tests. The `api` Cloud names in
 //! its enrolment answer is never used: Cloud cannot choose where a machine
 //! sends.
@@ -19,7 +19,7 @@ mod sink_file;
 mod store;
 
 pub use browser::open as open_browser;
-pub use endpoint::{CloudEndpoint, HttpEndpoint};
+pub use endpoint::{CloudEndpoint, Failure, HttpEndpoint};
 pub use flow::{Clock, Outcome, SystemClock, poll};
 pub use sink_file::{Removed, add_sink, remove_sink};
 #[cfg(test)]
@@ -32,6 +32,21 @@ use openmoat_proxy::{Endpoint, Scheme};
 
 /// Where OpenMoat Cloud's API is, unless the person names another.
 pub const DEFAULT_API: &str = "https://api.openmoat.dev";
+
+/// The environment variable naming another Cloud's API when `--api` does not: a
+/// self-hosted Cloud, or one run locally. Only `cloud enrol` reads it, and only a
+/// person at a terminal runs that; `leave` and the sink use the API recorded at
+/// enrolment.
+pub const API_ENV: &str = "OPENMOAT_CLOUD_API";
+
+/// The API `cloud enrol` talks to: `--api`, else [`API_ENV`] when set and not
+/// empty, else [`DEFAULT_API`].
+#[must_use]
+pub fn api_url(flag: Option<&str>, env: Option<&str>) -> String {
+    flag.or(env.map(str::trim).filter(|v| !v.is_empty()))
+        .unwrap_or(DEFAULT_API)
+        .to_owned()
+}
 
 /// The id of the sink `cloud enrol` adds to `delivery.yaml`.
 pub const SINK_ID: &str = "cloud";

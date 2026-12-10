@@ -174,9 +174,39 @@ openmoat cloud enrol acme-labs
    `~/.moat/delivery/cloud-org.key`, both readable by you only; agents can read neither.
    A Cloud sink is added to `delivery.yaml`.
 
-`--api <url>` names another Cloud (https only); `--no-browser` prints the page's address
-instead of opening it; `--org-key <file>` uses the key in that file (64 hex digits)
-instead of the one below.
+`--no-browser` prints the page's address instead of opening it; `--org-key <file>` uses
+the key in that file (64 hex digits) instead of the one below.
+
+**A Cloud of your own.** By default the machine talks to the shared service's API,
+`https://api.openmoat.dev`. A self-hosted or dedicated Cloud's console shows the command
+with `--api <its API>` (its console address with `/api`); copy it as shown, or set it once
+in your shell:
+
+```bash
+openmoat cloud enrol acme-labs --api https://openmoat.acme.internal/api
+OPENMOAT_CLOUD_API=https://openmoat.acme.internal/api openmoat cloud enrol acme-labs
+```
+
+`--api` wins over `OPENMOAT_CLOUD_API`. The API must be https; a debug build of
+`openmoat` also talks plain http to this machine (`http://localhost:5193/api`), for a Cloud
+you run locally. `leave`, `status --check` and the sink use the API recorded at
+enrolment, never the variable.
+
+### Check, and leave
+
+```bash
+openmoat cloud status --check   # and: --format json
+openmoat cloud leave
+```
+
+`status` reads files only; `--check` also asks the API this machine enrolled with whether it
+still accepts the token (one request carrying the token, no body). It answers `accepted by
+Cloud just now`, `refused by Cloud: revoked or expired` (someone revoked it under Machine
+tokens in the console, or it expired) with the next steps, or `not checked: <why>` when
+Cloud could not be reached. `leave` tells Cloud to revoke the token, takes
+the Cloud sink out of `delivery.yaml` and deletes the token, the key and the enrolment
+record; if Cloud cannot be reached, everything on the machine is still removed and it says
+the token stays valid until someone revokes it in the console.
 
 ### The organisation key
 

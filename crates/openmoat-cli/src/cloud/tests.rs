@@ -171,6 +171,10 @@ impl CloudEndpoint for FakeCloud {
         self.left.borrow_mut().push(message.clone());
         self.leave_answer.clone()
     }
+
+    fn check(&self, _: &MachineToken) -> Result<(), Failure> {
+        self.leave_answer.clone()
+    }
 }
 
 /// A clock that only moves when slept on, and records each wait.
@@ -270,6 +274,42 @@ fn an_interval_of_zero_still_waits_a_second() {
     let clock = FakeClock::default();
     poll(&cloud, &clock, &started(0, 900)).unwrap();
     assert_eq!(*clock.waits.borrow(), [secs(1), secs(1)]);
+}
+
+#[test]
+fn the_api_is_the_flag_else_the_environment_else_the_default() {
+    let local = "http://localhost:8080";
+    assert_eq!(api_url(Some(local), Some("https://env.example")), local);
+    assert_eq!(
+        api_url(None, Some("https://env.example")),
+        "https://env.example"
+    );
+    assert_eq!(
+        api_url(None, Some("  ")),
+        DEFAULT_API,
+        "an empty variable is unset"
+    );
+    assert_eq!(api_url(None, None), DEFAULT_API);
+}
+
+#[test]
+fn a_local_cloud_page_is_plain_http_to_this_machine_only() {
+    let page = |url: &str| -> Result<EnrolStarted, serde_json::Error> {
+        serde_json::from_value(json!({
+            "v": "1.1", "device_code": "d".repeat(20), "user_code": "KQ7M-4TXD",
+            "verification_uri": url, "expires_in": 900, "interval": 5
+        }))
+    };
+    let local = page("http://localhost:5193/cli/authorize?user_code=KQ7M-4TXD").unwrap();
+    assert!(local.verification_uri.is_loopback_http());
+    assert!(!started(5, 900).verification_uri.is_loopback_http());
+    for refused in [
+        "http://app.openmoat.example/cli/authorize",
+        "http://localhost.example/cli/authorize",
+        "http://localhost@evil.example/",
+    ] {
+        assert!(page(refused).is_err(), "{refused}");
+    }
 }
 
 #[test]

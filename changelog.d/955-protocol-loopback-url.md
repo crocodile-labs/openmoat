@@ -1,0 +1,2 @@
+### Changed
+- `openmoat-protocol`: a page or API address in the enrolment messages (`HttpsUrl`) may also be plain `http://` to this machine (`localhost`, `127.0.0.1`, `[::1]`, with a port), for a Cloud a developer runs locally; nothing else changes, and the CLI calls plain http only in a debug build, as before. The `cloud_client` fuzz target also reads what a Cloud reads (`enrol-start`, `enrol-poll`, `machine-leave`) ([#955](https://github.com/crocodile-labs/openmoat/pull/955)).

@@ -1,7 +1,8 @@
 //! `openmoat cloud status`: whether this machine is enrolled, in which
 //! organisation, what its Cloud sink shares, whether a person accepted it,
 //! and when it last sent. Reads files only; prints neither the token nor the
-//! key.
+//! key. `--check` also asks the API the machine enrolled with whether it still
+//! accepts the token: one request carrying the token and no body.
 
 use std::io::Write as _;
 
@@ -11,7 +12,7 @@ use openmoat_protocol::enrol::KeyMode;
 use serde::Serialize;
 
 use crate::cli::{CloudStatusArgs, Format};
-use crate::cloud::{Record, SINK_ID, Stored};
+use crate::cloud::{self, CloudEndpoint, Failure, HttpEndpoint, Record, SINK_ID, Stored};
 use crate::delivery::{CloudSink, State, UNAUTHORIZED, config_parse, http_error};
 use crate::exit::Code;
 use crate::home::Home;
@@ -32,6 +33,34 @@ struct Status {
     key_mode: Option<KeyMode>,
     /// The Cloud sink of `delivery.yaml`; `null` when it has none.
     sink: Option<SinkStatus>,
+    /// With `--check`: what Cloud said of the token just now: `"accepted"`,
+    /// `"refused"`, or `{"unreachable": why}`; `null` when not asked.
+    token_check: Option<TokenCheck>,
+}
+
+/// Cloud's answer to the token, asked with `--check`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum TokenCheck {
+    /// Cloud accepts it.
+    Accepted,
+    /// Cloud refuses it (`HTTP 401`): revoked in the console, or expired.
+    Refused,
+    /// No answer that says either: Cloud could not be reached, or answered
+    /// something else. The reason is printed, never the token.
+    Unreachable(String),
+}
+
+/// Asks `endpoint` whether it accepts `stored`'s token.
+pub(super) fn check_token(stored: &Stored, endpoint: Option<&dyn CloudEndpoint>) -> TokenCheck {
+    let Some(endpoint) = endpoint else {
+        return TokenCheck::Unreachable("the recorded API address no longer reads".to_owned());
+    };
+    match endpoint.check(&stored.token) {
+        Ok(()) => TokenCheck::Accepted,
+        Err(Failure::TokenRefused) => TokenCheck::Refused,
+        Err(other) => TokenCheck::Unreachable(other.to_string()),
+    }
 }
 
 /// What the Cloud sink sends: full call text or metadata, and the share groups.
@@ -62,7 +91,14 @@ struct SinkStatus {
 
 pub fn status(args: &CloudStatusArgs) -> Result<Code> {
     let home = Home::locate()?;
-    let (status, sink) = load(&home)?;
+    let (mut status, sink) = load(&home)?;
+    if args.check
+        && let Some(stored) = Stored::load(&home.delivery_dir())?
+    {
+        let endpoint = cloud::api(&stored.record.api).and_then(HttpEndpoint::new);
+        let endpoint: Option<&dyn CloudEndpoint> = endpoint.as_ref().ok().map(|e| e as _);
+        status.token_check = Some(check_token(&stored, endpoint));
+    }
     if args.format == Format::Json {
         render::json(&status)?;
         return Ok(Code::Ok);
@@ -73,10 +109,17 @@ pub fn status(args: &CloudStatusArgs) -> Result<Code> {
     Ok(Code::Ok)
 }
 
-/// What `status` prints as text for `home`, as at `now_ms` (the tests').
+/// What `status` prints as text for `home`, as at `now_ms` (the tests'),
+/// with `check` as Cloud's answer to the token when asked.
 #[cfg(test)]
 pub(super) fn shown(home: &Home, now_ms: i64) -> Result<String> {
-    let (status, sink) = load(home)?;
+    shown_checked(home, now_ms, None)
+}
+
+#[cfg(test)]
+pub(super) fn shown_checked(home: &Home, now_ms: i64, check: Option<TokenCheck>) -> Result<String> {
+    let (mut status, sink) = load(home)?;
+    status.token_check = check;
     let mut out = Deferred::capturing();
     text(&mut out, &status, sink.as_ref(), now_ms)?;
     Ok(out.captured())
@@ -126,6 +169,7 @@ fn build(
             paused: state.paused.clone(),
             token_refused: state.paused.as_deref() == Some(http_error(UNAUTHORIZED).as_str()),
         }),
+        token_check: None,
     }
 }
 
@@ -139,7 +183,8 @@ fn text(out: &mut Deferred, status: &Status, sink: Option<&CloudSink>, now_ms: i
         return Ok(());
     };
     let who = status.name.as_deref().unwrap_or("This machine");
-    let refused = status.sink.as_ref().is_some_and(|s| s.token_refused);
+    let refused = status.sink.as_ref().is_some_and(|s| s.token_refused)
+        || status.token_check == Some(TokenCheck::Refused);
     let style = Style::detect();
     if refused {
         let line = format!(
@@ -161,11 +206,22 @@ fn text(out: &mut Deferred, status: &Status, sink: Option<&CloudSink>, now_ms: i
         _ => "held by your company; Cloud never has it",
     };
     writeln!(out, "  Key             {key}")?;
+    if let Some(check) = &status.token_check {
+        let line = match check {
+            TokenCheck::Accepted => "accepted by Cloud just now".to_owned(),
+            TokenCheck::Refused => "refused by Cloud: revoked or expired".to_owned(),
+            TokenCheck::Unreachable(why) => format!("not checked: {why}"),
+        };
+        writeln!(out, "  Token           {line}")?;
+    }
     let (Some(sink), Some(progress)) = (sink, &status.sink) else {
         writeln!(
             out,
             "  Sends           nothing: delivery.yaml has no Cloud sink"
         )?;
+        if refused && let Some(note) = closing(false, false, true, org) {
+            writeln!(out, "\n{note}")?;
+        }
         return Ok(());
     };
     writeln!(

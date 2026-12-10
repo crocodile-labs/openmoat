@@ -1,0 +1,3 @@
+### Added
+- `openmoat cloud status --check` asks the API this machine enrolled with whether it still accepts the machine token (one request carrying the token and no body) and says `accepted`, `refused` (revoked or expired, with the next steps) or why it could not ask; `--format json` adds `token_check` ([#955](https://github.com/crocodile-labs/openmoat/pull/955)).
+- `openmoat cloud enrol` reads `OPENMOAT_CLOUD_API` when `--api` is not given, for a self-hosted or dedicated Cloud; a Cloud's console shows the command with `--api <its API>` for any Cloud but the shared one. When Cloud has no workspace at the address given, `cloud enrol` now says so and where to copy the command from ([#955](https://github.com/crocodile-labs/openmoat/pull/955)).

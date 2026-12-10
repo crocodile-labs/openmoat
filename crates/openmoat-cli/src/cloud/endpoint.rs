@@ -1,5 +1,7 @@
 //! The requests a machine makes of Cloud outside audit delivery: the
-//! device-code sign-in and leaving. [`CloudEndpoint`] is what the commands
+//! device-code sign-in, leaving, and asking whether its token is still
+//! accepted (`cloud status --check`, a request with the token and no body,
+//! answered by its status alone). [`CloudEndpoint`] is what the commands
 //! call; [`HttpEndpoint`] makes the requests, and the tests give a fake.
 //!
 //! Each answer is read with `openmoat_protocol::read_message`: its version
@@ -27,12 +29,18 @@ pub enum Failure {
     /// An answer that trying again cannot change: a refused URL, a `4xx`,
     /// a body that is not the message expected.
     Refused(String),
+    /// `HTTP 401` to a request with the machine's token: Cloud does not
+    /// accept it (revoked in the console, or expired).
+    TokenRefused,
 }
 
 impl std::fmt::Display for Failure {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Retry(why) | Self::Refused(why) => f.write_str(why),
+            Self::TokenRefused => {
+                f.write_str("HTTP 401: Cloud does not accept this machine's token")
+            }
         }
     }
 }
@@ -45,6 +53,9 @@ pub trait CloudEndpoint {
     fn poll(&self, message: &EnrolPoll) -> Result<EnrolPollResult, Failure>;
     /// Tell Cloud the machine leaves; Cloud revokes `token`.
     fn leave(&self, token: &MachineToken, message: &MachineLeave) -> Result<(), Failure>;
+    /// Ask whether Cloud still accepts `token`: no body either way, only the
+    /// status (`204`, or `401` as [`Failure::TokenRefused`]).
+    fn check(&self, token: &MachineToken) -> Result<(), Failure>;
 }
 
 /// [`CloudEndpoint`] over HTTPS, through the same client audit delivery uses
@@ -82,6 +93,16 @@ impl HttpEndpoint {
     ) -> Result<Option<Vec<u8>>, Failure> {
         let body = serde_json::to_vec(message)
             .map_err(|e| Failure::Refused(format!("encoding the request: {e}")))?;
+        self.post(path, token, &body)
+    }
+
+    /// POST `body` to `path`, with the machine's token when given.
+    fn post(
+        &self,
+        path: &str,
+        token: Option<&MachineToken>,
+        body: &[u8],
+    ) -> Result<Option<Vec<u8>>, Failure> {
         let bearer = token.map(|t| format!("Bearer {}", t.as_str()));
         let mut headers = vec![
             ("Content-Type", "application/json"),
@@ -95,7 +116,7 @@ impl HttpEndpoint {
         let endpoint = super::at(&self.api, path);
         let answer = self
             .poster
-            .post(&endpoint, &headers, &body, STEP_TIMEOUT)
+            .post(&endpoint, &headers, body, STEP_TIMEOUT)
             .map_err(|e| match e {
                 PostError::Address { .. }
                 | PostError::PlainOffMachine { .. }
@@ -105,6 +126,9 @@ impl HttpEndpoint {
             })?;
         if answer.retryable() {
             return Err(Failure::Retry(format!("HTTP {}", answer.status)));
+        }
+        if token.is_some() && answer.status == 401 {
+            return Err(Failure::TokenRefused);
         }
         if !answer.accepted() {
             return Err(Failure::Refused(format!("HTTP {}", answer.status)));
@@ -143,6 +167,12 @@ impl CloudEndpoint for HttpEndpoint {
     /// Any `2xx` is done: the body is not read.
     fn leave(&self, token: &MachineToken, message: &MachineLeave) -> Result<(), Failure> {
         self.exchange("/v1/machines/leave", Some(token), message)
+            .map(|_| ())
+    }
+
+    /// Any `2xx` is accepted: the body is not read, and none is sent.
+    fn check(&self, token: &MachineToken) -> Result<(), Failure> {
+        self.post("/v1/machines/check", Some(token), &[])
             .map(|_| ())
     }
 }

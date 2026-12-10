@@ -149,7 +149,7 @@ things, the strictest answer wins.
 | [Audit](docs/USAGE.md#review-what-the-agent-did) | Every decision recorded, explained and hash-chained; reports and [SIEM delivery](docs/DELIVERY.md) | `openmoat report --since 7d` |
 | [Pull requests](docs/MERGE_CHECK.md) | Checks what a diff's changes do, locally or as a GitHub Action | `openmoat policy check-diff --base origin/main` |
 | [Teams](docs/TEAM.md) | Repository rules, signed policy packs and team bundles that can only narrow | `openmoat team join <bundle> --signer "<key>"` |
-| [Cloud](docs/DELIVERY.md#openmoat-cloud) | Joins your organisation's OpenMoat Cloud with a code you confirm in the browser; sends metadata only (keyed hashes, no command text) once you accept it, and leaves with one command | `openmoat cloud enrol <org>` · `openmoat cloud status` |
+| [Cloud](docs/DELIVERY.md#openmoat-cloud) | Joins your organisation's OpenMoat Cloud with a code you confirm in the browser; sends metadata only (keyed hashes, no command text) once you accept it, and leaves with one command | `openmoat cloud enrol <org>` · `openmoat cloud status --check` · `openmoat cloud leave` |
 
 Every feature by agent and OS: [docs/FEATURES.md](docs/FEATURES.md). Every command:
 [docs/USAGE.md](docs/USAGE.md#commands).

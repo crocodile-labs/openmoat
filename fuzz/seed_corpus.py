@@ -228,9 +228,15 @@ for path in sorted(glob.glob(os.path.join(EXAMPLES, "*"))):
 for command in commands[:50]:
     write("protocol_messages", bytes([5]) + command)
 
-# cloud_client: the sign-in's answers (picks 0 and 1), and `share:` lists
-# (pick 2; its high bit turns share_names on).
-CLOUD_PICKS = {"enrol-started": 0, "enrol-poll-result": 1}
+# cloud_client: the sign-in's answers (picks 0 and 1), what a Cloud reads
+# (picks 3, 4, 5), and `share:` lists (pick 2; its high bit turns share_names on).
+CLOUD_PICKS = {
+    "enrol-started": 0,
+    "enrol-poll-result": 1,
+    "enrol-start": 3,
+    "enrol-poll": 4,
+    "machine-leave": 5,
+}
 for path in sorted(glob.glob(os.path.join(EXAMPLES, "*.json"))):
     pick = CLOUD_PICKS.get(os.path.basename(path).split(".")[0])
     if pick is not None:
