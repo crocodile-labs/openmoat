@@ -34,6 +34,19 @@ pub enum Failure {
     TokenRefused,
 }
 
+impl Failure {
+    /// The HTTP status Cloud refused with (`404` of `HTTP 404`); `None` for a
+    /// failure that is not an answer's status: no answer, a refused URL, a body
+    /// that is not the message expected.
+    #[must_use]
+    pub fn refused_status(&self) -> Option<u16> {
+        match self {
+            Self::Refused(why) => why.strip_prefix("HTTP ")?.parse().ok(),
+            Self::Retry(_) | Self::TokenRefused => None,
+        }
+    }
+}
+
 impl std::fmt::Display for Failure {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {

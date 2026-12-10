@@ -38,6 +38,13 @@ pub fn path(home: &Home) -> PathBuf {
 /// says the previous version is unknown and asks for more.
 pub fn record(home: &Home, lock: &Lock) {
     keep(lock, &home.policy_path(), &path(home));
+    record_delivery(home, lock);
+}
+
+/// [`record`] for `delivery.yaml` alone, after a re-pin of that file only
+/// (`openmoat cloud enrol --pair`): the policy's copy stays as the last
+/// accepted policy, whatever the policy on disk holds now.
+pub fn record_delivery(home: &Home, lock: &Lock) {
     keep(lock, &home.delivery_config_path(), &delivery_path(home));
 }
 

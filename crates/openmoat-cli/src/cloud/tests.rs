@@ -22,6 +22,8 @@ pub(crate) struct FakeCloud {
     pub started: RefCell<Vec<EnrolStart>>,
     pub left: RefCell<Vec<MachineLeave>>,
     pub leave_answer: Result<(), Failure>,
+    /// How the start is refused, when it is (`HTTP 410` for a used pairing code).
+    pub start_refusal: Option<Failure>,
 }
 
 impl FakeCloud {
@@ -39,6 +41,7 @@ impl FakeCloud {
             started: RefCell::default(),
             left: RefCell::default(),
             leave_answer: Ok(()),
+            start_refusal: None,
         }
     }
 }
@@ -157,7 +160,10 @@ fn the_organisation_key_comes_from_the_override_the_system_file_or_cloud() {
 impl CloudEndpoint for FakeCloud {
     fn start(&self, message: &EnrolStart) -> Result<EnrolStarted, Failure> {
         self.started.borrow_mut().push(message.clone());
-        Ok(started(5, 900))
+        match &self.start_refusal {
+            Some(refusal) => Err(refusal.clone()),
+            None => Ok(started(5, 900)),
+        }
     }
 
     fn poll(&self, _: &EnrolPoll) -> Result<EnrolPollResult, Failure> {
@@ -266,6 +272,40 @@ fn failures_back_off_and_a_refusal_stops() {
     let refused = FakeCloud::answering(vec![Err(Failure::Refused("HTTP 400".to_owned()))]);
     let error = poll(&refused, &FakeClock::default(), &started(2, 900)).unwrap_err();
     assert!(error.to_string().contains("HTTP 400"), "{error}");
+}
+
+/// The wait is told the time the codes have left before each poll.
+#[test]
+fn the_wait_is_told_the_time_left() {
+    let cloud = FakeCloud::answering(vec![Ok(json!("pending")), Ok(enrolled("acme-labs"))]);
+    let mut told = Vec::new();
+    poll_showing(
+        &cloud,
+        &FakeClock::default(),
+        &started(5, 600),
+        &mut |left| {
+            told.push(left);
+            Ok(())
+        },
+    )
+    .unwrap();
+    assert_eq!(told, [secs(600), secs(595)]);
+}
+
+/// Only an answer's status reads as one; other refusals have none.
+#[test]
+fn a_refusal_names_its_status() {
+    assert_eq!(
+        Failure::Refused("HTTP 410".to_owned()).refused_status(),
+        Some(410)
+    );
+    for none in [
+        Failure::Refused("Cloud's answer: missing field".to_owned()),
+        Failure::Retry("HTTP 503".to_owned()),
+        Failure::TokenRefused,
+    ] {
+        assert_eq!(none.refused_status(), None, "{none:?}");
+    }
 }
 
 #[test]

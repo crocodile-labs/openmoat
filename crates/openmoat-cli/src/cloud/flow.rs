@@ -66,6 +66,17 @@ pub fn poll(
     clock: &dyn Clock,
     started: &EnrolStarted,
 ) -> Result<Outcome> {
+    poll_showing(endpoint, clock, started, &mut |_| Ok(()))
+}
+
+/// [`poll`], telling `waiting` before each wait how long the codes have
+/// left, so a terminal can count down.
+pub fn poll_showing(
+    endpoint: &dyn CloudEndpoint,
+    clock: &dyn Clock,
+    started: &EnrolStarted,
+    waiting: &mut dyn FnMut(Duration) -> Result<()>,
+) -> Result<Outcome> {
     let deadline = clock.elapsed() + Duration::from_secs(started.expires_in.into()).min(MAX_WAIT);
     let mut interval = Duration::from_secs(started.interval.into()).max(MIN_INTERVAL);
     let mut wait = interval;
@@ -77,6 +88,7 @@ pub fn poll(
         if clock.elapsed() + wait > deadline {
             return Ok(Outcome::Expired);
         }
+        waiting(deadline.saturating_sub(clock.elapsed()))?;
         clock.sleep(wait);
         match endpoint.poll(&request) {
             Ok(result) => match result.status {
