@@ -1871,6 +1871,7 @@
     {
       "aliases": [],
       "flags": [
+        "--check",
         "--format",
         "--help",
         "-h"
