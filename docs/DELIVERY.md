@@ -159,15 +159,49 @@ reading them. Who holds that key depends on your edition ([below](#the-organisat
 ADR-156). The messages are defined in [spec/protocol/README.md](../spec/protocol/README.md)
 (ADR-152, ADR-153).
 
-### Join
+### Join from the onboarding page
+
+After you create a workspace, Cloud's onboarding page shows the command to run, with a
+pairing code made for you (ADR-163). Copy it into a terminal on the machine:
+
+```console
+$ openmoat cloud enrol acme-labs --pair 7KQM-4TXD
+
+⠋ Waiting for approval on your onboarding page… 9:41
+  ctrl+c cancel
+
+✓ maya-mbp is connected to Acme Labs
+  Sending decision metadata now. Never your code, prompts or file contents.
+  Stop any time with openmoat cloud leave.
+```
+
+No browser opens and nothing is asked: the page shows this computer's name and what
+Cloud receives, and you approve there. The machine then keeps the same files as below
+and starts sending at once, metadata only. There is no `openmoat doctor --accept` for
+this change: the command accepts the Cloud sink it wrote, and nothing else. If
+`delivery.yaml` held other changes you had not accepted, it accepts nothing and says so;
+if other files changed (the policy, a hook file), they stay for `openmoat doctor
+--accept`, and the terminal says `openmoat doctor` has changes to review. With the
+possession gate on, it asks for your code first.
+
+The code works once, for ten minutes. Refused on the page, the terminal says `Refused on
+the onboarding page. Nothing was connected.`; a used or expired code says so and names
+both ways on: copy the command again from the page, or run `openmoat cloud enrol
+acme-labs` to approve in a browser. A self-hosted Cloud's page adds `--api <its API>`.
+Like every `cloud enrol`, it refuses to run from an agent or without a terminal.
+
+### Join in a browser
+
+For a second machine, or a server you reach over SSH:
 
 ```bash
 openmoat cloud enrol acme-labs
 ```
 
-1. Your browser opens the sign-in page; the terminal shows a code and this computer's
-   name. Check that the page shows the same two: a code someone else sent you would
-   show their machine, not yours.
+1. Your browser opens the sign-in page; the terminal shows its full address, a code and
+   this computer's name. Check that the page shows the same two: a code someone else
+   sent you would show their machine, not yours. Use the browser where you are signed in
+   to OpenMoat; if a different browser opened, copy the address there.
 2. After you confirm, the terminal shows what Cloud receives and asks `Continue? [Y/n]`.
    `n` keeps nothing and revokes the token Cloud just issued.
 3. The machine token goes to `~/.moat/delivery/cloud.token` and the organisation key to
@@ -227,7 +261,8 @@ organisation key, or run with --org-key <file>." Agents can read none of these f
 sandboxed command starts is kept from the key there by the folder's access list, which is
 your administrator's.
 
-Nothing is sent yet: the changed `delivery.yaml` stops every agent call until you run
+Joined in a browser, nothing is sent yet: the changed `delivery.yaml` stops every agent
+call until you run
 
 ```bash
 openmoat doctor --accept
