@@ -38,7 +38,11 @@ pub(super) fn computer_name() -> Option<MachineName> {
 /// take, or an address (`192.168.0.57`, whose first label `192` names nothing).
 pub(super) fn name_from(text: &str) -> Option<MachineName> {
     let whole = text.trim();
-    if whole.is_empty() || whole.chars().all(|c| c.is_ascii_digit() || c == '.' || c == ':') {
+    if whole.is_empty()
+        || whole
+            .chars()
+            .all(|c| c.is_ascii_digit() || c == '.' || c == ':')
+    {
         return None;
     }
     let first = whole.split('.').next()?.to_ascii_lowercase();

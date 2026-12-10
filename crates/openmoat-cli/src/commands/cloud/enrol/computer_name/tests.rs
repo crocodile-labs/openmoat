@@ -6,9 +6,15 @@ fn named(text: &str) -> Option<String> {
 
 #[test]
 fn a_network_name_is_its_first_label_lower_cased() {
-    assert_eq!(named("Dhanasekarans-MacBook-Air\n").as_deref(), Some("dhanasekarans-macbook-air"));
+    assert_eq!(
+        named("Dhanasekarans-MacBook-Air\n").as_deref(),
+        Some("dhanasekarans-macbook-air")
+    );
     assert_eq!(named("Maya-MBP.local").as_deref(), Some("maya-mbp"));
-    assert_eq!(named("build-01.ci.example.com").as_deref(), Some("build-01"));
+    assert_eq!(
+        named("build-01.ci.example.com").as_deref(),
+        Some("build-01")
+    );
 }
 
 #[test]
