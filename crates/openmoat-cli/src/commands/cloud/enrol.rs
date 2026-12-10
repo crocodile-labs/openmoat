@@ -23,7 +23,10 @@
 //! revoked with `machine-leave`.
 
 mod accept;
+mod computer_name;
 mod pair;
+
+use computer_name::computer_name;
 
 use std::io::{IsTerminal as _, Write as _};
 use std::path::Path;
@@ -429,19 +432,6 @@ fn org_name(enrolled: &Enrolled) -> String {
         || enrolled.org.to_string(),
         |name| crate::render::clean(name.as_str()).into_owned(),
     )
-}
-
-/// This computer's own name, its first label lower-cased (`maya-mbp`); none
-/// when it has no name of the shape Cloud takes.
-fn computer_name() -> Option<MachineName> {
-    let output = std::process::Command::new("hostname")
-        .stdin(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .output()
-        .ok()?;
-    let text = String::from_utf8(output.stdout).ok()?;
-    let first = text.trim().split('.').next()?.to_owned();
-    MachineName::new(&first).ok()
 }
 
 /// `path`'s text, `None` when there is no file.
