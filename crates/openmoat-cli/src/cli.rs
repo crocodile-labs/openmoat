@@ -219,7 +219,8 @@ start on this machine is named with why. Guide: docs/USAGE.md, \"How each agent 
     },
     /// Your organisation's OpenMoat Cloud (ADR-152): enrol this machine, see what it
     /// shares, leave. Metadata only unless you turn more on; nothing is sent until you
-    /// accept the Cloud sink with `openmoat doctor --accept`.
+    /// accept the Cloud sink with `openmoat doctor --accept`, or approve this machine on
+    /// the onboarding page after `openmoat cloud enrol <org> --pair <code>`.
     Cloud {
         #[command(subcommand)]
         command: CloudCommand,

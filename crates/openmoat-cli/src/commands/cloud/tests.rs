@@ -1,13 +1,13 @@
 //! `cloud enrol`'s screens and `cloud leave` against the in-process fake
 //! Cloud (`cloud/tests.rs`), in a throwaway state directory.
 
+use openmoat_protocol::enrol::KeyMode;
 use openmoat_protocol::ids::OrgSlug;
 use openmoat_protocol::{V1_0, V1_1};
 use zeroize::Zeroizing;
 
 use super::enrol::{Plan, run as enrol};
 use super::leave::run as leave;
-use openmoat_protocol::enrol::KeyMode;
 
 use crate::cloud::org_key::MISSING;
 use crate::cloud::tests::{FakeClock, FakeCloud, cloud_key, enrolled, enrolled_as};
@@ -32,6 +32,8 @@ fn plan(home: &Home) -> Plan<'_> {
         current: None,
         browser: false,
         name: openmoat_protocol::ids::MachineName::new("maya-mbp").ok(),
+        pair: None,
+        live: false,
     }
 }
 
@@ -63,9 +65,10 @@ fn the_screens_follow_the_sign_in() {
     let (_dir, home) = home();
     let shown = enrolled_home(&home);
     let order = [
-        "Open app.openmoat.example/device in a browser",
+        "Open this address in a browser on any device:\n  https://app.openmoat.example/device\n",
         "Your code   KQ7M-4TXD",
         "this computer, maya-mbp",
+        "Use the browser where you are signed in to OpenMoat.",
         "✓ Signed in as maya@acme.example · organisation Acme Labs",
         "Command hashes use your organisation's key (held by OpenMoat Cloud, encrypted, never \
          used)",
@@ -405,3 +408,6 @@ fn a_cloud_at_1_0_is_not_sent_the_leave_message() {
             .contains("revoke this machine's token in the console")
     );
 }
+
+/// `cloud enrol --pair`: the onboarding page's way (ADR-163).
+mod pair;

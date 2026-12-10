@@ -2,7 +2,10 @@
 //! ADR-153), against a fake OpenMoat Cloud on loopback: the device flow's
 //! every ending, what is kept and where, what the sink sends once a person
 //! accepted it, and leaving. Like the delivery tests, these need a sandbox
-//! that lets them bind a port.
+//! that lets them bind a port. `cloud/pair.rs` has the onboarding page's way
+//! (`--pair`, ADR-163).
+
+mod pair;
 
 use std::collections::VecDeque;
 use std::io::Write as _;
@@ -44,6 +47,16 @@ struct FakeCloud {
 
 impl FakeCloud {
     fn start(polls: Vec<Value>) -> Self {
+        Self::serve(polls, None)
+    }
+
+    /// A Cloud that refuses every sign-in's start with `status`, as one refuses
+    /// a pairing code that is unknown, used or expired.
+    fn refusing_start(status: u16) -> Self {
+        Self::serve(Vec::new(), Some(status))
+    }
+
+    fn serve(polls: Vec<Value>, start_refusal: Option<u16>) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         let got = Arc::new(Mutex::new(Vec::new()));
@@ -85,11 +98,15 @@ impl FakeCloud {
                     }
                     _ => json!({}),
                 };
+                let status = match start_refusal {
+                    Some(refused) if path == "/v1/enrol/start" => refused,
+                    _ => 200,
+                };
                 let text = answer.to_string();
                 let _ = write!(
                     stream,
-                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\
-                     Connection: close\r\n\r\n{text}",
+                    "HTTP/1.1 {status} OK\r\nContent-Type: application/json\r\nContent-Length: \
+                     {}\r\nConnection: close\r\n\r\n{text}",
                     text.len()
                 );
             }
@@ -446,6 +463,7 @@ fn enrol_and_leave_refuse_without_a_terminal() {
     let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);
     for args in [
         &["cloud", "enrol", "acme-labs", "--no-browser"][..],
+        &["cloud", "enrol", "acme-labs", "--pair", "7KQM-4TXD"],
         &["cloud", "leave"],
     ] {
         let out = sb.moat(args);

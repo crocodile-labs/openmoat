@@ -8,6 +8,12 @@
 //!    full text off, every v1.1 group off;
 //! 3. the summary, and `openmoat doctor --accept`, which starts sending.
 //!
+//! With `--pair <code>`, the command the onboarding page shows (ADR-163), no
+//! browser opens and nothing is asked: the person approves on that page,
+//! which shows what Cloud receives, and the command then keeps the same files
+//! and accepts the sink it wrote itself (`enrol/accept.rs`), so sending starts
+//! at once (`enrol/pair.rs` has its screens).
+//!
 //! Before any request it checks that `delivery.yaml` can take the sink and
 //! reads `--org-key` when given. The organisation key comes from that file,
 //! the administrator's system file, or Cloud's answer (ADR-156,
@@ -16,11 +22,14 @@
 //! screen 2, leaves the machine as before, and the token Cloud issued is
 //! revoked with `machine-leave`.
 
-use std::io::Write as _;
+mod accept;
+mod pair;
+
+use std::io::{IsTerminal as _, Write as _};
 use std::path::Path;
 
 use anyhow::{Context as _, Result, bail};
-use openmoat_protocol::enrol::{EnrolStart, EnrolStarted, Enrolled};
+use openmoat_protocol::enrol::{EnrolStart, EnrolStarted, Enrolled, PairCode};
 use openmoat_protocol::ids::{MachineName, OrgSlug, Platform, ReleaseVersion};
 use openmoat_protocol::report::MachineLeave;
 use openmoat_protocol::{CURRENT, Share, Version};
@@ -29,7 +38,7 @@ use zeroize::Zeroizing;
 use crate::cli::CloudEnrolArgs;
 use crate::cloud::org_key::{self, Found};
 use crate::cloud::{
-    self, Clock, CloudEndpoint, HttpEndpoint, Outcome, Record, Stored, SystemClock,
+    self, Clock, CloudEndpoint, Failure, HttpEndpoint, Outcome, Record, Stored, SystemClock,
 };
 use crate::exit::Code;
 use crate::home::{self, Home};
@@ -52,6 +61,10 @@ pub(super) struct Plan<'a> {
     pub current: Option<String>,
     pub browser: bool,
     pub name: Option<MachineName>,
+    /// `--pair`: the code from the onboarding page, where the person approves.
+    pub pair: Option<PairCode>,
+    /// Whether standard output is a terminal, where the wait is redrawn in place.
+    pub live: bool,
 }
 
 pub fn enrol(args: &CloudEnrolArgs) -> Result<Code> {
@@ -83,8 +96,10 @@ pub fn enrol(args: &CloudEnrolArgs) -> Result<Code> {
         key_override,
         system_key: org_key::system_path(),
         current,
-        browser: !args.no_browser,
+        browser: opens_browser(args),
         name: computer_name(),
+        pair: args.pair.clone(),
+        live: std::io::stdout().is_terminal(),
     };
     let mut out = Deferred::default();
     let code = run(
@@ -96,6 +111,12 @@ pub fn enrol(args: &CloudEnrolArgs) -> Result<Code> {
     )?;
     out.finish()?;
     Ok(code)
+}
+
+/// Whether the sign-in page opens in a browser: not with `--no-browser`, and
+/// never with `--pair`, where the person approves on the onboarding page.
+pub(super) fn opens_browser(args: &CloudEnrolArgs) -> bool {
+    !args.no_browser && args.pair.is_none()
 }
 
 /// How the person's answer is read: from the terminal, or a test's.
@@ -118,27 +139,36 @@ pub(super) fn run(
         os: Platform::new(std::env::consts::OS).map_err(anyhow::Error::msg)?,
         arch: Platform::new(std::env::consts::ARCH).map_err(anyhow::Error::msg)?,
         hostname: plan.name.clone(),
-        pair_code: None,
+        pair_code: plan.pair.clone(),
     };
-    let started = endpoint.start(&start).map_err(|e| {
-        let hint = if e.to_string() == "HTTP 404" {
-            format!(
-                ". {} has no workspace `{}`: copy the enrol command from the workspace's \
-                 console (its address ends in /{}), and for a Cloud of your own add \
-                 `--api <its API>`",
-                plan.api, plan.org, plan.org
-            )
-        } else {
-            String::new()
-        };
-        anyhow::Error::msg(format!(
-            "cannot start the sign-in with {}: {e}{hint}",
-            plan.api
-        ))
-    })?;
-    show_code(plan, &started, out)?;
-    let (enrolled, protocol) = match cloud::poll(endpoint, clock, &started)? {
+    let paired = plan.pair.is_some();
+    let started = match endpoint.start(&start) {
+        Ok(started) => started,
+        Err(failure) if paired && pair::code_refused(&failure) => {
+            pair::expired(plan, out)?;
+            return Ok(Code::Usage);
+        }
+        Err(failure) => return Err(start_failed(plan, &failure)),
+    };
+    let outcome = if paired {
+        let mut countdown = pair::Countdown::new(plan.live);
+        cloud::poll_showing(endpoint, clock, &started, &mut |left| {
+            countdown.show(out, left)
+        })?
+    } else {
+        show_code(plan, &started, out)?;
+        cloud::poll(endpoint, clock, &started)?
+    };
+    let (enrolled, protocol) = match outcome {
         Outcome::Enrolled(enrolled, protocol) => (*enrolled, protocol),
+        Outcome::Denied if paired => {
+            pair::refused(out)?;
+            return Ok(Code::Usage);
+        }
+        Outcome::Expired if paired => {
+            pair::expired(plan, out)?;
+            return Ok(Code::Usage);
+        }
         Outcome::Denied => bail!("the sign-in was refused in the browser; nothing was changed"),
         Outcome::Expired => bail!(
             "the code expired before the sign-in was confirmed; nothing was changed. Run \
@@ -166,6 +196,9 @@ pub(super) fn run(
             return Err(error);
         }
     };
+    if paired {
+        return connect(plan, endpoint, &enrolled, &key, protocol, out);
+    }
     if !privacy(&enrolled, &key, out, ask)? {
         revoke(endpoint, &enrolled, protocol);
         writeln!(
@@ -179,18 +212,74 @@ pub(super) fn run(
     Ok(Code::Ok)
 }
 
+/// Why the sign-in could not start, with the fix for a workspace Cloud does
+/// not have.
+fn start_failed(plan: &Plan<'_>, failure: &Failure) -> anyhow::Error {
+    let hint = if failure.refused_status() == Some(404) {
+        format!(
+            ". {} has no workspace `{}`: copy the enrol command from the workspace's \
+             console (its address ends in /{}), and for a Cloud of your own add \
+             `--api <its API>`",
+            plan.api, plan.org, plan.org
+        )
+    } else {
+        String::new()
+    };
+    anyhow::Error::msg(format!(
+        "cannot start the sign-in with {}: {failure}{hint}",
+        plan.api
+    ))
+}
+
+/// Approved on the onboarding page (`--pair`): keep what the browser way
+/// keeps, without its question, then accept the sink when `delivery.yaml`
+/// held nothing else no one accepted (`enrol/accept.rs`).
+fn connect(
+    plan: &Plan<'_>,
+    endpoint: &dyn CloudEndpoint,
+    enrolled: &Enrolled,
+    key: &Found,
+    protocol: Version,
+    out: &mut Deferred,
+) -> Result<Code> {
+    let pass = if accept::was_accepted(plan.home, plan.current.as_deref()) {
+        match accept::gate(plan.home) {
+            Ok(pass) => Some(pass),
+            Err(error) => {
+                revoke(endpoint, enrolled, protocol);
+                return Err(error);
+            }
+        }
+    } else {
+        None
+    };
+    let written = keep(plan, enrolled, key, protocol)?;
+    let sending = match pass {
+        Some(pass) => {
+            let sends = cloud::sends(&Share::none(), false);
+            let others = accept::accept(plan.home, pass, &written, &sends).context(
+                "this machine is enrolled, but its Cloud sink was not accepted; run `openmoat \
+                 doctor` to review delivery.yaml",
+            )?;
+            pair::Sending::Now { others }
+        }
+        None => pair::Sending::Held,
+    };
+    pair::connected(plan, &org_name(enrolled), &sending, out)?;
+    Ok(Code::Ok)
+}
+
 /// Screen 1: the page to open, the code, and the computer's name.
 fn show_code(plan: &Plan<'_>, started: &EnrolStarted, out: &mut Deferred) -> Result<()> {
-    let page = started
-        .verification_uri
-        .as_str()
-        .trim_start_matches("https://");
+    let address = started.verification_uri.as_str();
     let opened = plan.browser && cloud::open_browser(&started.verification_uri);
     if opened {
-        writeln!(out, "Opening {page} in your browser…\n")?;
+        writeln!(out, "Your browser should have opened. If it did not, open:")?;
     } else {
-        writeln!(out, "Open {page} in a browser on any device.\n")?;
+        writeln!(out, "Open this address in a browser on any device:")?;
     }
+    // On its own line, whole, so it can be copied.
+    writeln!(out, "  {address}\n")?;
     let style = Style::detect();
     let code = format!("Your code   {}", started.user_code);
     writeln!(out, "{}", style.bold(&code))?;
@@ -201,10 +290,16 @@ fn show_code(plan: &Plan<'_>, started: &EnrolStarted, out: &mut Deferred) -> Res
         )?,
         None => writeln!(out, "Check that the browser shows the same code.")?,
     }
+    // The browser the system opened may not be the one the person is signed in
+    // to OpenMoat with.
+    let which = if opened {
+        "Use the browser where you are signed in to OpenMoat. If a different browser opened, \
+         copy the address there."
+    } else {
+        "Use the browser where you are signed in to OpenMoat."
+    };
+    writeln!(out, "\n{}", style.dim(which))?;
     writeln!(out, "\nWaiting for you to confirm in the browser…\n")?;
-    if opened {
-        writeln!(out, "Browser did not open? Visit {page} and type the code.")?;
-    }
     out.flush()?;
     Ok(())
 }
@@ -248,8 +343,9 @@ fn privacy(enrolled: &Enrolled, key: &Found, out: &mut Deferred, ask: &Ask) -> R
     Ok(matches!(answer.as_str(), "" | "y" | "yes"))
 }
 
-/// Keep the token, the key and the record, and write the sink.
-fn keep(plan: &Plan<'_>, enrolled: &Enrolled, key: &Found, protocol: Version) -> Result<()> {
+/// Keep the token, the key and the record, and write the sink; the
+/// `delivery.yaml` written.
+fn keep(plan: &Plan<'_>, enrolled: &Enrolled, key: &Found, protocol: Version) -> Result<String> {
     let text = cloud::add_sink(
         plan.home,
         plan.current.as_deref(),
@@ -270,7 +366,8 @@ fn keep(plan: &Plan<'_>, enrolled: &Enrolled, key: &Found, protocol: Version) ->
         token: enrolled.token.clone(),
     };
     stored.save(&plan.home.delivery_dir(), &key.hex)?;
-    home::write_private(&plan.home.delivery_config_path(), text.as_bytes())
+    home::write_private(&plan.home.delivery_config_path(), text.as_bytes())?;
+    Ok(text)
 }
 
 /// Screen 3: what was set up, and how to start.

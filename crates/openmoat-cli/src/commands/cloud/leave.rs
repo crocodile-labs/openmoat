@@ -11,17 +11,17 @@
 //! stays valid until someone revokes it in the console.
 
 use std::io::Write as _;
-use std::path::Path;
 
 use anyhow::Result;
 use openmoat_protocol::report::MachineLeave;
 use openmoat_protocol::{CURRENT, Share};
 
+use super::{pinned_absent, pinned_as};
 use crate::cloud::{self, CloudEndpoint, HttpEndpoint, Removed, SINK_ID, Stored};
 use crate::delivery::State;
 use crate::exit::Code;
 use crate::home::{self, Home};
-use crate::integrity::{self, Lock, sha256_hex};
+use crate::integrity;
 use crate::render::Deferred;
 
 const COMMAND: &str = "openmoat cloud leave";
@@ -150,23 +150,4 @@ fn take_out_sink(home: &Home) -> Result<String> {
             }
         }
     }
-}
-
-/// Whether the lock pins `path` as missing, or there is no lock.
-fn pinned_absent(home: &Home, path: &Path) -> bool {
-    match Lock::load(&home.lock_path()) {
-        Ok(lock) => lock.pins_absent(path) || !lock.pins(path),
-        Err(_) => !home.lock_path().exists(),
-    }
-}
-
-/// Whether the lock pins `text` as `path`'s content.
-fn pinned_as(home: &Home, path: &Path, text: &str) -> bool {
-    Lock::load(&home.lock_path())
-        .ok()
-        .and_then(|lock| {
-            lock.pinned_digest(path)
-                .map(|d| d == sha256_hex(text.as_bytes()))
-        })
-        .unwrap_or(false)
 }
