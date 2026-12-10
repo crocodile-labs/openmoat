@@ -59,7 +59,9 @@ impl Countdown {
 pub(super) fn code_refused(failure: &Failure) -> bool {
     failure
         .refused_status()
-        .is_some_and(|status| (400..500).contains(&status) && status != 404)
+        // 404: no such workspace; 429: too many tries, wait. Neither is the code's
+        // fault, so each keeps its own message.
+        .is_some_and(|status| (400..500).contains(&status) && !matches!(status, 404 | 429))
 }
 
 /// The code expired or was refused: how to start again.

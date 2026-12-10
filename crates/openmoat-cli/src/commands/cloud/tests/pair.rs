@@ -229,6 +229,19 @@ fn a_refused_or_expired_pairing_keeps_nothing() {
         error.to_string().contains("has no workspace `acme-labs`"),
         "{error}"
     );
+
+    // 429, too many tries, is not the code's fault: no "expired", keep the code.
+    let mut out = Deferred::capturing();
+    let error = enrol(
+        &paired(&home),
+        &used("429"),
+        &FakeClock::default(),
+        &mut out,
+        &never_asked,
+    )
+    .unwrap_err();
+    assert!(error.to_string().contains("HTTP 429"), "{error}");
+    assert!(!out.captured().contains("expired"), "{}", out.captured());
 }
 
 /// Without `--pair` the browser way is as before: the question is asked, and
