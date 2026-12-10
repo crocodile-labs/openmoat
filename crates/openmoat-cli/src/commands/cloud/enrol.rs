@@ -240,8 +240,11 @@ fn privacy(enrolled: &Enrolled, key: &Found, out: &mut Deferred, ask: &Ask) -> R
         "  {}\n",
         org_key::line(enrolled.key_mode(), &key.source)
     )?;
+    // Yes is Enter, `y` or `yes`, as at `openmoat init`; anything else, a typo or a command
+    // typed early included, stops, so nothing leaves the machine on an answer that was not
+    // a yes.
     let answer = ask(out, "Continue? [Y/n] ")?;
-    Ok(!matches!(answer.as_str(), "n" | "no"))
+    Ok(matches!(answer.as_str(), "" | "y" | "yes"))
 }
 
 /// Keep the token, the key and the record, and write the sink.

@@ -97,6 +97,64 @@ fn the_screens_follow_the_sign_in() {
 
 /// ADR-156: a `customer_held` organisation without its key on the machine
 /// is refused with the fix, the token revoked and nothing kept; with
+/// `Continue? [Y/n]` enrols on Enter, `y` or `yes` only (the reader trims and lower-cases).
+/// Anything else stops: `n`, a typo, or the next command typed before the question showed.
+/// The token Cloud issued is revoked and nothing is kept.
+#[test]
+fn only_a_yes_enrols_and_any_other_answer_stops() {
+    for given in ["", "y", "yes"] {
+        let (_dir, home) = home();
+        let cloud = FakeCloud::answering(vec![Ok(enrolled("acme-labs"))]);
+        let mut out = Deferred::capturing();
+        let answer = |_: &mut Deferred, _: &str| Ok(given.to_owned());
+        enrol(
+            &plan(&home),
+            &cloud,
+            &FakeClock::default(),
+            &mut out,
+            &answer,
+        )
+        .unwrap();
+        assert!(
+            Stored::record(&home.delivery_dir()).unwrap().is_some(),
+            "{given:?} enrols"
+        );
+        assert!(cloud.left.borrow().is_empty(), "{given:?}");
+    }
+    for given in [
+        "n",
+        "no",
+        "openmoat doctor --accept",
+        "yes please",
+        "ok",
+        "nope",
+    ] {
+        let (_dir, home) = home();
+        let cloud = FakeCloud::answering(vec![Ok(enrolled("acme-labs"))]);
+        let mut out = Deferred::capturing();
+        let answer = |_: &mut Deferred, _: &str| Ok(given.to_owned());
+        enrol(
+            &plan(&home),
+            &cloud,
+            &FakeClock::default(),
+            &mut out,
+            &answer,
+        )
+        .unwrap();
+        assert!(
+            out.captured()
+                .contains("Stopped: nothing was kept; this machine stays local only."),
+            "{given:?}: {}",
+            out.captured()
+        );
+        assert!(
+            Stored::record(&home.delivery_dir()).unwrap().is_none(),
+            "{given:?} keeps nothing"
+        );
+        assert_eq!(cloud.left.borrow().len(), 1, "{given:?} revokes the token");
+    }
+}
+
 /// `--org-key`, the sign-in goes through and says the company holds it.
 #[test]
 fn a_company_key_must_be_on_the_machine() {
