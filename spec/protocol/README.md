@@ -201,6 +201,29 @@ Device Authorization Grant, RFC 8628), a sign-in for a machine without a browser
    them, and adds the Cloud sink to `delivery.yaml`. Every agent
    call is denied until a person accepts the new sink with `openmoat doctor --accept`.
 
+### From the onboarding page: the pairing code
+
+Cloud's onboarding page shows a command with a pairing code,
+`openmoat cloud enrol <org> --pair 7KQM-4TXD` (ADR-163). The machine sends the code in
+`EnrolStart.pair_code`: 4 to 16 uppercase letters, digits and `-` (a `PairCode`; the page
+makes the form `XXXX-XXXX`). The field is optional and absent without `--pair`; a
+`PairCode`'s `Debug` output shows no part of it.
+
+- Cloud made the code for a person signed in to that page. It works once, for ten
+  minutes, and is used up by the first `EnrolStart` that names it.
+- Cloud answers `EnrolStarted` as before, and the polling is the same. The person
+  approves on the onboarding page itself, not on a page with the user code; the machine
+  opens no browser.
+- Cloud refuses a start whose code is unknown, used or expired with an HTTP `4xx` other
+  than `404` (`404` stays "no such workspace"), and no detail. The machine then says the
+  code expired and names both ways on: copy the command again from the page, or enrol
+  without `--pair` in a browser. A Cloud that predates the field refuses the start too,
+  as every object refuses fields it does not define, and the browser way still works.
+- After `enrolled`, the machine keeps the token, the key and the sink as above, and
+  accepts the sink itself: the person saw what is sent and approved it on the page.
+  Only `delivery.yaml` is re-pinned, and only when the file matched its pin before
+  enrolment; any other change stays for `openmoat doctor --accept`.
+
 The token is the machine's alone and can be revoked from the console. Cloud answers a
 revoked or expired token with HTTP 401; the machine then pauses its Cloud sink, and
 `openmoat cloud status` names the token as refused, with `cloud leave` and `cloud enrol`

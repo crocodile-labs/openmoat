@@ -10,10 +10,16 @@
 //!    reads an [`EnrolPollResult`]: pending, slow down, denied, expired, or
 //!    enrolled with the machine's id and its token.
 //!
+//! Started from Cloud's onboarding page (ADR-163), the person runs the
+//! command the page shows, `openmoat cloud enrol <org> --pair <code>`: the
+//! machine sends the [`PairCode`] in [`EnrolStart`], and the person approves
+//! on that page instead of entering the user code. The polling is the same.
+//!
 //! The token is the machine's alone, revocable from the console, and stored
 //! owner-only under `~/.moat/delivery/` where agents can neither read nor
 //! write it. Enrolment adds the Cloud sink to `delivery.yaml`; nothing is sent
-//! until a person accepts it with `openmoat doctor --accept`.
+//! until a person accepts it: with `openmoat doctor --accept`, or, enrolled
+//! with a pairing code, by approving on the onboarding page.
 
 use serde::{Deserialize, Serialize};
 
@@ -64,6 +70,13 @@ shaped!(
     "^[A-Z0-9-]{4,16}$",
     |s| chars(s, 4, 16, |c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '-')
 );
+
+impl PairCode {
+    /// The pairing code `code`, as the onboarding page shows it.
+    pub fn new(code: &str) -> Result<Self, crate::ProtocolError> {
+        Self::checked(code.to_owned())
+    }
+}
 
 /// A URL character: printable ASCII other than space, quotes, `<`, `>` and `\`.
 fn url_char(c: char) -> bool {
@@ -316,6 +329,9 @@ pub(crate) fn checks() -> Vec<crate::shaped::Check> {
         }),
         ("UserCode", UserCode::PATTERN, |s| {
             UserCode::checked(s.to_owned()).is_ok()
+        }),
+        ("PairCode", PairCode::PATTERN, |s| {
+            PairCode::checked(s.to_owned()).is_ok()
         }),
         ("HttpsUrl", HttpsUrl::PATTERN, |s| {
             HttpsUrl::checked(s.to_owned()).is_ok()

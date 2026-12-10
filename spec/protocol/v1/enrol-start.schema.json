@@ -31,6 +31,17 @@
       "description": "The operating system.",
       "$ref": "#/$defs/Platform"
     },
+    "pair_code": {
+      "description": "The pairing code from the onboarding page (`--pair`), when the person\ncopied the command from there. Cloud then shows the approval on that\npage instead of a separate one; absent, the usual device flow.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PairCode"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "v": {
       "description": "The protocol version.",
       "$ref": "#/$defs/Version"
@@ -54,6 +65,11 @@
       "description": "an organisation: a lowercase letter or digit, then up to 62 lowercase letters, digits or `-`",
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+    },
+    "PairCode": {
+      "description": "a pairing code: 4 to 16 uppercase letters, digits or `-`",
+      "type": "string",
+      "pattern": "^[A-Z0-9-]{4,16}$"
     },
     "Platform": {
       "description": "a platform name: 1 to 16 lowercase letters, digits or `_`",

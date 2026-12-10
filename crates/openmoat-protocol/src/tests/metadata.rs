@@ -190,6 +190,50 @@ fn the_computer_name_is_lower_cased_and_shaped() {
     );
 }
 
+/// The pairing code (ADR-163): optional, absent when there is none, of its
+/// shape only, and never in `Debug` output.
+#[test]
+fn the_pairing_code_is_optional_shaped_and_never_shown() {
+    use crate::enrol::{EnrolStart, PairCode};
+    let base = json!({
+        "v": "1.1", "org": "acme", "openmoat_version": "0.33.0", "os": "macos",
+        "arch": "aarch64"
+    });
+    let start: EnrolStart = serde_json::from_value(base.clone()).unwrap();
+    assert_eq!(start.pair_code, None, "the field is optional");
+    let written = serde_json::to_value(&start).unwrap();
+    assert!(written.get("pair_code").is_none(), "no code, no field");
+
+    let mut paired = base.clone();
+    paired["pair_code"] = json!("7KQM-4TXD");
+    let start: EnrolStart = serde_json::from_value(paired).unwrap();
+    assert_eq!(start.pair_code.as_ref().unwrap().as_str(), "7KQM-4TXD");
+    let shown = format!("{start:?}");
+    assert!(!shown.contains("7KQM"), "{shown}");
+    assert!(shown.contains("PairCode(..)"), "{shown}");
+    assert_eq!(
+        PairCode::new("7KQM-4TXD").unwrap(),
+        start.pair_code.unwrap()
+    );
+
+    for bad in [
+        "",
+        "7kqm-4txd",
+        "7KQ",
+        "7KQM 4TXD",
+        "7KQM_4TXD",
+        &"A".repeat(17),
+    ] {
+        assert!(PairCode::new(bad).is_err(), "{bad:?} accepted");
+        let mut message = base.clone();
+        message["pair_code"] = json!(bad);
+        assert!(
+            serde_json::from_value::<EnrolStart>(message).is_err(),
+            "{bad:?} read"
+        );
+    }
+}
+
 #[test]
 fn the_computer_name_is_carried_by_the_enrolment_start_alone() {
     for (name, schema) in crate::schema::messages() {

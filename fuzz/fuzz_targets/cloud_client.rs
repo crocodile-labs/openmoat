@@ -8,7 +8,8 @@
 //!   that reads is `https://`, or plain `http://` to this machine only;
 //! - what a Cloud reads from a machine (picks 3, 4 and 5: the sign-in's start
 //!   and poll, and `machine-leave`), the same way: a Cloud server decodes
-//!   them with this crate;
+//!   them with this crate; a start's pairing code that reads has its shape
+//!   and never shows in `Debug` output;
 //! - a `share:` list (comma-separated names, `share_names` from the first
 //!   byte's high bit) must parse or be refused without panicking; a list
 //!   that parses names only known groups, names each once and turns names
@@ -19,7 +20,7 @@
 
 use libfuzzer_sys::fuzz_target;
 use openmoat_protocol::decision::{DecisionBatch, Events};
-use openmoat_protocol::enrol::{EnrolPoll, EnrolPollResult, EnrolStart, EnrolStarted};
+use openmoat_protocol::enrol::{EnrolPoll, EnrolPollResult, EnrolStart, EnrolStarted, PairCode};
 use openmoat_protocol::report::MachineLeave;
 use openmoat_protocol::{Group, Limit as _, Share, read_message};
 use serde::Serialize;
@@ -35,6 +36,23 @@ fn round_trip<T: DeserializeOwned + Serialize + PartialEq + std::fmt::Debug>(byt
     let written = serde_json::to_vec(&message).expect("a message that reads writes");
     let again: T = read_message(&written).expect("what was written reads");
     assert_eq!(again, message);
+}
+
+/// A pairing code that reads has its shape, reads again through
+/// `PairCode::new`, and never shows in `Debug` output.
+fn pair_code(start: &EnrolStart) {
+    let Some(code) = &start.pair_code else {
+        return;
+    };
+    let text = code.as_str();
+    assert!((4..=16).contains(&text.len()), "{text:?}");
+    assert!(
+        text.chars()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '-'),
+        "{text:?}"
+    );
+    assert_eq!(PairCode::new(text).ok().as_ref(), Some(code));
+    assert!(!format!("{start:?}").contains(text), "{text:?} shown");
 }
 
 fn share(names: bool, text: &str) {
@@ -85,7 +103,12 @@ fuzz_target!(|data: &[u8]| {
             }
         }
         1 => round_trip::<EnrolPollResult>(bytes),
-        3 => round_trip::<EnrolStart>(bytes),
+        3 => {
+            round_trip::<EnrolStart>(bytes);
+            if let Ok(start) = read_message::<EnrolStart>(bytes) {
+                pair_code(&start);
+            }
+        }
         4 => round_trip::<EnrolPoll>(bytes),
         5 => round_trip::<MachineLeave>(bytes),
         _ => {
