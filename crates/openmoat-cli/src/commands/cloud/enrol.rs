@@ -118,6 +118,7 @@ pub(super) fn run(
         os: Platform::new(std::env::consts::OS).map_err(anyhow::Error::msg)?,
         arch: Platform::new(std::env::consts::ARCH).map_err(anyhow::Error::msg)?,
         hostname: plan.name.clone(),
+        pair_code: None,
     };
     let started = endpoint.start(&start).map_err(|e| {
         let hint = if e.to_string() == "HTTP 404" {

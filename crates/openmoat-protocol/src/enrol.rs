@@ -53,6 +53,18 @@ shaped!(
     |s| chars(s, 4, 16, |c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '-')
 );
 
+shaped!(
+    secret
+    /// A pairing code (`7KQM-4TXD`): made by a signed-in Cloud page (the
+    /// onboarding screen) and pasted into `openmoat cloud enrol <org> --pair
+    /// <code>`. It ties this sign-in to that page, which then asks its person
+    /// to approve; it works once, for a few minutes. `Debug` hides it.
+    PairCode,
+    "a pairing code: 4 to 16 uppercase letters, digits or `-`",
+    "^[A-Z0-9-]{4,16}$",
+    |s| chars(s, 4, 16, |c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '-')
+);
+
 /// A URL character: printable ASCII other than space, quotes, `<`, `>` and `\`.
 fn url_char(c: char) -> bool {
     c.is_ascii_graphic() && !matches!(c, '"' | '<' | '>' | '\\')
@@ -188,6 +200,11 @@ pub struct EnrolStart {
     /// rename is sent again by a later enrolment (a rename message: later).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hostname: Option<MachineName>,
+    /// The pairing code from the onboarding page (`--pair`), when the person
+    /// copied the command from there. Cloud then shows the approval on that
+    /// page instead of a separate one; absent, the usual device flow.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pair_code: Option<PairCode>,
 }
 
 /// Cloud's answer to [`EnrolStart`] (RFC 8628 3.2).
