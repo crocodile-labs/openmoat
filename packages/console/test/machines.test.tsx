@@ -6,6 +6,19 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderConsole, sample } from './helpers';
 
 describe('one machine', () => {
+  it('the header shows its status beside its line; revoking is the last card, saying what it does', async () => {
+    renderConsole({ route: '/machines/ravi-mbp' });
+    const button = await screen.findByRole('button', { name: 'Revoke token…' });
+    const card = screen.getByRole('region', { name: 'Revoke this machine’s token' });
+    expect(card.contains(button)).toBe(true);
+    expect(card.textContent).toContain('keeps enforcing its own policy');
+    const main = card.parentElement;
+    expect(main?.lastElementChild).toBe(card);
+    const head = document.querySelector('.machine-head');
+    expect(head?.querySelector('.pill')).not.toBeNull();
+    expect(head?.querySelector('h1')?.textContent).toBe('ravi-mbp');
+  });
+
   it('revokes exactly this machine’s token, after confirming', async () => {
     const user = userEvent.setup();
     const data = sample();

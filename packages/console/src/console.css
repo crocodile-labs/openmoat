@@ -1326,3 +1326,23 @@ p.sub-2 {
 .stopped-why {
   margin: 14px 0 0;
 }
+/* a machine's page: the round mark before its name, its status beside its line */
+.machine-head {
+  align-items: center;
+  gap: var(--space-4);
+}
+.head-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  background: var(--strip);
+  color: var(--muted);
+}
+.revoke-card {
+  align-items: center;
+  padding: var(--space-4) var(--space-5);
+}

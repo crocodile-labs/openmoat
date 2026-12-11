@@ -38,16 +38,17 @@ function rule(source: string, selector: string): string {
 }
 
 describe('identifiers stay on one line', () => {
-  it('Machines: each name is one line with its whole value in its title and name; OS and version stay together', async () => {
+  it('Machines: each name is one line with its whole value in its title and name; the OS and kind on one line under it', async () => {
     renderConsole({ route: '/machines' });
     const link = await screen.findByRole('link', { name: 'ci-runner-02' });
     expect(link.classList.contains('ident')).toBe(true);
     expect(link.getAttribute('title')).toBe('ci-runner-02');
     const row = link.closest('tr');
     if (!row) throw new Error('a row');
-    const os = within(row).getByText('Ubuntu 24.04');
+    const os = within(row).getByText('Ubuntu 24.04 · CI · ½ seat');
     expect(os.classList.contains('nowrap')).toBe(true);
-    expect(os.nextElementSibling?.textContent).toBe('CI · ½ seat');
+    expect(os.previousElementSibling).toBe(link);
+    expect(row.classList.contains('two')).toBe(true);
   });
 
   it('the .ident rule: no wrapping, an ellipsis, a bounded width', () => {

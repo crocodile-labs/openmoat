@@ -17,7 +17,11 @@ function firstCells(): string[] {
   return within(table)
     .getAllByRole('row')
     .slice(1)
-    .map((r) => within(r).getAllByRole('cell')[0]?.textContent ?? '');
+    .map((r) => {
+      // A two-line cell's first line is the name ("ci-runner-02" over "Ubuntu 24.04 · CI · ½ seat").
+      const cell = within(r).getAllByRole('cell')[0];
+      return (cell?.querySelector('.cell-stack > :first-child') ?? cell)?.textContent ?? '';
+    });
 }
 
 /** Shows the address's query, so a test can read what the filters wrote. */

@@ -245,13 +245,12 @@ export default function MachinesPage() {
         </div>
       ) : (
         <div className="card flush">
-          <table className="tbl dense">
+          <table className="tbl">
             <caption className="sr-only">{m.caption}</caption>
             <thead>
               <tr>
                 <th scope="col">{m.cols.machine}</th>
                 <th scope="col">{m.cols.person}</th>
-                <th scope="col">{m.cols.os}</th>
                 <th scope="col">{m.cols.agents}</th>
                 <th scope="col">{m.cols.protection}</th>
                 <th scope="col">{m.cols.team}</th>
@@ -266,27 +265,24 @@ export default function MachinesPage() {
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="empty-row">
+                  <td colSpan={9} className="empty-row">
                     {m.noMatch}
                   </td>
                 </tr>
               ) : (
                 rows.map((x) => (
-                  <tr key={x.id}>
+                  <tr key={x.id} className="two">
                     <td>
-                      <Link {...identProps(x.name, 'cell-link strong')} to={to(`machines/${encodeURIComponent(x.id)}`)}>
-                        {x.name}
-                      </Link>
+                      {/* the name, and under it the OS and the kind */}
+                      <span className="cell-stack">
+                        <Link {...identProps(x.name, 'cell-link strong')} to={to(`machines/${encodeURIComponent(x.id)}`)}>
+                          {x.name}
+                        </Link>
+                        <span className="meta nowrap">{m.osKind(x.os, m.kind[x.kind ?? 'workstation'])}</span>
+                      </span>
                     </td>
                     <td>
                       <Person name={x.person} />
-                    </td>
-                    <td>
-                      {/* the OS and its version on one line, the kind under it */}
-                      <span className="cell-stack">
-                        <span className="nowrap">{x.os}</span>
-                        <span className="meta nowrap">{m.kind[x.kind ?? 'workstation']}</span>
-                      </span>
                     </td>
                     {/* the agents wrap under each other, so the row fits the card */}
                     <td className="meta">{x.agents.length === 0 ? common.none : x.agents.map((a) => (a.unattended ? m.unattended(a.name) : a.name)).join(', ')}</td>

@@ -1,9 +1,10 @@
 // One machine (local: `machines/local`): its agents and their protection, its
 // policy, lock and bundle serial, its MCP servers, what it shares and with which key, and
-// its last report. Revoking its token is Cloud only, behind a confirming dialog. Its
+// its last report. Revoking its token is Cloud only, in the last card, behind a
+// confirming dialog. Its
 // Protection tab is ProtectionPage.
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useProduct } from '../../brand';
 import { Button } from '../../components/Button';
@@ -20,7 +21,8 @@ import { serverLabel } from '../../lib/ids';
 import { common, parts } from '../../messages';
 import { shell } from '../../shell/messages';
 import { LATEST_RELEASE } from '../../lib/release';
-import { PROTECTION_TONE, RevokeDialog, STATUS_TONE } from './MachinesPage';
+import { Icon } from '../../shell/icons';
+import { MachineStatusCell, PROTECTION_TONE, RevokeDialog } from './MachinesPage';
 import { m } from './messages';
 
 const d = m.detail;
@@ -43,31 +45,52 @@ export function MachineTabs({ id, current }: { readonly id: string; readonly cur
   );
 }
 
-/** The header of a machine's pages: its name, its line, Sessions and Revoke. */
-export function MachineHead({ detail, onRevoke, revokePlanned = false }: { readonly detail: MachineDetail; readonly onRevoke?: () => void; readonly revokePlanned?: boolean }) {
+/** The header of a machine's pages: its mark, its name, its status and line, and Sessions. */
+export function MachineHead({ detail }: { readonly detail: MachineDetail }) {
   const p = useProduct();
   const to = usePath();
   const now = useNow(30_000);
   const x = detail.machine;
   const latest = x.version === LATEST_RELEASE ? null : LATEST_RELEASE;
   return (
-    <div className="page-top">
+    <div className="page-top machine-head">
+      <span className="head-mark" aria-hidden="true">
+        <Icon name="machine" size={22} />
+      </span>
       <div className="col grow">
         <h1 className="h1">{x.name}</h1>
-        <p className="sub">{d.sub(x.person, x.os, m.kind[x.kind ?? 'workstation'], p, x.version, latest, formatAgo(x.lastReportAt, now))}</p>
+        <div className="row g10 wrap">
+          <MachineStatusCell machine={x} now={now} />
+          <p className="sub m0">{d.sub(x.person, x.os, m.kind[x.kind ?? 'workstation'], p, x.version, latest, formatAgo(x.lastReportAt, now))}</p>
+        </div>
       </div>
-      <div className="row">
-        <Link className="btn2" to={to('sessions')}>
-          {d.sessions}
-        </Link>
-        {onRevoke !== undefined && (
-          <Button variant="danger-outline" onClick={onRevoke}>
-            {d.revoke}
-          </Button>
-        )}
-        {onRevoke === undefined && revokePlanned && <PlannedButton label={d.revoke} variant="danger-outline" />}
-      </div>
+      <Link className="btn2" to={to('sessions')}>
+        {d.sessions}
+      </Link>
     </div>
+  );
+}
+
+/** Revoking the token, last on the page: what it does, and the button (or Planned). */
+function RevokeCard({ onRevoke, planned }: { readonly onRevoke?: () => void; readonly planned: boolean }) {
+  const { workspaceName } = useConsoleConfig();
+  const id = useId();
+  return (
+    <section className="card row g16 revoke-card" aria-labelledby={id}>
+      <div className="col grow g4">
+        <h2 className="st" id={id}>
+          {d.revokeTitle}
+        </h2>
+        <p className="sub m0">{d.revokeBody(workspaceName ?? '')}</p>
+      </div>
+      {onRevoke !== undefined ? (
+        <Button variant="danger-outline" onClick={onRevoke}>
+          {d.revoke}
+        </Button>
+      ) : (
+        planned && <PlannedButton label={d.revoke} variant="danger-outline" />
+      )}
+    </section>
   );
 }
 
@@ -226,13 +249,13 @@ export default function MachineDetailPage() {
   const revoked = detail.revoked ?? null;
   return (
     <div className="page">
-      <MachineHead detail={detail} revokePlanned={revokePlanned} {...(canRevoke ? { onRevoke: () => setRevoking(true) } : {})} />
+      <MachineHead detail={detail} />
       <MachineTabs id={id} current="overview" />
       {revoked !== null && (
         <Callout icon="lock">{d.revoked(revoked.by, formatDay(revoked.at))}</Callout>
       )}
-      {detail.machine.status === 'revoked' && revoked === null && <Pill tone={STATUS_TONE.revoked}>{m.status.revoked}</Pill>}
       <Overview detail={detail} />
+      {(canRevoke || revokePlanned) && <RevokeCard planned={revokePlanned} {...(canRevoke ? { onRevoke: () => setRevoking(true) } : {})} />}
       {revoking && <RevokeDialog machine={detail.machine} onClose={() => setRevoking(false)} />}
     </div>
   );

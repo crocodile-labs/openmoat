@@ -2,6 +2,7 @@
 // workspace and the local console. Each kind has one place where it is handled; a held call is answered at
 // its machine with `openmoat allow <call-id>` until the console can relay an answer
 // (ADR-152 §7, `canRelay`). The local console turns every action into a command to copy.
+// The items are a list on the left; the open one is drawn in full on the right.
 
 import { createContext, useContext, useId, useState } from 'react';
 import type { ReactNode } from 'react';

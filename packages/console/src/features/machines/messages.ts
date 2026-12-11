@@ -26,7 +26,6 @@ export const m = {
   cols: {
     machine: 'Machine',
     person: 'Person',
-    os: 'OS · kind',
     agents: 'Agents',
     protection: 'Protection',
     team: 'Team policy',
@@ -35,6 +34,8 @@ export const m = {
     status: 'Status',
     actions: 'Actions',
   },
+  /** Under a machine's name: its OS and its kind ("macOS 15 · workstation"). */
+  osKind: (os: string, kind: string) => `${os} · ${kind}`,
   kind: { workstation: 'workstation', ci: 'CI · ½ seat', server: 'server · ½ seat' },
   unattended: (name: string) => `${name} (unattended)`,
   team: (name: string, serial: number) => `${name} v${serial}`,
@@ -79,6 +80,8 @@ export const m = {
       `${person} · ${os} · ${kind} · ${p} ${version}${latest === null ? '' : ` (${latest} available)`} · last report ${seen}`,
     sessions: 'Sessions',
     revoke: 'Revoke token…',
+    revokeTitle: 'Revoke this machine’s token',
+    revokeBody: (ws: string) => `It stops sending${ws === '' ? '' : ` to ${ws}`} and keeps enforcing its own policy.`,
     tabs: 'Sections',
     tab: { overview: 'Overview', protection: 'Protection', mcp: 'MCP servers', sessions: 'Sessions' },
     agents: 'Agents and their protection',
