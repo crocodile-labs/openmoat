@@ -36,11 +36,12 @@
   --h1-page: clamp(1.75rem, 1.4rem + 1.2vw, 2.1rem);
   --h2: clamp(1.75rem, 1.3rem + 1.6vw, 2.4rem);
   /* the app's type scale: size and line height in pairs.
-     A page title 22/30 600, a section title 15/22 600, the lead line under an auth
-     title 15/24, body text 14/22, meta lines and table heads 12/18, a KPI number 20/28.
+     A page title 24/32 600, a dialog title 18/26 600, a section title 15/22 600, the lead
+     line under an auth title 15/24, body text 14/22, meta lines 12/18, a table head
+     13px 600, a KPI number 20/28.
      test/type-scale.test.ts in @openmoat/console pins these values. */
-  --h1-app: 22px;
-  --lh-h1-app: 30px;
+  --h1-app: 24px;
+  --lh-h1-app: 32px;
   --weight-h1-app: 600;
   --track-h1-app: -0.01em;
   --h2-app: 15px;
@@ -51,8 +52,13 @@
   --lh-meta: 18px;
   --text-kpi-app: 20px;
   --lh-kpi-app: 28px;
-  --text-dialog-title: 17px;
-  --lh-dialog-title: 24px;
+  --text-dialog-title: 18px;
+  --lh-dialog-title: 26px;
+  /* a table's header row: 13px 600 on the --strip tint */
+  --text-th: 13px;
+  --weight-th: 600;
+  /* a sidebar group's label: 12/16 500 */
+  --lh-nav-label: 16px;
   /* a set-up page's title, 28/36 ("Connect your first machine") */
   --h1-setup: 28px;
   --lh-h1-setup: 36px;
@@ -74,6 +80,7 @@
   --radius-xs: 6px;
   --radius-sm: 8px;
   --radius-md: 10px;
+  /* 12px: a card's corners, and every menu's, picker's and dialog's */
   --radius: 12px;
   --radius-lg: 14px;
   --radius-pill: 999px;
@@ -86,7 +93,9 @@
   --control-h-lg: 44px;
   --row-h: 44px;
   --row-h-dense: 36px;
-  --head-row-h: 36px;
+  /* a row with a second line under its first (a name over its detail) */
+  --row-h-two: 56px;
+  --head-row-h: 44px;
   --avatar-sm: 24px;
   /* the dashed "Planned" tag (.tb): a 20px pill */
   --tag-h: 20px;
@@ -97,11 +106,13 @@
   --mark-ml: 28px;
   --mark-lg: 32px;
   --mark-xl: 40px;
-  --nav-w: 248px;
-  --rail-w: 56px;
-  --nav-item-h: 30px;
-  --top-bar-h: 44px;
-  --menu-item-h: 44px;
+  /* the shell: a 232px sidebar (a 64px rail collapsed) with 32px rows, a 56px top bar,
+     and 34px menu rows; the sidebar's top row is as tall as the top bar */
+  --nav-w: 232px;
+  --rail-w: 64px;
+  --nav-item-h: 32px;
+  --top-bar-h: 56px;
+  --menu-item-h: 34px;
   --auth-w: 400px;
   /* motion: every animation and transition is off under prefers-reduced-motion */
   --dur-1: 150ms;
@@ -123,12 +134,14 @@
   --surface: #ffffff;
   --surface-2: #f3f4f6;
   --strip: #f9fafb;
-  /* the shell's quiet sidebar (the 12-04 shell rule) */
-  --sidebar: #f7f7f5;
-  --sidebar-line: #ececea;
-  --sidebar-field: #efefed;
-  --nav-selected: #ebebea;
-  --nav-hover: #f0f0ee;
+  /* the shell's sidebar: white, a 1px line at its edge; a hovered and a selected row */
+  --sidebar: #ffffff;
+  --sidebar-line: #e5e7eb;
+  --sidebar-field: #f3f4f6;
+  --nav-selected: #efeff1;
+  --nav-hover: #f5f5f6;
+  /* the page behind a dialog, a drawer or the palette */
+  --scrim: rgba(17, 24, 39, 0.2);
   --row-selected: #eef7f2;
   --line: #e5e7eb;
   --line-2: #d1d5db;
@@ -235,10 +248,16 @@
   --shadow-term: 0 12px 32px rgba(16, 24, 40, 0.14);
   --shadow-card: 0 1px 2px rgba(17, 24, 39, 0.03);
   --shadow-raised: 0 12px 32px rgba(17, 24, 39, 0.08);
-  --shadow-modal: 0 20px 50px rgba(17, 24, 39, 0.1);
-  --shadow-dialog: 0 30px 70px rgba(17, 24, 39, 0.3);
-  --shadow-menu: 0 6px 24px rgba(17, 24, 39, 0.1), 0 0 0 1px rgba(17, 24, 39, 0.06);
-  --shadow-palette: 0 16px 48px rgba(17, 24, 39, 0.18), 0 0 0 1px rgba(17, 24, 39, 0.06);
+  /* the elevation ladder of what floats over the page: a popover (a menu, a picker),
+     then a dialog (a modal, a drawer, the palette). Both are the same soft shadow today,
+     named apart so one can move without the other. Each draws its own 1px ring, so
+     neither needs a border. */
+  --shadow-popover: 0 0 0 1px rgba(17, 24, 39, 0.08), 0 12px 60px rgba(17, 24, 39, 0.12), 0 16px 36px -20px rgba(17, 24, 39, 0.2);
+  --shadow-dialog: 0 0 0 1px rgba(17, 24, 39, 0.08), 0 12px 60px rgba(17, 24, 39, 0.12), 0 16px 36px -20px rgba(17, 24, 39, 0.2);
+  /* the former names, kept for a host's own CSS: each is a rung of the ladder */
+  --shadow-modal: var(--shadow-dialog);
+  --shadow-menu: var(--shadow-popover);
+  --shadow-palette: var(--shadow-dialog);
 }
 
 /* 3. Dark theme: the website's dark values, and for the app's new
@@ -251,12 +270,13 @@
   --surface: #171a20;
   --surface-2: #1e222a;
   --strip: #13161b;
-  /* the shell's quiet sidebar */
-  --sidebar: #13161b;
-  --sidebar-line: #23272e;
+  /* the shell's sidebar */
+  --sidebar: #0f1115;
+  --sidebar-line: #2a2f37;
   --sidebar-field: #1e222a;
   --nav-selected: #262b33;
   --nav-hover: #1e222a;
+  --scrim: rgba(0, 0, 0, 0.5);
   --row-selected: #132a1f;
   --line: #2a2f37;
   --line-2: #3a404a;
@@ -357,8 +377,9 @@
   --shadow-term: 0 12px 32px rgba(0, 0, 0, 0.45);
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-raised: 0 12px 32px rgba(0, 0, 0, 0.4);
-  --shadow-modal: 0 20px 50px rgba(0, 0, 0, 0.5);
-  --shadow-dialog: 0 30px 70px rgba(0, 0, 0, 0.6);
-  --shadow-menu: 0 6px 24px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.08);
-  --shadow-palette: 0 16px 48px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --shadow-popover: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 12px 60px rgba(0, 0, 0, 0.55), 0 16px 36px -20px rgba(0, 0, 0, 0.6);
+  --shadow-dialog: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 12px 60px rgba(0, 0, 0, 0.55), 0 16px 36px -20px rgba(0, 0, 0, 0.6);
+  --shadow-modal: var(--shadow-dialog);
+  --shadow-menu: var(--shadow-popover);
+  --shadow-palette: var(--shadow-dialog);
 }

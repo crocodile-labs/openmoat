@@ -3,6 +3,8 @@
 
 export const shell = {
   navLabel: 'Workspace',
+  skip: 'Skip to content',
+  home: (product: string) => `${product} home`,
   collapse: 'Collapse sidebar',
   expand: 'Expand sidebar',
   search: 'Search',
@@ -10,13 +12,21 @@ export const shell = {
   searchLabel: 'Search, shortcut Command K',
   notifications: (n: number) => (n === 0 ? 'Notifications' : `Notifications, ${n} unread`),
   newMenu: 'New',
-  help: (product: string) => `Help: ${product} docs`,
   sections: {
     home: 'Home',
     observe: 'Observe',
     control: 'Control',
-    identity: 'Identity & access',
-    settings: 'Settings',
+    workspace: 'Workspace',
+  },
+  profile: {
+    button: (name: string) => `Your profile: ${name}`,
+    menu: 'Your profile',
+    account: 'Account settings',
+    docs: 'Documentation',
+    help: 'Help and feedback',
+    theme: 'Theme',
+    switchAccount: 'Switch account',
+    signOut: 'Sign out',
   },
   nav: {
     inbox: 'Inbox',
@@ -60,7 +70,6 @@ export const shell = {
   loadingData: 'Loading data',
   breadcrumb: 'Breadcrumb',
   pageActions: 'Page actions',
-  railSection: (section: string) => `${section}: open the list`,
   railItem: (label: string, waiting: number, count: number) =>
     waiting > 0 ? `${label} · ${waiting} waiting` : count > 0 ? `${label} · ${count}` : label,
   notFound: {
@@ -73,16 +82,13 @@ export const shell = {
     menu: 'Workspace menu',
     meta: (plan: string, members: number | undefined) =>
       members === undefined ? plan : `${plan} · ${members} ${members === 1 ? 'member' : 'members'}`,
-    upgrade: 'Upgrade',
-    settings: 'Settings',
-    invite: 'Invite members',
-    switchAccount: 'Switch account',
-    list: 'Workspaces',
+    settings: 'Workspace settings',
+    invite: 'Invite team members',
+    list: 'Switch workspace',
     filter: 'Filter workspaces',
     liveFailed: '—',
-    newWorkspace: 'New workspace',
+    newWorkspace: 'Create workspace',
     signOut: 'Sign out',
-    current: 'current',
   },
   local: {
     control: (machine: string) => `${machine}: this machine, read-only. Open the menu`,
@@ -98,7 +104,6 @@ export const shell = {
     fallbackName: 'This machine',
   },
   elevation: {
-    line: (role: string) => role,
     left: (time: string) => `${time} left`,
     endNow: 'End now',
     label: (role: string, time: string) => `${role} access, ${time} left`,

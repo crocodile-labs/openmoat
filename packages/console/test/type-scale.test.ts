@@ -1,7 +1,9 @@
 // The app's type scale and control sizes, pinned: @openmoat/ui's tokens must keep these
 // values, so a change to one of them is a deliberate one. The
-// scale: a page title 22/30 600, a section title 15/22 600, body 14/22, meta 12/18, a
-// KPI number 20/28; a 32px button, a 36px field, 36px table heads over 44px rows.
+// scale: a page title 24/32 600, a dialog title 18/26 600, a section title 15/22 600,
+// body 14/22, meta 12/18, a table head 13px 600, a KPI number 20/28; a 32px button, a
+// 36px field, 44px table heads over 44px rows (56px with two lines); the shell's 232px
+// sidebar with 32px rows and its 56px top bar.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
@@ -29,8 +31,12 @@ function rule(selector: string): string {
 
 describe('the type scale', () => {
   it.each([
-    ['--h1-app', '22px'],
-    ['--lh-h1-app', '30px'],
+    ['--h1-app', '24px'],
+    ['--lh-h1-app', '32px'],
+    ['--text-dialog-title', '18px'],
+    ['--lh-dialog-title', '26px'],
+    ['--text-th', '13px'],
+    ['--weight-th', '600'],
     ['--weight-h1-app', '600'],
     ['--track-h1-app', '-0.01em'],
     ['--h2-app', '15px'],
@@ -54,8 +60,14 @@ describe('the type scale', () => {
     ['--btn-h', '32px'],
     ['--field-h', '36px'],
     ['--control-h-lg', '44px'],
-    ['--head-row-h', '36px'],
+    ['--head-row-h', '44px'],
     ['--row-h', '44px'],
+    ['--row-h-two', '56px'],
+    ['--nav-w', '232px'],
+    ['--rail-w', '64px'],
+    ['--nav-item-h', '32px'],
+    ['--top-bar-h', '56px'],
+    ['--radius', '12px'],
     ['--row-h-dense', '36px'],
     ['--avatar-sm', '24px'],
     ['--tag-h', '20px'],
@@ -73,12 +85,37 @@ describe('the type scale', () => {
     expect(rule('.h1')).toMatch(/line-height:\s*var\(--lh-h1-app\)/);
     expect(rule('.h1')).toMatch(/font-weight:\s*var\(--weight-h1-app\)/);
     const th = rule('.tbl th');
-    expect(th).toMatch(/font-size:\s*var\(--text-meta\)/);
-    expect(th).toMatch(/font-weight:\s*500/);
+    expect(th).toMatch(/font-size:\s*var\(--text-th\)/);
+    expect(th).toMatch(/font-weight:\s*var\(--weight-th\)/);
+    expect(th).toMatch(/background:\s*var\(--strip\)/);
     expect(th).not.toMatch(/text-transform/);
     expect(th).not.toMatch(/letter-spacing/);
     expect(rule('.tbl')).toMatch(/font-size:\s*var\(--text-body\)/);
     expect(rule('.tbl')).toMatch(/line-height:\s*var\(--lh-body\)/);
+  });
+});
+
+describe('the elevation ladder', () => {
+  /** A token's value in the light theme block. */
+  function light(name: string): string {
+    const block = /:root,\s*:root\[data-theme='light'\]\s*\{([^}]*)\}/.exec(tokens.replace(/\/\*[\s\S]*?\*\//g, ''))?.[1] ?? '';
+    const m = new RegExp(`${name}\\s*:\\s*([^;]+);`).exec(block);
+    if (!m?.[1]) throw new Error(`no ${name} in the light theme`);
+    return m[1].trim();
+  }
+
+  it('menus and dialogs share the one soft shadow; the scrim is the ink at 20%', () => {
+    const soft = '0 0 0 1px rgba(17, 24, 39, 0.08), 0 12px 60px rgba(17, 24, 39, 0.12), 0 16px 36px -20px rgba(17, 24, 39, 0.2)';
+    expect(light('--shadow-dialog')).toBe(soft);
+    expect(light('--shadow-popover')).toBe(soft);
+    expect(light('--shadow-menu')).toBe('var(--shadow-popover)');
+    expect(light('--shadow-palette')).toBe('var(--shadow-dialog)');
+    expect(light('--scrim')).toBe('rgba(17, 24, 39, 0.2)');
+    expect(rule('.shell-menu')).toMatch(/box-shadow:\s*var\(--shadow-popover\)/);
+    expect(rule('.shell-menu')).toMatch(/border-radius:\s*var\(--radius\)/);
+    expect(rule('.menu-list')).toMatch(/box-shadow:\s*var\(--shadow-popover\)/);
+    expect(rule('.palette')).toMatch(/box-shadow:\s*var\(--shadow-dialog\)/);
+    expect(rule('.palette-backdrop')).toMatch(/background:\s*var\(--scrim\)/);
   });
 });
 

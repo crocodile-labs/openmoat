@@ -1,31 +1,21 @@
 // The shell's host options for Cloud: a breadcrumb without the workspace, the banner
-// strip under the top bar, the workspace menu opened from a page, the sidebar's open
-// sections, and the avatar and organisation-mark fills. Each is optional: a host that passes none gets the shell as before.
+// strip under the top bar, the workspace menu opened from a page, the sidebar's groups,
+// and the avatar and organisation-mark fills. Each is optional: a host that passes none
+// gets the shell as before.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { Link } from 'react-router';
 import { WorkspaceMark, avatarFill, markFill, useTrail, useWorkspaceMenu } from '../src';
 import type { ConsoleAppProps, ExtraRoute } from '../src';
 import { navFor } from '../src';
-import { openSectionsFor, NAV_ROW_H, NAV_SECTION_H, SIDEBAR_CHROME_H } from '../src/shell/nav';
 import { ACME, CONTOSO, LINKS, MAYA, NORTHWIND, renderConsole, sample } from './helpers';
 
 const nav = (): HTMLElement => screen.getByRole('navigation', { name: 'Workspace' });
 const crumbs = (): HTMLElement => screen.getByRole('navigation', { name: 'Breadcrumb' });
-const openSections = (): string[] =>
-  [...nav().querySelectorAll('.nav-sec')].filter((b) => b.getAttribute('aria-expanded') === 'true').map((b) => b.querySelector('span')?.textContent ?? '');
-
-let height = window.innerHeight;
-function windowHeight(h: number): void {
-  height = window.innerHeight;
-  Object.defineProperty(window, 'innerHeight', { configurable: true, value: h });
-}
-afterEach(() => {
-  Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
-});
+const groupLabels = (): string[] => [...nav().querySelectorAll('.nav-group-label')].map((p) => p.textContent ?? '');
 
 const HOST_PAGES: readonly ExtraRoute[] = [
   { path: 'members', element: <h1>Members</h1> },
@@ -156,41 +146,38 @@ describe('opening the workspace menu from a page', () => {
   });
 });
 
-describe('the open sections', () => {
-  // The sections each page opens with at 1440×900.
+describe('the sidebar groups', () => {
+  // Every group is open on every page: the list scrolls between the fixed top row and footer.
   it.each([
-    ['Inbox', '/', ['Home', 'Observe', 'Control']],
-    ['Members', '/members', ['Home', 'Observe', 'Identity & access']],
-    ['Billing', '/billing', ['Home', 'Observe', 'Settings']],
-  ])('%s at 1440×900 opens its sections', async (_page, route, open) => {
-    windowHeight(900);
+    ['Inbox', '/'],
+    ['Members', '/members'],
+    ['Billing', '/billing'],
+  ])('%s shows every group with its rows', (_page, route) => {
     cloud({ route });
-    expect(openSections()).toEqual(open);
+    expect(groupLabels()).toEqual(['Observe', 'Control', 'Workspace']);
+    for (const label of ['Inbox', 'Machines', 'Approvals', 'Members', 'Billing']) expect(within(nav()).getByRole('link', { name: new RegExp(`^${label}`) })).toBeTruthy();
   });
 
-  it('Personal inbox at 1440×900 opens its sections', () => {
-    windowHeight(900);
-    cloud({ workspace: MAYA, data: sample({ scenario: 'personal' }) });
-    expect(openSections()).toEqual(['Home', 'Observe', 'Control']);
+  it('a host row named for a former group (identity, settings) lands in Workspace, after its anchor', () => {
+    const sections = navFor('cloud', [
+      { section: 'identity', id: 'jit', label: 'Access requests', path: 'access-requests', icon: 'M4 4h16v16H4z', after: 'groups' },
+      { section: 'settings', id: 'workspace-settings', label: 'Settings', path: 'settings', icon: 'M4 4h16v16H4z' },
+    ], { kind: 'team', plan: 'Teams' });
+    expect(sections.map((s) => s.id)).toEqual(['home', 'observe', 'control', 'workspace']);
+    const ids = sections.find((s) => s.id === 'workspace')?.entries.map((e) => e.id) ?? [];
+    expect(ids.indexOf('jit')).toBe(ids.indexOf('groups') + 1);
+    expect(ids.at(-1)).toBe('workspace-settings');
   });
 
-  it('a browser window on a 900px screen (790px inside) keeps Observe open on Members and Billing', () => {
-    windowHeight(790);
-    const { unmount } = cloud({ route: '/members' });
-    expect(openSections()).toEqual(['Home', 'Observe', 'Identity & access']);
-    unmount();
-    cloud({ route: '/billing' });
-    expect(openSections()).toEqual(['Home', 'Observe', 'Settings']);
-  });
-
-  it('a shorter window still folds by height: Control first; Home, Observe and the page’s section hold', () => {
-    const sections = navFor('cloud', [], { kind: 'team', plan: 'Teams' });
-    const budget = (h: number): number => h - SIDEBAR_CHROME_H;
-    expect([...openSectionsFor(sections, 'inbox', 'home', budget(900))]).toEqual(['home', 'observe', 'control']);
-    expect([...openSectionsFor(sections, 'inbox', 'home', budget(790))]).toEqual(['home', 'observe']);
-    expect([...openSectionsFor(sections, 'members', 'identity', budget(500))]).toEqual(['home', 'observe', 'identity']);
-    // The sidebar's sizes: a row is 31px with its gap, a section label 44px.
-    expect([NAV_ROW_H, NAV_SECTION_H, SIDEBAR_CHROME_H]).toEqual([31, 44, 128]);
+  it('the list scrolls alone: a line shows under the top row once it has moved', () => {
+    cloud();
+    const top = nav().querySelector('.side-top');
+    const list = nav().querySelector<HTMLElement>('.nav-scroll');
+    expect(top?.classList.contains('scrolled')).toBe(false);
+    if (list === null) throw new Error('no list');
+    list.scrollTop = 120;
+    fireEvent.scroll(list);
+    expect(top?.classList.contains('scrolled')).toBe(true);
   });
 });
 

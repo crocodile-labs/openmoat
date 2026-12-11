@@ -188,7 +188,7 @@ export function useMachines(q: MachineFilter) {
 }
 
 /**
- * The local console's one machine, for the shell's bottom control ("maya-mbp"). It reads
+ * The local console's one machine, for the sidebar's footer ("maya-mbp"). It reads
  * the same entry as the Machines page with no filter, and only when `enabled`.
  */
 export function useThisMachine(enabled: boolean) {

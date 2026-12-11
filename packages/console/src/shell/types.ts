@@ -43,7 +43,7 @@ export interface Workspace {
 export interface ConsoleUser {
   readonly name: string;
   readonly initials: string;
-  /** Shown in the workspace menu, under the actions. */
+  /** Shown in the profile menu's head, under the name. */
   readonly email?: string;
 }
 
@@ -52,10 +52,12 @@ export type ShellPermission = 'billing.manage' | 'members.manage' | 'policies.ed
 
 /** The host's own pages the shell links to. Each must be a same-origin address; a row without one is not shown. */
 export interface ShellLinks {
-  /** The plans page. */
+  /** The plans page: a plan state's "Compare plans". */
   readonly upgrade?: string;
-  /** The person's settings. */
+  /** The workspace's settings: "Workspace settings" in the workspace menu. */
   readonly settings?: string;
+  /** The person's own settings: "Account settings" in the profile menu. */
+  readonly account?: string;
   /** Invite members, or name the team first from a Personal workspace. */
   readonly invite?: string;
   /** Sign in as another account, when the host has no `onSwitchAccount`. */
@@ -105,7 +107,7 @@ export interface NavBadge {
 export type ThemeChoice = 'light' | 'dark' | 'system';
 
 export interface ConsoleShellProps {
-  /** The workspace on screen (Cloud mode): the bottom control and its menu show it. */
+  /** The workspace on screen (Cloud mode): the sidebar's footer and its menu show it. */
   readonly workspace?: Workspace;
   /** Every workspace of the person, each a link to its own address. */
   readonly workspaces?: readonly Workspace[];
@@ -113,8 +115,9 @@ export interface ConsoleShellProps {
   readonly onSwitchWorkspace?: (id: string) => void;
   /** A row that needs company sign-in was chosen: show the step-up. */
   readonly onSsoStepUp?: (id: string) => void;
+  /** The signed-in person: the avatar at the top right and its profile menu. */
   readonly user?: ConsoleUser;
-  /** The host's pages in the workspace menu, the bell and New. */
+  /** The host's pages in the workspace and profile menus, the bell and New. */
   readonly links?: ShellLinks;
   /** What the person's role allows; left out, every linked row shows. */
   readonly permissions?: readonly ShellPermission[];
@@ -126,7 +129,7 @@ export interface ConsoleShellProps {
   readonly bellCount?: number;
   /** Opens the notifications panel on a plain click of the bell (the link opens it otherwise). */
   readonly onOpenNotifications?: () => void;
-  /** A just-in-time role in force: the amber line above the bottom control. */
+  /** A just-in-time role in force: the amber line above the sidebar's footer. */
   readonly elevation?: ShellElevation | null;
   /** The workspace is still loading: skeleton rows in the nav. */
   readonly navLoading?: boolean;
@@ -135,7 +138,7 @@ export interface ConsoleShellProps {
   /** Counts on rows the host owns (Machine approvals: `{ count: 2, waiting: true }`). */
   readonly navBadges?: Readonly<Record<string, NavBadge>>;
   readonly extraNav?: readonly ExtraNavItem[];
-  /** Local mode: this machine's name, for the bottom control ("maya-mbp"). */
+  /** Local mode: this machine's name, for the sidebar's footer ("maya-mbp"). */
   readonly machineName?: string;
   /** Quiet actions at the right of the top bar (a page's or the host's). */
   readonly topBarActions?: ReactNode;

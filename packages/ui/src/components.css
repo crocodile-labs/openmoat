@@ -45,7 +45,7 @@
 .mono {
   font-family: var(--mono);
 }
-/* the page title: 22/30, 600 */
+/* the page title: 24/32, 600 */
 .h1 {
   margin: 0;
   font-size: var(--h1-app);
@@ -820,8 +820,9 @@ button.tg {
 .tbl-wrap {
   overflow-x: auto;
 }
-/* the table: 14/22 cells in 44px rows (36px .dense), a 36px head of 12px
-   sentence-case labels in the faint grey, hairlines between rows, none under the last */
+/* the table: 14/22 cells in 44px rows (36px .dense, 56px or more with two lines), a 44px
+   head of 13px 600 sentence-case labels on the --strip tint, hairlines between rows,
+   none under the last */
 .tbl {
   width: 100%;
   border-collapse: collapse;
@@ -833,9 +834,10 @@ button.tg {
   padding: 0 var(--space-4);
   height: var(--head-row-h);
   border-bottom: 1px solid var(--line);
-  font-size: var(--text-meta);
-  font-weight: 500;
-  color: var(--faint);
+  background: var(--strip);
+  font-size: var(--text-th);
+  font-weight: var(--weight-th);
+  color: var(--quiet);
   white-space: nowrap;
 }
 .tbl td {
@@ -846,6 +848,10 @@ button.tg {
 }
 .tbl.dense td {
   height: var(--row-h-dense);
+}
+/* a row whose cell holds two lines (a name over its detail) */
+.tbl tr.two td {
+  height: var(--row-h-two);
 }
 .tbl tbody tr:last-child td {
   border-bottom: 0;
@@ -1513,14 +1519,32 @@ a.tile {
 }
 
 /* ==================================================================================
-   The console shell: the quiet sidebar, its collapsed rail, the bottom workspace
-   control and its menu, the 44px top bar
+   The console shell: the 232px white sidebar (a fixed 56px top row, the page list that
+   scrolls, a fixed footer with the workspace), its 64px rail, the menus, the 56px top
+   bar
    ================================================================================== */
 .app-shell {
   position: relative;
   display: flex;
   min-height: 100vh;
   background: var(--bg);
+}
+/* "Skip to content": out of sight until it has keyboard focus */
+.skip-link {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 60;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-xs);
+  background: var(--ink);
+  color: var(--bg);
+  font: 500 var(--text-body) var(--font);
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: none;
 }
 .side-nav {
   position: relative;
@@ -1529,26 +1553,68 @@ a.tile {
   flex: none;
   width: var(--nav-w);
   box-sizing: border-box;
-  padding: var(--space-2);
   background: var(--sidebar);
   border-right: 1px solid var(--sidebar-line);
 }
-/* the sections scroll; the top row, search and bottom control stay */
+/* the top row: the product's mark and name, then collapse; a line under it once the
+   list has scrolled */
+.side-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+  height: var(--top-bar-h);
+  padding: 0 var(--space-3) 0 20px;
+  box-sizing: border-box;
+}
+.side-top.scrolled {
+  box-shadow: 0 1px 0 var(--sidebar-line);
+}
+.side-brand {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--ink);
+  font: 600 15px var(--font);
+  text-decoration: none;
+}
+.side-logo {
+  display: inline-flex;
+  flex: none;
+}
+.side-logo > svg,
+.side-logo > img {
+  width: var(--mark-md);
+  height: var(--mark-md);
+}
+.side-product {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* the page list: the only part that scrolls */
 .nav-scroll {
   display: flex;
   flex: 1;
   flex-direction: column;
+  gap: 2px;
   min-height: 0;
+  padding: var(--space-1) var(--space-3) var(--space-3);
   overflow-y: auto;
 }
-/* the top row: collapse at the left, the bell and New at the right */
-.side-top {
+.nav-group {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 2px;
-  flex: none;
-  height: 30px;
-  padding: 0 2px;
+}
+/* a group's label: 12px grey, sentence case */
+.nav-group-label {
+  margin: var(--space-4) 0 var(--space-1);
+  padding: 0 var(--space-2);
+  color: var(--faint);
+  font: 500 var(--text-meta) / var(--lh-nav-label) var(--font);
 }
 .side-btn {
   position: relative;
@@ -1574,80 +1640,13 @@ a.tile {
 .side-btn[aria-expanded='true'] {
   background: var(--nav-selected);
 }
-/* the bell's unread count */
-.side-count {
-  position: absolute;
-  top: 2px;
-  right: 1px;
-  min-width: 15px;
-  height: 15px;
-  padding: 0 4px;
-  box-sizing: border-box;
-  border-radius: var(--radius-pill);
-  background: var(--button);
-  color: var(--on-button);
-  box-shadow: 0 0 0 2px var(--sidebar);
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 15px;
-  text-align: center;
-}
-/* "Search ⌘K": a 30px field that opens the palette */
-.nav-search {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex: none;
-  width: 100%;
-  height: 30px;
-  margin: 2px 0;
-  padding: 0 var(--space-2);
-  box-sizing: border-box;
-  border: 0;
-  border-radius: var(--radius-xs);
-  background: var(--sidebar-field);
-  color: var(--muted);
-  font: var(--text-md) var(--font);
-  text-align: left;
-  cursor: pointer;
-}
-.nav-search > kbd {
-  margin-left: auto;
-  font: var(--text-meta) var(--font);
-  color: var(--muted);
-}
-/* a section label: 12px, sentence case, a button that folds its rows */
-.nav-sec {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  flex: none;
-  width: 100%;
-  height: 24px;
-  margin-top: 20px;
-  padding: 0 var(--space-2);
-  box-sizing: border-box;
-  border: 0;
-  border-radius: var(--radius-xs);
-  background: transparent;
-  color: var(--muted);
-  font: 500 var(--text-meta) var(--font);
-  text-align: left;
-  cursor: pointer;
-}
-.nav-sec.first {
-  margin-top: 12px;
-}
-.nav-sec:hover {
-  color: var(--ink-2);
-}
+/* a 32px row: 14px, its icon grey; the current one on --nav-selected, 600, in ink */
 .nav-item {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   flex: none;
   height: var(--nav-item-h);
-  margin-bottom: 1px;
   padding: 0 var(--space-2);
   border-radius: var(--radius-xs);
   color: var(--ink-2);
@@ -1663,12 +1662,16 @@ a.tile {
   background: var(--nav-hover);
   color: var(--ink-2);
 }
-/* the selected row: a soft grey fill; the text stays 400, no coloured bar */
 .nav-item[aria-current='page'] {
   background: var(--nav-selected);
+  color: var(--ink);
+  font-weight: 600;
+}
+.nav-item[aria-current='page'] > svg {
+  color: var(--ink);
 }
 .nav-item.nav-sub {
-  padding-left: 34px;
+  padding-left: 32px;
 }
 .nav-label {
   flex: 1 1 auto;
@@ -1678,25 +1681,31 @@ a.tile {
   white-space: nowrap;
 }
 /* beside a plan tag the label keeps its whole width (up to three quarters of the row)
-   and the tag gives way, so "Emergency access" stays whole beside "Enterprise" at 248px */
+   and the tag gives way */
 .nav-label:has(+ .nav-tag) {
   flex-shrink: 0;
   max-width: 75%;
 }
-/* a count: 12px grey; amber only for "waiting" */
+/* a count: a small grey pill at the right; amber for "waiting" */
 .nav-badge {
+  flex: none;
+  min-width: 20px;
+  height: 18px;
   margin-left: auto;
-  color: var(--muted);
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: var(--radius-pill);
+  background: var(--sidebar-field);
+  color: var(--quiet);
   font-size: var(--text-meta);
+  font-weight: 500;
+  line-height: 18px;
+  text-align: center;
   font-variant-numeric: tabular-nums;
 }
 .nav-badge.wait {
-  padding: 0 6px;
-  border-radius: var(--radius-pill);
   background: var(--review-bg);
   color: var(--review-ink);
-  font-weight: 500;
-  line-height: 18px;
 }
 /* a row above the workspace's plan: its plan, small and outlined. When the row is short
    of room the tag shrinks, cut with an ellipsis; its title names the whole plan */
@@ -1720,12 +1729,12 @@ a.tile {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  height: 30px;
+  height: var(--nav-item-h);
   padding: 0 var(--space-2);
 }
 .nav-skel.sec {
-  height: 24px;
-  margin-top: 20px;
+  height: var(--lh-nav-label);
+  margin: var(--space-4) 0 var(--space-1);
 }
 .nav-skel > .skel {
   height: 8px;
@@ -1734,22 +1743,17 @@ a.tile {
   width: 16px;
   height: 16px;
 }
-/* the bottom control: the workspace's mark and name, its menu, and help */
+/* the footer: the workspace's mark, name and plan, its menu */
 .ws-control {
   flex: none;
-  margin-top: auto;
-  padding-top: var(--space-2);
-}
-.ws-control-row {
-  display: flex;
-  align-items: center;
-  gap: 2px;
+  padding: var(--space-3);
+  border-top: 1px solid var(--sidebar-line);
 }
 .ws-button {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  flex: 1;
+  gap: 10px;
+  width: 100%;
   min-width: 0;
   height: 40px;
   padding: 0 var(--space-2);
@@ -1768,17 +1772,22 @@ a.tile {
   background: var(--nav-selected);
 }
 .ws-name {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-width: 0;
+}
+.ws-title {
   overflow: hidden;
-  font-weight: 500;
+  font-weight: 600;
+  line-height: 20px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .ws-sub {
   display: block;
   overflow: hidden;
-  color: var(--muted);
+  color: var(--faint);
   font-size: var(--text-meta);
   font-weight: 400;
   line-height: 16px;
@@ -1825,15 +1834,85 @@ a.tile {
   flex: 1;
   min-width: 0;
 }
-/* the top bar: a 14px breadcrumb and title, quiet actions at the right */
+/* the top bar: the 14px breadcrumb, the page's quiet actions, then Search, New, the bell
+   and the person's avatar */
 .top-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: none;
+  height: var(--top-bar-h);
+  padding: 0 var(--space-5);
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+.top-tools {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   flex: none;
-  height: var(--top-bar-h);
-  padding: 0 var(--space-4) 0 20px;
-  background: var(--bg);
+}
+/* "Search ⌘K": a quiet 32px button that opens the palette */
+.top-search {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--btn-h);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--quiet);
+  font: var(--text-body) var(--font);
+  cursor: pointer;
+}
+.top-search:hover {
+  background: var(--nav-hover);
+}
+.top-search > kbd {
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--faint);
+  font: var(--text-meta) / 16px var(--font);
+}
+/* a 28px icon button (New, the bell); the bell's dot when something is unread */
+.top-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--faint);
+  text-decoration: none;
+  cursor: pointer;
+}
+.top-icon:hover,
+.top-icon[aria-expanded='true'] {
+  background: var(--nav-hover);
+  color: var(--ink-2);
+}
+.top-dot {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg);
+}
+/* the avatar that opens the profile menu: a ring while it is open */
+.top-avatar[aria-expanded='true'] {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--line-2);
 }
 .top-crumbs {
   display: flex;
@@ -1897,7 +1976,11 @@ a.tile {
   flex: 1;
   min-height: 0;
   box-sizing: border-box;
-  padding: 24px 32px;
+  padding: var(--space-6) 40px;
+}
+/* the skip link focuses the page itself; it draws no ring of its own */
+.main:focus {
+  outline: none;
 }
 /* a workspace's mark: a rounded square with its letter, its corners a quarter of its
    side and its letter 0.55 of it (20px; .md 24px, .ml
@@ -1933,7 +2016,8 @@ a.tile {
   background: var(--line);
   color: var(--ink-2);
 }
-/* ---- the shell's menus (the local menu): white, 6px inside, 44px rows ---- */
+/* ---- the shell's menus (workspace, profile, local, New): white, 12px corners, the
+   popover shadow, 6px inside, 34px rows ---- */
 .shell-menu {
   position: absolute;
   z-index: 50;
@@ -1941,9 +2025,9 @@ a.tile {
   flex-direction: column;
   box-sizing: border-box;
   padding: 6px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   background: var(--bg);
-  box-shadow: var(--shadow-menu);
+  box-shadow: var(--shadow-popover);
 }
 .shell-menu ul {
   display: flex;
@@ -1952,35 +2036,36 @@ a.tile {
   padding: 0;
   list-style: none;
 }
-/* anchored at the bottom left, above the workspace control */
+/* anchored at the bottom left, above the sidebar's footer */
 .shell-menu.bottom {
-  left: var(--space-2);
-  bottom: 52px;
-  width: 288px;
+  left: var(--space-3);
+  bottom: 68px;
+  width: 264px;
 }
 /* beside the collapsed rail */
 .shell-menu.beside {
   left: calc(var(--rail-w) + 4px);
-  bottom: var(--space-2);
-  width: 288px;
+  bottom: var(--space-3);
+  width: 264px;
 }
-/* below the top row's New icon */
-.shell-menu.below {
-  top: 40px;
-  right: var(--space-2);
-  width: 256px;
+/* under the top bar's right side: New, the profile menu */
+.shell-menu.below,
+.shell-menu.profile {
+  top: calc(100% - 4px);
+  right: var(--space-4);
+  width: 264px;
 }
-/* beside the rail's New icon */
+/* beside the rail's top (a host's own menu) */
 .shell-menu.beside-top {
   top: 40px;
   left: calc(var(--rail-w) + 4px);
-  width: 256px;
+  width: 264px;
 }
 .shell-menu-head {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 10px 10px;
+  padding: var(--space-2) 10px;
 }
 .shell-menu-title {
   display: block;
@@ -1994,7 +2079,13 @@ a.tile {
 .shell-menu-meta {
   color: var(--faint);
   font-size: var(--text-meta);
-  line-height: 18px;
+  line-height: 16px;
+}
+/* a group's label inside a menu ("Switch workspace") */
+.shell-menu-label {
+  padding: 6px 10px 2px;
+  color: var(--faint);
+  font: 500 var(--text-meta) / var(--lh-nav-label) var(--font);
 }
 .shell-menu-line {
   display: flex;
@@ -2010,12 +2101,12 @@ a.tile {
   gap: 10px;
   width: 100%;
   min-height: var(--menu-item-h);
-  padding: 0 10px;
+  padding: var(--space-1) 10px;
   box-sizing: border-box;
   border: 0;
   border-radius: var(--radius-xs);
   background: transparent;
-  color: var(--ink);
+  color: var(--ink-2);
   font: var(--text-md) var(--font);
   text-align: left;
   text-decoration: none;
@@ -2042,8 +2133,8 @@ a.tile {
 }
 .shell-menu-div {
   height: 1px;
-  margin: 6px -6px;
-  background: var(--nav-hover);
+  margin: 6px var(--space-1);
+  background: var(--line);
 }
 /* a workspace row: its name and live line, a tick on the current one */
 .ws-row-text {
@@ -2076,12 +2167,21 @@ a.tile {
 .ws-filter {
   margin: 4px 4px 6px;
 }
-/* ---- the collapsed rail: 56px, icons only, badges kept ---- */
+/* ---- the collapsed rail: 64px, icons only, a dot for a count ---- */
 .app-shell[data-collapsed] .side-nav {
-  align-items: center;
-  gap: 2px;
   width: var(--rail-w);
-  padding: var(--space-2) 10px;
+}
+.app-shell[data-collapsed] .side-top {
+  justify-content: center;
+  padding: 0;
+}
+.app-shell[data-collapsed] .nav-scroll {
+  align-items: center;
+  padding: var(--space-1) var(--space-3);
+}
+.app-shell[data-collapsed] .ws-control {
+  display: flex;
+  justify-content: center;
 }
 .rail-group {
   display: flex;
@@ -2095,8 +2195,8 @@ a.tile {
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 36px;
-  height: 30px;
+  width: 40px;
+  height: var(--nav-item-h);
   padding: 0;
   border: 0;
   border-radius: var(--radius-xs);
@@ -2110,38 +2210,30 @@ a.tile {
 }
 .rail-btn[aria-current='page'] {
   background: var(--nav-selected);
+  color: var(--ink);
 }
 .rail-btn.ws {
-  width: 36px;
-  height: 36px;
-  margin-top: auto;
+  height: 40px;
 }
-.rail-count {
+/* a row's count, collapsed: a dot (amber for "waiting"); the name says the number */
+.rail-dot {
   position: absolute;
-  top: 0;
-  right: -2px;
-  min-width: 15px;
-  height: 15px;
-  padding: 0 3px;
-  box-sizing: border-box;
+  top: 5px;
+  right: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: var(--radius-pill);
-  background: var(--bg);
-  box-shadow: 0 0 0 1px var(--line);
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 15px;
-  text-align: center;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--sidebar);
 }
-.rail-count.wait {
-  background: var(--review-bg);
-  color: var(--review-ink);
+.rail-dot.wait {
+  background: var(--seg-review);
 }
 .rail-div {
   flex: none;
   width: 24px;
   height: 1px;
-  margin: 6px 0;
+  margin: var(--space-2) 0;
   background: var(--sidebar-line);
 }
 /* a rail button's name, shown beside it on hover and keyboard focus */
@@ -2149,8 +2241,8 @@ a.tile {
 .rail-btn[data-tip]:focus-visible::after {
   content: attr(data-tip);
   position: absolute;
-  top: 2px;
-  left: 44px;
+  top: 3px;
+  left: 48px;
   z-index: 55;
   height: 26px;
   padding: 0 var(--space-2);
@@ -2179,6 +2271,13 @@ a.tile {
 }
 button.avatar {
   cursor: pointer;
+}
+/* the 28px avatar of the top bar and the profile menu */
+.avatar.md {
+  width: var(--mark-ml);
+  height: var(--mark-ml);
+  font-size: var(--text-meta);
+  font-weight: 600;
 }
 /* a person's 24px avatar beside their name */
 .avatar.sm {
@@ -2566,7 +2665,7 @@ button.avatar {
 .page.page-tight {
   gap: var(--space-3);
 }
-/* the title row: the 22/30 title and its 14/22 line 2px
+/* the title row: the 24/32 title and its 14/22 line 2px
    apart, the page's own controls at the right, 24px above what follows */
 .page-top {
   display: flex;
@@ -3047,10 +3146,9 @@ button.radio {
   z-index: 40;
   min-width: 220px;
   padding: 6px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: var(--shadow-raised);
+  box-shadow: var(--shadow-popover);
 }
 .menu-list.menu-end {
   left: auto;
@@ -3096,7 +3194,7 @@ a.menu-item:hover {
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: color-mix(in srgb, var(--ink) 32%, transparent);
+  background: var(--scrim);
 }
 .palette {
   position: absolute;
@@ -3107,7 +3205,7 @@ a.menu-item:hover {
   transform: translateX(-50%);
   border-radius: var(--radius);
   background: var(--bg);
-  box-shadow: var(--shadow-palette);
+  box-shadow: var(--shadow-dialog);
 }
 .palette-input {
   display: flex;
@@ -3321,8 +3419,10 @@ a.tile:focus-visible,
 .tg:focus-visible,
 .radio:has(:focus-visible),
 .nav-item:focus-visible,
-.nav-search:focus-visible,
-.nav-sec:focus-visible,
+.top-search:focus-visible,
+.top-icon:focus-visible,
+.top-avatar:focus-visible,
+.side-brand:focus-visible,
 .side-btn:focus-visible,
 .rail-btn:focus-visible,
 .ws-button:focus-visible,

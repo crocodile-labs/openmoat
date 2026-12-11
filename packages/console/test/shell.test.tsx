@@ -1,12 +1,11 @@
-// The shell: the sidebar and top bar, the workspace menu, the collapsed rail and the
-// loading nav, elevation and the SSO step-up, the command palette, the New menu, local
-// mode, white-label
-// branding, and the THREAT_MODEL's Console rows for the shell.
+// The shell: the sidebar and top bar, the workspace and profile menus, the collapsed rail
+// and the loading nav, elevation and the SSO step-up, the command palette, the New menu,
+// local mode, white-label branding, and the THREAT_MODEL's Console rows for the shell.
 import brandFacts from '@openmoat/facts/brand.json';
 import { QueryClient } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes, useParams } from 'react-router';
 import { ConsoleApp, navFor, resolveBrand, defaultBrand } from '../src';
 import type { ConsoleAppProps, SearchHit, Workspace } from '../src';
@@ -17,37 +16,24 @@ const CLOUD_ONLY = ['Members', 'API keys', 'Agent access', 'Evidence', 'Audit ex
 
 const nav = (): HTMLElement => screen.getByRole('navigation', { name: 'Workspace' });
 
-/** Opens every folded section of the sidebar. */
-async function openAll(user: ReturnType<typeof userEvent.setup>): Promise<void> {
-  for (const b of within(nav()).queryAllByRole('button', { expanded: false })) {
-    if (b.classList.contains('nav-sec')) await user.click(b);
-  }
-}
-
+/** The groups' labels, in order (the first group, the daily pages, has none). */
 function sections(): string[] {
-  return [...nav().querySelectorAll('.nav-sec')].map((b) => b.querySelector('span')?.textContent ?? '');
+  return [...nav().querySelectorAll('.nav-group-label')].map((p) => p.textContent ?? '');
 }
-
-let height = window.innerHeight;
-function windowHeight(h: number): void {
-  height = window.innerHeight;
-  Object.defineProperty(window, 'innerHeight', { configurable: true, value: h });
-}
-afterEach(() => {
-  Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
-});
 
 function cloud(props: Partial<ConsoleAppProps> & { readonly route?: string } = {}) {
   return renderConsole({ workspaces: [MAYA, ACME, NORTHWIND, CONTOSO], links: LINKS, bellCount: 5, user: { name: 'Maya R.', initials: 'MR', email: 'maya@acme.example' }, ...props });
 }
 
 describe('the shell', () => {
-  it('renders the sidebar, the top bar and the bottom control; Inbox first, sections in order and sentence case', async () => {
-    windowHeight(900);
+  it('renders the sidebar, the top bar and the footer; Inbox first, the groups in order and sentence case', async () => {
     cloud();
-    expect(sections()).toEqual(['Home', 'Observe', 'Control', 'Identity & access', 'Settings']);
+    expect(sections()).toEqual(['Observe', 'Control', 'Workspace']);
     const links = within(nav()).getAllByRole('link');
+    expect(links[0]?.getAttribute('aria-label')).toBe('OpenMoat home');
+    expect(links[0]?.getAttribute('href')).toBe('/');
     expect(links[1]?.textContent).toMatch(/^Inbox/);
+    expect(within(nav()).getByRole('group', { name: 'Observe' })).toBeTruthy();
     expect(within(nav()).getByRole('link', { name: /^Inbox/ }).getAttribute('aria-current')).toBe('page');
     const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
     expect(crumbs.textContent).toBe('Acme Labs/Inbox');
@@ -55,11 +41,13 @@ describe('the shell', () => {
     expect(screen.getByRole('button', { name: 'Workspace: Acme Labs. Open the workspace menu' }).getAttribute('aria-expanded')).toBe('false');
     expect(screen.getByRole('link', { name: 'Notifications, 5 unread' }).getAttribute('href')).toBe('/acme-labs/notifications');
     expect(screen.getByRole('button', { name: 'New' }).getAttribute('aria-haspopup')).toBe('menu');
-    expect(screen.getByRole('button', { name: 'Search, shortcut Command K' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Help: OpenMoat docs' }).getAttribute('target')).toBe('_blank');
-    // The old shell's parts are gone: no top-bar switcher, no avatar, no "Find…".
-    expect(document.querySelector('.ws-switch, .avatar, .find')).toBeNull();
-    expect(screen.queryByText('Find…')).toBeNull();
+    // Search, New, the bell and the avatar are in the top bar, not the sidebar.
+    const top = document.querySelector<HTMLElement>('.top-bar');
+    if (top === null) throw new Error('no top bar');
+    expect(within(top).getByRole('button', { name: 'Search, shortcut Command K' })).toBeTruthy();
+    expect(within(top).getByRole('button', { name: 'Your profile: Maya R.' }).getAttribute('aria-haspopup')).toBe('menu');
+    expect(within(nav()).queryByRole('button', { name: /^Search/ })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Skip to content' })).toBeTruthy();
     // Approvals v1: the console relays no answer, so nobody is alerted to another
     // person's held call; the sample's three are none of them Maya's own.
     expect(await within(nav()).findByRole('link', { name: /^Approvals/ })).toBeTruthy();
@@ -67,7 +55,6 @@ describe('the shell', () => {
   });
 
   it('the amber Approvals badge: every held call where the console relays answers, else only the person’s own', async () => {
-    windowHeight(900);
     const { unmount } = cloud({ capabilities: { answerApprovals: true } });
     expect(await within(nav()).findByLabelText('3 waiting')).toBeTruthy();
     unmount();
@@ -79,61 +66,38 @@ describe('the shell', () => {
     expect(within(nav()).queryByLabelText('3 waiting')).toBeNull();
   });
 
-  it('the fold rule: Home, Observe and Control open when they fit; in a short window Control folds first and sums its waiting badges', async () => {
-    windowHeight(900);
-    const { unmount } = cloud({ capabilities: { answerApprovals: true } });
-    expect(within(nav()).getByRole('button', { name: /^Control/ }).getAttribute('aria-expanded')).toBe('true');
-    expect(within(nav()).getByRole('button', { name: /^Identity & access/ }).getAttribute('aria-expanded')).toBe('false');
-    unmount();
-    windowHeight(768);
-    cloud({ capabilities: { answerApprovals: true } });
-    expect(within(nav()).getByRole('button', { name: /^Home/ }).getAttribute('aria-expanded')).toBe('true');
-    expect(within(nav()).getByRole('button', { name: /^Observe/ }).getAttribute('aria-expanded')).toBe('true');
-    const control = within(nav()).getByRole('button', { name: /^Control/ });
-    expect(control.getAttribute('aria-expanded')).toBe('false');
-    expect(await within(control).findByLabelText('3 waiting')).toBeTruthy();
-  });
-
-  it('the page’s own section opens; a section toggles, and going to a page in a closed one opens it', async () => {
-    const user = userEvent.setup();
-    windowHeight(900);
+  it('every group is open on every page: a host page marks its row current, with no toggles', async () => {
     cloud({ route: '/members', extraRoutes: [{ path: 'members', element: <h1>Members page of the host</h1> }] });
     expect(await screen.findByRole('heading', { name: 'Members page of the host' })).toBeTruthy();
-    expect(within(nav()).getByRole('button', { name: /^Identity & access/ }).getAttribute('aria-expanded')).toBe('true');
-    const home = within(nav()).getByRole('button', { name: /^Home/ });
-    await user.click(home);
-    expect(home.getAttribute('aria-expanded')).toBe('false');
-    expect(within(nav()).queryByRole('link', { name: /^Inbox/ })).toBeNull();
-    await user.click(home);
-    await user.click(within(nav()).getByRole('link', { name: /^Inbox/ }));
-    // Identity & access was open only for its page; on the Inbox it folds again.
-    const identity = within(nav()).getByRole('button', { name: /^Identity & access/ });
-    expect(identity.getAttribute('aria-expanded')).toBe('false');
-    await user.click(identity);
-    expect(identity.getAttribute('aria-expanded')).toBe('true');
-    expect(within(nav()).getByRole('link', { name: /^Members/ })).toBeTruthy();
+    expect(within(nav()).getByRole('link', { name: /^Members/ }).getAttribute('aria-current')).toBe('page');
+    expect(within(nav()).getByRole('link', { name: /^Inbox/ }).getAttribute('aria-current')).toBeNull();
+    // The only button that opens something is the footer's workspace control.
+    expect(within(nav()).getAllByRole('button', { expanded: false }).map((b) => b.className)).toEqual(['ws-button']);
+    expect(sections()).toEqual(['Observe', 'Control', 'Workspace']);
+  });
+
+  it('the skip link moves focus to the page', async () => {
+    const user = userEvent.setup();
+    cloud();
+    await user.click(screen.getByRole('link', { name: 'Skip to content' }));
+    expect(document.activeElement).toBe(screen.getByRole('main'));
   });
 
   it('Usage shows under Analytics only while one of them is the page', async () => {
-    windowHeight(900);
     cloud({ route: '/analytics' });
     expect(await within(nav()).findByRole('link', { name: 'Usage' })).toBeTruthy();
     expect(within(nav()).getByRole('link', { name: 'Usage' }).className).toContain('nav-sub');
   });
 
-  it('a Personal workspace hides the team-only rows (not greyed) and keeps the Cloud ones', async () => {
-    const user = userEvent.setup();
+  it('a Personal workspace hides the team-only rows (not greyed) and keeps the Cloud ones', () => {
     cloud({ workspace: MAYA, data: sample({ scenario: 'personal' }) });
-    await openAll(user);
     for (const label of TEAM_ONLY) expect(within(nav()).queryByRole('link', { name: new RegExp(`^${label}`) })).toBeNull();
     for (const label of CLOUD_ONLY) expect(within(nav()).getByRole('link', { name: new RegExp(`^${label}`) })).toBeTruthy();
     expect(nav().querySelector('.nav-tag')).toBeNull();
   });
 
-  it('plan gating: on Teams, Groups and SSO carry a Business tag and Service accounts and Access reviews an Enterprise tag; on Enterprise none', async () => {
-    const user = userEvent.setup();
+  it('plan gating: on Teams, Groups and SSO carry a Business tag and Service accounts and Access reviews an Enterprise tag; on Enterprise none', () => {
     const { unmount } = cloud();
-    await openAll(user);
     const tag = (label: string): string | null | undefined => within(nav()).getByRole('link', { name: new RegExp(`^${label}`) }).querySelector('.nav-tag')?.textContent;
     expect(tag('Groups')).toBe('Business');
     expect(tag('SSO')).toBe('Business');
@@ -142,27 +106,22 @@ describe('the shell', () => {
     expect(tag('Roles')).toBeUndefined();
     unmount();
     cloud({ workspace: { ...ACME, plan: 'Enterprise' } });
-    await openAll(user);
     expect(nav().querySelector('.nav-tag')).toBeNull();
   });
 
-  it('capabilities and the role hide rows: cases off hides Cases, rollout links off hide Policy rollout, hiddenNav hides Billing', async () => {
-    const user = userEvent.setup();
+  it('capabilities and the role hide rows: cases off hides Cases, rollout links off hide Policy rollout, hiddenNav hides Billing', () => {
     cloud({ capabilities: { cases: false, rolloutLinks: false }, hiddenNav: ['billing'] });
-    await openAll(user);
     expect(within(nav()).queryByRole('link', { name: /^Cases/ })).toBeNull();
     expect(within(nav()).queryByRole('link', { name: /^Policy rollout/ })).toBeNull();
     expect(within(nav()).queryByRole('link', { name: /^Billing/ })).toBeNull();
     expect(within(nav()).getByRole('link', { name: /^Organisation/ })).toBeTruthy();
   });
 
-  it('nav links carry their href, so a new tab works; host rows and badges are placed', async () => {
-    const user = userEvent.setup();
+  it('nav links carry their href, so a new tab works; host rows and badges are placed', () => {
     cloud({
       extraNav: [{ section: 'settings', id: 'plan-usage', label: 'Plan usage', path: 'plan-usage', icon: 'M4 4h16v16H4z', after: 'billing' }],
       navBadges: { 'machine-approvals': { count: 2, waiting: true } },
     });
-    await openAll(user);
     expect(within(nav()).getByRole('link', { name: /^Machines/ }).getAttribute('href')).toBe('/machines');
     const labels = within(nav()).getAllByRole('link').map((a) => a.querySelector('.nav-label')?.textContent);
     expect(labels.indexOf('Plan usage')).toBe(labels.indexOf('Billing') + 1);
@@ -186,13 +145,14 @@ describe('the shell', () => {
 });
 
 describe('local mode', () => {
-  it('the same shell: local rows only, no bell or New, the bottom control names this machine', async () => {
-    const user = userEvent.setup();
+  it('the same shell: local rows only, no bell, New or avatar, the footer names this machine', async () => {
     renderConsole({ mode: 'local', data: sample({ scenario: 'personal' }), machineName: 'maya-mbp' });
-    await openAll(user);
     for (const label of [...TEAM_ONLY, ...CLOUD_ONLY]) expect(within(nav()).queryByRole('link', { name: new RegExp(`^${label}`) })).toBeNull();
-    expect(sections()).toEqual(['Home', 'Observe', 'Control']);
+    expect(sections()).toEqual(['Observe', 'Control']);
     expect(screen.queryByRole('button', { name: 'New' })).toBeNull();
+    // No person, no team: no avatar, no profile menu.
+    expect(screen.queryByRole('button', { name: /^Your profile/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'maya-mbp: this machine, read-only. Open the menu' }).textContent).toBe('maya-mbpThis machine · read-only');
     expect(screen.queryByRole('link', { name: /^Notifications/ })).toBeNull();
     expect(screen.getByRole('navigation', { name: 'Breadcrumb' }).textContent).toBe('maya-mbp/Inbox');
     expect(await screen.findByText(/on this machine need you$/)).toBeTruthy();
@@ -217,7 +177,7 @@ describe('local mode', () => {
 });
 
 describe('the workspace menu', () => {
-  it('holds the header, the actions, the e-mail, every workspace with a tick and its live line, New workspace and Sign out, in order', async () => {
+  it('holds the header, Invite and Settings, every workspace with a tick and its live line, Create workspace and Sign out, in order', async () => {
     const user = userEvent.setup();
     cloud();
     await user.click(screen.getByRole('button', { name: /^Workspace: Acme Labs/ }));
@@ -225,43 +185,37 @@ describe('the workspace menu', () => {
     expect(menu.querySelector('.shell-menu-head')?.textContent).toBe('AAcme LabsTeams · 6 members');
     const items = [...menu.querySelectorAll('[role^="menuitem"]')].map((m) => m.textContent);
     expect(items).toEqual([
-      'Upgrade',
-      'Settings',
-      'Invite members',
+      'Invite team members',
+      'Workspace settings',
       'MRPersonalnothing waiting',
       'AAcme Labs2 waiting for you',
       'NNorthwindneeds company sign-in',
       'CContosoread-only',
-      'New workspace',
+      'Create workspace',
       'Sign out',
     ]);
-    expect(within(menu).getByText('maya@acme.example')).toBeTruthy();
-    const rows = within(within(menu).getByRole('group', { name: 'Workspaces' })).getAllByRole('menuitemradio');
+    // The person's e-mail is the profile menu's, not the workspace's.
+    expect(within(menu).queryByText('maya@acme.example')).toBeNull();
+    const rows = within(within(menu).getByRole('group', { name: 'Switch workspace' })).getAllByRole('menuitemradio');
     expect(rows.map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false', 'false']);
     expect(rows[1]?.querySelector('.ws-tick')).toBeTruthy();
     expect(rows[1]?.querySelector('.ws-live.waiting')?.textContent).toBe('2 waiting for you');
     expect(rows[0]?.querySelector('.ws-mark.personal')?.textContent).toBe('MR');
   });
 
-  it('rows follow the role and plan: no Upgrade on Enterprise or without billing.manage, no Invite without members.manage', async () => {
+  it('rows follow the role: Invite needs members.manage; Sign out is the host’s callback', async () => {
     const user = userEvent.setup();
     const { unmount } = cloud({ permissions: ['members.manage'] });
     await user.click(screen.getByRole('button', { name: /^Workspace: Acme Labs/ }));
+    expect(screen.getByRole('menuitem', { name: 'Invite team members' })).toBeTruthy();
     expect(screen.queryByRole('menuitem', { name: 'Upgrade' })).toBeNull();
-    expect(screen.getByRole('menuitem', { name: 'Invite members' })).toBeTruthy();
     unmount();
-    const second = cloud({ workspace: { ...ACME, plan: 'Enterprise' }, permissions: ['billing.manage'] });
+    const second = cloud({ permissions: ['billing.manage'] });
     await user.click(screen.getByRole('button', { name: /^Workspace: Acme Labs/ }));
-    expect(screen.queryByRole('menuitem', { name: 'Upgrade' })).toBeNull();
-    expect(screen.queryByRole('menuitem', { name: 'Invite members' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Invite team members' })).toBeNull();
     second.unmount();
-    // Sign out and Switch account as the host's callbacks.
     const onSignOut = vi.fn();
-    const onSwitchAccount = vi.fn();
-    cloud({ onSignOut, onSwitchAccount });
-    await user.click(screen.getByRole('button', { name: /^Workspace: Acme Labs/ }));
-    await user.click(screen.getByRole('menuitem', { name: 'Switch account' }));
-    expect(onSwitchAccount).toHaveBeenCalledTimes(1);
+    cloud({ onSignOut });
     await user.click(screen.getByRole('button', { name: /^Workspace: Acme Labs/ }));
     await user.click(screen.getByRole('menuitem', { name: 'Sign out' }));
     expect(onSignOut).toHaveBeenCalledTimes(1);
@@ -273,8 +227,9 @@ describe('the workspace menu', () => {
     cloud({ onSwitchWorkspace });
     await user.click(screen.getByRole('button', { name: /^Workspace: Acme Labs/ }));
     const menu = screen.getByRole('menu', { name: 'Workspace menu' });
-    expect(within(menu).getByRole('menuitem', { name: 'Upgrade' }).getAttribute('href')).toBe('/acme-labs/plans');
-    expect(within(menu).getByRole('menuitem', { name: 'New workspace' }).getAttribute('href')).toBe('/new');
+    expect(within(menu).getByRole('menuitem', { name: 'Workspace settings' }).getAttribute('href')).toBe('/account/profile');
+    expect(within(menu).getByRole('menuitem', { name: 'Invite team members' }).getAttribute('href')).toBe('/acme-labs/members/invite');
+    expect(within(menu).getByRole('menuitem', { name: 'Create workspace' }).getAttribute('href')).toBe('/new');
     const contoso = within(menu).getByRole('menuitemradio', { name: /^Contoso/ });
     expect(contoso.getAttribute('href')).toBe('/contoso');
     await user.click(contoso);
@@ -303,7 +258,7 @@ describe('the workspace menu', () => {
     await user.click(screen.getByRole('button', { name: /^Workspace: Acme Labs/ }));
     expect(screen.getByRole('menuitemradio', { name: 'Team 0—' })).toBeTruthy();
     await user.type(screen.getByRole('searchbox', { name: 'Filter workspaces' }), 'Team 3');
-    expect(within(screen.getByRole('group', { name: 'Workspaces' })).getAllByRole('menuitemradio').map((r) => r.textContent)).toEqual(['TTeam 3nothing waiting']);
+    expect(within(screen.getByRole('group', { name: 'Switch workspace' })).getAllByRole('menuitemradio').map((r) => r.textContent)).toEqual(['TTeam 3nothing waiting']);
   });
 
   it('focus is trapped while it is open; Escape closes it and gives focus back to the control', async () => {
@@ -312,13 +267,17 @@ describe('the workspace menu', () => {
     const control = screen.getByRole('button', { name: /^Workspace: Acme Labs/ });
     await user.click(control);
     const menu = screen.getByRole('menu', { name: 'Workspace menu' });
-    expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Upgrade' }));
+    expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Invite team members' }));
     await user.keyboard('{Shift>}{Tab}{/Shift}');
     expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Sign out' }));
     await user.keyboard('{Tab}');
-    expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Upgrade' }));
+    expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Invite team members' }));
     await user.keyboard('{ArrowDown}');
-    expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Settings' }));
+    expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Workspace settings' }));
+    await user.keyboard('{End}');
+    expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Sign out' }));
+    await user.keyboard('{Home}');
+    expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Invite team members' }));
     for (let i = 0; i < 12; i++) await user.tab();
     expect(menu.contains(document.activeElement)).toBe(true);
     await user.keyboard('{Escape}');
@@ -336,6 +295,53 @@ describe('the workspace menu', () => {
     await user.keyboard('{Meta>}4{/Meta}');
     expect(onSwitchWorkspace).toHaveBeenCalledWith('contoso');
     expect(screen.queryByRole('menu')).toBeNull();
+  });
+});
+
+describe('the profile menu', () => {
+  it('holds the person, Account settings, Documentation, Help and feedback, Theme and Sign out; Escape gives focus back', async () => {
+    const user = userEvent.setup();
+    const onSignOut = vi.fn();
+    const onSwitchAccount = vi.fn();
+    cloud({ links: { ...LINKS, account: '/account/profile' }, onSignOut, onSwitchAccount });
+    const avatar = screen.getByRole('button', { name: 'Your profile: Maya R.' });
+    expect(avatar.textContent).toBe('MR');
+    await user.click(avatar);
+    const menu = screen.getByRole('menu', { name: 'Your profile' });
+    expect(avatar.getAttribute('aria-expanded')).toBe('true');
+    expect(menu.querySelector('.shell-menu-head')?.textContent).toBe('MRMaya R.maya@acme.example');
+    expect([...menu.querySelectorAll('[role="menuitem"]')].map((m) => m.textContent)).toEqual(['Account settings', 'Documentation', 'Help and feedback', 'Switch account', 'Sign out']);
+    expect(within(menu).getByRole('menuitem', { name: 'Account settings' }).getAttribute('href')).toBe('/account/profile');
+    expect(within(menu).getByRole('menuitem', { name: 'Documentation' }).getAttribute('href')).toBe(brandFacts.urls.docs);
+    expect(within(menu).getByRole('menuitem', { name: 'Documentation' }).getAttribute('target')).toBe('_blank');
+    expect(within(menu).getByRole('menuitem', { name: 'Help and feedback' }).getAttribute('href')).toBe(brandFacts.urls.issues);
+    expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Account settings' }));
+    await user.click(within(within(menu).getByRole('group', { name: 'Theme' })).getByRole('button', { name: 'Dark' }));
+    expect(document.documentElement.dataset['theme']).toBe('dark');
+    document.documentElement.dataset['theme'] = 'light';
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(avatar);
+    await user.click(avatar);
+    await user.click(screen.getByRole('menuitem', { name: 'Switch account' }));
+    expect(onSwitchAccount).toHaveBeenCalledTimes(1);
+    await user.click(avatar);
+    await user.click(screen.getByRole('menuitem', { name: 'Sign out' }));
+    expect(onSignOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('without an account link the row is not drawn; without a person there is no avatar', async () => {
+    const user = userEvent.setup();
+    const { unmount } = cloud();
+    await user.click(screen.getByRole('button', { name: 'Your profile: Maya R.' }));
+    expect(screen.queryByRole('menuitem', { name: 'Account settings' })).toBeNull();
+    unmount();
+    render(
+      <MemoryRouter>
+        <ConsoleApp data={sample()} mode="cloud" workspace={ACME} queryClient={new QueryClient()} />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('button', { name: /^Your profile/ })).toBeNull();
   });
 });
 
@@ -365,26 +371,24 @@ describe('just-in-time elevation', () => {
 });
 
 describe('the collapsed rail', () => {
-  it('⌘\\ collapses to icons with labels and badges, the mark opens the menu beside it, and ⌘\\ expands again', async () => {
+  it('⌘\\ collapses to icons with names and dots, the mark opens the menu beside it, and ⌘\\ expands again', async () => {
     const user = userEvent.setup();
-    windowHeight(900);
     cloud({ capabilities: { answerApprovals: true } });
     await user.keyboard('{Meta>}\\{/Meta}');
     expect(document.querySelector('.app-shell')?.hasAttribute('data-collapsed')).toBe(true);
     expect(within(nav()).getByRole('button', { name: 'Expand sidebar' })).toBeTruthy();
-    expect(await within(nav()).findByRole('link', { name: 'Approvals · 3 waiting' })).toBeTruthy();
+    const approvals = await within(nav()).findByRole('link', { name: 'Approvals · 3 waiting' });
+    expect(approvals.getAttribute('data-tip')).toBe('Approvals · 3 waiting');
+    expect(approvals.querySelector('.rail-dot.wait')).toBeTruthy();
     expect(within(nav()).getByRole('link', { name: /^Inbox/ }).getAttribute('aria-current')).toBe('page');
-    // A folded section is one button that opens the sidebar on it.
-    const identity = within(nav()).getByRole('button', { name: 'Identity & access: open the list' });
+    // Every row of every group is there, each with its name.
+    for (const label of ['Machines', 'Policies', 'Members', 'Billing']) expect(within(nav()).getByRole('link', { name: label })).toBeTruthy();
+    expect(within(nav()).getByRole('group', { name: 'Workspace' })).toBeTruthy();
     const mark = within(nav()).getByRole('button', { name: /^Workspace: Acme Labs/ });
     await user.click(mark);
     expect(screen.getByRole('menu', { name: 'Workspace menu' }).className).toContain('beside');
     await user.keyboard('{Escape}');
     expect(document.activeElement).toBe(mark);
-    await user.click(identity);
-    expect(document.querySelector('.app-shell')?.hasAttribute('data-collapsed')).toBe(false);
-    expect(within(nav()).getByRole('button', { name: /^Identity & access/ }).getAttribute('aria-expanded')).toBe('true');
-    await user.keyboard('{Control>}\\{/Control}');
     await user.keyboard('{Control>}\\{/Control}');
     expect(document.querySelector('.app-shell')?.hasAttribute('data-collapsed')).toBe(false);
   });
@@ -530,8 +534,13 @@ describe('threat model: the shell’s host input', () => {
     cloud({ workspaces: [ACME, { ...CONTOSO, name: `<b>${markup}</b>`, live: { text: markup, tone: 'waiting' } }], user: { name: markup, initials: 'XX', email: markup } });
     await user.click(screen.getByRole('button', { name: /^Workspace: Acme Labs/ }));
     const menu = screen.getByRole('menu', { name: 'Workspace menu' });
-    expect(within(menu).getAllByText(markup)).toHaveLength(2);
+    expect(within(menu).getAllByText(markup)).toHaveLength(1);
     expect(menu.querySelector('img, b')).toBeNull();
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: `Your profile: ${markup}` }));
+    const profile = screen.getByRole('menu', { name: 'Your profile' });
+    expect(within(profile).getAllByText(markup)).toHaveLength(2);
+    expect(profile.querySelector('img, b')).toBeNull();
   });
 });
 
@@ -550,7 +559,10 @@ describe('white-label branding', () => {
     expect(root?.style.getPropertyValue('--button')).toBe('#7c3aed');
     expect(root?.style.getPropertyValue('--sidebar')).toBe('#fafaff');
     expect(root?.style.getPropertyValue('--focus')).toBe('#6d28d9');
-    expect(screen.getByRole('link', { name: 'Help: Bastion docs' }).getAttribute('href')).toBe('https://docs.bastion.example/');
+    expect(within(nav()).getByRole('link', { name: 'Bastion home' }).textContent).toBe('Bastion');
+    await user.click(screen.getByRole('button', { name: 'Your profile: Maya R.' }));
+    expect(screen.getByRole('menuitem', { name: 'Documentation' }).getAttribute('href')).toBe('https://docs.bastion.example/');
+    await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: /^Workspace: Acme Labs/ }));
     await user.keyboard('{Escape}');
     await user.keyboard('{Meta>}k{/Meta}');
@@ -586,8 +598,8 @@ describe('white-label branding', () => {
     expect(resolveBrand({ productName: '   ' }, defaultBrand).productName).toBe('OpenMoat');
 
     cloud({ brand: { productName: '<img src=x onerror=alert(1)>', docsUrl: 'https://docs.example/' } });
-    const help = screen.getByRole('link', { name: 'Help: <img src=x onerror=alert(1)> docs' });
-    expect(help.querySelector('img')).toBeNull();
+    const home = screen.getByRole('link', { name: '<img src=x onerror=alert(1)> home' });
+    expect(home.querySelector('img')).toBeNull();
     expect(document.querySelector('img[src="x"]')).toBeNull();
   });
 });

@@ -112,7 +112,7 @@
   border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--surface);
-  box-shadow: var(--shadow-modal);
+  box-shadow: var(--shadow-dialog);
 }
 .connect-card > .code {
   width: 100%;
@@ -317,12 +317,12 @@
   justify-content: center;
   padding: 48px 16px;
   overflow-y: auto;
-  background: color-mix(in srgb, var(--ink) 32%, transparent);
+  background: var(--scrim);
 }
 
 /* ==================================================================================
-   The page frame inside the shell. The content style itself (the 22/30
-   title, 14/22 body, 36px table heads and 44px rows, 20px pills, 32px buttons, the 2px
+   The page frame inside the shell. The content style itself (the 24/32
+   title, 14/22 body, 44px table heads and 44px rows, 20px pills, 32px buttons, the 2px
    segmented control, 8px cards with no shadow) is @openmoat/ui's own, so a host's pages
    outside this frame look the same.
    ================================================================================== */
@@ -766,7 +766,7 @@ code.cmd-text,
   position: fixed;
   inset: 0;
   z-index: 35;
-  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  background: var(--scrim);
 }
 .drawer {
   position: fixed;
@@ -781,7 +781,7 @@ code.cmd-text,
   padding: 24px;
   overflow-y: auto;
   background: var(--surface);
-  box-shadow: -1px 0 0 var(--line), var(--shadow-raised);
+  box-shadow: var(--shadow-dialog);
 }
 .drawer-foot {
   margin-top: auto;
@@ -800,9 +800,9 @@ code.cmd-text,
 .dialog {
   width: min(380px, 100%);
   padding: 20px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: var(--shadow-palette);
+  box-shadow: var(--shadow-dialog);
 }
 .dialog.wide {
   width: min(640px, 100%);
@@ -1049,8 +1049,8 @@ p.sub-2 {
   height: 10px;
 }
 .title-lg {
-  font-size: 18px;
-  line-height: 26px;
+  font-size: var(--text-dialog-title);
+  line-height: var(--lh-dialog-title);
 }
 .title-dialog {
   font-size: var(--text-dialog-title);

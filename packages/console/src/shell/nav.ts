@@ -1,5 +1,7 @@
-// The sidebar: five sections and their rows, in order (Inbox
-// first), and the rules that decide which rows show and which sections start open.
+// The sidebar: four flat groups and their rows, in order: the daily pages (Inbox first,
+// no label), Observe, Control and Workspace; and the rules that decide which rows show.
+// Every group is always open; the list scrolls between the sidebar's fixed top row and
+// its fixed footer.
 //
 // Which rows show is never written per workspace. It follows from where the console runs
 // and what the host says about the workspace:
@@ -16,7 +18,17 @@ import type { ConsoleCapabilities, ConsoleMode } from '../lib/config';
 import { ICON } from './icons';
 import { shell } from './messages';
 
-export type NavSectionId = 'home' | 'observe' | 'control' | 'identity' | 'settings';
+/**
+ * A sidebar group. `identity` and `settings` are the names of two former groups, kept so
+ * a host's `ExtraNavItem` that names one still places its row: both now land in
+ * `workspace`.
+ */
+export type NavSectionId = 'home' | 'observe' | 'control' | 'workspace' | 'identity' | 'settings';
+
+/** The group a host row lands in: the former Identity & access and Settings groups are Workspace now. */
+export function groupOf(section: NavSectionId): NavSectionId {
+  return section === 'identity' || section === 'settings' ? 'workspace' : section;
+}
 
 /** Where a row shows: the local console too, Cloud only, or Cloud team workspaces only. */
 export type NavAvailability = 'everywhere' | 'cloud' | 'team';
@@ -63,7 +75,10 @@ export function entryById(id: string): NavEntry | null {
 
 export interface NavSection {
   readonly id: NavSectionId;
+  /** The group's name: its 12px label in the sidebar, its group in the palette. */
   readonly name: string;
+  /** The first group (the daily pages) is drawn without a label. */
+  readonly unlabelled?: boolean;
   readonly entries: readonly NavEntry[];
 }
 
@@ -103,6 +118,7 @@ export const NAV: readonly NavSection[] = [
   {
     id: 'home',
     name: shell.sections.home,
+    unlabelled: true,
     entries: [
       { id: 'inbox', label: n.inbox, path: '', icon: I.inbox, availability: 'everywhere' },
       { id: 'findings', label: n.findings, path: 'findings', icon: I.findings, availability: 'everywhere' },
@@ -137,8 +153,10 @@ export const NAV: readonly NavSection[] = [
     ],
   },
   {
-    id: 'identity',
-    name: shell.sections.identity,
+    // The team, its access and its records: the former Identity & access and Settings
+    // groups, in that order. A host row placed in either lands here.
+    id: 'workspace',
+    name: shell.sections.workspace,
     entries: [
       { id: 'members', label: n.members, path: 'members', icon: ICON.members, availability: 'cloud' },
       { id: 'roles', label: n.roles, path: 'roles', icon: I.roles, availability: 'team' },
@@ -148,12 +166,6 @@ export const NAV: readonly NavSection[] = [
       { id: 'agent-access', label: n.agentAccess, path: 'agent-access', icon: I.agentAccess, availability: 'cloud' },
       { id: 'sso', label: n.sso, path: 'sso', icon: I.sso, availability: 'team', plan: 'Business' },
       { id: 'access-reviews', label: n.accessReviews, path: 'access-reviews', icon: I.reviews, availability: 'team', plan: 'Enterprise' },
-    ],
-  },
-  {
-    id: 'settings',
-    name: shell.sections.settings,
-    entries: [
       { id: 'evidence', label: n.evidence, path: 'evidence', icon: I.evidence, availability: 'cloud', capability: 'evidence', permission: 'evidence.export' },
       { id: 'audit', label: n.audit, path: 'audit', icon: I.audit, availability: 'cloud', capability: 'auditExport', permission: 'audit.export' },
       { id: 'billing', label: n.billing, path: 'billing', icon: I.billing, availability: 'cloud' },
@@ -163,18 +175,9 @@ export const NAV: readonly NavSection[] = [
   },
 ];
 
-/** The sections open by default (the rest start folded). */
-export const DEFAULT_OPEN: readonly NavSectionId[] = ['home', 'observe', 'control'];
-
-/**
- * The default sections that never fold for height: Home and Observe. They stay
- * open on every workspace page; only Control gives its
- * room to the page's own section.
- */
-export const ALWAYS_OPEN: readonly NavSectionId[] = ['home', 'observe'];
-
 /** An entry a host app adds to the sidebar, for one of its own `extraRoutes`. */
 export interface ExtraNavItem {
+  /** Its group; `identity` and `settings` land in `workspace` (`groupOf`). */
   readonly section: NavSectionId;
   readonly id: string;
   readonly label: string;
@@ -217,7 +220,7 @@ export function navFor(mode: ConsoleMode, extra: readonly ExtraNavItem[] = [], o
     e.plan !== undefined && rank >= 0 && options.kind !== 'personal' && planRank(e.plan) > rank ? { ...e, planTag: e.plan } : e;
   return NAV.map((section) => {
     const entries: NavEntry[] = [...section.entries];
-    for (const x of extra.filter((x) => x.section === section.id)) {
+    for (const x of extra.filter((x) => groupOf(x.section) === section.id)) {
       const entry: NavEntry = { id: x.id, label: x.label, path: x.path, icon: x.icon, availability: x.availability ?? 'cloud', ...(x.plan ? { plan: x.plan } : {}) };
       const at = x.after === undefined ? -1 : entries.findIndex((e) => e.id === x.after);
       if (at < 0) entries.push(entry);
@@ -252,32 +255,4 @@ export function visibleEntries(section: NavSection, activeId: string | null): Na
     }
   }
   return out;
-}
-
-/** A nav row's height with its 1px gap, and a section label's with its 20px margin. */
-export const NAV_ROW_H = 31;
-export const NAV_SECTION_H = 44;
-/** The sidebar's padding, top row, search and bottom control; the elevation line adds 30. */
-export const SIDEBAR_CHROME_H = 16 + 30 + 34 + 48;
-export const ELEVATION_H = 30;
-
-/**
- * The sections that start open: Home, Observe and Control, and the page's own
- * section. While they do not fit `budget` pixels, Control folds; Home, Observe and the
- * page's section always stay open (the nav scrolls when even they do not fit).
- *
- * At a 900px-tall frame Observe never needs to fold, the tallest case (Identity &
- * access on Teams) fitting once Control folds. A browser window on a 900px screen is
- * shorter than that, though, and folding Observe there would change how Members and
- * Billing look; so Observe holds at every height.
- */
-export function openSectionsFor(sections: readonly NavSection[], activeId: string | null, activeSection: NavSectionId | null, budget: number): Set<NavSectionId> {
-  const open = sections.filter((s) => DEFAULT_OPEN.includes(s.id) || s.id === activeSection).map((s) => s.id);
-  const height = (ids: readonly NavSectionId[]): number =>
-    sections.reduce((h, s) => h + NAV_SECTION_H + (ids.includes(s.id) ? visibleEntries(s, activeId).length * NAV_ROW_H : 0), 0) - 8;
-  for (const id of [...open].reverse()) {
-    if (height(open) <= budget) break;
-    if (!ALWAYS_OPEN.includes(id) && id !== activeSection) open.splice(open.indexOf(id), 1);
-  }
-  return new Set(open);
 }

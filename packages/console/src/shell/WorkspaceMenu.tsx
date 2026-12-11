@@ -1,8 +1,11 @@
-// The bottom-left workspace control and its one menu: the workspace with its plan
-// and members, Upgrade, Settings, Invite members and Switch account, the signed-in e-mail,
-// every workspace of the person with a tick on this one and each one's live line, New
-// workspace and Sign out. In local mode the same control names this machine and its menu
-// holds Appearance, Help and how to stop, with no workspace list.
+// The shell's three menus and the sidebar's footer control:
+// - the workspace menu, from the footer: the workspace with its plan and members, Invite
+//   team members, Workspace settings, "Switch workspace" (every workspace of the person,
+//   with its live line and a tick on this one), Create workspace and Sign out;
+// - the profile menu, from the avatar at the top right: the person, Account settings,
+//   Documentation, Help and feedback, Theme, Switch account and Sign out;
+// - the local console's menu, from the same footer: this machine, Appearance, Help and
+//   how to stop. There is no workspace, person or team there.
 //
 // Each workspace row is a link to the workspace's own address, so ⌘-click opens it in a
 // new tab; ⌘1–9 jumps to the first nine. A row that needs company sign-in calls the
@@ -13,13 +16,12 @@ import { useEffect, useId, useState } from 'react';
 import type { MouseEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useBrand } from '../brand';
-import { markFill } from '../components/Parts';
+import { avatarFill, markFill } from '../components/Parts';
 import { externalHref, sameOriginHref } from '../lib/href';
 import { cx } from '../lib/cx';
 import { Icon } from './icons';
 import type { IconName } from './icons';
 import { shell } from './messages';
-import { planRank } from './nav';
 import type { ConsoleShellProps, ConsoleUser, ShellPermission, ThemeChoice, Workspace } from './types';
 import type { MenuState } from './useMenu';
 
@@ -39,10 +41,10 @@ export function WorkspaceMark({ workspace, size = 'sm', user }: { readonly works
   );
 }
 
-function MachineMark({ size = 'sm' }: { readonly size?: 'sm' | 'lg' }) {
+function MachineMark({ size = 'md' }: { readonly size?: 'md' | 'lg' }) {
   return (
-    <span className={cx('ws-mark machine', size === 'lg' && 'lg')} aria-hidden="true">
-      <Icon name="machine" size={size === 'lg' ? 22 : 14} />
+    <span className={cx('ws-mark machine', size)} aria-hidden="true">
+      <Icon name="machine" size={size === 'lg' ? 18 : 14} />
     </span>
   );
 }
@@ -52,10 +54,10 @@ function plainClick(e: MouseEvent): boolean {
   return !e.defaultPrevented && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 }
 
-function MenuLink({ to, icon, label, accent, onNavigate }: { readonly to: string; readonly icon: IconName; readonly label: string; readonly accent?: boolean; readonly onNavigate: () => void }) {
+function MenuLink({ to, icon, label, onNavigate }: { readonly to: string; readonly icon: IconName; readonly label: string; readonly onNavigate: () => void }) {
   return (
     <li role="none">
-      <Link role="menuitem" className={cx('shell-menu-item', accent && 'accent')} to={to} onClick={(e) => plainClick(e) && onNavigate()}>
+      <Link role="menuitem" className="shell-menu-item" to={to} onClick={(e) => plainClick(e) && onNavigate()}>
         <Icon name={icon} size={16} />
         <span className="grow">{label}</span>
       </Link>
@@ -70,6 +72,19 @@ function MenuButton({ icon, label, onSelect }: { readonly icon: IconName; readon
         <Icon name={icon} size={16} />
         <span className="grow">{label}</span>
       </button>
+    </li>
+  );
+}
+
+/** A row to another site (the docs): opens in a new tab. */
+function ExternalRow({ href, icon, label, close }: { readonly href: string | null; readonly icon: IconName; readonly label: string; readonly close: (focus?: boolean) => void }) {
+  if (href === null) return null;
+  return (
+    <li role="none">
+      <a role="menuitem" className="shell-menu-item" href={href} target="_blank" rel="noopener noreferrer" onClick={() => close(false)}>
+        <Icon name={icon} size={16} />
+        <span className="grow">{label}</span>
+      </a>
     </li>
   );
 }
@@ -104,14 +119,46 @@ function LiveLine({ workspace }: { readonly workspace: Workspace }) {
   );
 }
 
+/** A menu's separator. */
+function Sep() {
+  return <div className="shell-menu-div" role="separator" />;
+}
+
+/** Light, Dark or System: one row, the choice as a segmented control. */
+function ThemeRow({ label, theme, onTheme }: { readonly label: string; readonly theme: ThemeChoice; readonly onTheme: (t: ThemeChoice) => void }) {
+  const id = useId();
+  const l = shell.local;
+  const choices: readonly [ThemeChoice, string][] = [
+    ['light', l.light],
+    ['dark', l.dark],
+    ['system', l.system],
+  ];
+  return (
+    <li role="none" className="shell-menu-item static">
+      <Icon name="moon" size={16} />
+      <span className="grow" id={id}>
+        {label}
+      </span>
+      <span role="group" aria-labelledby={id} className="seg">
+        {choices.map(([value, text]) => (
+          <button key={value} type="button" aria-pressed={theme === value} onClick={() => onTheme(value)}>
+            {text}
+          </button>
+        ))}
+      </span>
+    </li>
+  );
+}
+
 export type WorkspaceMenuProps = Pick<ConsoleShellProps, 'workspace' | 'workspaces' | 'onSwitchWorkspace' | 'onSsoStepUp' | 'user' | 'links' | 'permissions' | 'onSignOut' | 'onSwitchAccount'> & {
   readonly current: Workspace;
   readonly menu: MenuState;
   readonly placement: 'bottom' | 'beside';
 };
 
-export function WorkspaceMenu({ current, workspaces = [], onSwitchWorkspace, onSsoStepUp, user, links = {}, permissions, onSignOut, onSwitchAccount, menu, placement }: WorkspaceMenuProps) {
+export function WorkspaceMenu({ current, workspaces = [], onSwitchWorkspace, onSsoStepUp, user, links = {}, permissions, onSignOut, menu, placement }: WorkspaceMenuProps) {
   const navigate = useNavigate();
+  const listId = useId();
   const [filter, setFilter] = useState('');
   const can = (p: ShellPermission): boolean => permissions === undefined || permissions.includes(p);
   const all = workspaces.some((x) => x.id === current.id) ? workspaces : [current, ...workspaces];
@@ -146,7 +193,6 @@ export function WorkspaceMenu({ current, workspaces = [], onSwitchWorkspace, onS
     return () => document.removeEventListener('keydown', onKey);
   });
 
-  const upgrade = can('billing.manage') && planRank(current.plan) < planRank('Enterprise');
   return (
     <div id={menu.menuId} className={cx('shell-menu', placement)} role="menu" tabIndex={-1} aria-label={w.menu} onKeyDown={menu.onKeyDown}>
       <div className="shell-menu-head">
@@ -156,18 +202,19 @@ export function WorkspaceMenu({ current, workspaces = [], onSwitchWorkspace, onS
           <span className="shell-menu-meta">{w.meta(current.plan, current.members)}</span>
         </span>
       </div>
+      <Sep />
       <ul role="none">
-        {upgrade && <ActionRow icon="upgrade" label={w.upgrade} href={links.upgrade} onSelect={undefined} close={menu.close} />}
-        <ActionRow icon="settings" label={w.settings} href={links.settings} onSelect={undefined} close={menu.close} />
         {can('members.manage') && <ActionRow icon="userplus" label={w.invite} href={links.invite} onSelect={undefined} close={menu.close} />}
-        <ActionRow icon="switch" label={w.switchAccount} href={links.switchAccount} onSelect={onSwitchAccount} close={menu.close} />
+        <ActionRow icon="settings" label={w.settings} href={links.settings} onSelect={undefined} close={menu.close} />
       </ul>
-      <div className="shell-menu-div" role="separator" />
-      {user?.email !== undefined && <div className="shell-menu-line shell-menu-meta">{user.email}</div>}
+      <Sep />
+      <div className="shell-menu-label" id={listId}>
+        {w.list}
+      </div>
       {rows.length >= FILTER_AT && (
         <input className="in ws-filter" type="search" aria-label={w.filter} placeholder={w.filter} value={filter} onChange={(e) => setFilter(e.target.value)} />
       )}
-      <ul role="group" aria-label={w.list}>
+      <ul role="group" aria-labelledby={listId}>
         {shown.map(({ ws, to }) => {
           const here = ws.id === current.id;
           return (
@@ -181,14 +228,14 @@ export function WorkspaceMenu({ current, workspaces = [], onSwitchWorkspace, onS
                   if (plainClick(e)) choose(ws, e);
                 }}
               >
-                <WorkspaceMark workspace={ws} size="md" user={user} />
+                <WorkspaceMark workspace={ws} size="sm" user={user} />
                 <span className="ws-row-text">
                   <span>{ws.name}</span>
                   <LiveLine workspace={ws} />
                 </span>
                 {here && (
                   <span className="ws-tick">
-                    <Icon name="check" size={16} strokeWidth={2} />
+                    <Icon name="check" size={14} strokeWidth={2} />
                   </span>
                 )}
               </Link>
@@ -199,9 +246,49 @@ export function WorkspaceMenu({ current, workspaces = [], onSwitchWorkspace, onS
       <ul role="none">
         <ActionRow icon="plus" label={w.newWorkspace} href={links.newWorkspace} onSelect={undefined} close={menu.close} />
       </ul>
-      <div className="shell-menu-div" role="separator" />
+      <Sep />
       <ul role="none">
         <ActionRow icon="logout" label={w.signOut} href={links.signOut} onSelect={onSignOut} close={menu.close} />
+      </ul>
+    </div>
+  );
+}
+
+export type ProfileMenuProps = Pick<ConsoleShellProps, 'links' | 'onSignOut' | 'onSwitchAccount'> & {
+  readonly user: ConsoleUser;
+  readonly theme: ThemeChoice;
+  readonly onTheme: (t: ThemeChoice) => void;
+  readonly menu: MenuState;
+};
+
+/** The avatar's menu: the person, their settings, the docs and help, the theme, and signing out. */
+export function ProfileMenu({ user, links = {}, onSignOut, onSwitchAccount, theme, onTheme, menu }: ProfileMenuProps) {
+  const brand = useBrand();
+  const p = shell.profile;
+  const docs = externalHref(brand.docsUrl);
+  const help = externalHref(brand.supportUrl);
+  return (
+    <div id={menu.menuId} className="shell-menu profile" role="menu" tabIndex={-1} aria-label={p.menu} onKeyDown={menu.onKeyDown}>
+      <div className="shell-menu-head">
+        <span className={`avatar md a${avatarFill(user.name)}`} aria-hidden="true">
+          {user.initials}
+        </span>
+        <span className="grow ws-row-text">
+          <span className="shell-menu-title">{user.name}</span>
+          {user.email !== undefined && <span className="shell-menu-meta">{user.email}</span>}
+        </span>
+      </div>
+      <Sep />
+      <ul role="none">
+        <ActionRow icon="user" label={p.account} href={links.account} onSelect={undefined} close={menu.close} />
+        <ExternalRow href={docs} icon="page" label={p.docs} close={menu.close} />
+        <ExternalRow href={help} icon="help" label={p.help} close={menu.close} />
+        <ThemeRow label={p.theme} theme={theme} onTheme={onTheme} />
+      </ul>
+      <Sep />
+      <ul role="none">
+        <ActionRow icon="switch" label={p.switchAccount} href={links.switchAccount} onSelect={onSwitchAccount} close={menu.close} />
+        <ActionRow icon="logout" label={p.signOut} href={links.signOut} onSelect={onSignOut} close={menu.close} />
       </ul>
     </div>
   );
@@ -210,14 +297,7 @@ export function WorkspaceMenu({ current, workspaces = [], onSwitchWorkspace, onS
 /** The local console's menu: this machine, Appearance, Help, and how to stop. */
 export function LocalMenu({ machine, theme, onTheme, menu, placement }: { readonly machine: string; readonly theme: ThemeChoice; readonly onTheme: (t: ThemeChoice) => void; readonly menu: MenuState; readonly placement: 'bottom' | 'beside' }) {
   const brand = useBrand();
-  const appearanceId = useId();
   const l = shell.local;
-  const docs = brand.docsUrl;
-  const choices: readonly [ThemeChoice, string][] = [
-    ['light', l.light],
-    ['dark', l.dark],
-    ['system', l.system],
-  ];
   return (
     <div id={menu.menuId} className={cx('shell-menu', placement)} role="menu" tabIndex={-1} aria-label={l.menu} onKeyDown={menu.onKeyDown}>
       <div className="shell-menu-head">
@@ -227,30 +307,12 @@ export function LocalMenu({ machine, theme, onTheme, menu, placement }: { readon
           <span className="shell-menu-meta">{l.sub}</span>
         </span>
       </div>
+      <Sep />
       <ul role="none">
-        <li role="none" className="shell-menu-item static">
-          <Icon name="moon" size={16} />
-          <span className="grow" id={appearanceId}>
-            {l.appearance}
-          </span>
-          <span role="group" aria-labelledby={appearanceId} className="seg">
-            {choices.map(([value, label]) => (
-              <button key={value} type="button" aria-pressed={theme === value} onClick={() => onTheme(value)}>
-                {label}
-              </button>
-            ))}
-          </span>
-        </li>
-        {docs !== null && (
-          <li role="none">
-            <a role="menuitem" className="shell-menu-item" href={docs} target="_blank" rel="noopener noreferrer" onClick={() => menu.close(false)}>
-              <Icon name="help" size={16} />
-              <span className="grow">{l.help}</span>
-            </a>
-          </li>
-        )}
+        <ThemeRow label={l.appearance} theme={theme} onTheme={onTheme} />
+        <ExternalRow href={externalHref(brand.docsUrl)} icon="help" label={l.help} close={menu.close} />
       </ul>
-      <div className="shell-menu-div" role="separator" />
+      <Sep />
       <div className="shell-menu-item static">
         <Icon name="stop" size={16} />
         <span className="grow">{l.stop}</span>
@@ -278,32 +340,19 @@ export function ElevationLine({ role, left, onEnd }: { readonly role: string; re
   );
 }
 
-/** The bottom control: the workspace (or this machine) and the help link. */
+/** The sidebar's footer: the workspace's mark, name and "plan · N members", or this machine. */
 export function WorkspaceControl({ workspace, user, machine, menu }: { readonly workspace: Workspace | undefined; readonly user: ConsoleUser | undefined; readonly machine: string | null; readonly menu: MenuState }) {
-  const brand = useBrand();
-  const docs = externalHref(brand.docsUrl);
   const label = machine !== null ? shell.local.control(machine) : shell.workspace.control(workspace?.name ?? '');
   return (
-    <div className="ws-control-row">
-      <button id={menu.buttonId} type="button" className="ws-button" aria-haspopup="menu" aria-expanded={menu.open} aria-controls={menu.open ? menu.menuId : undefined} aria-label={label} aria-keyshortcuts="Meta+O Control+O" onClick={menu.toggle}>
-        {machine !== null ? <MachineMark /> : workspace && <WorkspaceMark workspace={workspace} user={user} />}
-        {machine !== null ? (
-          <span className="ws-name">
-            {machine}
-            <span className="ws-sub">{shell.local.sub}</span>
-          </span>
-        ) : (
-          <span className="ws-name">{workspace?.name}</span>
-        )}
-        <span className="ws-chev">
-          <Icon name="chevud" size={14} />
-        </span>
-      </button>
-      {docs !== null && (
-        <a className="side-btn" href={docs} target="_blank" rel="noopener noreferrer" aria-label={shell.help(brand.productName)}>
-          <Icon name="help" />
-        </a>
-      )}
-    </div>
+    <button id={menu.buttonId} type="button" className="ws-button" aria-haspopup="menu" aria-expanded={menu.open} aria-controls={menu.open ? menu.menuId : undefined} aria-label={label} aria-keyshortcuts="Meta+O Control+O" onClick={menu.toggle}>
+      {machine !== null ? <MachineMark /> : workspace && <WorkspaceMark workspace={workspace} size="md" user={user} />}
+      <span className="ws-name">
+        <span className="ws-title">{machine ?? workspace?.name}</span>
+        <span className="ws-sub">{machine !== null ? shell.local.sub : workspace ? w.meta(workspace.plan, workspace.members) : ''}</span>
+      </span>
+      <span className="ws-chev">
+        <Icon name="chevud" size={14} />
+      </span>
+    </button>
   );
 }
