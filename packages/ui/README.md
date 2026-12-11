@@ -812,13 +812,14 @@ its `aria-label` says the same, with the count.
 </div>
 ```
 
-### The shell's menus: `.shell-menu` `.profile` `.shell-menu-head` `.shell-menu-title` `.shell-menu-meta` `.shell-menu-label` `.shell-menu-line` `.shell-menu-item` `.shell-menu-div` `.ws-row-text` `.ws-live` `.ws-tick` `.ws-filter`
+### The shell's menus: `.shell-menu` `.profile` `.theme-row` `.theme-label` `.shell-menu-head` `.shell-menu-title` `.shell-menu-meta` `.shell-menu-label` `.shell-menu-line` `.shell-menu-item` `.shell-menu-div` `.ws-row-text` `.ws-live` `.ws-tick` `.ws-filter`
 
 Used on: the workspace menu, the profile menu, the New menu, the local menu. White,
 `--radius` (12px) corners, `--shadow-popover`, `--menu-item-h` (34px)
 `.shell-menu-item` rows (`.accent` for a row in the accent colour, `.static` for a row
 that is not a control), `.shell-menu-div` dividers in `--line`, and `.shell-menu-label` a
-small grey label over a group ("Switch workspace"). `.bottom` anchors it above the
+small grey label over a group ("Switch workspace"). `.theme-row` is the theme row: its
+`.theme-label` in full on one line and the Light / Dark / System `.seg` under it. `.bottom` anchors it above the
 sidebar's footer, `.beside` beside the rail, `.profile` under the top bar's avatar,
 `.below` under the New icon and `.beside-top` beside the rail's top row. A workspace
 row's `.ws-row-text` holds its name and `.ws-live` line (`.waiting` amber), and

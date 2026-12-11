@@ -78,7 +78,6 @@ export const m = {
   detail: {
     sub: (person: string, os: string, kind: string, p: string, version: string, latest: string | null, seen: string) =>
       `${person} · ${os} · ${kind} · ${p} ${version}${latest === null ? '' : ` (${latest} available)`} · last report ${seen}`,
-    sessions: 'Sessions',
     revoke: 'Revoke token…',
     revokeTitle: 'Revoke this machine’s token',
     revokeBody: (ws: string) => `It stops sending${ws === '' ? '' : ` to ${ws}`} and keeps enforcing its own policy.`,

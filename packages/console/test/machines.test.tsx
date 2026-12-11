@@ -17,6 +17,9 @@ describe('one machine', () => {
     const head = document.querySelector('.machine-head');
     expect(head?.querySelector('.pill')).not.toBeNull();
     expect(head?.querySelector('h1')?.textContent).toBe('ravi-mbp');
+    // Sessions is a tab under the header, not a second button in it.
+    expect(head?.querySelector('a, button')).toBeNull();
+    expect(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('link', { name: 'Sessions' })).toBeTruthy();
   });
 
   it('revokes exactly this machine’s token, after confirming', async () => {

@@ -1,6 +1,8 @@
 // The shell: the sidebar and top bar, the workspace and profile menus, the collapsed rail
 // and the loading nav, elevation and the SSO step-up, the command palette, the New menu,
 // local mode, white-label branding, and the THREAT_MODEL's Console rows for the shell.
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import brandFacts from '@openmoat/facts/brand.json';
 import { QueryClient } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -10,6 +12,8 @@ import { MemoryRouter, Route, Routes, useParams } from 'react-router';
 import { ConsoleApp, navFor, resolveBrand, defaultBrand } from '../src';
 import type { ConsoleAppProps, SearchHit, Workspace } from '../src';
 import { ACME, CONTOSO, LINKS, MAYA, NORTHWIND, renderConsole, sample } from './helpers';
+
+const require = createRequire(import.meta.url);
 
 const TEAM_ONLY = ['Cases', 'Usage', 'Machine approvals', 'Policy rollout', 'Policy library', 'Roles', 'Groups', 'Service accounts', 'SSO', 'Access reviews'];
 const CLOUD_ONLY = ['Members', 'API keys', 'Agent access', 'Evidence', 'Audit export', 'Billing', 'Organisation', 'Activity log'];
@@ -177,7 +181,7 @@ describe('local mode', () => {
 });
 
 describe('the workspace menu', () => {
-  it('holds the header, Invite and Settings, every workspace with a tick and its live line, Create workspace and Sign out, in order', async () => {
+  it('holds the header, Invite and Settings, every workspace with a tick and its live line, and Create workspace, in order', async () => {
     const user = userEvent.setup();
     cloud();
     await user.click(screen.getByRole('button', { name: /^Workspace: Acme Labs/ }));
@@ -192,9 +196,9 @@ describe('the workspace menu', () => {
       'NNorthwindneeds company sign-in',
       'CContosoread-only',
       'Create workspace',
-      'Sign out',
     ]);
-    // The person's e-mail is the profile menu's, not the workspace's.
+    // Sign out and the person's e-mail are the profile menu's, not the workspace's.
+    expect(within(menu).queryByRole('menuitem', { name: 'Sign out' })).toBeNull();
     expect(within(menu).queryByText('maya@acme.example')).toBeNull();
     const rows = within(within(menu).getByRole('group', { name: 'Switch workspace' })).getAllByRole('menuitemradio');
     expect(rows.map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false', 'false']);
@@ -203,7 +207,7 @@ describe('the workspace menu', () => {
     expect(rows[0]?.querySelector('.ws-mark.personal')?.textContent).toBe('MR');
   });
 
-  it('rows follow the role: Invite needs members.manage; Sign out is the host’s callback', async () => {
+  it('rows follow the role: Invite needs members.manage; without a profile menu, Sign out is here and is the host’s callback', async () => {
     const user = userEvent.setup();
     const { unmount } = cloud({ permissions: ['members.manage'] });
     await user.click(screen.getByRole('button', { name: /^Workspace: Acme Labs/ }));
@@ -214,8 +218,14 @@ describe('the workspace menu', () => {
     await user.click(screen.getByRole('button', { name: /^Workspace: Acme Labs/ }));
     expect(screen.queryByRole('menuitem', { name: 'Invite team members' })).toBeNull();
     second.unmount();
+    // No person, so no avatar and no profile menu: Sign out stays in the workspace menu.
     const onSignOut = vi.fn();
-    cloud({ onSignOut });
+    render(
+      <MemoryRouter>
+        <ConsoleApp data={sample()} mode="cloud" workspace={ACME} workspaces={[MAYA, ACME]} links={LINKS} onSignOut={onSignOut} queryClient={new QueryClient()} />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('button', { name: /^Your profile/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: /^Workspace: Acme Labs/ }));
     await user.click(screen.getByRole('menuitem', { name: 'Sign out' }));
     expect(onSignOut).toHaveBeenCalledTimes(1);
@@ -269,13 +279,13 @@ describe('the workspace menu', () => {
     const menu = screen.getByRole('menu', { name: 'Workspace menu' });
     expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Invite team members' }));
     await user.keyboard('{Shift>}{Tab}{/Shift}');
-    expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Sign out' }));
+    expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Create workspace' }));
     await user.keyboard('{Tab}');
     expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Invite team members' }));
     await user.keyboard('{ArrowDown}');
     expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Workspace settings' }));
     await user.keyboard('{End}');
-    expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Sign out' }));
+    expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Create workspace' }));
     await user.keyboard('{Home}');
     expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Invite team members' }));
     for (let i = 0; i < 12; i++) await user.tab();
@@ -316,6 +326,16 @@ describe('the profile menu', () => {
     expect(within(menu).getByRole('menuitem', { name: 'Documentation' }).getAttribute('target')).toBe('_blank');
     expect(within(menu).getByRole('menuitem', { name: 'Help and feedback' }).getAttribute('href')).toBe(brandFacts.urls.issues);
     expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Account settings' }));
+    // The theme row's label reads in full: the control sits on its own line under it, and nothing cuts it.
+    const themeLabel = menu.querySelector<HTMLElement>('.theme-row > .theme-label');
+    expect(themeLabel?.textContent).toBe('Theme');
+    expect(themeLabel?.classList.contains('trunc')).toBe(false);
+    expect(themeLabel?.classList.contains('grow')).toBe(false);
+    const rules = readFileSync(require.resolve('@openmoat/ui/components.css'), 'utf8');
+    const themeRules = rules.match(/\.theme-(row|label)[^{]*\{[^}]*\}/g) ?? [];
+    expect(themeRules.length).toBeGreaterThan(0);
+    for (const r of themeRules) expect(r).not.toMatch(/ellipsis|overflow:\s*hidden/);
+    expect(rules).toMatch(/\.theme-row > \.seg \{[^}]*flex-basis: 100%/);
     await user.click(within(within(menu).getByRole('group', { name: 'Theme' })).getByRole('button', { name: 'Dark' }));
     expect(document.documentElement.dataset['theme']).toBe('dark');
     document.documentElement.dataset['theme'] = 'light';

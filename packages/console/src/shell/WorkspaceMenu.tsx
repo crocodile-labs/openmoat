@@ -124,7 +124,7 @@ function Sep() {
   return <div className="shell-menu-div" role="separator" />;
 }
 
-/** Light, Dark or System: one row, the choice as a segmented control. */
+/** Light, Dark or System: the label on its own line in full, the choice as a segmented control under it. */
 function ThemeRow({ label, theme, onTheme }: { readonly label: string; readonly theme: ThemeChoice; readonly onTheme: (t: ThemeChoice) => void }) {
   const id = useId();
   const l = shell.local;
@@ -134,9 +134,9 @@ function ThemeRow({ label, theme, onTheme }: { readonly label: string; readonly 
     ['system', l.system],
   ];
   return (
-    <li role="none" className="shell-menu-item static">
+    <li role="none" className="shell-menu-item static theme-row">
       <Icon name="moon" size={16} />
-      <span className="grow" id={id}>
+      <span className="theme-label" id={id}>
         {label}
       </span>
       <span role="group" aria-labelledby={id} className="seg">
@@ -246,10 +246,15 @@ export function WorkspaceMenu({ current, workspaces = [], onSwitchWorkspace, onS
       <ul role="none">
         <ActionRow icon="plus" label={w.newWorkspace} href={links.newWorkspace} onSelect={undefined} close={menu.close} />
       </ul>
-      <Sep />
-      <ul role="none">
-        <ActionRow icon="logout" label={w.signOut} href={links.signOut} onSelect={onSignOut} close={menu.close} />
-      </ul>
+      {/* Sign out is the profile menu's when there is one (a `user`); here only without it. */}
+      {user === undefined && (
+        <>
+          <Sep />
+          <ul role="none">
+            <ActionRow icon="logout" label={w.signOut} href={links.signOut} onSelect={onSignOut} close={menu.close} />
+          </ul>
+        </>
+      )}
     </div>
   );
 }

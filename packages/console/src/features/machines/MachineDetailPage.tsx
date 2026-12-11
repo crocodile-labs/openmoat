@@ -45,10 +45,9 @@ export function MachineTabs({ id, current }: { readonly id: string; readonly cur
   );
 }
 
-/** The header of a machine's pages: its mark, its name, its status and line, and Sessions. */
+/** The header of a machine's pages: its mark, its name, its status and line (Sessions is a tab under it). */
 export function MachineHead({ detail }: { readonly detail: MachineDetail }) {
   const p = useProduct();
-  const to = usePath();
   const now = useNow(30_000);
   const x = detail.machine;
   const latest = x.version === LATEST_RELEASE ? null : LATEST_RELEASE;
@@ -64,9 +63,6 @@ export function MachineHead({ detail }: { readonly detail: MachineDetail }) {
           <p className="sub m0">{d.sub(x.person, x.os, m.kind[x.kind ?? 'workstation'], p, x.version, latest, formatAgo(x.lastReportAt, now))}</p>
         </div>
       </div>
-      <Link className="btn2" to={to('sessions')}>
-        {d.sessions}
-      </Link>
     </div>
   );
 }
