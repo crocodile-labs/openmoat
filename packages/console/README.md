@@ -1,6 +1,7 @@
 # @openmoat/console
 
-OpenMoat's console: the shell (the sidebar, its workspace menu and the top bar), and the
+OpenMoat's console: the shell (the sidebar with its workspace menu, and the top bar with
+Search, the bell and the profile menu), and the
 daily-use screens that show what your
 machines decided and what needs a person: the Inbox (the first page), Findings (with a
 finding's detail, the decoy hit among them), Cases, Analytics (with Usage and CI runs),
@@ -77,9 +78,19 @@ import { ConsoleApp, createSampleData } from '@openmoat/console';
 </BrowserRouter>;
 ```
 
-In local mode the bottom control names this machine (`machineName`, or the one machine
+In local mode the sidebar's footer names this machine (`machineName`, or the one machine
 the data reports) and its menu holds Appearance, Help and "Stop · Ctrl-C in the
-terminal"; there is no bell, no New and no workspace list.
+terminal"; there is no bell, no New, no profile menu and no workspace list.
+
+The shell, in either mode: a 232px sidebar with the product's mark and name in a fixed
+top row (with the collapse button), the pages in flat groups (Home without a label, then
+Observe, Control and, in Cloud, Workspace) that scroll between the top row and a fixed
+footer, and the footer's workspace button; a 56px top bar with the breadcrumb, the page's
+own actions, Search (⌘K), New and the bell, and the person's avatar, which opens the
+profile menu (Account settings, Documentation, Help and feedback, Theme, Switch account,
+Sign out). Collapsed, the sidebar is a rail of icons, each with a tooltip and an
+accessible name that keeps its count. The first link on the page is "Skip to content",
+which moves focus to the page; a host does not need its own.
 
 In Cloud mode, pass the workspace, the cache scope and the host's own pages (the next
 section shows the whole embedding):
@@ -92,7 +103,7 @@ section shows the whole embedding):
   workspace={{ id: orgId, name: 'Acme Labs', kind: 'team', role: 'Owner', plan: 'Teams', members: 6, href: '/acme-labs', live: { text: '2 waiting for you', tone: 'waiting' } }}
   workspaces={workspaces}
   user={{ name: 'Maya R.', initials: 'MR', email: 'maya@acme.example' }}
-  links={{ upgrade: '/acme-labs/plans', settings: '/account/profile', invite: '/acme-labs/members/invite', newWorkspace: '/new', notifications: '/acme-labs/notifications', newCase: '/acme-labs/cases/new' }}
+  links={{ upgrade: '/acme-labs/plans', settings: '/acme-labs/settings', account: '/account/profile', invite: '/acme-labs/members/invite', newWorkspace: '/new', notifications: '/acme-labs/notifications', newCase: '/acme-labs/cases/new' }}
   permissions={['billing.manage', 'members.manage', 'policies.edit', 'cases.manage']}
   bellCount={5}
   onSignOut={signOut}
@@ -258,9 +269,9 @@ starting with one `/`, or a full URL of the same origin. Any other (`javascript:
 | `workspace`, `workspaces` | `{ id, name, kind: 'personal' \| 'team', role, plan, href, markTone?, members?, live?, needsSso? }`. `markTone` colours a team's mark: `info` (the default, blue), `ok`, `warn`, `bad`, `grey`, or `name` for a fill picked from its name (`markFill`). `members` gives "Teams · 6 members"; `live` is the row's live line `{ text, tone?: 'plain' \| 'waiting' \| 'sign-in' }` (`waiting` amber, `sign-in` a lock), `null` when it failed to load (shown "—"). A Personal workspace hides the team-only rows; `plan` (one of `PLANS`) puts a plan tag on rows above it. At 7 workspaces the menu gets a filter field |
 | `onSwitchWorkspace(id)` | Told before a same-tab switch |
 | `onSsoStepUp(id)` | A row with `needsSso` was chosen: the host shows the company sign-in step-up instead of the shell navigating |
-| `user` | `{ name, initials, email? }`: the e-mail in the menu, the initials on a Personal workspace's mark |
-| `links` | `{ upgrade?, settings?, invite?, switchAccount?, newWorkspace?, signOut?, notifications?, newCase?, joinRequests?, pendingChanges?, pendingChange?, signingKey?, machineTokens?, slack? }`: the host's pages. A menu row shows only with its link; `upgrade` is also "Compare plans" on a plan's state, `joinRequests` and `pendingChanges` the inbox's "Answer" and "Review change", `pendingChange` a template with `{id}` (`/acme-labs/changes/{id}`) that "Review change" opens for a row with a `changeId` (the list otherwise), `invite` also the Personal inbox's "Invite", `signingKey` Policies' "Signing key ›", `machineTokens` the quiet action on Machines, `slack` the Slack line on Approvals |
-| `permissions` | `'billing.manage'`, `'members.manage'`, `'policies.edit'`, `'cases.manage'`. Upgrade needs `billing.manage` and a plan below Enterprise; Invite and "Invite people" `members.manage`; "New rule" `policies.edit` (and `policyDrafts`); "New case" `cases.manage` (and `cases`). Left out, every linked row shows |
+| `user` | `{ name, initials, email? }`: the avatar and the head of the profile menu (with the e-mail), the initials on a Personal workspace's mark |
+| `links` | `{ upgrade?, settings?, account?, invite?, switchAccount?, newWorkspace?, signOut?, notifications?, newCase?, joinRequests?, pendingChanges?, pendingChange?, signingKey?, machineTokens?, slack? }`: the host's pages. A menu row shows only with its link: `settings` is the workspace menu's "Workspace settings", `invite` its "Invite team members", `newWorkspace` its "Create workspace"; `account` is the profile menu's "Account settings" and `switchAccount` its "Switch account"; `upgrade` is "Compare plans" on a plan's state, `joinRequests` and `pendingChanges` the inbox's "Answer" and "Review change", `pendingChange` a template with `{id}` (`/acme-labs/changes/{id}`) that "Review change" opens for a row with a `changeId` (the list otherwise), `invite` also the Personal inbox's "Invite", `signingKey` Policies' "Signing key ›", `machineTokens` the quiet action on Machines, `slack` the Slack line on Approvals |
+| `permissions` | `'billing.manage'`, `'members.manage'`, `'policies.edit'`, `'cases.manage'`. `billing.manage` gates no shell row now (the workspace menu has no Upgrade; "Compare plans" shows with `links.upgrade`); "Invite team members" and "Invite people" `members.manage`; "New rule" `policies.edit` (and `policyDrafts`); "New case" `cases.manage` (and `cases`). Left out, every linked row shows |
 | `onSignOut`, `onSwitchAccount` | Sign out and Switch account as buttons (the `links` forms otherwise) |
 | `bellCount`, `onOpenNotifications` | The bell's unread count; a plain click calls `onOpenNotifications` (the `links.notifications` link opens otherwise) |
 | `elevation` | `{ role, endsAt, onEnd }`: a just-in-time role (Enterprise, `rbac.jit`). An amber line counts down to `endsAt` on the console's clock; "End now" calls `onEnd` and asks nothing; at zero it is gone |
@@ -279,14 +290,16 @@ starting with one `/`, or a full URL of the same origin. Any other (`javascript:
 Which nav rows show follows from `navFor(mode, extraNav, { kind, plan, capabilities,
 hidden })`: `everywhere` rows in both modes, `cloud` rows in Cloud, `team` rows in a team
 workspace; a row with a capability (Cases, Machine approvals, Policy rollout and
-library, Evidence, Audit export, the Activity log) shows only while it is on. Sections
-fold to fit the window: Home, Observe and Control start open, and the page's own section;
-when they do not fit, Control folds, while Home, Observe and the page's section stay open
-(at a 900px window, on the Inbox, Members and Billing, nothing folds). The person's own opening and closing then wins.
+library, Evidence, Audit export, the Activity log) shows only while it is on. Every group
+stays open, so every page is one click away; the list scrolls when the window is short.
+A host row with `section: 'identity'` or `section: 'settings'` lands in the Workspace
+group (after the row its `after` names, or at the end).
 
 Keyboard: ⌘K (Ctrl+K) opens the palette, ⌘\ collapses the sidebar to its rail, ⌘O opens
 the workspace menu (then ⌘1–9 jumps to a workspace), Escape closes a menu or the palette
-and gives focus back to what opened it. Focus stays inside an open menu or the palette.
+and gives focus back to what opened it. Focus stays inside an open menu or the palette;
+arrow keys, Home and End move between a menu's rows. The current page's row carries
+`aria-current="page"`.
 
 ### White-label branding
 
