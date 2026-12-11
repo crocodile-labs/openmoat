@@ -118,8 +118,34 @@ describe('Inbox', () => {
     }
     const priorities = [...list.querySelectorAll('.row-title .pill')].map((p) => p.textContent);
     expect(priorities).toEqual([...priorities].sort());
-    expect(within(list).getByRole('link', { name: 'See drift' }).getAttribute('href')).toBe('/policy-rollout');
+    // The highest-risk item is open on the right; a row opens its own item there.
+    const items = within(list).getByRole('list', { name: 'Items' });
+    const rows = within(items).getAllByRole('button');
+    expect(rows[0]?.getAttribute('aria-current')).toBe('true');
+    const detail = (): HTMLElement => {
+      const el = list.querySelector<HTMLElement>('.inbox-detail');
+      if (el === null) throw new Error('an item is open');
+      return el;
+    };
+    expect(within(detail()).getByRole('heading', { level: 2 }).textContent).toMatch(/calls? waiting for approval/);
+    expect(within(detail()).getAllByText('Waiting · agent paused').length).toBeGreaterThan(0);
+    expect(within(detail()).getAllByText('Rule').length).toBeGreaterThan(0);
+    await userEvent.setup().click(within(items).getByRole('button', { name: /Policy rollout drifted on/ }));
+    expect(within(items).getByRole('button', { name: /Policy rollout drifted on/ }).getAttribute('aria-current')).toBe('true');
+    expect(rows[0]?.getAttribute('aria-current')).toBeNull();
+    expect(within(detail()).getByRole('link', { name: 'See drift' }).getAttribute('href')).toBe('/policy-rollout');
     expect(screen.getByText('47')).toBeTruthy();
+  });
+
+  it('a held call opens with its details and only the answers that exist: the command at its machine', async () => {
+    renderConsole();
+    const list = await screen.findByRole('region', { name: 'Needs a person' });
+    const detail = list.querySelector<HTMLElement>('.inbox-detail');
+    if (detail === null) throw new Error('an item is open');
+    for (const label of ['Machine', 'Agent', 'Rule', 'Call']) expect(within(detail).getAllByText(label).length).toBeGreaterThan(0);
+    expect(within(detail).getAllByText(/^Answer on /).length).toBeGreaterThan(0);
+    expect(within(detail).queryByRole('button', { name: /session/i })).toBeNull();
+    expect(within(detail).queryByRole('button', { name: /Approve/ })).toBeNull();
   });
 
   it('the hours-saved estimate shows only when an Admin turned it on', async () => {
@@ -140,7 +166,7 @@ describe('Inbox', () => {
   it('personal: its own items, the agents on the machine, and the invite card', async () => {
     renderConsole({ data: sample({ scenario: 'personal' }), workspace: MAYA });
     expect(await screen.findByText('4 things for you · Personal workspace')).toBeTruthy();
-    expect(screen.getByText('1 call waiting for you')).toBeTruthy();
+    expect(screen.getAllByText('1 call waiting for you').length).toBe(2);
     expect(screen.getByText('Your agents · maya-mbp')).toBeTruthy();
     expect(screen.getByText(/Invite one person/)).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'Show' })).toBeNull();
@@ -152,10 +178,10 @@ describe('Inbox', () => {
     if (!held) throw new Error('the sample has a held call');
     const { container } = renderConsole({ mode: 'local', data });
     expect(await screen.findByText(/things? on this machine needs? you/)).toBeTruthy();
-    const commands = commandsOn(container);
     // The held call by its id, as `openmoat allow <call-id>` takes it.
-    expect(commands).toContain(`openmoat allow ${held.id.slice(0, 6)}`);
-    expect(commands).toContain('openmoat init');
+    expect(commandsOn(container)).toContain(`openmoat allow ${held.id.slice(0, 6)}`);
+    await userEvent.setup().click(screen.getByRole('button', { name: /without protection/ }));
+    expect(commandsOn(container)).toContain('openmoat init');
     expect(screen.queryByText(/This week/)).toBeNull();
     expect(screen.queryByRole('link', { name: 'Protect a machine' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Approve/ })).toBeNull();

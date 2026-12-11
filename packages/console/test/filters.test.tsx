@@ -170,7 +170,7 @@ describe('before the first report', () => {
     expect(screen.getByText('Not sending yet')).toBeTruthy();
     view.unmount();
     renderConsole({ data });
-    expect(await screen.findByText('maya-mbp enrolled · not sending yet')).toBeTruthy();
+    expect((await screen.findAllByText('maya-mbp enrolled · not sending yet')).length).toBeGreaterThan(0);
   });
 });
 

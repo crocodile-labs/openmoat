@@ -34,15 +34,20 @@ async function aSession(data = sample()) {
 }
 
 describe('inbox: each row opens the thing it is about', () => {
+  // A row opens its item on the right, where its one place or fix is.
+  const openItem = async (name: RegExp): Promise<void> => {
+    await userEvent.setup().click(await screen.findByRole('button', { name }));
+  };
+
   it('four-eyes opens the very change through the host’s template', async () => {
     renderConsole({ links: { pendingChange: '/acme-labs/changes/{id}', pendingChanges: '/acme-labs/changes' } });
-    await screen.findByText(/Four-eyes: Lena W\. proposes disabling SSO/);
+    await openItem(/Four-eyes: Lena W\. proposes disabling SSO/);
     expect(hrefOf('Review change')).toBe('/acme-labs/changes/chg_sso_off');
   });
 
   it('without a template, or with one that leaves the host, it falls back to the list', async () => {
     renderConsole({ links: { pendingChange: 'https://evil.example/{id}', pendingChanges: '/acme-labs/changes' } });
-    await screen.findByText(/Four-eyes:/);
+    await openItem(/Four-eyes:/);
     expect(hrefOf('Review change')).toBe('/acme-labs/changes');
   });
 
@@ -55,7 +60,7 @@ describe('inbox: each row opens the thing it is about', () => {
 
   it('the MCP-changed row opens MCP servers on its Changes tab, kept in the address', async () => {
     renderConsole();
-    await screen.findByText(/MCP tool definition changed/);
+    await openItem(/MCP tool definition changed/);
     expect(hrefOf('Compare')).toBe('/mcp?tab=changes');
   });
 
@@ -456,7 +461,8 @@ describe('CI runs', () => {
 describe('the local console', () => {
   it('a changed MCP definition is accepted on the machine: openmoat mcp accept', async () => {
     renderConsole({ mode: 'local', data: sample({ scenario: 'personal' }) });
-    const row = (await screen.findByText('MCP tool definition changed')).closest('li');
+    await userEvent.setup().click(await screen.findByRole('button', { name: /MCP tool definition changed/ }));
+    const row = document.querySelector('.inbox-detail');
     expect(row?.textContent).toContain('its tools are refused until you accept');
     expect(row?.querySelector('.cmd-box')?.textContent).toContain('openmoat mcp accept');
   });

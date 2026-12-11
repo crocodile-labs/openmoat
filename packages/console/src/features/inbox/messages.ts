@@ -28,12 +28,17 @@ export const m = {
   list: 'Needs a person',
   listPersonal: 'For you',
   listLocal: 'Things that need you',
+  /** The list on the left; the open item is on the right. */
+  items: 'Items',
+  open: 'The open item',
   item: {
     approvals: (n: number) => `${n} call${s(n)} waiting for approval`,
     approvalsPersonal: (n: number) => `${n} call${s(n)} waiting for you`,
     approvalsSub: 'Agents are paused until someone answers',
     approvalsLocal: (agent: string) => `${agent} is paused until you answer`,
-    held: (machine: string, agent: string, person: string) => `${machine} · ${agent} · ${person}`,
+    waiting: 'Waiting · agent paused',
+    call: { machine: 'Machine', agent: 'Agent', rule: 'Rule', call: 'Call' },
+    machinePerson: (machine: string, person: string) => `${machine} · ${person}`,
     left: (t: string) => `${t} left`,
     answerOn: (machine: string) => `Answer on ${machine}:`,
     relayNote: 'The console can’t answer for a machine yet; each machine takes its answer at its terminal or in the agent. First answer wins.',

@@ -3,7 +3,7 @@
 // its machine with `openmoat allow <call-id>` until the console can relay an answer
 // (ADR-152 §7, `canRelay`). The local console turns every action into a command to copy.
 
-import { useState } from 'react';
+import { createContext, useContext, useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useBrand, useProduct } from '../../brand';
@@ -61,46 +61,98 @@ function priorityTone(item: InboxItem): PartTone {
   return inboxPriority(item) === 'p1' ? 'review' : 'grey';
 }
 
-function Row({ item, title, meta, action, sub }: { readonly item: InboxItem; readonly title: ReactNode; readonly meta: ReactNode; readonly action?: ReactNode; readonly sub?: ReactNode }) {
+/**
+ * Where an item is drawn: as a row of the list on the left (its title, one line and its
+ * priority; a click opens it), or as the open item on the right (the same title, the
+ * details and its one place or fix).
+ */
+interface ItemView {
+  readonly mode: 'list' | 'detail';
+  readonly open: string | null;
+  readonly onOpen: (id: string) => void;
+  readonly detailId: string;
+}
+const View = createContext<ItemView>({ mode: 'detail', open: null, onOpen: () => undefined, detailId: '' });
+
+function Row({ item, title, meta, action, sub, status }: { readonly item: InboxItem; readonly title: ReactNode; readonly meta: ReactNode; readonly action?: ReactNode; readonly sub?: ReactNode; readonly status?: ReactNode }) {
+  const view = useContext(View);
   const priority = inboxPriority(item);
+  const pill = (
+    <Pill tone={priorityTone(item) === 'review' ? 'warn' : 'grey'}>
+      <span aria-label={common.priorityLabel[priority]}>{common.priority[priority]}</span>
+    </Pill>
+  );
+  if (view.mode === 'list') {
+    const open = view.open === item.id;
+    return (
+      <li>
+        <button type="button" className="inbox-li" aria-current={open ? 'true' : undefined} aria-controls={view.detailId} onClick={() => view.onOpen(item.id)}>
+          <span className="inbox-li-icon" aria-hidden="true">
+            <Icon name={KIND_ICON[item.kind]} size={16} />
+          </span>
+          <span className="inbox-li-text">
+            <span className="row-title">
+              <span className="trunc">{title}</span>
+              {pill}
+            </span>
+            <span className="meta trunc">{meta}</span>
+          </span>
+        </button>
+      </li>
+    );
+  }
   return (
-    <li className="stack">
-      <div className="row g14">
-        <IconTile icon={KIND_ICON[item.kind]} />
-        <div className="row-main">
-          <div className="row-title">
-            <span>{title}</span>
-            <Pill tone={priorityTone(item) === 'review' ? 'warn' : 'grey'}>
-              <span aria-label={common.priorityLabel[priority]}>{common.priority[priority]}</span>
-            </Pill>
-          </div>
-          <span className="meta trunc">{meta}</span>
-        </div>
-        {action !== undefined && <div className="row-end">{action}</div>}
+    <section className="card inbox-detail" id={view.detailId} aria-labelledby={`${view.detailId}-title`}>
+      <div className="row g8">
+        {status}
+        {pill}
       </div>
-      {sub !== undefined && <div className="mt8">{sub}</div>}
-    </li>
+      <div className="row g12">
+        <IconTile icon={KIND_ICON[item.kind]} />
+        <h2 className="title-lg m0" id={`${view.detailId}-title`}>
+          {title}
+        </h2>
+      </div>
+      <p className="sub m0">{meta}</p>
+      {sub}
+      {action !== undefined && <div className="row g8 inbox-actions">{action}</div>}
+    </section>
   );
 }
 
-/** One held call: its rule, where, how long, and how to answer it. */
-function HeldLine({ call, now }: { readonly call: InboxCall; readonly now: number }) {
+/**
+ * One held call: where, which agent, its rule and keyed hash, how long it waits, and how
+ * to answer it: Approve and Decline where the console relays an answer for this call,
+ * otherwise the command to run at its machine. Nothing else answers it.
+ */
+function HeldCall({ call, now, answer, local = false }: { readonly call: InboxCall; readonly now: number; readonly answer: boolean; readonly local?: boolean }) {
   const { capabilities } = useConsoleConfig();
+  const c = it.call;
   return (
-    <div className="row held-line">
-      <span className="mono small strong">{call.rule}</span>
-      <span className="meta grow trunc">
-        {it.held(call.machine, call.agent, call.person)} · <span className="mono">{keyed('cmd', call.call)}</span>
-      </span>
-      <span className="meta num review-text">{it.left(formatCountdown(call.expiresAt - now))}</span>
-      {canRelay(capabilities.answerApprovals, call) ? (
-        <AnswerControls compact now={now} target={{ id: call.id, digest: call.digest, machine: call.machine, person: call.person, expiresAt: call.expiresAt }} />
-      ) : (
-        <>
-          <span className="meta">{it.answerOn(call.machine)}</span>
-          <CmdInline command={allowCommand(call.id)} />
-        </>
-      )}
+    <div className="held-call">
+      <div className="row g8">
+        <Pill tone="warn">{it.waiting}</Pill>
+        {!local && <span className="meta num review-text push">{it.left(formatCountdown(call.expiresAt - now))}</span>}
+      </div>
+      <dl className="kv held-kv">
+        <dt>{c.machine}</dt>
+        <dd>{it.machinePerson(call.machine, call.person)}</dd>
+        <dt>{c.agent}</dt>
+        <dd>{call.agent}</dd>
+        <dt>{c.rule}</dt>
+        <dd className="mono">{call.rule}</dd>
+        <dt>{c.call}</dt>
+        <dd className="mono">{keyed('cmd', call.call)}</dd>
+      </dl>
+      {answer &&
+        (canRelay(capabilities.answerApprovals, call) ? (
+          <AnswerControls compact now={now} target={{ id: call.id, digest: call.digest, machine: call.machine, person: call.person, expiresAt: call.expiresAt }} />
+        ) : (
+          <div className="row g8 wrap">
+            <span className="meta">{it.answerOn(call.machine)}</span>
+            <CmdInline command={allowCommand(call.id)} />
+          </div>
+        ))}
     </div>
   );
 }
@@ -124,11 +176,9 @@ function TeamRow({ item, now }: { readonly item: InboxItem; readonly now: number
           }
           sub={
             <>
-              <div className="held-box">
-                {item.calls.map((c) => (
-                  <HeldLine key={c.id} call={c} now={now} />
-                ))}
-              </div>
+              {item.calls.map((c) => (
+                <HeldCall key={c.id} call={c} now={now} answer />
+              ))}
               {!item.calls.every((c) => c.relay === true) && <p className="meta m0 mt6">{it.relayNote}</p>}
             </>
           }
@@ -235,15 +285,18 @@ function PersonalRow({ item, now, local }: { readonly item: InboxItem; readonly 
   switch (item.kind) {
     case 'approvals': {
       const first = item.calls[0];
-      const meta = first === undefined ? '' : `${local ? it.approvalsLocal(first.agent) : `${first.agent} on ${first.machine}`} · ${first.rule} · ${keyed('cmd', first.call)}${local ? '' : ` · ${it.left(formatCountdown(first.expiresAt - now))}`}`;
+      // The calls' details; the answer is the row's own action (the first call's command).
+      const calls = (answer: boolean) => item.calls.map((c) => <HeldCall key={c.id} call={c} now={now} answer={answer} local={local} />);
+      const meta = first === undefined ? '' :`${local ? it.approvalsLocal(first.agent) : `${first.agent} on ${first.machine}`} · ${first.rule} · ${keyed('cmd', first.call)}${local ? '' : ` · ${it.left(formatCountdown(first.expiresAt - now))}`}`;
       if (!local && first !== undefined && canRelay(capabilities.answerApprovals, first)) {
-        return <Row item={item} title={it.approvalsPersonal(item.calls.length)} meta={meta} action={<Link className="btn" to={to('approvals')}>{m.action.openApprovals}</Link>} />;
+        return <Row item={item} title={it.approvalsPersonal(item.calls.length)} meta={meta} sub={calls(true)} action={<Link className="btn" to={to('approvals')}>{m.action.openApprovals}</Link>} />;
       }
       return (
         <Row
           item={item}
           title={local ? it.approvals(item.calls.length) : it.approvalsPersonal(item.calls.length)}
           meta={meta}
+          sub={calls(false)}
           action={cmd(allowCommand(first?.id), local ? <Link className="meta nowrap" to={to('approvals')}>{m.action.approvals}</Link> : <span className="meta">{it.answerOn(first?.machine ?? '')}</span>)}
         />
       );
@@ -409,6 +462,8 @@ export default function InboxPage() {
   const to = usePath();
   const info = useShellInfo();
   const [show, setShow] = useState<'all' | 'mine'>('all');
+  const [picked, setPicked] = useState<string | null>(null);
+  const detailId = useId();
   const inbox = q.data;
   const enrol = info.data?.enrolCommand ?? null;
   const local = mode === 'local';
@@ -423,21 +478,31 @@ export default function InboxPage() {
   const invite = mode === 'cloud' ? hostHref(links.invite) : null;
   const inviteTeammates = mode === 'cloud' ? (invite ?? to('members')) : null;
 
+  // The open item: the one picked, or the first (highest risk) while none is.
+  const openItem = shown.find((i) => i.id === picked) ?? shown[0];
+  const draw = (item: InboxItem) => (personal ? <PersonalRow key={item.id} item={item} now={now} local={local} /> : <TeamRow key={item.id} item={item} now={now} />);
   const list = (
-    <RowsCard label={local ? m.listLocal : personal ? m.listPersonal : m.list}>
-      {shown.length === 0 ? (
-        <li className="stack">
+    <section className="inbox-split" aria-label={local ? m.listLocal : personal ? m.listPersonal : m.list}>
+      {shown.length === 0 || openItem === undefined ? (
+        <div className="card inbox-empty">
           <StateBlock
             icon="check"
             tone="allow"
             title={m.empty.title}
             body={show === 'mine' && items.length > 0 ? m.empty.mine : personal ? m.empty.personal(machine || common.none) : m.empty.team(inbox?.week.machines ?? 0, inbox?.bundle ? `${inbox.bundle.name} v${inbox.bundle.serial}` : null)}
           />
-        </li>
+        </div>
       ) : (
-        shown.map((item) => (personal ? <PersonalRow key={item.id} item={item} now={now} local={local} /> : <TeamRow key={item.id} item={item} now={now} />))
+        <>
+          <View.Provider value={{ mode: 'list', open: openItem.id, onOpen: setPicked, detailId }}>
+            <ul className="inbox-list" aria-label={m.items}>
+              {shown.map(draw)}
+            </ul>
+          </View.Provider>
+          <View.Provider value={{ mode: 'detail', open: openItem.id, onOpen: setPicked, detailId }}>{draw(openItem)}</View.Provider>
+        </>
       )}
-    </RowsCard>
+    </section>
   );
 
   return (
@@ -506,11 +571,10 @@ export default function InboxPage() {
       {inbox && !noMachines && (
         <>
           {!local && <WeekStrip inbox={inbox} />}
-          {personal && !local ? (
-            <div className="split">
-              <div className="split-main">{list}</div>
-              <div className="split-side">
-                {inbox.agents.length > 0 && <YourAgents inbox={inbox} local={false} />}
+          {list}
+          {personal && !local && (
+            <div className="inbox-below">
+              {inbox.agents.length > 0 && <YourAgents inbox={inbox} local={false} />}
                 {mode === 'cloud' && (
                   <section className="card">
                     <p className="m0">{m.invite}</p>
@@ -524,10 +588,7 @@ export default function InboxPage() {
                     )}
                   </section>
                 )}
-              </div>
             </div>
-          ) : (
-            list
           )}
           {local && inbox.agents.length > 0 && <YourAgents inbox={inbox} local />}
         </>

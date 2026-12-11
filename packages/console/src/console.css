@@ -1104,24 +1104,106 @@ p.sub-2 {
   font-size: var(--text-sm);
   color: var(--quiet);
 }
-/* the inbox's held calls: one tight table inside the approvals row */
-.held-box {
-  overflow: hidden;
+/* the inbox: the list on the left, the open item on the right */
+.inbox-split {
+  display: grid;
+  grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+.inbox-split > .inbox-empty {
+  grid-column: 1 / -1;
+}
+.inbox-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.inbox-li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--row-h-two);
+  padding: 9px 12px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.inbox-li:hover {
+  background: var(--nav-hover);
+}
+.inbox-li[aria-current='true'] {
+  background: var(--nav-selected);
+  color: var(--ink);
+}
+.inbox-li[aria-current='true'] .row-title > .trunc {
+  font-weight: 600;
+}
+.inbox-li:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.inbox-li-icon {
+  display: inline-flex;
+  flex: none;
+  margin-top: 2px;
+  color: var(--quiet);
+}
+.inbox-li-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.inbox-li .row-title {
+  justify-content: space-between;
+  font-weight: 500;
+}
+.inbox-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+.inbox-actions {
+  flex-wrap: wrap;
+  padding-top: var(--space-2);
+}
+.inbox-below {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+/* one held call in the open item: where, the agent, the rule, and how to answer */
+.held-call {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
   border: 1px solid var(--line-soft);
   border-radius: var(--radius-sm);
   background: var(--strip);
 }
-.held-line {
-  gap: 12px;
-  min-height: 40px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--line-soft);
-}
-.held-line .review-text {
+.held-call .review-text {
   color: var(--review-ink);
 }
-.held-line:last-child {
-  border-bottom: 0;
+.held-kv {
+  --kv-key: 96px;
+}
+@media (max-width: 900px) {
+  .inbox-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .cmd-col {
   width: 300px;

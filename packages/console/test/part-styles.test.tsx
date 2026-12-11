@@ -75,7 +75,6 @@ describe('a page head inside the console’s rows and columns', () => {
         <div className="col" data-k="col" />
         <div className="col g4" data-k="g4" />
         <div className="row g16" data-k="g16" />
-        <div className="row held-line" data-k="held" />
         <ul>
           <li className="row list-line" data-k="list" />
         </ul>
@@ -86,8 +85,7 @@ describe('a page head inside the console’s rows and columns', () => {
     expect(gap('col')).toBe('8px');
     expect(gap('g4')).toBe('4px');
     expect(gap('g16')).toBe('16px');
-    // the inbox's held-call line and Analytics' list line: 12px and 10px
-    expect(gap('held')).toBe('12px');
+    // Analytics' list line: 10px
     expect(gap('list')).toBe('10px');
   });
 
