@@ -126,6 +126,9 @@ const PAIRS = [
   ['--on-button', '--button-hover'],
   ['--on-deny', '--deny'],
   ['--on-deny', '--deny-strong'],
+  // the danger button: red letters on its pale fill, and on a card
+  ['--danger-soft-ink', '--danger-soft'],
+  ['--danger-soft-ink', '--surface'],
   ['--on-info', '--info'],
   ['--bg', '--ink'],
   // the quiet grey: quiet buttons and actions on the page, a choice in the segmented

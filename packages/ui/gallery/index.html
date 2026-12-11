@@ -320,7 +320,7 @@
     </div>
     <div class="top-bar" style="width: 420px; height: 260px; align-items: flex-start;">
       <div class="shell-menu profile" role="menu" aria-label="Sample profile menu" tabindex="-1" style="top: 8px;"><ul role="none"><li role="none"><a class="shell-menu-item" role="menuitem" href="#s-console">Account settings</a></li>
-        <li role="none" class="shell-menu-item static theme-row"><span class="theme-label" id="g-theme">Theme</span><span role="group" aria-labelledby="g-theme" class="seg"><button type="button" aria-pressed="true">Light</button><button type="button" aria-pressed="false">Dark</button><button type="button" aria-pressed="false">System</button></span></li></ul></div>
+        <li role="none"><div class="menu-sub-wrap" role="none"><button class="shell-menu-item" type="button" role="menuitem" aria-haspopup="menu" aria-expanded="false">Theme<span class="menu-value">Light</span><span class="menu-chev" aria-hidden="true">›</span></button></div></li></ul></div>
       <div class="shell-menu below" role="menu" aria-label="Sample New menu" tabindex="-1" style="top: 80px;"><ul role="none"><li role="none"><a class="shell-menu-item" role="menuitem" href="#s-console">Protect a machine</a></li></ul></div>
     </div>
     <div class="app-shell" data-collapsed style="min-height: 0; height: 200px;">
@@ -479,6 +479,56 @@
           <div class="palette-empty" role="status"><strong>No results for “northwind-db”</strong><span>Search looks at pages, machines, sessions, rules and people you can see in Acme Labs.</span></div>
           <div class="palette-foot"><span><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> move</span><span><kbd class="kbd">↵</kbd> open</span><span><kbd class="kbd">⌘</kbd><kbd class="kbd">↵</kbd> new tab</span></div>
         </div>
+      </div>
+    </div>
+  </div></div>
+
+  <div class="g-block"><p class="g-src">The product standard's shared parts: .h-record; .status-dot (.ok .warn .bad .info); .tbl-frame with tr.row-link and .row-chev; .kv with .kv-unset ("Not set"); .menu-sep, .menu-sub-wrap, .menu-value, .menu-chev, .menu-list.menu-sub (.start); .filter-chip (.set); the select list: .picker, .picker-list, .picker-head, .picker-option (.active), .picker-text; the dialog: .modal-backdrop, .dialog, .dialog-title, .dialog-sub, .dialog-body, .dialog-actions; the drawer: .drawer-backdrop, .drawer, .drawer-foot; the toast: .toast-stack, .toast, .toast-icon, .toast-text, .toast-title, .toast-sub</p><div class="g-demo g-col">
+    <div class="col g-w"><h2 class="h-record">maya-mbp</h2><div class="row"><span class="status-dot ok">Reporting</span><span class="status-dot warn">Waiting</span><span class="status-dot bad">Failed</span><span class="status-dot info">Silent</span></div></div>
+    <div class="row g-w"><button class="btn" type="button">Save changes</button><button class="btn2" type="button">Cancel</button><button class="btn2 quiet" type="button">Ghost</button><button class="btnd" type="button">Revoke token</button><button class="filter-chip" type="button">+ Status</button><span class="filter-chip set"><button type="button">Status: Failed</button><button type="button" aria-label="Clear Status">×</button></span></div>
+    <div class="tbl-frame g-w"><table class="tbl"><thead><tr><th>Machine</th><th>Status</th><th><span class="sr-only">Open</span></th></tr></thead><tbody>
+      <tr class="row-link"><td><a href="#s-controls">maya-mbp</a></td><td><span class="status-dot ok">Reporting</span></td><td class="row-chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></td></tr>
+    </tbody></table></div>
+    <dl class="kv g-w"><dt>Name</dt><dd>maya-mbp</dd><dt>Owner</dt><dd class="kv-unset">Not set</dd></dl>
+    <div class="box" style="position: relative; height: 200px;">
+      <div class="menu-list" role="menu" aria-label="Your profile (sample)" style="position: absolute; top: 8px; left: 220px; width: 220px;">
+        <button class="menu-item" type="button" role="menuitem">Account settings</button>
+        <div class="menu-sep" role="separator"></div>
+        <div class="menu-sub-wrap" role="none">
+          <button class="menu-item" type="button" role="menuitem" aria-haspopup="menu" aria-expanded="true">Theme<span class="menu-value">Light</span><span class="menu-chev" aria-hidden="true">›</span></button>
+          <div class="menu-list menu-sub start" role="menu" aria-label="Theme (sample)">
+            <button class="menu-item menu-item-active" type="button" role="menuitemradio" aria-checked="true"><span class="menu-check" aria-hidden="true">✓</span>Light</button>
+            <button class="menu-item" type="button" role="menuitemradio" aria-checked="false"><span class="menu-check" aria-hidden="true"></span>Dark</button>
+            <button class="menu-item" type="button" role="menuitemradio" aria-checked="false"><span class="menu-check" aria-hidden="true"></span>System</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="box" style="position: relative; height: 170px;">
+      <div class="picker"><button class="select" type="button" aria-haspopup="listbox" aria-expanded="true"><span>Member</span> ⌄</button>
+        <div class="picker-list" role="listbox" aria-label="Role (sample)" data-side="bottom" style="position: absolute; top: 40px; left: 0; width: 240px;">
+          <div class="picker-head">Role</div>
+          <div class="picker-option active" role="option" aria-selected="true"><span class="picker-text"><span>Member</span><span class="meta">Sees every page</span></span></div>
+          <div class="picker-option" role="option" aria-selected="false"><span class="picker-text"><span>Admin</span><span class="meta">Changes settings</span></span></div>
+        </div></div>
+    </div>
+    <div class="box" style="position: relative; height: 260px; overflow: hidden;">
+      <div class="modal-backdrop" role="presentation" style="position: absolute; padding: 24px;">
+        <div class="dialog" role="dialog" aria-label="Revoke token (sample)">
+          <h2 class="dialog-title">Revoke token</h2>
+          <p class="dialog-sub">The machine stops sending to Acme Labs.</p>
+          <div class="dialog-body"><p class="sub">It keeps checking every call on the machine.</p></div>
+          <div class="dialog-actions"><button class="btn2" type="button">Cancel</button><button class="btnd" type="button">Revoke token</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="box" style="position: relative; height: 220px; overflow: hidden;">
+      <div class="drawer-backdrop" role="presentation" style="position: absolute;"></div>
+      <aside class="drawer" aria-label="Finding (sample)" style="position: absolute;"><h2 class="dialog-title">Finding</h2><p class="sub">A secret read was denied.</p><div class="drawer-foot"><button class="btn2" type="button">Close</button></div></aside>
+    </div>
+    <div class="box" style="position: relative; height: 150px; overflow: hidden;">
+      <div class="toast-stack" style="position: absolute;">
+        <div class="toast" role="status"><span class="toast-icon" aria-hidden="true">✓</span><span class="toast-text"><span class="toast-title">Changes saved</span><span class="toast-sub">Machines pick it up within a minute.</span></span></div>
       </div>
     </div>
   </div></div>
@@ -728,6 +778,7 @@
   // it follows the theme.
   var COLOURS = [
     '--bg', '--bg-2', '--surface', '--surface-2', '--strip', '--row-selected', '--line', '--line-2', '--line-soft',
+    '--control-ring', '--menu-line', '--th-bg', '--danger-soft', '--danger-soft-ink',
     '--sidebar', '--sidebar-line', '--sidebar-field', '--nav-selected', '--nav-hover', '--scrim',
     '--ink', '--ink-2', '--muted', '--faint', '--quiet',
     '--accent', '--accent-strong', '--accent-soft', '--accent-tint', '--accent-wash', '--accent-wash-line', '--accent-line', '--accent-halo', '--glow',
@@ -750,6 +801,10 @@
     '--h1', '--h1-page', '--h2', '--track-tight', '--track-title', '--track-label', '--track-eyebrow',
     '--h1-app', '--lh-h1-app', '--weight-h1-app', '--track-h1-app', '--h2-app', '--lh-h2-app', '--text-lead', '--lh-lead', '--lh-body', '--lh-meta',
     '--text-kpi-app', '--lh-kpi-app', '--text-dialog-title', '--lh-dialog-title', '--text-th', '--weight-th', '--lh-nav-label', '--h1-setup', '--lh-h1-setup',
+    '--h-record', '--lh-h-record', '--weight-title', '--weight-strong', '--track-badge',
+    '--radius-card', '--radius-dialog', '--radius-table', '--radius-menu', '--radius-control', '--radius-item',
+    '--card-pad', '--dialog-pad', '--menu-pad', '--dialog-w', '--dialog-w-wide', '--drawer-w', '--detail-label', '--icon-sm',
+    '--ease-out', '--dur-exit', '--dur-hover', '--dur-pop', '--dur-fade', '--dur-slide', '--dur-dialog',
     '--space-1', '--space-2', '--space-3', '--space-4', '--space-5', '--space-6', '--space-7', '--space-8', '--space-9',
     '--radius-xs', '--radius-sm', '--radius-md', '--radius', '--radius-lg', '--radius-pill',
     '--control-h', '--control-h-md', '--btn-h', '--field-h', '--control-h-lg', '--row-h', '--row-h-dense', '--row-h-two', '--head-row-h', '--avatar-sm', '--tag-h', '--mark-sm', '--mark-md', '--mark-ml', '--mark-lg', '--mark-xl', '--nav-w', '--rail-w', '--nav-item-h', '--top-bar-h', '--menu-item-h', '--auth-w',

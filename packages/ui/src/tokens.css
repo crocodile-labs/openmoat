@@ -22,46 +22,60 @@
   --mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-app: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --mono-app: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  --text-xs: 11px;
-  --text-tiny: 11.5px;
+  /* the product's type scale (the product standard): five sizes and nothing else.
+     14/20 for body text, table cells, menu items, inputs and buttons; 12/16 for small text
+     (badges, chips, key hints); 16/22 for a card or section title; 18/26 for a dialog's
+     title; 20/26 for a record's name; 24/32 for a page title. The older names below all
+     land on one of these sizes, so CSS written against them follows the scale.
+     test/type-scale.test.ts in @openmoat/console pins these values. */
+  --text-xs: 12px;
+  --text-tiny: 12px;
   --text-meta: 12px;
-  --text-small: 12.5px;
-  --text-sm: 13px;
+  --text-small: 12px;
+  --text-sm: 14px;
   --text-body: 14px;
   --text-md: 14px;
   --text-lg: 16px;
   --text-auth-title: 20px;
-  --text-kpi: 26px;
+  --text-kpi: 24px;
+  /* the website's display sizes (its hero and section titles); the app never uses them */
   --h1: clamp(2.4rem, 1.6rem + 3.2vw, 3.75rem);
   --h1-page: clamp(1.75rem, 1.4rem + 1.2vw, 2.1rem);
   --h2: clamp(1.75rem, 1.3rem + 1.6vw, 2.4rem);
-  /* the app's type scale: size and line height in pairs.
-     A page title 24/32 600, a dialog title 18/26 600, a section title 15/22 600, the lead
-     line under an auth title 15/24, body text 14/22, meta lines 12/18, a table head
-     13px 600, a KPI number 20/28.
-     test/type-scale.test.ts in @openmoat/console pins these values. */
+  /* a page title: 24/32 700, -0.01em */
   --h1-app: 24px;
   --lh-h1-app: 32px;
-  --weight-h1-app: 600;
+  --weight-h1-app: 700;
   --track-h1-app: -0.01em;
-  --h2-app: 15px;
+  /* a record's name on its own page: 20/26 700, -0.01em */
+  --h-record: 20px;
+  --lh-h-record: 26px;
+  /* a card or section title: 16/22 700 */
+  --h2-app: 16px;
   --lh-h2-app: 22px;
-  --text-lead: 15px;
-  --lh-lead: 24px;
-  --lh-body: 22px;
-  --lh-meta: 18px;
+  /* every title's weight: page, record, card, dialog, empty state */
+  --weight-title: 700;
+  /* buttons, an active tab, the current nav row, a table head, a form label: 600 */
+  --weight-strong: 600;
+  --text-lead: 14px;
+  --lh-lead: 20px;
+  --lh-body: 20px;
+  --lh-meta: 16px;
   --text-kpi-app: 20px;
-  --lh-kpi-app: 28px;
+  --lh-kpi-app: 26px;
+  /* a dialog's title: 18/26 700 */
   --text-dialog-title: 18px;
   --lh-dialog-title: 26px;
-  /* a table's header row: 13px 600 on the --strip tint */
-  --text-th: 13px;
+  /* a table's header row: 14px 600 on the --th-bg tint */
+  --text-th: 14px;
   --weight-th: 600;
   /* a sidebar group's label: 12/16 500 */
   --lh-nav-label: 16px;
-  /* a set-up page's title, 28/36 ("Connect your first machine") */
-  --h1-setup: 28px;
-  --lh-h1-setup: 36px;
+  /* a set-up page's title: the page title's 24/32 ("Connect your first machine") */
+  --h1-setup: 24px;
+  --lh-h1-setup: 32px;
+  /* a badge's letters, a hair apart */
+  --track-badge: 0.01em;
   --track-tight: -0.03em;
   --track-title: -0.02em;
   --track-label: 0.08em;
@@ -84,17 +98,38 @@
   --radius: 12px;
   --radius-lg: 14px;
   --radius-pill: 999px;
+  /* each part's corners (the product standard): a card and a dialog 12px, a table's
+     frame and every menu, popover and select list 8px, a button and a field 6px, a row
+     inside a menu 4px */
+  --radius-card: 12px;
+  --radius-dialog: 12px;
+  --radius-table: 8px;
+  --radius-menu: 8px;
+  --radius-control: 6px;
+  --radius-item: 4px;
+  /* inside a card and a dialog: 24px; inside a menu: 4px, its rows inset */
+  --card-pad: 24px;
+  --dialog-pad: 24px;
+  --menu-pad: 4px;
+  /* a dialog is 540px wide, a wide one 720px; the drawer 460px */
+  --dialog-w: 540px;
+  --dialog-w-wide: 720px;
+  --drawer-w: 460px;
+  /* a record's read-only rows: the label column */
+  --detail-label: 200px;
+  /* an icon in a menu row or a button */
+  --icon-sm: 16px;
   /* sizes of the app's parts */
   --control-h: 40px;
   --control-h-md: 38px;
-  /* the app's controls: a 32px button, a 36px field or select, a 44px large one */
+  /* the app's controls: a 32px button, a 32px field or select, a 44px large one */
   --btn-h: 32px;
-  --field-h: 36px;
+  --field-h: 32px;
   --control-h-lg: 44px;
-  --row-h: 44px;
+  /* a table's body row: 52px with one line, 64px with two; its head 44px */
+  --row-h: 52px;
   --row-h-dense: 36px;
-  /* a row with a second line under its first (a name over its detail) */
-  --row-h-two: 56px;
+  --row-h-two: 64px;
   --head-row-h: 44px;
   --avatar-sm: 24px;
   /* the dashed "Planned" tag (.tb): a 20px pill */
@@ -112,9 +147,21 @@
   --rail-w: 64px;
   --nav-item-h: 32px;
   --top-bar-h: 56px;
-  --menu-item-h: 34px;
+  --menu-item-h: 32px;
   --auth-w: 400px;
-  /* motion: every animation and transition is off under prefers-reduced-motion */
+  /* motion: every animation and transition is off under prefers-reduced-motion.
+     The product's motion: a menu, popover or select list opens in 160ms (fade, 4px drop,
+     scale .97) and closes in a 100ms fade; a dialog opens in 300ms over a 200ms backdrop
+     fade; the drawer slides in 240ms; a toast rises in 200ms; hover and press colours
+     change in 120ms. All of them ease out on --ease-out. */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-exit: 100ms;
+  --dur-hover: 120ms;
+  --dur-pop: 160ms;
+  --dur-fade: 200ms;
+  --dur-slide: 240ms;
+  --dur-dialog: 300ms;
+  /* the website's older durations and curve */
   --dur-1: 150ms;
   --dur-2: 300ms;
   --dur-3: 600ms;
@@ -143,9 +190,19 @@
   /* the page behind a dialog, a drawer or the palette */
   --scrim: rgba(17, 24, 39, 0.2);
   --row-selected: #eef7f2;
-  --line: #e5e7eb;
+  /* the hairline of a card, a table's frame and every divider */
+  --line: rgba(0, 9, 50, 0.12);
   --line-2: #d1d5db;
   --line-soft: #f0f1f3;
+  /* the 1px inset ring of a secondary button, a field and a select */
+  --control-ring: rgba(0, 6, 46, 0.2);
+  /* a menu's separator */
+  --menu-line: rgba(0, 0, 47, 0.15);
+  /* a table's header row */
+  --th-bg: rgba(0, 0, 85, 0.024);
+  /* the danger button: a pale red fill and red letters */
+  --danger-soft: #fff7f8;
+  --danger-soft-ink: #c3264c;
   /* text */
   --ink: #111827;
   --ink-2: #374151;
@@ -251,9 +308,9 @@
   /* the elevation ladder of what floats over the page: a popover (a menu, a picker),
      then a dialog (a modal, a drawer, the palette). Both are the same soft shadow today,
      named apart so one can move without the other. Each draws its own 1px ring, so
-     neither needs a border. */
-  --shadow-popover: 0 0 0 1px rgba(17, 24, 39, 0.08), 0 12px 60px rgba(17, 24, 39, 0.12), 0 16px 36px -20px rgba(17, 24, 39, 0.2);
-  --shadow-dialog: 0 0 0 1px rgba(17, 24, 39, 0.08), 0 12px 60px rgba(17, 24, 39, 0.12), 0 16px 36px -20px rgba(17, 24, 39, 0.2);
+     neither needs a border. A toast floats as a popover does. */
+  --shadow-popover: 0 0 0 1px rgba(0, 9, 50, 0.12), 0 12px 60px rgba(0, 0, 0, 0.15), 0 12px 32px -16px rgba(0, 9, 50, 0.12);
+  --shadow-dialog: 0 0 0 1px rgba(0, 9, 50, 0.12), 0 12px 60px rgba(0, 0, 0, 0.15), 0 12px 32px -16px rgba(0, 9, 50, 0.12);
   /* the former names, kept for a host's own CSS: each is a rung of the ladder */
   --shadow-modal: var(--shadow-dialog);
   --shadow-menu: var(--shadow-popover);
@@ -281,6 +338,11 @@
   --line: #2a2f37;
   --line-2: #3a404a;
   --line-soft: #23272e;
+  --control-ring: rgba(255, 255, 255, 0.16);
+  --menu-line: rgba(255, 255, 255, 0.1);
+  --th-bg: rgba(255, 255, 255, 0.03);
+  --danger-soft: #3b1220;
+  --danger-soft-ink: #fda4af;
   /* text */
   --ink: #f3f4f6;
   --ink-2: #d1d5db;
@@ -377,8 +439,8 @@
   --shadow-term: 0 12px 32px rgba(0, 0, 0, 0.45);
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-raised: 0 12px 32px rgba(0, 0, 0, 0.4);
-  --shadow-popover: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 12px 60px rgba(0, 0, 0, 0.55), 0 16px 36px -20px rgba(0, 0, 0, 0.6);
-  --shadow-dialog: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 12px 60px rgba(0, 0, 0, 0.55), 0 16px 36px -20px rgba(0, 0, 0, 0.6);
+  --shadow-popover: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 12px 60px rgba(0, 0, 0, 0.55), 0 12px 32px -16px rgba(0, 0, 0, 0.6);
+  --shadow-dialog: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 12px 60px rgba(0, 0, 0, 0.55), 0 12px 32px -16px rgba(0, 0, 0, 0.6);
   --shadow-modal: var(--shadow-dialog);
   --shadow-menu: var(--shadow-popover);
   --shadow-palette: var(--shadow-dialog);

@@ -161,9 +161,13 @@ body text).
 | `--surface-2` | `#f3f4f6` | `#1e222a` | insets: command lines, tab tracks, hover |
 | `--strip` | `#f9fafb` | `#13161b` | table header bands, the sign-in card's foot, key hints |
 | `--row-selected` | `#eef7f2` | `#132a1f` | a selected table row (`tr.sel`) |
-| `--line` | `#e5e7eb` | `#2a2f37` | borders and dividers |
-| `--line-2` | `#d1d5db` | `#3a404a` | inputs, radio dots, dashed empty states |
+| `--line` | `rgba(0, 9, 50, 0.12)` | `#2a2f37` | a card's and a table frame's 1px border, dividers |
+| `--line-2` | `#d1d5db` | `#3a404a` | radio dots, dashed empty states |
 | `--line-soft` | `#f0f1f3` | `#23272e` | table row dividers, chart grid lines |
+| `--control-ring` | `rgba(0, 6, 46, 0.2)` | `rgba(255, 255, 255, 0.16)` | the 1px inset ring of a secondary button, a field (`.in`), a select and the search field; the dashed "+ Filter" chip |
+| `--menu-line` | `rgba(0, 0, 47, 0.15)` | `rgba(255, 255, 255, 0.1)` | a menu's separator (`.menu-sep`, `.shell-menu-div`) |
+| `--th-bg` | `rgba(0, 0, 85, 0.024)` | `rgba(255, 255, 255, 0.03)` | a table's header row (`.tbl th`) |
+| `--danger-soft` / `--danger-soft-ink` | `#fff7f8` / `#c3264c` | `#3b1220` / `#fda4af` | the danger button (`.btnd`): a pale red fill, red letters |
 | `--sidebar` | `#ffffff` | `#0f1115` | the shell's white sidebar and rail |
 | `--sidebar-line` | `#e5e7eb` | `#2a2f37` | the sidebar's 1px edge, its footer's line, the rail's dividers |
 | `--sidebar-field` | `#f3f4f6` | `#1e222a` | a count's pill on a nav row |
@@ -177,7 +181,7 @@ body text).
 |---|---|---|---|
 | `--ink` | `#111827` | `#f3f4f6` | headings and main text |
 | `--ink-2` | `#374151` | `#d1d5db` | body text, table cells, labels |
-| `--muted` | `#5f6673` | `#9ca3af` | secondary lines (not `#6b7280`, see Deviations) |
+| `--muted` | `#5f6673` | `#9ca3af` | secondary text: a page's grey sentence (`.sub`), a detail row's label, a dialog's sub line (not `#6b7280`, see Deviations) |
 | `--quiet` | `#4b5563` | `#c4c9d1` | the quiet grey: `.btn2.quiet`, `.quiet-action`, a `.seg` choice not chosen |
 | `--faint` | `#646a76` | `#9ca3af` | the least important text (not `#9ca3af`, see Deviations); on the page, cards, strips, `--surface-2`, a hovered list item, a selected row and the amber tint |
 
@@ -280,7 +284,7 @@ block (`.term`) is the website's.
 | `--shadow-term` | `0 12px 32px rgba(16, 24, 40, 0.14)` | a terminal window over the page |
 | `--shadow-card` | `0 1px 2px rgba(17, 24, 39, 0.03)` | cards, KPI tiles |
 | `--shadow-raised` | `0 12px 32px rgba(17, 24, 39, 0.08)` | the sign-in card |
-| `--shadow-popover` | `0 0 0 1px rgba(17, 24, 39, 0.08), 0 12px 60px rgba(17, 24, 39, 0.12), 0 16px 36px -20px rgba(17, 24, 39, 0.2)` | what floats over the page: every menu and picker |
+| `--shadow-popover` | `0 0 0 1px rgba(0, 9, 50, 0.12), 0 12px 60px rgba(0, 0, 0, 0.15), 0 12px 32px -16px rgba(0, 9, 50, 0.12)` | what floats over the page: every menu, picker list, sub-menu and toast |
 | `--shadow-dialog` | the same value | a dialog, a drawer, the palette |
 | `--shadow-modal` | `var(--shadow-dialog)` | the former name of a dialog's shadow |
 | `--shadow-menu` | `var(--shadow-popover)` | the former name of a menu's shadow |
@@ -298,37 +302,49 @@ uses a white ring and black layers of the same shapes.
 | `--mono` | `'Geist Mono', ui-monospace, …` | code; inside the app's surfaces it points to `--mono-app` |
 | `--font-app` | `Inter, system-ui, -apple-system, 'Segoe UI', …` | the app's text |
 | `--mono-app` | `'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace` | the app's code |
-| `--text-xs` | `11px` | labels, table headers, nav sections |
-| `--text-tiny` | `11.5px` | key hints, badges, the note under the sign-in card |
-| `--text-meta` | `12px` | KPI foot lines, pills |
-| `--text-small` | `12.5px` | `.sm`, KPI labels, the copy button |
-| `--text-sm` | `13px` | field labels, chips |
-| `--text-body` | `14px` | the app's body: buttons, tables, banners (14/22 with `--lh-body`) |
-| `--text-md` | `14px` | inputs, `.sub`, nav items |
+The product has one type scale and nothing else: 12/16 small text, 14/20 body, 16/22 a
+card title, 18/26 a dialog title, 20/26 a record's name, 24/32 a page title. Titles are
+700; buttons, an active tab, the current nav row, a table head and a form label are 600.
+The older size names below all land on one of these sizes, so CSS written against them
+follows the scale; new CSS uses `--text-body`, `--text-meta` and the title tokens.
+
+| Token | Value | Use |
+|---|---|---|
+| `--text-xs` | `12px` | small labels, nav sections (was 11px) |
+| `--text-tiny` | `12px` | key hints, the note under the sign-in card (was 11.5px) |
+| `--text-meta` | `12px` | small text: badges, chips, KPI foot lines (12/16 with `--lh-meta`) |
+| `--text-small` | `12px` | `.sm`, KPI labels, the copy button (was 12.5px) |
+| `--text-sm` | `14px` | the same as `--text-body` (was 13px) |
+| `--text-body` | `14px` | the app's body: buttons, tables, menu items, inputs, banners (14/20 with `--lh-body`) |
+| `--text-md` | `14px` | the same as `--text-body` |
 | `--text-lg` | `16px` | lead text |
 | `--text-auth-title` | `20px` | the sign-in card's title, digit boxes |
-| `--text-kpi` | `26px` | KPI values, device-code letters, a large sign-in title |
-| `--h1` | `clamp(2.4rem, 1.6rem + 3.2vw, 3.75rem)` | a landing page's title |
+| `--text-kpi` | `24px` | KPI values, device-code letters, a large sign-in title |
+| `--h1` | `clamp(2.4rem, 1.6rem + 3.2vw, 3.75rem)` | a landing page's title (the website only) |
 | `--h1-page` | `clamp(1.75rem, 1.4rem + 1.2vw, 2.1rem)` | the website's inner page title |
 | `--h2` | `clamp(1.75rem, 1.3rem + 1.6vw, 2.4rem)` | the website's section title (`.section-title`) |
 
-The app's type scale, each size with its line height.
+The scale, each size with its line height.
 `test/type-scale.test.ts` in `@openmoat/console` pins these values, so they cannot
 change unnoticed.
 
 | Token | Value | Use |
 |---|---|---|
 | `--h1-app` / `--lh-h1-app` | `24px` / `32px` | `.h1`, the page title |
-| `--weight-h1-app` / `--track-h1-app` | `600` / `-0.01em` | `.h1` |
-| `--h2-app` / `--lh-h2-app` | `15px` / `22px` | `.h2` and `.st`, a section or card title (600) |
-| `--text-lead` / `--lh-lead` | `15px` / `24px` | `.lead`, the line under an auth title; the 44px button and field |
-| `--lh-body` | `22px` | body text, table cells, `.sub` (with `--text-body` 14px) |
-| `--lh-meta` | `18px` | `.meta`, `.lbl`, pills, field hints (with `--text-meta` 12px) |
-| `--text-kpi-app` / `--lh-kpi-app` | `20px` / `28px` | a number in the KPI strip |
-| `--text-dialog-title` / `--lh-dialog-title` | `18px` / `26px` | a dialog's title (600) |
-| `--text-th` / `--weight-th` | `13px` / `600` | a table's header row (`.tbl th`), on `--strip` |
+| `--weight-h1-app` / `--track-h1-app` | `700` / `-0.01em` | `.h1` |
+| `--h-record` / `--lh-h-record` | `20px` / `26px` | `.h-record`, a record's name on its own page (700, -0.01em) |
+| `--h2-app` / `--lh-h2-app` | `16px` / `22px` | `.h2` and `.st`, a section or card title (700) |
+| `--weight-title` | `700` | every title: card, dialog, record, empty state |
+| `--weight-strong` | `600` | buttons, an active tab, a table head, a form label, a badge |
+| `--track-badge` | `0.01em` | a badge's letters (`.pill`) |
+| `--text-lead` / `--lh-lead` | `14px` / `20px` | `.lead`, the line under an auth title; the 44px button and field |
+| `--lh-body` | `20px` | body text, table cells, `.sub` (with `--text-body` 14px) |
+| `--lh-meta` | `16px` | `.meta`, `.lbl`, pills, field hints (with `--text-meta` 12px) |
+| `--text-kpi-app` / `--lh-kpi-app` | `20px` / `26px` | a number in the KPI strip |
+| `--text-dialog-title` / `--lh-dialog-title` | `18px` / `26px` | a dialog's title (`.dialog-title`, 700) |
+| `--text-th` / `--weight-th` | `14px` / `600` | a table's header row (`.tbl th`), on `--th-bg` |
 | `--lh-nav-label` | `16px` | a sidebar group's 12px label (`.nav-group-label`) |
-| `--h1-setup` / `--lh-h1-setup` | `28px` / `36px` | a set-up page's title, 600 like `.h1` |
+| `--h1-setup` / `--lh-h1-setup` | `24px` / `32px` | a set-up page's title: the page title's size |
 | `--track-tight` | `-0.03em` | letter spacing of large titles |
 | `--track-title` | `-0.02em` | `.h1`, KPI values |
 | `--track-label` | `0.08em` | `.lbl`, table headers, nav sections |
@@ -345,14 +361,27 @@ change unnoticed.
 | `--radius` | `12px`: cards, panels, terminals, every menu, picker and dialog |
 | `--radius-lg` | `14px`: the sign-in card |
 | `--radius-pill` | `999px`: pills and chips |
+| `--radius-card` | `12px`: a card (`.card`) |
+| `--radius-dialog` | `12px`: a dialog (`.dialog`) |
+| `--radius-table` | `8px`: a table's frame (`.tbl-frame`) |
+| `--radius-menu` | `8px`: every menu, sub-menu, picker list and toast |
+| `--radius-control` | `6px`: a button, a field, a select, the search field |
+| `--radius-item` | `4px`: a row inside a menu |
+| `--card-pad` | `24px`: inside a card |
+| `--dialog-pad` | `24px`: inside a dialog |
+| `--menu-pad` | `4px`: inside a menu, its rows inset |
+| `--dialog-w` / `--dialog-w-wide` | `540px` / `720px`: a dialog, a wide one |
+| `--drawer-w` | `460px`: the drawer |
+| `--detail-label` | `200px`: the label column of a record's read-only rows (`.kv`) |
+| `--icon-sm` | `16px`: an icon in a menu row or a button |
 | `--control-h` | `40px`: the website's 40px buttons (`.btn-primary`, `.btn-ghost`) |
 | `--control-h-md` | `38px`: the older 38px buttons (no part uses it now) |
-| `--btn-h` | `32px`: `.btn`, `.btn2`, `.btnd`, `.btnd2`, `.search` |
-| `--field-h` | `36px`: `.in`, `.select` |
+| `--btn-h` | `32px`: `.btn`, `.btn2`, `.btnd`, `.btnd2` |
+| `--field-h` | `32px`: `.in`, `.select`, `.search` |
 | `--control-h-lg` | `44px`: `.btn.lg`, `.in.lg` (sign-in and set-up) |
 | `--head-row-h` | `44px`: a table header row |
-| `--row-h` | `44px`: a table row |
-| `--row-h-two` | `56px`: a row with two lines (a name over its detail), at least |
+| `--row-h` | `52px`: a table row with one line |
+| `--row-h-two` | `64px`: a row with two lines (a name over its detail), at least |
 | `--row-h-dense` | `36px`: a row of `.tbl.dense` |
 | `--avatar-sm` | `24px`: a person's avatar beside their name (`.avatar.sm`) |
 | `--tag-h` | `20px`: the dashed "Planned" tag (`.tb`) |
@@ -365,7 +394,7 @@ rows, the rail), `--mark-ml` 28px, `--mark-lg` 32px (the menu's head), `--mark-x
 | `--rail-w` | `64px`: the sidebar collapsed to its rail |
 | `--nav-item-h` | `32px`: a nav row (radius `--radius-xs`) |
 | `--top-bar-h` | `56px`: the top bar, and the sidebar's top row |
-| `--menu-item-h` | `34px`: a row of the shell's menus |
+| `--menu-item-h` | `32px`: a row of every menu (`.menu-item`, `.shell-menu-item`, `.picker-option`) |
 | `--auth-w` | `400px`: the sign-in card |
 | `--page-max` | `1200px`: the width of `.wrap` |
 
@@ -375,15 +404,32 @@ The space tokens one by one: `--space-1` 4px, `--space-2` 8px, `--space-3` 12px,
 
 ### Motion
 
+The product's motion: everything eases out on `--ease-out`, and only opacity and
+transform move.
+
 | Token | Value | Use |
 |---|---|---|
-| `--dur-1` | `150ms` | hover and press |
-| `--dur-2` | `300ms` | a card lifting, a pill popping in |
+| `--ease-out` | `cubic-bezier(0.16, 1, 0.3, 1)` | every open, close and hover |
+| `--dur-exit` | `100ms` | a menu, picker list or sub-menu closing (a fade) |
+| `--dur-hover` | `120ms` | hover and press colours |
+| `--dur-pop` | `160ms` | a menu, popover, picker list or tooltip opening: fade in, `translateY(-4px) scale(.97)` to none (from `+4px` when it opens upward) |
+| `--dur-fade` | `200ms` | a backdrop fading in; a toast rising |
+| `--dur-slide` | `240ms` | the drawer sliding in from the right |
+| `--dur-dialog` | `300ms` | a dialog opening: fade in, `translateY(5px) scale(.97)` to none |
+| `--dur-1` | `150ms` | the website's hover and press |
+| `--dur-2` | `300ms` | the website's card lifting, a pill popping in |
 | `--dur-3` | `600ms` | a block rising into view |
 | `--dur-loop` | `1.4s` | one pass of a shimmer or the top progress bar |
-| `--ease` | `cubic-bezier(0.22, 1, 0.36, 1)` | every transition and animation |
+| `--ease` | `cubic-bezier(0.22, 1, 0.36, 1)` | the website's transitions and entrances |
 
-`components.css` defines keyframes for entrances, `om-rise`, `om-pop`, `om-fade` and
+`components.css` applies the open animations itself: `.shell-menu`, `.menu-list` and
+`.picker-list` run `om-pop-in` (`om-pop-in-up` for a picker list with
+`data-side="top"`), `.dialog` runs `om-dialog-in`, `.drawer` `om-drawer-in`, `.toast`
+`om-toast-in`, and `.modal-backdrop`, `.drawer-backdrop` and `.palette-backdrop` fade in
+(`om-fade`). A menu that is closing carries `data-state="closed"` until its 100ms
+`om-pop-out` fade ends, and takes no clicks meanwhile; `@openmoat/console`'s
+`usePresence` keeps it on the page for that fade, and removes it at once where nothing
+animates. The website's entrances are `om-rise`, `om-pop`, `om-fade` and
 `om-slide-right` (`animation: om-rise var(--dur-3) var(--ease) backwards`), and three
 loops, `om-spin`, `om-shimmer` and `om-progress`. The loops run only under
 `prefers-reduced-motion: no-preference`, and every animation and transition is turned
@@ -391,7 +437,9 @@ off under `prefers-reduced-motion: reduce`.
 
 ## Base
 
-`base.css` sets box sizing, the body's font, size and colours, links, the focus ring
+`base.css` sets box sizing, the body's font, 14/20 size and colours (antialiased),
+makes every `button`, `input`, `select` and `textarea` take the text around it
+(`font: inherit`, so no control falls back to the browser's Arial), links, the focus ring
 (and no ring for focus a script moved, `:focus:not(:focus-visible)`), code fonts, and
 adds two helpers:
 
@@ -453,21 +501,23 @@ Used on: every account and console page; the website's sign-in pages for the 38p
 
 ```html
 <button class="btn" type="button">Upgrade</button>              <!-- primary, 32px -->
-<button class="btn2" type="button">Export</button>              <!-- secondary -->
-<button class="btnd" type="button">Delete organisation</button> <!-- danger -->
-<button class="btnd2" type="button">Revoke token</button>       <!-- danger, outlined -->
+<button class="btn2" type="button">Export</button>              <!-- secondary: a 1px inset ring -->
+<button class="btnd" type="button">Delete organisation</button> <!-- danger: pale red fill, red letters -->
+<button class="btnd2" type="button">Revoke token</button>       <!-- danger, a red ring -->
 <button class="btn dis" type="button" aria-disabled="true">Not yet</button>
 <button class="btn" type="button" aria-busy="true">Saving…</button>   <!-- pending -->
 <button class="btn btn-block" type="button">Continue</button>  <!-- full width -->
-<button class="btn2 quiet" type="button">Decline and open case</button>  <!-- no border -->
-<button class="btn lg" type="button">Continue</button>          <!-- 44px, 15px -->
+<button class="btn2 quiet" type="button">Decline and open case</button>  <!-- ghost: no ring -->
+<button class="btn lg" type="button">Continue</button>          <!-- 44px -->
 ```
 
 `.dis`, `disabled` or `aria-disabled="true"` dims a button. `aria-busy="true"` puts a
 spinner before its label (it turns only when motion is allowed); keep the label, and
 change it to say what is happening.
 
-A button is 32px, 500 14px, with 6px corners; `.lg` is the
+A button is 32px, 600 14/20, with `--radius-control` (6px) corners and no border: the
+secondary one draws a 1px inset `--control-ring`; colours change in `--dur-hover` on
+`--ease-out`. `.lg` is the
 44px one of the sign-in and set-up pages. The website's 40px buttons are
 `.btn.btn-primary` and `.btn.btn-ghost`; `.btn-sm` brings any of them to 32px:
 
@@ -488,9 +538,10 @@ Used on: every account and console page.
 </div>
 ```
 
-16px 20px of padding, 8px corners and a hairline border, no shadow.
-`.card.flush` (or `.card-flush`) has no padding, for a table or rows that run to its
-edges. `.card-title` and `.card-sub` are the website's card title and line.
+`--card-pad` (24px) of padding, `--radius-card` (12px) corners and a 1px `--line`
+border, no shadow. `.card.flush` (or `.card-flush`) has no padding, for a table or rows
+that run to its edges. `.card-title` is a card's 16/22 700 title; `.card-sub` the line
+under it.
 
 ### Fields: `.field` `.in`
 
@@ -511,8 +562,9 @@ Used on: sign-up, log-in, forgot password, the account settings, the console's "
 <label class="check"><input type="checkbox"> I agree to the terms.</label>
 ```
 
-`.in` is 36px with 6px corners and a soft green ring on focus; `.in.lg` is the 44px one
-of the sign-in pages. A label is 14px, 500. `aria-invalid="true"` turns its border red. A label is `.field > label`
+`.in` is 32px with 6px corners, no border but a 1px inset `--control-ring`, and a 2px
+inset accent ring on focus; `.in.lg` is the 44px one of the sign-in pages. A label is
+14/20 600 in ink. `aria-invalid="true"` turns its ring red. A label is `.field > label`
 or `.field > .l`; `.field-head` puts a link or pill at its right. `.divider` is the "or"
 line between two ways in; `.check` a check box with its text.
 
@@ -547,7 +599,17 @@ Used on: every account and console page.
 <span class="pill line">on the machine</span>     <!-- outlined, on white -->
 ```
 
-A pill is 20px, 500 12/18. `.warn` writes in `--review-ink` on its tint.
+A pill (a badge) is 20px, 600 12/16 with `--track-badge`. `.warn` writes in
+`--review-ink` on its tint.
+
+A status dot is the quieter form, an 8px dot before plain text:
+
+```html
+<span class="status-dot ok">Reporting</span>
+<span class="status-dot warn">Waiting</span>
+<span class="status-dot bad">Failed</span>
+<span class="status-dot info">Silent</span>
+```
 
 The website's verdict names work too: `.allow` (as `.ok`), `.review` (as `.warn`),
 `.deny` (as `.bad`), `.defer` and `.neutral` (as `.grey`). Inside a pill `.dot` is a
@@ -602,10 +664,21 @@ Used on: the account pages' tables, every console list.
 <p class="empty-row">No decisions yet.</p>
 ```
 
-The table: a `--head-row-h` (44px) header on the `--strip` tint, its sentence-case labels
-`--text-th` (13px) at `--weight-th` (600) in the quiet grey; 14/22 cells in 44px rows
-(`.tbl.dense`: 36px; `tr.two`, a row with two lines, at least `--row-h-two`, 56px); a soft line between rows and none
-under the last. `tr.sel` (or `aria-selected="true"`) marks the selected row; `.n`
+The table: a `--head-row-h` (44px) header on `--th-bg`, its sentence-case labels
+`--text-th` (14px) at `--weight-th` (600); 14/20 cells in `--row-h` (52px) rows
+(`.tbl.dense`: 36px; `tr.two`, a row with two lines, at least `--row-h-two`, 64px); a soft line between rows and none
+under the last. `.tbl-frame` puts a table in a 1px `--line` frame with
+`--radius-table` (8px) corners, outside a card. A row that opens a record is
+`tr.row-link`: it highlights on hover and ends in a `.row-chev` cell with a 16px
+chevron:
+
+```html
+<div class="tbl-frame"><table class="tbl"><tbody>
+  <tr class="row-link"><td><a href="/machines/maya-mbp">maya-mbp</a></td><td class="row-chev">›</td></tr>
+</tbody></table></div>
+```
+
+The rest of the table: `tr.sel` (or `aria-selected="true"`) marks the selected row; `.n`
 right-aligns a number in tabular figures, `.num` in the monospace font; `.tbl-wrap` lets a
 wide table scroll sideways on a narrow screen. `.empty-row` is the line a table shows
 before it has rows.
@@ -615,11 +688,14 @@ before it has rows.
 Used on: the account pages, device authorisation, the console's page states.
 
 ```html
-<dl class="kv"><dt>Plan</dt><dd>Teams</dd><dt>Next invoice</dt><dd>1 Jan</dd></dl>
+<dl class="kv"><dt>Plan</dt><dd>Teams</dd><dt>Billing email</dt><dd class="kv-unset">Not set</dd></dl>
 <dl class="kv ruled" style="--kv-key: 120px"><dt>Client</dt><dd class="mono">openmoat 0.32.0</dd></dl>
 ```
 
-The key column is 170px; set `--kv-key` on the list to change it. `.ruled` adds the rules
+A record's read-only rows (`DetailRows` in `@openmoat/console`): the label column is
+`--detail-label` (200px), the label 14/20 in `--muted`, the value 14/20 in ink. A value
+that is empty reads "Not set" in `.kv-unset` (muted), never a dash. Set `--kv-key` on the
+list to narrow the column. `.ruled` adds the rules
 above and below (device authorisation). Under 480px keys sit above their values.
 
 ### Tick and cross lists: `.tick` `.xl`
@@ -812,14 +888,15 @@ its `aria-label` says the same, with the count.
 </div>
 ```
 
-### The shell's menus: `.shell-menu` `.profile` `.theme-row` `.theme-label` `.shell-menu-head` `.shell-menu-title` `.shell-menu-meta` `.shell-menu-label` `.shell-menu-line` `.shell-menu-item` `.shell-menu-div` `.ws-row-text` `.ws-live` `.ws-tick` `.ws-filter`
+### The shell's menus: `.shell-menu` `.profile` `.shell-menu-head` `.shell-menu-title` `.shell-menu-meta` `.shell-menu-label` `.shell-menu-line` `.shell-menu-item` `.shell-menu-div` `.ws-row-text` `.ws-live` `.ws-tick` `.ws-filter`
 
 Used on: the workspace menu, the profile menu, the New menu, the local menu. White,
-`--radius` (12px) corners, `--shadow-popover`, `--menu-item-h` (34px)
-`.shell-menu-item` rows (`.accent` for a row in the accent colour, `.static` for a row
-that is not a control), `.shell-menu-div` dividers in `--line`, and `.shell-menu-label` a
-small grey label over a group ("Switch workspace"). `.theme-row` is the theme row: its
-`.theme-label` in full on one line and the Light / Dark / System `.seg` under it. `.bottom` anchors it above the
+`--radius-menu` (8px) corners, `--menu-pad` (4px) inside, `--shadow-popover`,
+`--menu-item-h` (32px) `.shell-menu-item` rows with `--radius-item` corners and 16px
+icons (`.accent` for a row in the accent colour, `.static` for a row that is not a
+control), `.shell-menu-div` separators in `--menu-line`, and `.shell-menu-label` a small
+grey label over a group ("Switch workspace"). Theme is one row, "Theme Light ›", that
+opens a sub-menu (`.menu-sub-wrap`, below). `.bottom` anchors it above the
 sidebar's footer, `.beside` beside the rail, `.profile` under the top bar's avatar,
 `.below` under the New icon and `.beside-top` beside the rail's top row. A workspace
 row's `.ws-row-text` holds its name and `.ws-live` line (`.waiting` amber), and
@@ -927,7 +1004,10 @@ Used on: the console's page states, the empty Machines page, forgot password.
 
 `.state-icon` is a 48px rounded square in a status tint (`.ok`, `.warn`, `.bad`,
 `.info`, or grey); `.round` is the 44px circle of forgot password, `.lg` the 56px one of
-the empty Machines page. `.empty.dashed` adds the dashed frame.
+the empty Machines page. An empty state is centred, 48px 24px of padding: the icon, a
+16/22 700 `.empty-title`, one muted line at most 420px wide, and one action
+(`.empty > .act`). `.empty.dashed` adds the dashed frame; `.empty.compact` is the tighter
+one of "You don't have access". `@openmoat/console`'s `EmptyState` draws it.
 
 ### Loading: `.skel` `.skel-row` `.skel-tile` `.spin` `.topbar-progress`
 
@@ -1063,8 +1143,8 @@ Used on: Findings, Machines, Agents, Sessions, Live activity.
 
 `.filter` is the 8px chip: grey, the pressed one light blue, or solid blue with
 `.filter-strong` (the first group on Findings and Sessions); `.filter-sm` the 30px one.
-The website's round `.chip` stays for the site. `.select` is the select: a 36px
-field with a 14px chevron. On a native `<select>` it keeps the browser's list, keyboard
+The website's round `.chip` stays for the site. `.select` is the select: a 32px
+field with a 1px inset `--control-ring` and a 14px chevron. On a native `<select>` it keeps the browser's list, keyboard
 and screen-reader support; wrap it in `.select-wrap` with the chevron icon after it:
 
 ```html
@@ -1077,16 +1157,30 @@ On a button, `.select` is a menu button that looks like a select, its chevron in
 its icon (`.search.wide` fills the row). `.toolbar-wrap` wraps, `.toolbar-stack` stacks
 its rows.
 
+A filter that is not set yet is the dashed "+ Filter" chip, `.filter-chip`; once set
+(`.set`) it shows its name and value, with a second button that clears it
+(`FilterChip` in `@openmoat/console`):
+
+```html
+<button class="filter-chip" type="button">+ Status</button>
+<span class="filter-chip set"><button type="button">Status: Failed</button><button type="button" aria-label="Clear Status">×</button></span>
+```
+
 ### Tabs: `.tabs` `.tab`
 
-Used on: Approvals, a session's detail.
+Used on: Approvals, a session's detail, a machine's page, Policies.
 
 ```html
 <div class="tabs" role="tablist" aria-label="Approvals">
   <button class="tab" type="button" role="tab" aria-selected="true">Waiting <span class="pill warn xs">2</span></button>
   <button class="tab" type="button" role="tab" aria-selected="false" tabindex="-1">Answered today 6</button>
 </div>
+<nav class="tabs" aria-label="Machine"><a class="tab" href="…" aria-current="page">Overview</a><a class="tab" href="…">Activity</a></nav>
 ```
+
+The tabs are underlined: 36px, 14/20 500 in muted grey, 20px apart over a 1px `--line`;
+the active one (`aria-selected="true"` or `aria-current="page"`) is 600 in ink with a 2px
+ink underline.
 
 ### Tags and badges: `.rule-tag` `.pill.fixed` `.pill.sev-critical` `.live-badge` `.info-badge`
 
@@ -1116,7 +1210,7 @@ Used on: Live activity, Findings, a session's detail, Secrets.
   (a Personal workspace's overview).
 - A `button.radio` is a choice card that is a button with `role="radio"`.
 
-### Menu: `.menu` `.menu-list` `.menu-end` `.menu-item` `.menu-item-active` `.menu-check`
+### Menu: `.menu` `.menu-list` `.menu-end` `.menu-item` `.menu-item-active` `.menu-check` `.menu-sep` `.menu-sub-wrap` `.menu-value` `.menu-chev` `.menu-sub` `.start`
 
 Used on: "Mark 1 as reviewed ⌄" (Findings), the filter selects
 (Machines, Agents, Sessions). The shell's own menus are `.shell-menu` (above).
@@ -1133,6 +1227,92 @@ Used on: "Mark 1 as reviewed ⌄" (Findings), the filter selects
 
 `.menu-end` aligns the list to the button's right edge. The keyboard (arrows, Home, End,
 Escape back to the button) is the page's to drive; `@openmoat/console`'s `Menu` does it.
+
+A menu is `--menu-pad` (4px) inside, `--radius-menu` (8px), `--shadow-popover`; its
+32px rows have `--radius-item` corners. `.menu-sep` is a 1px `--menu-line` separator
+with 4px above and below. A row that opens a sub-menu sits in `.menu-sub-wrap`: its
+current value in `.menu-value` and a `.menu-chev` chevron at the right, its list
+`.menu-list.menu-sub` beside it (after it, or before it with `.start` when the menu is
+at the window's right edge). ArrowRight, Enter or Space opens it; ArrowLeft or Escape
+closes it and gives the row focus back; `SubMenu` in `@openmoat/console` does that.
+
+```html
+<div class="menu-sep" role="separator"></div>
+<div class="menu-sub-wrap" role="none">
+  <button class="shell-menu-item" type="button" role="menuitem" aria-haspopup="menu" aria-expanded="true">
+    Theme<span class="menu-value">Light</span><span class="menu-chev" aria-hidden="true">›</span></button>
+  <div class="menu-list menu-sub start" role="menu" aria-label="Theme">
+    <button class="menu-item" type="button" role="menuitemradio" aria-checked="true"><span class="menu-check">✓</span>Light</button>
+  </div>
+</div>
+```
+
+### Select list: `.picker` `.picker-list` `.picker-head` `.picker-option` `.picker-text`
+
+Used on: a fixed choice in a form (a role, a region, a retention period). `Picker` in
+`@openmoat/console` draws it.
+
+```html
+<div class="picker">
+  <button class="select" type="button" aria-haspopup="listbox" aria-expanded="true">Member ⌄</button>
+  <div class="picker-list" role="listbox" data-side="bottom">
+    <div class="picker-head">Role</div>
+    <div class="picker-option active" role="option" aria-selected="true"><span class="picker-text"><span>Member</span><span class="meta">Sees every page</span></span></div>
+  </div>
+</div>
+```
+
+The list is fixed to the window, under its button, at least as wide as it; when there is
+no room below it opens upward (`data-side="top"`). Rows are 32px; the active one is on
+`--nav-hover`.
+
+### Dialog: `.modal-backdrop` `.dialog` `.dialog-title` `.dialog-sub` `.dialog-body` `.dialog-actions`
+
+Used on: every confirmation, New rule, the conflict review. `Dialog` and
+`DialogActions` in `@openmoat/console` draw it.
+
+```html
+<div class="modal-backdrop">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="d-t" aria-describedby="d-s">
+    <h2 class="dialog-title" id="d-t">Revoke token</h2>
+    <p class="dialog-sub" id="d-s">The machine stops sending to Acme Labs.</p>
+    <div class="dialog-body">…</div>
+    <div class="dialog-actions"><button class="btn2" type="button">Cancel</button><button class="btnd" type="button">Revoke token</button></div>
+  </div>
+</div>
+```
+
+`--dialog-w` (540px) wide, `.dialog.wide` `--dialog-w-wide` (720px); `--dialog-pad`
+(24px) inside, `--radius-dialog` (12px), `--shadow-dialog`. Its title is 18/26 700, the
+sub line 14/20 muted, the actions at the right: Cancel, then the one primary or danger
+button. It opens in `--dur-dialog` (300ms) and its backdrop fades in `--dur-fade`.
+
+### Drawer: `.drawer-backdrop` `.drawer` `.drawer-foot`
+
+Used on: a finding, a log entry. `Drawer` in `@openmoat/console` draws it.
+
+```html
+<div class="drawer-backdrop"></div>
+<aside class="drawer" role="dialog" aria-modal="true" aria-label="Finding">… <div class="drawer-foot">…</div></aside>
+```
+
+`--drawer-w` (460px) at the window's right, sliding in over `--dur-slide` (240ms);
+`.drawer-foot` holds its buttons at the bottom.
+
+### Toast: `.toast-stack` `.toast` `.toast-icon` `.toast-text` `.toast-title` `.toast-sub`
+
+Used on: a change that saved, an undo. `Toast` and `ToastStack` in `@openmoat/console`
+draw it.
+
+```html
+<div class="toast-stack" aria-live="polite">
+  <div class="toast" role="status"><span class="toast-icon">✓</span>
+    <span class="toast-text"><span class="toast-title">Changes saved</span><span class="toast-sub">Machines pick it up within a minute.</span></span></div>
+</div>
+```
+
+At the window's bottom right, 360px wide, `--radius-menu`, `--shadow-popover`; it rises
+in over `--dur-fade` (200ms). `.warn`, `.bad` and `.info` colour its icon.
 
 ### Command palette: `.palette-backdrop` `.palette` `.palette-input` `.palette-list` `.palette-group` `.palette-item` `.palette-item-active` `.palette-empty` `.palette-foot`
 

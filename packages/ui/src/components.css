@@ -29,6 +29,16 @@
   font-size: var(--text-body);
   line-height: var(--lh-body);
   color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+/* every control inside the app takes the app's type (a browser's default is its own
+   system font); a part's own rule below still sets its size and weight */
+.x :where(button, input, select, textarea),
+.app-shell :where(button, input, select, textarea),
+.auth-page :where(button, input, select, textarea) {
+  font: inherit;
+  letter-spacing: inherit;
 }
 /* inside the app a link is its colour alone; a link in running text
    (one with no class of its own) underlines on hover, so it is not told by colour only */
@@ -45,7 +55,7 @@
 .mono {
   font-family: var(--mono);
 }
-/* the page title: 24/32, 600 */
+/* the page title: 24/32, 700 */
 .h1 {
   margin: 0;
   font-size: var(--h1-app);
@@ -54,31 +64,40 @@
   letter-spacing: var(--track-h1-app);
   color: var(--ink);
 }
-/* a section or card title: 15/22, 600; .st is a second name for it */
+/* a record's name on its own page (a machine, a member): 20/26, 700 */
+.h-record {
+  margin: 0;
+  font-size: var(--h-record);
+  line-height: var(--lh-h-record);
+  font-weight: var(--weight-title);
+  letter-spacing: var(--track-h1-app);
+  color: var(--ink);
+}
+/* a section or card title: 16/22, 700; .st is a second name for it */
 .h2,
 .st {
   margin: 0;
   font-size: var(--h2-app);
   line-height: var(--lh-h2-app);
-  font-weight: 600;
+  font-weight: var(--weight-title);
   color: var(--ink);
 }
-/* a meta line: 12/18 in the faint grey */
+/* a meta line: 12/16 in the faint grey */
 .meta {
   font-size: var(--text-meta);
   line-height: var(--lh-meta);
   color: var(--faint);
 }
-/* the lead line under an auth title: 15/24 */
+/* the lead line under an auth title: 14/20 */
 .lead {
   font-size: var(--text-lead);
   line-height: var(--lh-lead);
 }
 .h3 {
   margin: 0;
-  font-size: 17px;
-  line-height: 1.3;
-  font-weight: 600;
+  font-size: var(--h2-app);
+  line-height: var(--lh-h2-app);
+  font-weight: var(--weight-title);
   letter-spacing: -0.01em;
 }
 /* the website's large section title (before the app's `.h2`, `.h2` meant this) */
@@ -90,12 +109,13 @@
   letter-spacing: var(--track-tight);
   text-wrap: balance;
 }
-/* the line under a page title: 14/22 in the faint grey */
+/* the line under a page title, a description, a detail row's label: 14/20 in the
+   secondary grey */
 .sub {
   margin: 0;
   font-size: var(--text-md);
   line-height: var(--lh-body);
-  color: var(--faint);
+  color: var(--muted);
 }
 .sub code {
   font-size: 0.9em;
@@ -149,7 +169,8 @@
   border: 1px dashed var(--line-2);
   background: var(--bg-2);
   color: var(--quiet);
-  font: 500 var(--text-xs) / 1 var(--font);
+  font: var(--weight-strong) var(--text-meta) / 1 var(--font);
+  letter-spacing: var(--track-badge);
   white-space: nowrap;
 }
 .col {
@@ -240,8 +261,8 @@
 }
 
 /* ==================================================================================
-   Buttons (.btn primary, .btn2 secondary, .btnd danger, .btnd2 danger outline,
-   .dis disabled; 38px)
+   Buttons (.btn primary, .btn2 secondary, .btn2.quiet ghost, .btnd danger, .btnd2
+   danger outline, .dis disabled): 32px, 0 12px, 6px corners, 14/20 600
    ================================================================================== */
 .btn,
 .btn2,
@@ -253,16 +274,17 @@
   gap: 6px;
   min-height: var(--btn-h);
   padding: 0 var(--space-3);
-  border: 1px solid transparent;
-  border-radius: var(--radius-xs);
-  font: 500 var(--text-body) / 1 var(--font);
+  border: 0;
+  border-radius: var(--radius-control);
+  font: var(--weight-strong) var(--text-body) / var(--lh-body) var(--font);
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color var(--dur-1) var(--ease),
-    border-color var(--dur-1) var(--ease),
-    transform var(--dur-1) var(--ease);
+    background-color var(--dur-hover) var(--ease-out),
+    box-shadow var(--dur-hover) var(--ease-out),
+    color var(--dur-hover) var(--ease-out),
+    transform var(--dur-hover) var(--ease-out);
 }
 .btn {
   background: var(--button);
@@ -272,35 +294,37 @@
   background: var(--button-hover);
   color: var(--on-button);
 }
+/* secondary: white with a 1px inset ring */
 .btn2 {
-  border-color: var(--line);
   background: var(--surface);
-  color: var(--ink-2);
+  box-shadow: inset 0 0 0 1px var(--control-ring);
+  color: var(--ink);
 }
 .btn2:hover {
   background: var(--strip);
-  color: var(--ink-2);
+  color: var(--ink);
 }
-/* a quiet button: no border, no fill */
+/* a quiet (ghost) button: no ring, no fill */
 .btn2.quiet {
-  border-color: transparent;
+  box-shadow: none;
   background: transparent;
   color: var(--quiet);
 }
 .btn2.quiet:hover {
   background: var(--nav-hover);
 }
+/* danger: a pale red fill, red letters */
 .btnd {
-  background: var(--deny);
-  color: var(--on-deny);
+  background: var(--danger-soft);
+  color: var(--danger-soft-ink);
 }
 .btnd:hover {
-  background: var(--deny-strong);
-  color: var(--on-deny);
+  background: var(--deny-bg);
+  color: var(--danger-soft-ink);
 }
 .btnd2 {
-  border-color: var(--deny-line);
   background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--deny-line);
   color: var(--deny);
 }
 .btnd2:hover {
@@ -330,7 +354,8 @@
   min-height: var(--control-h-lg);
   padding: 0 var(--space-4);
   font-size: var(--text-lead);
-}/* the website's buttons, 40px, and the sign-in pages' 40px primary: .btn with
+}
+/* the website's buttons, 40px, and the sign-in pages' 40px primary: .btn with
    .btn-primary or .btn-ghost; .btn-sm is the 32px one */
 .btn.btn-primary,
 .btn.btn-ghost {
@@ -393,12 +418,12 @@
 /* ==================================================================================
    Cards (.card) and the website's card parts
    ================================================================================== */
-/* the card: a hairline border, 8px corners, no shadow */
+/* the card: a hairline border, 12px corners, 24px inside, no shadow */
 .card {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  padding: var(--space-4) 20px;
+  border-radius: var(--radius-card);
+  padding: var(--card-pad);
 }
 /* a card whose table or rows run to its edges */
 .card.flush {
@@ -421,8 +446,9 @@ a.card:hover {
 }
 .card-title {
   margin: 0;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--h2-app);
+  line-height: var(--lh-h2-app);
+  font-weight: var(--weight-title);
   color: var(--ink);
 }
 .card-sub {
@@ -497,8 +523,8 @@ a.card:hover {
 .field > label,
 .field > .l {
   font-size: var(--text-md);
-  font-weight: 500;
-  color: var(--ink-2);
+  font-weight: var(--weight-strong);
+  color: var(--ink);
 }
 /* a label with something at its right: a link (Forgot?) or a pill (Last used) */
 .field-head {
@@ -509,8 +535,8 @@ a.card:hover {
 }
 .field-head > label {
   font-size: var(--text-md);
-  font-weight: 500;
-  color: var(--ink-2);
+  font-weight: var(--weight-strong);
+  color: var(--ink);
 }
 .field-head a {
   font-size: var(--text-sm);
@@ -527,19 +553,22 @@ a.card:hover {
   line-height: var(--lh-meta);
   color: var(--deny);
 }
-/* a text field: 36px, 6px corners; .lg is the sign-in pages' 44px one */
+/* a text field: 32px, 6px corners, a 1px inset ring (a secondary button's); focused, a
+   2px accent ring in its place. .lg is the sign-in pages' 44px one */
 .in {
   height: var(--field-h);
   padding: 0 12px;
-  border: 1px solid var(--line-2);
-  border-radius: var(--radius-xs);
-  font: var(--text-md) var(--font);
+  border: 0;
+  border-radius: var(--radius-control);
+  box-shadow: inset 0 0 0 1px var(--control-ring);
+  font: var(--text-md) / var(--lh-body) var(--font);
   color: var(--ink);
   box-sizing: border-box;
   width: 100%;
   display: flex;
   align-items: center;
   background: var(--surface);
+  transition: box-shadow var(--dur-hover) var(--ease-out);
 }
 .in.lg {
   height: var(--control-h-lg);
@@ -548,12 +577,16 @@ a.card:hover {
 .in::placeholder {
   color: var(--faint);
 }
+.in:focus,
 .in:focus-visible {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-halo);
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 .in[aria-invalid='true'] {
-  border-color: var(--deny);
+  box-shadow: inset 0 0 0 1px var(--deny);
+}
+.in[aria-invalid='true']:focus {
+  box-shadow: inset 0 0 0 2px var(--deny);
 }
 .check {
   display: flex;
@@ -668,7 +701,7 @@ button.tg {
    Pills, banners and the command box (.pill .ok .warn .bad .info .grey, .bn,
    .code .p .d, .cp)
    ================================================================================== */
-/* a 20px pill, 12/18 500 */
+/* a badge: a 20px pill, 12/16 600, its letters .01em apart */
 .pill {
   display: inline-flex;
   align-items: center;
@@ -676,7 +709,8 @@ button.tg {
   height: 20px;
   border-radius: var(--radius-pill);
   padding: 0 8px;
-  font: 500 var(--text-meta) / var(--lh-meta) var(--font);
+  font: var(--weight-strong) var(--text-meta) / var(--lh-meta) var(--font);
+  letter-spacing: var(--track-badge);
   white-space: nowrap;
 }
 /* an outlined pill on white */
@@ -730,6 +764,35 @@ button.tg {
   border: 0;
   border-radius: 50%;
   background: currentColor;
+}
+/* a state as a dot and a word ("● Active", "● Enabled"): the word in ink, the dot in
+   the state's colour (.ok .warn .bad .info; grey without one) */
+.status-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.status-dot::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--seg-defer);
+}
+.status-dot.ok::before {
+  background: var(--allow);
+}
+.status-dot.warn::before {
+  background: var(--seg-review);
+}
+.status-dot.bad::before {
+  background: var(--seg-deny);
+}
+.status-dot.info::before {
+  background: var(--info);
 }
 .bn {
   display: flex;
@@ -820,9 +883,16 @@ button.tg {
 .tbl-wrap {
   overflow-x: auto;
 }
-/* the table: 14/22 cells in 44px rows (36px .dense, 56px or more with two lines), a 44px
-   head of 13px 600 sentence-case labels on the --strip tint, hairlines between rows,
-   none under the last */
+/* a table standing on the page: the card's hairline, 8px corners */
+.tbl-frame {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-table);
+  background: var(--surface);
+}
+/* the table: 14/20 cells in 52px rows (36px .dense, 64px with two lines), a 44px head of
+   14px 600 sentence-case labels on the --th-bg tint, hairlines between rows, none under
+   the last */
 .tbl {
   width: 100%;
   border-collapse: collapse;
@@ -834,7 +904,7 @@ button.tg {
   padding: 0 var(--space-4);
   height: var(--head-row-h);
   border-bottom: 1px solid var(--line);
-  background: var(--strip);
+  background: var(--th-bg);
   font-size: var(--text-th);
   font-weight: var(--weight-th);
   color: var(--quiet);
@@ -845,6 +915,24 @@ button.tg {
   height: var(--row-h);
   border-bottom: 1px solid var(--line-soft);
   color: var(--ink-2);
+}
+/* a row that opens its record: a chevron at its end, shown on hover and focus */
+.tbl tr.row-link {
+  cursor: pointer;
+  transition: background-color var(--dur-hover) var(--ease-out);
+}
+.tbl tr.row-link:hover td {
+  background: var(--nav-hover);
+}
+.row-chev {
+  display: inline-flex;
+  color: var(--faint);
+  opacity: 0;
+  transition: opacity var(--dur-hover) var(--ease-out);
+}
+.tbl tr.row-link:hover .row-chev,
+.tbl tr.row-link:focus-within .row-chev {
+  opacity: 1;
 }
 .tbl.dense td {
   height: var(--row-h-dense);
@@ -866,7 +954,7 @@ button.tg {
   background: var(--row-selected);
 }
 .tbl code {
-  font-size: 12.5px;
+  font-size: var(--text-meta);
   color: var(--ink);
 }
 .tbl .num {
@@ -882,12 +970,16 @@ button.tg {
   font-size: var(--text-sm);
   color: var(--muted);
 }
+/* a record's read-only rows, `label | value` (DetailRows): the label column 200px in
+   the secondary grey, the value the rest in ink, 14/20; a missing value says "Not set" in
+   .kv-unset */
 .kv {
-  --kv-key: 170px;
+  --kv-key: var(--detail-label);
   display: grid;
-  grid-template-columns: var(--kv-key) 1fr;
-  row-gap: 10px;
+  grid-template-columns: var(--kv-key) minmax(0, 1fr);
+  gap: var(--space-3) var(--space-4);
   font-size: var(--text-body);
+  line-height: var(--lh-body);
   margin: 0;
 }
 .kv dt {
@@ -896,6 +988,10 @@ button.tg {
 .kv dd {
   margin: 0;
   min-width: 0;
+  color: var(--ink);
+}
+.kv .kv-unset {
+  color: var(--faint);
 }
 /* ruled above and below (device authorisation) */
 .kv.ruled {
@@ -1258,8 +1354,8 @@ a.tile {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-weight: 700;
-  font-size: 17px;
+  font-weight: var(--weight-title);
+  font-size: var(--h2-app);
   letter-spacing: -0.01em;
   color: var(--ink);
 }
@@ -1577,7 +1673,7 @@ a.tile {
   gap: var(--space-2);
   min-width: 0;
   color: var(--ink);
-  font: 600 15px var(--font);
+  font: var(--weight-strong) var(--text-body) / var(--lh-body) var(--font);
   text-decoration: none;
 }
 .side-logo {
@@ -2016,16 +2112,16 @@ a.tile {
   background: var(--line);
   color: var(--ink-2);
 }
-/* ---- the shell's menus (workspace, profile, local, New): white, 12px corners, the
-   popover shadow, 6px inside, 34px rows ---- */
+/* ---- the shell's menus (workspace, profile, local, New): the one menu look (.menu-list
+   too): white, 8px corners, the popover shadow, 4px inside, 32px rows inset ---- */
 .shell-menu {
   position: absolute;
   z-index: 50;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  padding: 6px;
-  border-radius: var(--radius);
+  padding: var(--menu-pad);
+  border-radius: var(--radius-menu);
   background: var(--bg);
   box-shadow: var(--shadow-popover);
 }
@@ -2065,7 +2161,7 @@ a.tile {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: var(--space-2) 10px;
+  padding: var(--space-2) var(--space-3);
 }
 .shell-menu-title {
   display: block;
@@ -2083,7 +2179,7 @@ a.tile {
 }
 /* a group's label inside a menu ("Switch workspace") */
 .shell-menu-label {
-  padding: 6px 10px 2px;
+  padding: 6px var(--space-3) 2px;
   color: var(--faint);
   font: 500 var(--text-meta) / var(--lh-nav-label) var(--font);
 }
@@ -2091,34 +2187,38 @@ a.tile {
   display: flex;
   align-items: center;
   height: 28px;
-  padding: 0 10px;
+  padding: 0 var(--space-3);
   overflow: hidden;
   white-space: nowrap;
 }
 .shell-menu-item {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   width: 100%;
   min-height: var(--menu-item-h);
-  padding: var(--space-1) 10px;
+  padding: 6px var(--space-3);
   box-sizing: border-box;
   border: 0;
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-item);
   background: transparent;
-  color: var(--ink-2);
-  font: var(--text-md) var(--font);
+  color: var(--ink);
+  font: var(--text-md) / var(--lh-body) var(--font);
   text-align: left;
   text-decoration: none;
   cursor: pointer;
+  transition: background-color var(--dur-hover) var(--ease-out);
 }
 .shell-menu-item:hover,
-.shell-menu-item:focus-visible {
+.shell-menu-item:focus-visible,
+.shell-menu-item[aria-expanded='true'] {
   background: var(--nav-hover);
   color: var(--ink);
 }
 .shell-menu-item > svg {
   flex: none;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
   color: var(--faint);
 }
 .shell-menu-item.accent,
@@ -2131,28 +2231,41 @@ a.tile {
 .shell-menu-item.static:hover {
   background: transparent;
 }
-/* the theme row: the label in full on its line, the Light / Dark / System control under it */
-.shell-menu-item.theme-row {
-  flex-wrap: wrap;
-  row-gap: 6px;
-  padding-block: 6px;
+/* a menu's separator: 1px, 4px above and below */
+.shell-menu-div,
+.menu-sep {
+  flex: none;
+  height: 1px;
+  margin: var(--space-1) 0;
+  background: var(--menu-line);
 }
-.theme-row > .theme-label {
-  flex: 1;
+/* a row that opens a sub-menu ("Theme  System ›"): its label, the current value in grey,
+   a chevron; the sub-menu opens beside the row, after it (.menu-sub) or, with .start,
+   before it */
+.menu-sub-wrap {
+  position: relative;
+  list-style: none;
+}
+.menu-value {
+  margin-left: auto;
+  color: var(--muted);
   white-space: nowrap;
 }
-.theme-row > .seg {
-  display: flex;
-  flex-basis: 100%;
+.menu-chev {
+  display: inline-flex;
+  flex: none;
+  color: var(--faint);
 }
-.theme-row > .seg > * {
-  flex: 1;
-  justify-content: center;
+.menu-list.menu-sub {
+  position: absolute;
+  top: calc(-1 * var(--menu-pad));
+  left: calc(100% + var(--menu-pad));
+  z-index: 1;
+  min-width: 160px;
 }
-.shell-menu-div {
-  height: 1px;
-  margin: 6px var(--space-1);
-  background: var(--line);
+.menu-list.menu-sub.start {
+  left: auto;
+  right: calc(100% + var(--menu-pad));
 }
 /* a workspace row: its name and live line, a tick on the current one */
 .ws-row-text {
@@ -2620,25 +2733,34 @@ button.avatar {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: var(--space-5);
+  gap: var(--space-2);
+  padding: var(--space-7) var(--space-5);
   text-align: center;
 }
 .empty.dashed {
   border: 1px dashed var(--line-2);
   border-radius: var(--radius);
 }
+/* an empty state: the icon, one bold line, one button */
+.empty.compact {
+  padding: 36px var(--space-5);
+}
 .empty-title {
-  margin: 0;
-  font-size: 19px;
-  font-weight: 700;
+  margin: var(--space-1) 0 0;
+  font-size: var(--h2-app);
+  line-height: var(--lh-h2-app);
+  font-weight: var(--weight-title);
   color: var(--ink);
 }
 .empty p {
+  max-width: 420px;
   margin: 0;
   font-size: var(--text-body);
-  line-height: 1.5;
+  line-height: var(--lh-body);
   color: var(--muted);
+}
+.empty > .act {
+  margin-top: var(--space-2);
 }
 
 /* ==================================================================================
@@ -2783,16 +2905,17 @@ td.clip {
 }
 
 /* ---- cards: a title row, a flush card whose table runs to its edges, a bar ---- */
-/* a card's title row; on a flush card it is 14px 20px over a
-   soft line */
+/* a card's title row, 16px over its body; on a flush card it is 16px 24px over a soft
+   line */
 .card-head {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  margin-bottom: var(--space-3);
+  margin-bottom: var(--space-4);
 }
-.card-head .sm {
-  margin-top: 3px;
+.card-head .sm,
+.card-head .sub {
+  margin-top: 2px;
 }
 .card-flush {
   padding: 0;
@@ -2801,7 +2924,7 @@ td.clip {
 .card-flush > .card-head,
 .card.flush > .card-head {
   margin: 0;
-  padding: 14px 20px;
+  padding: var(--space-4) var(--card-pad);
   border-bottom: 1px solid var(--line-soft);
 }
 .card-bar {
@@ -2812,7 +2935,16 @@ td.clip {
   border-bottom: 1px solid var(--line);
 }
 .card-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   padding: 12px 16px;
+}
+/* in a padded card the foot is the card's last row: its one button (Edit) at the left,
+   24px under the rows */
+.card:not(.flush):not(.card-flush) > .card-foot {
+  margin-top: var(--space-5);
+  padding: 0;
 }
 .card-flush .tbl th:first-child,
 .card-flush .tbl td:first-child {
@@ -2838,10 +2970,10 @@ td.clip {
 
 /* ---- tables: row heights, stacked cells, the new row's tint ---- */
 .tbl.tall td {
-  height: 50px;
+  height: var(--row-h-two);
 }
 .tbl.compact td {
-  height: 44px;
+  height: var(--head-row-h);
 }
 .cell-stack {
   display: flex;
@@ -2889,6 +3021,46 @@ td.clip {
   margin: 0 4px;
   background: var(--line);
 }
+/* the "+ Filter" chip of a list page's toolbar (FilterChip): dashed while nothing is
+   filtered, a solid ring once a value is set ("Status: Active ×"); 28px, 12/16 600 */
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 28px;
+  padding: 0 10px;
+  border: 1px dashed var(--control-ring);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  font: var(--weight-strong) var(--text-meta) / var(--lh-meta) var(--font);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-hover) var(--ease-out);
+}
+.filter-chip:hover {
+  background: var(--nav-hover);
+}
+.filter-chip.set {
+  border-style: solid;
+  color: var(--ink);
+  cursor: default;
+}
+/* a set chip holds two buttons: its value (opens the choice again) and × (clears it) */
+.filter-chip > button {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.filter-chip > button + button {
+  margin-right: -4px;
+  color: var(--faint);
+}
 /* the filter chips: 8px corners on grey; the chosen one light or solid blue */
 .filter {
   display: inline-flex;
@@ -2918,7 +3090,7 @@ td.clip {
 .filter-count {
   font-family: var(--mono);
 }
-/* a select: a 36px field with a 14px chevron at its right. A
+/* a select: a 32px field with a 14px chevron at its right. A
    native <select class="select"> keeps the browser's own list and keyboard; put it in
    a .select-wrap with the chevron icon after it. On a button, .select is a menu button
    that looks like one ("All protection ⌄", the chevron inside the button). */
@@ -2945,13 +3117,15 @@ td.clip {
   height: var(--field-h);
   min-width: 0;
   padding: 0 12px;
-  border: 1px solid var(--line-2);
-  border-radius: var(--radius-xs);
+  border: 0;
+  border-radius: var(--radius-control);
+  box-shadow: inset 0 0 0 1px var(--control-ring);
   background: var(--surface);
   color: var(--ink);
   font: var(--text-md) / var(--lh-body) var(--font);
   text-align: left;
   cursor: pointer;
+  transition: box-shadow var(--dur-hover) var(--ease-out);
 }
 select.select {
   display: block;
@@ -2963,11 +3137,12 @@ select.select {
   color: var(--faint);
 }
 .select:hover {
-  border-color: var(--faint);
+  box-shadow: inset 0 0 0 1px var(--faint);
 }
-.select:focus-visible {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-halo);
+.select:focus-visible,
+.select[aria-expanded='true'] {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 .select:disabled {
   opacity: 0.45;
@@ -2981,11 +3156,12 @@ select.select {
   align-items: center;
   flex: 1;
   max-width: 360px;
-  height: var(--btn-h);
+  height: var(--field-h);
   gap: 6px;
   padding: 0 10px;
-  border: 1px solid var(--line-2);
-  border-radius: var(--radius-xs);
+  border: 0;
+  border-radius: var(--radius-control);
+  box-shadow: inset 0 0 0 1px var(--control-ring);
   background: var(--surface);
   color: var(--faint);
 }
@@ -3002,30 +3178,38 @@ select.select {
   outline: none;
 }
 .search:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-halo);
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
-/* underlined tabs over a page (Approvals, session detail) */
+/* underlined tabs over a page (a machine's pages, a session's detail): 36px, 20px apart,
+   the current one in ink, 600, a 2px ink line under it. A link (aria-current="page") or
+   a role=tab button (aria-selected="true") */
 .tabs {
   display: flex;
-  gap: var(--space-1);
+  gap: 20px;
   border-bottom: 1px solid var(--line);
 }
 .tab {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 12px;
+  height: 36px;
+  padding: 0 2px;
   border: 0;
   background: transparent;
   color: var(--muted);
-  font: 500 var(--text-body) var(--font);
+  font: 500 var(--text-body) / var(--lh-body) var(--font);
+  text-decoration: none;
   cursor: pointer;
+  transition: color var(--dur-hover) var(--ease-out);
 }
-.tab[aria-selected='true'] {
+.tab:hover {
   color: var(--ink);
-  font-weight: 600;
-  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.tab[aria-selected='true'],
+.tab[aria-current='page'] {
+  color: var(--ink);
+  font-weight: var(--weight-strong);
+  box-shadow: inset 0 -2px 0 var(--ink);
 }
 
 /* ---- small tags ---- */
@@ -3162,9 +3346,11 @@ button.radio {
   top: calc(100% + 4px);
   left: 0;
   z-index: 40;
+  display: flex;
+  flex-direction: column;
   min-width: 220px;
-  padding: 6px;
-  border-radius: var(--radius);
+  padding: var(--menu-pad);
+  border-radius: var(--radius-menu);
   background: var(--surface);
   box-shadow: var(--shadow-popover);
 }
@@ -3174,23 +3360,27 @@ button.radio {
 }
 .menu-item {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-2);
   width: 100%;
-  padding: 8px 10px;
+  min-height: var(--menu-item-h);
+  padding: 6px var(--space-3);
+  box-sizing: border-box;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-item);
   background: transparent;
   color: var(--ink);
-  font: var(--text-body) var(--font);
+  font: var(--text-body) / var(--lh-body) var(--font);
   text-align: left;
   cursor: pointer;
+  transition: background-color var(--dur-hover) var(--ease-out);
 }
 .menu-item > .col {
   gap: 0;
 }
-.menu-item-active {
-  background: var(--accent-tint);
+.menu-item-active,
+.menu-item[aria-expanded='true'] {
+  background: var(--nav-hover);
 }
 .menu-item[aria-disabled='true'] {
   opacity: 0.45;
@@ -3204,7 +3394,193 @@ a.menu-item {
   text-decoration: none;
 }
 a.menu-item:hover {
-  background: var(--surface-2);
+  background: var(--nav-hover);
+}
+
+/* ---- a picker: a button that opens a list of choices (Picker), each its name in bold
+   and one grey line, the chosen one ticked. The list floats over the page (fixed), so a
+   card or dialog that clips never cuts it; it opens upward near the window's bottom
+   (data-side="top") ---- */
+.picker {
+  position: relative;
+  display: inline-flex;
+}
+.picker-list {
+  position: fixed;
+  z-index: 70;
+  min-width: 240px;
+  max-width: 360px;
+  overflow-y: auto;
+  padding: var(--menu-pad);
+  border-radius: var(--radius-menu);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+}
+.picker-head {
+  margin: 0;
+  padding: 6px var(--space-3) 2px;
+  color: var(--faint);
+  font: 500 var(--text-meta) / var(--lh-meta) var(--font);
+}
+.picker-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--menu-item-h);
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-item);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color var(--dur-hover) var(--ease-out);
+}
+.picker-option.active {
+  background: var(--nav-hover);
+}
+.picker-option > svg {
+  flex: none;
+  margin-left: auto;
+  color: var(--accent);
+}
+.picker-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.picker-text > b {
+  font-weight: var(--weight-strong);
+}
+.picker-text > span {
+  color: var(--muted);
+}
+
+/* ---- a dialog over the dimmed page (Dialog): 540px (720px .wide), 12px corners, 24px
+   inside, the menus' shadow; its title 18/26 700, the buttons at the right of its
+   foot ---- */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12vh var(--space-4) var(--space-7);
+  overflow-y: auto;
+  background: var(--scrim);
+}
+.dialog {
+  width: min(var(--dialog-w), 100%);
+  box-sizing: border-box;
+  padding: var(--dialog-pad);
+  border-radius: var(--radius-dialog);
+  background: var(--surface);
+  box-shadow: var(--shadow-dialog);
+}
+.dialog.wide {
+  width: min(var(--dialog-w-wide), 100%);
+}
+.dialog-title {
+  margin: 0;
+  font-size: var(--text-dialog-title);
+  line-height: var(--lh-dialog-title);
+  font-weight: var(--weight-title);
+  color: var(--ink);
+}
+.dialog-sub {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+}
+.dialog-body {
+  margin-top: var(--space-4);
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+
+/* ---- the drawer: a panel at the right over the dimmed page (Drawer) ---- */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  background: var(--scrim);
+}
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 36;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: min(var(--drawer-w), 100%);
+  box-sizing: border-box;
+  padding: var(--space-5);
+  overflow-y: auto;
+  background: var(--surface);
+  box-shadow: var(--shadow-dialog);
+}
+.drawer-foot {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: auto;
+}
+
+/* ---- toasts: short notes at the bottom right after an action (Toast) ---- */
+.toast-stack {
+  position: fixed;
+  right: var(--space-5);
+  bottom: var(--space-5);
+  z-index: 80;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--space-2);
+}
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 360px;
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+  padding: var(--space-3) var(--space-3) var(--space-3) 14px;
+  border-radius: var(--radius-menu);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-popover);
+}
+.toast-icon {
+  display: inline-flex;
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+.toast.warn .toast-icon {
+  color: var(--review);
+}
+.toast.bad .toast-icon {
+  color: var(--deny);
+}
+.toast.info .toast-icon {
+  color: var(--info);
+}
+.toast-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.toast-title {
+  font-weight: var(--weight-strong);
+}
+.toast-sub {
+  color: var(--muted);
+}
+.toast .icon-btn {
+  width: 24px;
+  height: 24px;
 }
 
 /* ---- the command palette: "Search ⌘K" open over a dimmed page ---- */
@@ -3240,7 +3616,7 @@ a.menu-item:hover {
   border: 0;
   background: transparent;
   color: var(--ink);
-  font: 15px var(--font);
+  font: var(--text-body) / var(--lh-body) var(--font);
   outline: none;
 }
 .palette-list {
@@ -3432,7 +3808,6 @@ a.menu-item:hover {
 .seg > :focus-visible,
 a.card:focus-visible,
 a.tile:focus-visible,
-.in:focus-visible,
 .check input:focus-visible,
 .tg:focus-visible,
 .radio:has(:focus-visible),
@@ -3452,7 +3827,8 @@ a.tile:focus-visible,
 .icon-btn:focus-visible,
 .help-link:focus-visible,
 .filter:focus-visible,
-.select:focus-visible,
+.filter-chip:focus-visible,
+.filter-chip > button:focus-visible,
 .tab:focus-visible,
 .menu-item:focus-visible,
 .link-button:focus-visible,
@@ -3510,6 +3886,76 @@ input.dot:focus-visible {
     opacity: 0;
     transform: translateX(-12px);
   }
+}
+/* opening and closing: a menu, popover, select list or tooltip drops 4px into place
+   (rises 4px when it opens upward) and grows from .97 in 160ms; it closes in a 100ms
+   fade. A dialog rises 5px in 300ms over a 200ms backdrop fade; the drawer slides in from
+   the right in 240ms; a toast rises in 200ms. Something closing carries
+   data-state="closed" until its fade ends (the console's usePresence) and takes no
+   clicks meanwhile. */
+@keyframes om-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+@keyframes om-pop-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+}
+@keyframes om-pop-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes om-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(0.97);
+  }
+}
+@keyframes om-drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes om-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.shell-menu,
+.menu-list,
+.picker-list {
+  transform-origin: top;
+  animation: om-pop-in var(--dur-pop) var(--ease-out);
+}
+.picker-list[data-side='top'] {
+  transform-origin: bottom;
+  animation-name: om-pop-in-up;
+}
+.shell-menu[data-state='closed'],
+.menu-list[data-state='closed'],
+.picker-list[data-state='closed'] {
+  pointer-events: none;
+  animation: om-pop-out var(--dur-exit) var(--ease-out) forwards;
+}
+.modal-backdrop,
+.drawer-backdrop,
+.palette-backdrop {
+  animation: om-fade var(--dur-fade) var(--ease-out);
+}
+.dialog {
+  animation: om-dialog-in var(--dur-dialog) var(--ease-out);
+}
+.drawer {
+  animation: om-drawer-in var(--dur-slide) var(--ease-out);
+}
+.toast {
+  animation: om-toast-in var(--dur-fade) var(--ease-out);
 }
 @media (prefers-reduced-motion: reduce) {
   *,
