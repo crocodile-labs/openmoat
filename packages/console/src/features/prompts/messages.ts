@@ -1,7 +1,7 @@
 // Prompt checks (ADR-154: PLANNED, off by default).
 export const m = {
   title: 'Prompt checks',
-  sub: 'Checked on the machine, deterministically, before the prompt reaches the model. The default is off.',
+  sub: 'Checked on the machine before the prompt reaches the model. Off by default.',
   back: 'Back to policies',
   addToDraft: (serial: number) => `Add to draft v${serial}`,
   added: {
@@ -9,7 +9,7 @@ export const m = {
     command: 'openmoat team update',
     rollout: 'Rollout ›',
   },
-  planned: 'Prompt checks are planned (ADR-154) and not built yet: nothing below is checked, and the controls show what each will set.',
+  planned: 'Prompt checks are planned: nothing below is checked yet.',
   banner: 'The prompt never leaves the machine. Cloud receives the rule id and the verdict.',
   bannerLocal: 'The prompt never leaves the machine. This console receives the rule id and the verdict.',
   stage: {
@@ -27,7 +27,7 @@ export const m = {
     { id: 'prompt-secret', title: 'Secrets in a prompt', detail: 'API keys and tokens', verdict: 'deny' },
     { id: 'prompt-private-key', title: 'Private keys in a prompt', detail: 'PEM and SSH private key blocks', verdict: 'deny' },
     { id: 'prompt-card', title: 'Card numbers', detail: 'numbers that pass the Luhn check', verdict: 'review' },
-    { id: 'prompt-personal-data', title: 'Customer personal data', detail: 'e-mail addresses and IDs from your patterns', verdict: 'review' },
+    { id: 'prompt-personal-data', title: 'Customer personal data', detail: 'email addresses and IDs from your patterns', verdict: 'review' },
   ],
   hooks: {
     title: 'Prompt hooks by agent',

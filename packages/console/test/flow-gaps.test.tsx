@@ -72,19 +72,19 @@ describe('inbox: each row opens the thing it is about', () => {
 });
 
 describe('Personal inbox', () => {
-  it('nothing waiting: “Everything is handled” on this person’s machine', async () => {
+  it('nothing waiting: “Nothing waiting” on this person’s machine', async () => {
     const data = sample({ scenario: 'personal' });
     const inbox = await data.inbox();
     vi.spyOn(data, 'inbox').mockResolvedValue({ ...inbox, items: [] });
     renderConsole({ data, workspace: MAYA });
-    expect(await screen.findByText('Everything is handled')).toBeTruthy();
-    expect(screen.getByText('Nothing waiting on maya-mbp. Every agent protected.')).toBeTruthy();
+    expect(await screen.findByText('Nothing waiting')).toBeTruthy();
+    expect(screen.getByText('Every agent on maya-mbp is protected.')).toBeTruthy();
   });
 
   it('“Invite one person…” opens the host’s name-your-team page', async () => {
     renderConsole({ data: sample({ scenario: 'personal' }), workspace: MAYA, links: { invite: '/~maya/name-your-team' } });
-    expect(await screen.findByText(/Invite one person and this becomes a team inbox/)).toBeTruthy();
-    expect(hrefOf('Invite')).toBe('/~maya/name-your-team');
+    expect(await screen.findByText(/Invite one person to make this a team inbox/)).toBeTruthy();
+    expect(hrefOf('Invite team members')).toBe('/~maya/name-your-team');
   });
 });
 
@@ -99,8 +99,8 @@ describe('approvals: answered by someone else', () => {
     await user.click(within(list).getByRole('button', { name: /lena-air/ }));
     const call = await screen.findByRole('region', { name: /on lena-air is waiting on this call/ });
     await user.click(within(call).getByRole('button', { name: /Approve once/ }));
-    await user.click(within(call).getByRole('button', { name: 'Yes, approve once' }));
-    expect((await within(call).findByRole('alert')).textContent).toBe('Approval not accepted by the machine. This request was already answered. Nothing else ran.');
+    await user.click(within(call).getByRole('button', { name: 'Confirm approval' }));
+    expect((await within(call).findByRole('alert')).textContent).toBe('The machine did not accept the approval. This request was already answered. Nothing else ran.');
   });
 });
 
@@ -157,14 +157,14 @@ describe('sessions', () => {
     expect(screen.getByRole('table')).toBeTruthy();
   });
 
-  it('none in 24 hours: “Try 7 days” asks for the wider range', async () => {
+  it('none in 24 hours: “Show 7 days” asks for the wider range', async () => {
     const user = userEvent.setup();
     const data = sample();
     const week = await data.sessions({ range: '7d' });
     const sessions = vi.spyOn(data, 'sessions').mockImplementation((q) => Promise.resolve(q.range === '24h' ? { ...week, items: [] } : week));
     renderConsole({ route: '/sessions', data });
     expect(await screen.findByText('No sessions in the last 24 hours')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Try 7 days' }));
+    await user.click(screen.getByRole('button', { name: 'Show 7 days' }));
     await waitFor(() => expect(sessions).toHaveBeenCalledWith({ range: '7d' }, expect.anything()));
     expect(await screen.findByRole('table')).toBeTruthy();
   });
@@ -225,7 +225,7 @@ describe('a revoked machine', () => {
 
   it('its page carries the revoked banner and offers no second revoke', async () => {
     renderConsole({ route: '/machines/old-laptop' });
-    expect(await screen.findByText(/^Revoked by Lena W\. · \d{1,2} Oct\. This machine’s token is refused\. It keeps protecting locally\.$/)).toBeTruthy();
+    expect(await screen.findByText(/^Revoked by Lena W\. · \d{1,2} Oct\. This machine’s token is refused\.$/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Revoke token…' })).toBeNull();
   });
 });
@@ -268,7 +268,7 @@ describe('live activity', () => {
     await waitFor(() => expect(report).toBeDefined());
     report?.('reconnecting');
     expect(await screen.findByText('Reconnecting to the stream…')).toBeTruthy();
-    expect(screen.getByText('Your machines are not affected.')).toBeTruthy();
+    expect(screen.getByText('New calls show when the connection is back.')).toBeTruthy();
     expect(screen.getByText('Reconnecting…')).toBeTruthy();
     report?.('live');
     await waitFor(() => expect(screen.queryByText('Reconnecting to the stream…')).toBeNull());
@@ -330,7 +330,7 @@ describe('prompt checks (ADR-154, planned)', () => {
     const button = await screen.findByRole('button', { name: /^Add to draft v\d+$/ });
     expect(button.getAttribute('aria-disabled')).toBe('true');
     expect(button.closest('[data-planned]')?.textContent).toContain('Planned');
-    expect(screen.getByText(/Prompt checks are planned \(ADR-154\)/)).toBeTruthy();
+    expect(screen.getByText(/Prompt checks are planned: nothing below is checked yet/)).toBeTruthy();
     await user.click(button);
     expect(onAction).not.toHaveBeenCalled();
   });
@@ -426,7 +426,7 @@ describe('evidence', () => {
     renderConsole({ route: '/evidence', data });
     expect(await screen.findByRole('button', { name: 'Generate one-page summary' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Evidence pack (.zip)' })).toBeNull();
-    expect(screen.getByText('This plan has the one-page summary; the full pack with sampled decisions is not included.')).toBeTruthy();
+    expect(screen.getByText('This plan includes the one-page summary only.')).toBeTruthy();
   });
 });
 
@@ -439,7 +439,7 @@ describe('a log entry', () => {
     vi.spyOn(data, 'activityEntry').mockResolvedValue({ ...detail, verified: false });
     renderConsole({ route: `/activity/${entry.id}`, data });
     expect(await screen.findByText('✕ broken')).toBeTruthy();
-    expect(screen.getByText(`Chain broken before entry #${entry.seq.toLocaleString('en')}. The previous hash doesn’t match. Export the log and contact support with the entry number.`)).toBeTruthy();
+    expect(screen.getByText(`Chain broken before entry #${entry.seq.toLocaleString('en')}. Export the log and send support the entry number.`)).toBeTruthy();
   });
 
   it('an entry not in the log', async () => {
@@ -452,9 +452,9 @@ describe('a log entry', () => {
 });
 
 describe('CI runs', () => {
-  it('the page says it is planned (ADR-153)', async () => {
+  it('the page says it is planned', async () => {
     renderConsole({ route: '/ci' });
-    expect((await screen.findByTestId('ci-planned')).textContent).toBe('PLANNED (ADR-153)Sharing merge-check results from CI runners (share: check_diff) is planned.');
+    expect((await screen.findByTestId('ci-planned')).textContent).toBe('PlannedSharing merge-check results from CI runners is planned.');
   });
 });
 
@@ -474,11 +474,11 @@ describe('the local console', () => {
     vi.spyOn(data, 'inbox').mockResolvedValue({ ...inbox, items: [] });
     vi.spyOn(data, 'approvals').mockResolvedValue({ ...approvals, waiting: [] });
     const { unmount } = renderConsole({ mode: 'local', data });
-    expect(await screen.findByText('Nothing waiting on maya-mbp. Every agent protected.')).toBeTruthy();
+    expect(await screen.findByText('Every agent on maya-mbp is protected.')).toBeTruthy();
     unmount();
     renderConsole({ route: '/approvals', mode: 'local', data });
     expect(await screen.findByText('Nothing is waiting for you')).toBeTruthy();
-    expect(screen.getByText('When an agent’s call is held for review on this machine, it shows here within 2 seconds.')).toBeTruthy();
+    expect(screen.getByText('Calls held for review on this machine show here.')).toBeTruthy();
   });
 
   it('a session without taint steps: says so, never “none”', async () => {
@@ -488,7 +488,7 @@ describe('the local console', () => {
     const detail = await data.session(row.id);
     vi.spyOn(data, 'session').mockResolvedValue({ ...detail, taint: null });
     renderConsole({ route: `/sessions/${row.id}`, mode: 'local', data });
-    expect(await screen.findByText('This machine does not record taint steps, so the chain is not shown. It is not “none”: OpenMoat still checked every call.')).toBeTruthy();
+    expect(await screen.findByText('OpenMoat does not record taint steps on this machine.')).toBeTruthy();
   });
 
   it('with --full-text the Call column shows the masked text as the machine sent it', async () => {
@@ -518,7 +518,7 @@ describe('“Connected”, for a host’s setup flow', () => {
     const table = within(screen.getByRole('region', { name: 'First decisions, live' })).getByRole('table', { name: 'First decisions' });
     expect(within(table).getAllByRole('row')).toHaveLength(first.length + 1);
     expect(hrefOf('Go to the console ›')).toBe('/acme-labs');
-    expect(screen.getByText('Invite teammates from the “Get set up” card on the Inbox, when you want.')).toBeTruthy();
+    expect(screen.getByText('Invite team members later from the Inbox.')).toBeTruthy();
   });
 });
 

@@ -98,7 +98,7 @@ describe('gating: local, workspace, capability, role', () => {
   it('a read-only role sees MCP servers without the decisions', async () => {
     renderConsole({ route: '/mcp', grants: ['policies.edit'] });
     expect(await screen.findByText('postgres-mcp')).toBeTruthy();
-    for (const name of ['Allow for org', 'Allow for this person', 'Block', 'Mark as approved for the team']) expect(screen.queryByRole('button', { name })).toBeNull();
+    for (const name of ['Allow for organisation', 'Allow for this person', 'Block', 'Mark approved']) expect(screen.queryByRole('button', { name })).toBeNull();
   });
 
   it('without policies.edit or policies.publish: no New rule, no Publish', async () => {
@@ -194,8 +194,8 @@ describe('Inbox', () => {
     const inbox = await data.inbox();
     vi.spyOn(data, 'inbox').mockResolvedValue({ ...inbox, items: [] });
     renderConsole({ data });
-    expect(await screen.findByText('Everything is handled')).toBeTruthy();
-    expect(screen.getByText('Nothing waiting. 214 machines reporting, all on acme v13.')).toBeTruthy();
+    expect(await screen.findByText('Nothing waiting')).toBeTruthy();
+    expect(screen.getByText('214 machines reporting, all on acme v13.')).toBeTruthy();
   });
 });
 
@@ -222,14 +222,14 @@ describe('fleet health', () => {
     const onAction = vi.fn();
     renderConsole({ route: '/fleet', onAction });
     expect(await screen.findByText('Platform')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'E-mail fixes to owners' }));
+    await user.click(screen.getByRole('button', { name: 'Email fixes to owners' }));
     expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ type: 'email-fixes' }));
   });
 
   it('local: no groups and no e-mail', async () => {
     renderConsole({ route: '/fleet', mode: 'local', data: sample({ scenario: 'personal' }) });
     expect(await screen.findByText(/This machine ·/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'E-mail fixes to owners' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Email fixes to owners' })).toBeNull();
   });
 });
 
@@ -291,7 +291,7 @@ describe('session replay: the taint chain never shows a path', () => {
     expect((await screen.findAllByText('not recorded on this machine')).length).toBeGreaterThanOrEqual(4);
     expect(screen.queryByRole('button', { name: 'Open case' })).toBeNull();
     const chain = screen.getByRole('region', { name: 'Taint chain' });
-    expect(chain.textContent).toContain('It is not “none”');
+    expect(chain.textContent).toContain('does not record taint steps on this machine');
     expect(chain.querySelector('li')).toBeNull();
     expect(screen.getByText('Tokens').closest('.kpis-cell')?.textContent).not.toMatch(/(^|\D)0(\D|$)/);
   });
@@ -345,7 +345,7 @@ describe('usage is opt-in: "not reported", never 0', () => {
     vi.spyOn(data, 'usage').mockResolvedValue({ ...u, agents: u.agents.map((a) => ({ ...a, model: false, tokens: false })), totals: { input: null, output: null, cached: null, reasoning: null } });
     renderConsole({ route: '/analytics/usage', data });
     expect(await screen.findByText('No machine shares usage')).toBeTruthy();
-    expect(screen.getByText(/share: usage/)).toBeTruthy();
+    expect(screen.getByText(/Turn on usage sharing on a machine/)).toBeTruthy();
   });
 
   it('a model name outside the protocol’s shape is not shown', async () => {
@@ -378,7 +378,7 @@ describe('a new rule can only make machines stricter', () => {
 
     await user.click(within(dialog).getByRole('button', { name: 'Add to draft v14' }));
     expect(add).not.toHaveBeenCalled();
-    expect(within(dialog).getByText('Give the rule a name people will recognise.')).toBeTruthy();
+    expect(within(dialog).getByText('Enter a rule name.')).toBeTruthy();
 
     await user.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'No uploads to paste sites');
     await user.type(within(dialog).getByRole('textbox', { name: 'Patterns, separated by commas' }), '*.paste.example.dev, pastebin.example');
@@ -411,7 +411,7 @@ describe('a new rule can only make machines stricter', () => {
     await user.type(within(dialog).getByRole('textbox', { name: /^Why/ }), 'Code stays private.');
     await user.click(within(dialog).getByRole('button', { name: 'Add to draft v14' }));
     expect(await within(dialog).findByText('Sam O. changed this 5 min ago.')).toBeTruthy();
-    await user.click(within(dialog).getByRole('button', { name: 'Keep mine' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Keep my change' }));
     await waitFor(() => expect(add).toHaveBeenCalledTimes(2));
     expect(add.mock.calls[1]?.[1]).toMatchObject({ ifVersion: 4 });
   });
@@ -430,7 +430,7 @@ describe('rollout: team update today, --from PLANNED', () => {
     const onAction = vi.fn();
     renderConsole({ route: '/policy-rollout', onAction });
     expect(await screen.findByText('openmoat team update --from <url>')).toBeTruthy();
-    expect(screen.getByText('PLANNED (ADR-155)')).toBeTruthy();
+    expect(screen.getAllByText('Planned').length).toBeGreaterThan(0);
     await user.click(screen.getByRole('button', { name: 'Publish v15 with v12’s rules' }));
     expect(onAction).not.toHaveBeenCalled();
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Publish v15' }));
@@ -445,8 +445,8 @@ describe('MCP', () => {
     const decide = vi.spyOn(data, 'decideMcpServer');
     renderConsole({ route: '/mcp', data });
     expect(await screen.findByText('postgres-mcp')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Mark as approved for the team' }));
-    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Yes, record it' }));
+    await user.click(screen.getByRole('button', { name: 'Mark approved' }));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Record decision' }));
     await waitFor(() => expect(decide).toHaveBeenCalledTimes(1));
     expect((await screen.findByRole('status')).textContent).toContain('No machine accepted it by this');
   });
@@ -455,7 +455,7 @@ describe('MCP', () => {
     const { container } = renderConsole({ route: '/mcp', mode: 'local', data: sample({ scenario: 'personal' }) });
     expect(await screen.findByText('Pinned servers')).toBeTruthy();
     expect(commandsOn(container)).toContain('openmoat mcp accept github-mcp');
-    for (const name of ['Allow for org', 'Block', 'Mark as approved for the team', 'Keep blocked']) expect(screen.queryByRole('button', { name })).toBeNull();
+    for (const name of ['Allow for organisation', 'Block', 'Mark approved', 'Keep blocked']) expect(screen.queryByRole('button', { name })).toBeNull();
   });
 });
 
@@ -470,7 +470,7 @@ describe('the decoy hit', () => {
     renderConsole({ route: `/findings/${canary.id}`, data });
     const drawer = await screen.findByRole('dialog', { name: 'Finding detail' });
     expect(drawer.textContent).toContain(`A decoy key was read or sent on ${canary.decision.machine} · denied`);
-    expect(drawer.textContent).toContain('Rotate nothing: the decoy is not a real key.');
+    expect(drawer.textContent).toContain('No rotation needed: the decoy is not a real key.');
     expect(drawer.textContent).toContain('path not sent');
     expect(within(drawer).getByRole('link', { name: 'Open session' })).toBeTruthy();
   });
@@ -498,11 +498,11 @@ describe('Cloud pages’ changes', () => {
     expect(screen.getAllByText('Planned').length).toBeGreaterThan(0);
     await user.click(two);
     expect(two.getAttribute('aria-pressed')).toBe('false');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     expect(save.mock.calls[0]?.[0]).toMatchObject({ minApprovers: 1 });
     expect(save.mock.calls[0]?.[1]).toMatchObject({ ifVersion: 3 });
-    expect(await screen.findByText(/Saved\. Machines pick up/)).toBeTruthy();
+    expect(await screen.findByText(/^Saved\.$/)).toBeTruthy();
   });
 
   it('approval settings: where the console relays answers, 2 approvers can be chosen and saved', async () => {
@@ -513,7 +513,7 @@ describe('Cloud pages’ changes', () => {
     const two = await screen.findByRole('button', { name: '2 approvers' });
     expect(two.hasAttribute('aria-disabled')).toBe(false);
     await user.click(two);
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     expect(save.mock.calls[0]?.[0]).toMatchObject({ minApprovers: 2 });
   });
@@ -528,7 +528,7 @@ describe('Cloud pages’ changes', () => {
     expect(within(row).getByText('protected now')).toBeTruthy();
     await user.click(within(row).getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(decide).toHaveBeenCalledWith({ id: 'lena-mini', decision: 'approve' }, { idempotencyKey: expect.any(String) as string }));
-    expect(await screen.findByText(/lena-mini approved\. It starts reporting now; it was protected all along\./)).toBeTruthy();
+    expect(await screen.findByText(/lena-mini approved\. It starts reporting now\./)).toBeTruthy();
   });
 
   it('a case is resolved with a note, against the version seen', async () => {

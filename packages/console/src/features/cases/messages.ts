@@ -22,7 +22,7 @@ export const m = {
   cols: { id: 'Case', title: 'Title', severity: 'Severity', status: 'Status', owner: 'Owner', age: 'Age', machines: 'Machines', rule: 'Rule' },
   more: (first: string, n: number) => `${first} +${n}`,
   caption: 'Cases',
-  empty: { title: 'No open cases', body: 'Open one from a finding or a session when something needs an owner.', findings: 'Findings' },
+  empty: { title: 'No open cases', body: 'Open one from a finding or a session.', findings: 'Findings' },
   noMatch: 'No case matches. Clear the search or a filter.',
   detail: {
     sub: (id: string, ago: string, machine: string, rule: string) => `${id} · opened ${ago} ago · ${machine} · ${rule}`,
@@ -51,7 +51,7 @@ export const m = {
     assignee: 'Assignee',
     severity: 'Severity',
     status: 'Status',
-    nobody: 'nobody yet',
+    nobody: 'Not set',
     evidence: (n: number) => `Evidence · ${n} log entr${n === 1 ? 'y' : 'ies'}`,
     prev: 'prev',
     chainVerified: '✓ chain verified',
@@ -61,8 +61,8 @@ export const m = {
     resolutions: { fixed: 'Fixed', benign: 'Benign', 'accepted-risk': 'Accepted risk' },
     resolutionNote: 'Resolution note',
     resolveButton: 'Resolve case',
-    resolved: (id: string, kind: string, by: string) => `${id} resolved as ${kind} by ${by}. It stays in the list under Resolved; the evidence stays linked.`,
+    resolved: (id: string, kind: string, by: string) => `${id} resolved as ${kind} by ${by}.`,
     noteMissing: 'Say how it was resolved.',
-    notFound: { title: 'This case doesn’t exist', body: 'It may have been deleted with the workspace data, or the link is wrong.', all: 'All cases' },
+    notFound: { title: 'This case doesn’t exist', body: 'It may have been deleted, or the link is wrong.', all: 'All cases' },
   },
 } as const;

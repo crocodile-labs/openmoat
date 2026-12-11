@@ -76,7 +76,7 @@ describe('rollout and publish say what is planned', () => {
     renderConsole({ route: '/policy-rollout', onAction });
     const title = await screen.findByRole('heading', { level: 1, name: 'Policy rollout' });
     expect(title.parentElement?.textContent).toContain('Planned');
-    expect((await screen.findByText('Stages')).parentElement?.textContent).toMatch(/Planned.*openmoat team update --from <url>, which is planned \(ADR-155\)/);
+    expect((await screen.findByText('Stages')).parentElement?.textContent).toMatch(/Planned.*openmoat team update --from <url>, which is planned\./);
     const next = screen.getByRole('button', { name: 'Make available to the next stage' });
     expect(next.getAttribute('aria-disabled')).toBe('true');
     expect(description(next)).toMatch(/--from <url>, which is planned/);
@@ -88,7 +88,7 @@ describe('rollout and publish say what is planned', () => {
     renderConsole({ route: '/policies' });
     const upload = await screen.findByRole('button', { name: 'Upload signed bundle' });
     expect(upload.getAttribute('aria-disabled')).toBe('true');
-    expect(description(upload)).toBe('Planned: uploads become a draft; publishing is a separate step.');
+    expect(description(upload)).toBe('Planned: an upload becomes a draft.');
     expect(upload.closest('[data-planned="true"]')?.textContent).toContain('Planned');
     const download = screen.getByRole('button', { name: 'Download to sign' });
     expect(download.compareDocumentPosition(upload) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -131,7 +131,7 @@ describe('row actions fit inside their card', () => {
 });
 
 describe('the first set-up step says why the accept line is there (ADR-148)', () => {
-  const sentence = 'You accept on the machine: openmoat doctor --accept starts sending, and only a person at the terminal can run it.';
+  const sentence = 'Accept on the machine: openmoat doctor --accept starts sending; only a person at the terminal can run it.';
 
   it('Inbox, no machines yet: beside the enrol commands', async () => {
     renderConsole({ route: '/', data: sample({ scenario: 'empty' }) });

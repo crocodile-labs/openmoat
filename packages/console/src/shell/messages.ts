@@ -66,7 +66,7 @@ export const shell = {
   waitingBadge: (n: number) => `${n} waiting`,
   countBadge: (n: number) => `${n}`,
   planTag: (plan: string) => `Needs the ${plan} plan`,
-  loadingNav: 'Loading the navigation',
+  loadingNav: 'Loading navigation',
   loadingData: 'Loading data',
   breadcrumb: 'Breadcrumb',
   pageActions: 'Page actions',
@@ -74,8 +74,8 @@ export const shell = {
     waiting > 0 ? `${label} · ${waiting} waiting` : count > 0 ? `${label} · ${count}` : label,
   notFound: {
     title: 'This page does not exist',
-    body: 'The link may be old, or the page is not part of this console.',
-    back: 'Go to the Inbox',
+    body: 'The link may be old or wrong.',
+    back: 'Go to Inbox',
   },
   workspace: {
     control: (name: string) => `Workspace: ${name}. Open the workspace menu`,
@@ -105,13 +105,13 @@ export const shell = {
   },
   elevation: {
     left: (time: string) => `${time} left`,
-    endNow: 'End now',
+    endNow: 'End access',
     label: (role: string, time: string) => `${role} access, ${time} left`,
     hours: (h: number, m: number) => (h > 0 ? `${h} h ${m} min` : `${m} min`),
   },
   newItems: {
     protect: 'Protect a machine',
-    invite: 'Invite people',
+    invite: 'Invite team members',
     rule: 'New rule',
     case: 'New case',
   },

@@ -22,7 +22,7 @@ export const m = {
     jsonl: 'JSON lines',
     csv: 'CSV',
     button: 'Export',
-    started: 'The export started. It holds rule ids and keyed hashes, no command text.',
+    started: 'Export started: rule ids and keyed hashes, no command text.',
   },
   checkpoints: {
     title: 'Check against the machines’ own logs',
@@ -37,7 +37,7 @@ export const m = {
     title: 'Stream to your SIEM',
     feature: 'SIEM streams',
     plan: 'Business',
-    gateBody: 'Stream decisions to Splunk, Sentinel, Datadog or any OTLP collector from this console. Or skip it: every machine can send to your collector directly with ~/.moat/delivery.yaml, on any plan.',
+    gateBody: 'Stream decisions to your SIEM or any OTLP collector. On any plan, each machine can also send to your collector directly.',
     connect: 'Connect',
     connected: '● connected',
     sinks: {

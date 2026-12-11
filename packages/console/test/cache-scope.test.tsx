@@ -85,7 +85,7 @@ describe('cache scope', () => {
     await waitFor(() => expect(qc.getQueryState(consoleKeys(['org', 'b']).machine('ravi-mbp'))?.status).toBe('success'));
 
     await user.click(await a.findByRole('button', { name: 'Revoke token…' }));
-    await user.click(within(screen.getByRole('dialog', { name: 'Revoke ravi-mbp’s token?' })).getByRole('button', { name: 'Yes, revoke the token' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Revoke ravi-mbp’s token?' })).getByRole('button', { name: 'Revoke token' }));
     await waitFor(() => expect(revoke).toHaveBeenCalledWith('ravi-mbp'));
     expect(await a.findByText(/Revoked by You/)).toBeTruthy();
 

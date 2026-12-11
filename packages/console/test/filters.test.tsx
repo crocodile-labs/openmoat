@@ -121,7 +121,7 @@ describe('Sessions: views, filters and saved filters', () => {
     const user = userEvent.setup();
     renderConsole({ route: '/sessions?risk=high', extraRoutes: [], topBarStart: <Address /> });
     await screen.findByRole('table');
-    expect(screen.getByText('Saved views are kept in this browser, for you only.')).toBeTruthy();
+    expect(screen.getByText('Saved in this browser, for you only.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Save current filters' }));
     const saved = await screen.findByRole('button', { name: 'Risk: High' });
     expect(saved.getAttribute('aria-pressed')).toBe('true');

@@ -11,16 +11,16 @@ export const m = {
     usage: 'Usage',
     ci: 'CI runs',
     export: 'Export CSV',
-    exported: 'CSV export started. Counts and rule ids only, no command text.',
+    exported: 'CSV export started: counts and rule ids only.',
     kpi: {
       checked: 'Calls checked',
-      checkedFoot: (change: string) => `${change} vs the range before`,
+      checkedFoot: (change: string) => `${change} vs previous period`,
       denied: 'Denied · never ran',
       deniedFoot: (n: number) => `${n} rule${n === 1 ? '' : 's'}`,
       held: 'Held for review',
       heldFoot: (share: string) => `${share} of calls`,
       median: 'Approval median',
-      medianFoot: (change: string) => `${change} vs the range before`,
+      medianFoot: (change: string) => `${change} vs previous period`,
       load: 'Prompt load',
       loadFoot: 'reviews per active hour · lower is better',
       inPolicy: 'Machines in policy',
@@ -55,7 +55,7 @@ export const m = {
   usage: {
     title: 'Usage',
     help: 'usage reporting',
-    sub: (p: string) => `Tokens, optional · reported by agents that expose usage; ${p} never reads prompts`,
+    sub: (p: string) => `Token counts reported by agents · ${p} never reads prompts`,
     activity: 'Activity',
     reporting: (n: number, of: number) => `Counts only · ${n} of ${of} agents report it`,
     kpi: {
@@ -89,12 +89,12 @@ export const m = {
     },
     ci: {
       title: 'No usage from CI runs this week',
-      body: (runners: number, runs: number) => `${runners} CI runner${runners === 1 ? '' : 's'} ran agents ${runs} times, but none reported token usage. Usage shows here when the agent on the runner exposes it.`,
+      body: (runners: number, runs: number) => `${runners} CI runner${runners === 1 ? '' : 's'} ran agents ${runs} times; none reported token usage.`,
     },
     agents: { title: 'Agents and what they report', reported: 'reported', caption: 'Agents and what they report' },
     empty: {
       title: 'No machine shares usage',
-      body: 'Turn it on per machine in delivery.yaml (share: usage), then run openmoat doctor --accept on that machine.',
+      body: 'Turn on usage sharing on a machine, then run openmoat doctor --accept there.',
     },
   },
 } as const;

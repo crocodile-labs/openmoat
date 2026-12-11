@@ -28,7 +28,7 @@ export const common = {
   fleetIssue: {
     unprotected: 'Unprotected agent',
     'not-trusted': 'Hook not trusted yet',
-    drift: 'Files drifted from the lock',
+    drift: 'Lock drift',
     outdated: 'Outdated version',
     silent: 'Silent over 48 h',
   } satisfies Record<FleetIssueKind, string>,
@@ -63,8 +63,8 @@ export const common = {
   plannedWhy: (what: string) => `${what}: planned, not available in this workspace yet`,
   learnMore: (topic: string) => `Learn more: ${topic}`,
   loading: 'Loading',
-  chartTable: 'Show as a table',
-  chartChart: 'Show as a chart',
+  chartTable: 'Show table',
+  chartChart: 'Show chart',
 } as const;
 
 /** What a failed request means for the person, and the one next step. */
@@ -72,33 +72,33 @@ export const errors = {
   label: 'Could not load this page',
   offline: {
     title: 'This console cannot reach its data',
-    body: 'Your machines are not affected: each keeps checking every call, with or without this console.',
+    body: 'Check your connection, then reload.',
   },
   unauthorised: {
     title: 'You are signed out',
-    body: 'Sign in again to see this page. Your machines keep enforcing their policy meanwhile.',
+    body: 'Sign in again to see this page.',
   },
   forbidden: {
     title: 'You do not have access to this page',
-    body: 'Ask an administrator of this workspace for access. Your machines are not affected.',
+    body: 'Ask a workspace admin for access.',
   },
   'not-found': {
     title: 'This page does not exist',
-    body: 'It may have been removed, or the link is wrong.',
+    body: 'The link may be wrong, or the page was removed.',
   },
   conflict: {
     title: 'Someone else changed this',
-    body: 'Your change was not saved. Reload the screen to see the latest, then make your change again if it is still needed.',
+    body: 'Your change was not saved. Reload to see the latest.',
   },
   server: {
     title: 'Something went wrong on our side',
-    body: 'Your machines are not affected: each keeps checking every call.',
+    body: 'Try again in a moment.',
   },
   crashed: {
     title: 'This screen stopped working',
-    body: 'The rest of the console still works. Your machines are not affected.',
+    body: 'The rest of the console still works.',
   },
-  reload: 'Reload the screen',
+  reload: 'Reload page',
 } as const;
 
 /** Answering one held call (`AnswerControls`), on Approvals and in the inbox. */
@@ -107,24 +107,24 @@ export const answering = {
   decline: 'Decline',
   approveShort: 'Approve',
   confirm: {
-    question: (machine: string, time: string) => `Let this exact call run once on ${machine}? The approval works once, within ${time}.`,
-    approve: 'Yes, approve once',
+    question: (machine: string, time: string) => `Run this call once on ${machine}? ${time} left to answer.`,
+    approve: 'Confirm approval',
     cancel: 'Cancel',
-    declineQuestion: (machine: string) => `Decline this call on ${machine}? The agent is told it was declined.`,
-    decline: 'Yes, decline',
+    declineQuestion: (machine: string) => `Decline this call on ${machine}? The agent is told no.`,
+    decline: 'Confirm decline',
   },
   result: {
-    approved: (machine: string) => `Approved once. ${machine} checked the approval; the call runs once and the agent continues.`,
-    partial: (given: number, required: number) => `Your approval is recorded: ${given} of ${required}. The call runs when the last approver answers.`,
-    declined: (machine: string) => `Declined. ${machine} tells the agent the call was declined. Nothing ran.`,
-    notAccepted: 'Approval not accepted by the machine.',
+    approved: (machine: string) => `Approved once on ${machine}.`,
+    partial: (given: number, required: number) => `Approval recorded: ${given} of ${required}.`,
+    declined: (machine: string) => `Declined on ${machine}. Nothing ran.`,
+    notAccepted: 'The machine did not accept the approval.',
     ruleNotRemote: (machine: string, remote: string, heldBy: string, person: string) =>
-      ` ${machine} lets only ${remote} be approved remotely, and this call was held by ${heldBy}. It stays held for ${person}. Nothing ran.`,
-    expired: (person: string) => ` The request expired before the answer arrived. It stays held for ${person}. Nothing ran.`,
+      ` ${machine} allows remote approval only for ${remote}; ${heldBy} held this call. Still held for ${person}. Nothing ran.`,
+    expired: (person: string) => ` The request expired first. Still held for ${person}. Nothing ran.`,
     used: ' This request was already answered. Nothing else ran.',
-    approverNotAllowed: (machine: string, person: string) => ` ${machine} does not take approvals from you. It stays held for ${person}. Nothing ran.`,
-    digestMismatch: (person: string) => ` The call changed since it was held, so the machine refused the answer. It stays held for ${person}. Nothing ran.`,
-    failed: 'The answer did not reach the machine. Nothing ran; the call is still held. Try again, or answer on the machine.',
+    approverNotAllowed: (machine: string, person: string) => ` ${machine} does not take approvals from you. Still held for ${person}. Nothing ran.`,
+    digestMismatch: (person: string) => ` The call changed after it was held. Still held for ${person}. Nothing ran.`,
+    failed: 'The answer did not reach the machine. Nothing ran; the call is still held.',
   },
 } as const;
 
@@ -134,11 +134,16 @@ export const parts = {
   commands: 'Commands to copy',
   copyCommand: (command: string) => `Copy ${command}`,
   close: 'Close',
+  cancel: 'Cancel',
+  notSet: 'Not set',
+  filterAdd: (name: string) => `+ ${name}`,
+  filterSet: (name: string, value: string) => `${name}: ${value}`,
+  filterClear: (name: string) => `Clear ${name}`,
   verdictShare: (allowed: number, held: number, denied: number) => `${allowed} allowed, ${held} held, ${denied} denied`,
   noAccess: {
     title: (page: string) => `You don’t have access to ${page}`,
     ask: (who: string | null, workspace: string | null) => `Ask ${who ?? 'an administrator'}${workspace !== null ? ` of ${workspace}` : ''}`,
-    safe: '. Your machines are not affected.',
+    safe: '.',
     back: 'Back to Inbox',
   },
   plan: {
@@ -147,7 +152,7 @@ export const parts = {
   },
   notInLocal: {
     title: 'This page is in Cloud only',
-    body: 'The local console shows this machine, read-only. Team pages are in the Cloud console.',
+    body: 'The local console shows only this machine.',
   },
   /** A value the machine did not send: never "none" or 0 (ADR-157 §2, finding D10). */
   notReportedMachine: 'not reported by this machine',
@@ -158,9 +163,9 @@ export const parts = {
    * nothing leaves a machine until a person at its terminal accepts.
    */
   acceptNote: {
-    before: 'You accept on the machine: ',
+    before: 'Accept on the machine: ',
     command: 'openmoat doctor --accept',
-    after: ' starts sending, and only a person at the terminal can run it.',
+    after: ' starts sending; only a person at the terminal can run it.',
   },
 } as const;
 
@@ -168,6 +173,6 @@ export const parts = {
 export const conflict = {
   changed: (who: string, ago: string) => `${who} changed this ${ago}.`,
   notSaved: 'Your change was not saved.',
-  review: 'Review',
-  keepMine: 'Keep mine',
+  review: 'Review changes',
+  keepMine: 'Keep my change',
 } as const;

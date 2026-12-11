@@ -9,9 +9,9 @@ describe('one machine', () => {
   it('the header shows its status beside its line; revoking is the last card, saying what it does', async () => {
     renderConsole({ route: '/machines/ravi-mbp' });
     const button = await screen.findByRole('button', { name: 'Revoke token…' });
-    const card = screen.getByRole('region', { name: 'Revoke this machine’s token' });
+    const card = screen.getByRole('region', { name: 'Revoke token' });
     expect(card.contains(button)).toBe(true);
-    expect(card.textContent).toContain('keeps enforcing its own policy');
+    expect(card.textContent).toContain('The machine stops sending to Acme Labs.');
     const main = card.parentElement;
     expect(main?.lastElementChild).toBe(card);
     const head = document.querySelector('.machine-head');
@@ -31,10 +31,10 @@ describe('one machine', () => {
     expect(revoke).not.toHaveBeenCalled();
     const dialog = screen.getByRole('dialog', { name: 'Revoke ravi-mbp’s token?' });
     // The token is refused; the machine keeps enforcing; the way back.
-    expect(dialog.textContent).toContain('Its events are refused from now on, until someone enrols it again.');
-    expect(dialog.textContent).toContain('The machine keeps enforcing its own policy');
+    expect(dialog.textContent).toContain('its events are refused until it enrols again.');
+    expect(dialog.textContent).toContain('It keeps enforcing its own policy');
     expect(dialog.textContent).toContain('To bring it back, Ravi S. runs openmoat cloud leave, then openmoat cloud enrol acme-labs.');
-    await user.click(within(dialog).getByRole('button', { name: 'Yes, revoke the token' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Revoke token' }));
     await waitFor(() => expect(revoke).toHaveBeenCalledTimes(1));
     expect(revoke).toHaveBeenCalledWith('ravi-mbp');
     expect(await screen.findByText(/Revoked by You/)).toBeTruthy();

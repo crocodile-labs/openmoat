@@ -3,7 +3,7 @@ export const m = {
   title: 'Secrets',
   help: 'keep a token from the agent',
   sub: 'Tokens your agents use without ever holding them. Values stay on each machine.',
-  noValue: 'No secret value ever reaches this console. Secrets and hosts show as keyed hashes; names show only where a machine shares them.',
+  noValue: 'No secret value reaches this console. Names show only where a machine shares them.',
   tiles: {
     brokered: 'Brokered secrets',
     brokeredFoot: 'ids across the team',
@@ -21,7 +21,7 @@ export const m = {
   allRequests: 'all requests',
   onMachine: 'on the machine only',
   caption: 'Brokered secrets',
-  empty: { title: 'No brokered secrets yet', body: 'Add one on a machine: openmoat secret add gh. The agent then sees a placeholder, never the token.' },
+  empty: { title: 'No brokered secrets yet', body: 'Add one on a machine with openmoat secret add gh.' },
   addTitle: 'Add one on a machine',
   commands: 'Commands to add a brokered secret',
   add: ['openmoat secret add gh', 'openmoat secret add stripe --host api.stripe.com --env STRIPE_API_KEY'],

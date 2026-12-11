@@ -1,7 +1,7 @@
 // Evidence.
 export const m = {
   title: 'Evidence',
-  sub: 'Auditor-ready: controls, counts, and a chain anyone can verify',
+  sub: 'Controls, counts and a verifiable chain for auditors',
   share: 'Share with auditor',
   newReport: 'New report',
   period: 'Period',
@@ -11,12 +11,12 @@ export const m = {
   pdf: 'Generate PDF',
   summary: 'Generate one-page summary',
   pack: 'Evidence pack (.zip)',
-  pdfStarted: 'The PDF is being made. It shows under Past reports when it is ready; the pack verifies offline.',
+  pdfStarted: 'Generating the PDF. It appears under Past reports.',
   /** "PDF ready · Q4 2026 · 44 pages." once the report shows under Past reports. */
   ready: (period: string, pages: number, pack: boolean) =>
     `PDF ready · ${period} · ${pages} page${pages === 1 ? '' : 's'}. Saved under Past reports${pack ? '; the pack verifies offline' : ''}.`,
-  packStarted:'The evidence pack is being made. It shows under Past reports when it is ready.',
-  summaryOnly: 'This plan has the one-page summary; the full pack with sampled decisions is not included.',
+  packStarted: 'Generating the evidence pack. It appears under Past reports.',
+  summaryOnly: 'This plan includes the one-page summary only.',
   chain: 'Chain',
   chainOk: (n: string, gaps: number) => `Hash chain verified · ${n} entries · ${gaps} gap${gaps === 1 ? '' : 's'}`,
   chainNot: 'The chain has not been verified for this period yet.',

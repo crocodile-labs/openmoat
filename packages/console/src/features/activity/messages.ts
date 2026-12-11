@@ -1,7 +1,7 @@
 // The activity log and one entry.
 export const m = {
   title: 'Activity log',
-  sub: (days: number) => `Who did what in this console, when, from where. Append-only and hash-chained; kept ${days} days.`,
+  sub: (days: number) => `Who did what in this console, when and from where. Kept ${days} days.`,
   exportJsonl: 'Export JSON lines',
   exportCsv: 'Export CSV',
   search: 'Search person, action or target',
@@ -17,7 +17,7 @@ export const m = {
   chainBroken: '✕ Hash chain broken',
   cols: { time: 'Time', person: 'Person', action: 'Action', target: 'Target', ip: 'IP', change: 'Before → after' },
   actor: { system: 'system', 'break-glass': 'break-glass' },
-  foot: 'Agent decisions are not here: they are in Live activity and on each machine. This log covers people and settings, including just-in-time and break-glass entries.',
+  foot: 'This log covers people and settings. Agent decisions are in Live activity.',
   noMatch: { title: 'No entries match', body: 'Change the person, action or day.' },
   entry: {
     label: 'Entry',
@@ -35,7 +35,7 @@ export const m = {
     verified: 'Verified',
     intact: '✓ intact',
     broken: '✕ broken',
-    brokenNote: (n: string) => `Chain broken before entry #${n}. The previous hash doesn’t match. Export the log and contact support with the entry number.`,
+    brokenNote: (n: string) => `Chain broken before entry #${n}. Export the log and send support the entry number.`,
     copy: 'Copy entry as JSON',
     notFound: { title: 'This entry isn’t in the log', body: 'It may be past the retention period.' },
   },

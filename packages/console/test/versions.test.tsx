@@ -64,8 +64,8 @@ describe('ConflictNotice', () => {
     render(<ConflictNotice conflict={{ changedBy: 'Lena W.', changedAt: now - 2 * MIN }} now={now} onReview={onReview} onKeepMine={onKeepMine} />);
     const alert = screen.getByRole('alert');
     expect(alert.textContent).toContain('Lena W. changed this 2 min ago. Your change was not saved.');
-    await user.click(within(alert).getByRole('button', { name: 'Review' }));
-    await user.click(within(alert).getByRole('button', { name: 'Keep mine' }));
+    await user.click(within(alert).getByRole('button', { name: 'Review changes' }));
+    await user.click(within(alert).getByRole('button', { name: 'Keep my change' }));
     expect(onReview).toHaveBeenCalledTimes(1);
     expect(onKeepMine).toHaveBeenCalledTimes(1);
   });
@@ -94,7 +94,7 @@ describe('marking findings with versions', () => {
     const user = await markFirst(first.title);
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('Lena W. changed this 2 min ago. Your change was not saved.');
-    await user.click(within(alert).getByRole('button', { name: 'Keep mine' }));
+    await user.click(within(alert).getByRole('button', { name: 'Keep my change' }));
     await waitFor(() => expect(mark).toHaveBeenCalledTimes(2));
     expect(mark.mock.calls[1]?.[0]).toEqual([{ id: first.id, ifVersion: 4 }]);
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
@@ -111,7 +111,7 @@ describe('marking findings with versions', () => {
     const user = await markFirst(first.title);
     const alert = await screen.findByRole('alert');
     const before = findings.mock.calls.length;
-    await user.click(within(alert).getByRole('button', { name: 'Review' }));
+    await user.click(within(alert).getByRole('button', { name: 'Review changes' }));
     await waitFor(() => expect(findings.mock.calls.length).toBeGreaterThan(before));
     expect(screen.queryByRole('alert')).toBeNull();
     expect(mark).toHaveBeenCalledTimes(1);
@@ -123,7 +123,7 @@ describe('marking findings with versions', () => {
     vi.spyOn(data, 'markReviewed').mockRejectedValueOnce(new ConsoleDataError('offline'));
     renderConsole({ route: '/findings', data });
     await markFirst(first.title);
-    expect((await screen.findByRole('alert')).textContent).toBe('The findings were not marked as reviewed. Try again.');
+    expect((await screen.findByRole('alert')).textContent).toBe('Could not mark as reviewed. Try again.');
   });
 });
 

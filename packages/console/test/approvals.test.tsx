@@ -88,15 +88,15 @@ describe('answering a held call: where the relay is on', () => {
     await user.click(within(call).getByRole('button', { name: /Approve once/ }));
     expect(answer).not.toHaveBeenCalled();
     const confirm = within(call).getByRole('alertdialog');
-    expect(confirm.textContent).toContain('Let this exact call run once on lena-air?');
-    const yes = within(confirm).getByRole('button', { name: 'Yes, approve once' });
+    expect(confirm.textContent).toContain('Run this call once on lena-air?');
+    const yes = within(confirm).getByRole('button', { name: 'Confirm approval' });
     expect(document.activeElement).toBe(yes);
 
     await user.click(yes);
     await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
     expect(answer).toHaveBeenCalledWith({ id: held.id, digest: held.digest, answer: 'approve' }, { idempotencyKey: expect.any(String) as string });
     expect(Object.keys(answer.mock.calls[0]?.[0] ?? {}).sort()).toEqual(['answer', 'digest', 'id']);
-    expect(await within(call).findByText(/Approved once\. lena-air checked the approval/)).toBeTruthy();
+    expect(await within(call).findByText(/Approved once on lena-air\./)).toBeTruthy();
   });
 
   it('A opens the confirmation and answers nothing by itself; Cancel sends nothing', async () => {
@@ -120,10 +120,10 @@ describe('answering a held call: where the relay is on', () => {
     renderConsole({ route: '/approvals', data, capabilities: RELAY });
     const call = await openCall('lena-air');
     await user.click(within(call).getByRole('button', { name: /Approve once/ }));
-    await user.click(within(call).getByRole('button', { name: 'Yes, approve once' }));
+    await user.click(within(call).getByRole('button', { name: 'Confirm approval' }));
     const alert = await within(call).findByRole('alert');
     expect(alert.textContent).toBe(
-      'Approval not accepted by the machine. lena-air lets only runs-later be approved remotely, and this call was held by git-internals. It stays held for Lena. Nothing ran.',
+      'The machine did not accept the approval. lena-air allows remote approval only for runs-later; git-internals held this call. Still held for Lena. Nothing ran.',
     );
   });
 
@@ -133,7 +133,7 @@ describe('answering a held call: where the relay is on', () => {
     vi.spyOn(data, 'approvals').mockResolvedValue({ ...page, waiting: page.waiting.map((a) => ({ ...a, own: true })) });
     renderConsole({ route: '/approvals', data, capabilities: RELAY });
     const call = await openCall('lena-air');
-    expect(within(call).getByText(/Nobody approves their own call from the console or Slack\. At your own terminal, or in your own Telegram chat, you can, for your own machine\./)).toBeTruthy();
+    expect(within(call).getByText(/You can’t approve your own call here\. Another approver or admin answers it\./)).toBeTruthy();
     expect(within(call).queryByRole('button', { name: /Approve once/ })).toBeNull();
   });
 
@@ -165,6 +165,6 @@ describe('answering a held call: where the relay is on', () => {
     const page = await data.approvals();
     vi.spyOn(data, 'approvals').mockResolvedValue({ ...page, waiting: page.waiting.map((a) => ({ ...a, text: null, reason: null })) });
     renderConsole({ route: '/approvals', data });
-    expect(await screen.findByText(/sends metadata only, so the call itself is not shown here/)).toBeTruthy();
+    expect(await screen.findByText(/sends metadata only, so the call text is not shown/)).toBeTruthy();
   });
 });

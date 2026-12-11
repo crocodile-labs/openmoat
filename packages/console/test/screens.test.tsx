@@ -56,14 +56,14 @@ describe.each(CASES)('$route', ({ route, title, data, empty }) => {
     expect((await screen.findAllByText(empty ?? '')).length).toBeGreaterThan(0);
   });
 
-  it('says what happened, that machines still enforce, and offers a retry', async () => {
+  it('says what happened, the one next step, and offers a retry', async () => {
     const failing = sample();
     failing.failWith('offline');
     renderConsole({ route, data: failing });
     const alert = await screen.findByRole('alert', {}, { timeout: 5000 });
     expect(alert.textContent).toContain('This console cannot reach its data');
-    expect(alert.textContent).toContain('Your machines are not affected');
-    expect(screen.getByRole('button', { name: 'Reload the screen' })).toBeTruthy();
+    expect(alert.textContent).toContain('Check your connection, then reload.');
+    expect(screen.getByRole('button', { name: 'Reload page' })).toBeTruthy();
   });
 });
 
