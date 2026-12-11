@@ -1,10 +1,15 @@
 // A menu button (WAI-ARIA menu button pattern): Enter, Space or Down opens it on the
-// first item, Up on the last; arrows, Home and End move; Enter or Space chooses; Escape
-// closes and gives focus back to the button; Tab or a click outside closes it.
+// first item, Up on the last; arrows, Home and End move (over separators); Enter or Space
+// chooses; Escape closes and gives focus back to the button; Tab or a click outside closes
+// it. An item with `items` opens a sub-menu beside it (SubMenu: ArrowRight or Enter opens,
+// ArrowLeft or Escape closes it). The list opens with a short drop and closes with a fade.
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { cx } from '../lib/cx';
+import { usePresence } from '../lib/presence';
+import { SubMenu } from './SubMenu';
+import type { SubMenuItem } from './SubMenu';
 
 export interface MenuItem {
   readonly key: string;
@@ -16,13 +21,36 @@ export interface MenuItem {
   readonly onSelect: () => void;
 }
 
+/** A line between groups of items. */
+export interface MenuSeparator {
+  readonly key: string;
+  readonly separator: true;
+}
+
+/** An item that opens a sub-menu ("Theme  System ›"): its label, the current value in grey, its items. */
+export interface MenuSubmenu {
+  readonly key: string;
+  readonly label: string;
+  readonly value?: ReactNode;
+  readonly items: readonly SubMenuItem[];
+}
+
+export type MenuEntry = MenuItem | MenuSeparator | MenuSubmenu;
+
 export interface MenuProps {
   /** The button's content. */
   readonly button: ReactNode;
   readonly label: string;
-  readonly items: readonly MenuItem[];
+  readonly items: readonly MenuEntry[];
   readonly buttonClassName?: string;
   readonly align?: 'start' | 'end';
+}
+
+function isSeparator(e: MenuEntry): e is MenuSeparator {
+  return 'separator' in e;
+}
+function isSubmenu(e: MenuEntry): e is MenuSubmenu {
+  return 'items' in e;
 }
 
 export function Menu({ button, label, items, buttonClassName, align = 'start' }: MenuProps) {
@@ -32,6 +60,9 @@ export function Menu({ button, label, items, buttonClassName, align = 'start' }:
   const listRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const id = useId();
+  const presence = usePresence(open);
+  // The entries the arrows stop on: every one but a separator.
+  const stops = items.flatMap((e, i) => (isSeparator(e) ? [] : [i]));
 
   const show = (index: number): void => {
     setActive(index);
@@ -59,23 +90,24 @@ export function Menu({ button, label, items, buttonClassName, align = 'start' }:
   const onButtonKey = (e: KeyboardEvent): void => {
     if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      show(0);
+      show(stops[0] ?? 0);
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      show(items.length - 1);
+      show(stops.at(-1) ?? 0);
     }
   };
 
   const onListKey = (e: KeyboardEvent): void => {
-    const n = items.length;
+    const at = stops.indexOf(active);
     const move = (i: number): void => {
       e.preventDefault();
-      setActive((i + n) % n);
+      const n = stops.length;
+      setActive(stops[(i + n) % n] ?? 0);
     };
-    if (e.key === 'ArrowDown') move(active + 1);
-    else if (e.key === 'ArrowUp') move(active - 1);
+    if (e.key === 'ArrowDown') move(at + 1);
+    else if (e.key === 'ArrowUp') move(at - 1);
     else if (e.key === 'Home') move(0);
-    else if (e.key === 'End') move(n - 1);
+    else if (e.key === 'End') move(stops.length - 1);
     else if (e.key === 'Escape') {
       e.preventDefault();
       close(true);
@@ -97,37 +129,58 @@ export function Menu({ button, label, items, buttonClassName, align = 'start' }:
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        onClick={() => (open ? close(false) : show(0))}
+        onClick={() => (open ? close(false) : show(stops[0] ?? 0))}
         onKeyDown={onButtonKey}
       >
         {button}
       </button>
-      {open && (
-        <div ref={listRef} id={id} role="menu" tabIndex={-1} aria-label={label} className={cx('menu-list', align === 'end' && 'menu-end')} onKeyDown={onListKey}>
-          {items.map((item, i) => (
-            <button
-              key={item.key}
-              ref={(el) => {
-                itemRefs.current[i] = el;
-              }}
-              type="button"
-              role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
-              aria-checked={item.checked}
-              aria-disabled={item.disabled || undefined}
-              tabIndex={i === active ? 0 : -1}
-              className={cx('menu-item', i === active && 'menu-item-active')}
-              onClick={() => choose(item)}
-              onMouseEnter={() => setActive(i)}
-            >
-              <span className="menu-check" aria-hidden="true">
-                {item.checked ? '✓' : ''}
-              </span>
-              <span className="col">
-                <span>{item.label}</span>
-                {item.detail !== undefined && <span className="sm">{item.detail}</span>}
-              </span>
-            </button>
-          ))}
+      {presence.mounted && (
+        <div ref={listRef} id={id} role="menu" tabIndex={-1} aria-label={label} className={cx('menu-list', align === 'end' && 'menu-end')} onKeyDown={onListKey} {...presence.props}>
+          {items.map((item, i) => {
+            if (isSeparator(item)) return <div key={item.key} className="menu-sep" role="separator" />;
+            if (isSubmenu(item)) {
+              return (
+                <SubMenu
+                  key={item.key}
+                  label={item.label}
+                  value={item.value}
+                  items={item.items}
+                  side={align === 'end' ? 'start' : 'end'}
+                  rowClassName={cx('menu-item', i === active && 'menu-item-active')}
+                  rowTabIndex={i === active ? 0 : -1}
+                  rowRef={(el) => {
+                    itemRefs.current[i] = el;
+                  }}
+                  onRowHover={() => setActive(i)}
+                  onDone={() => close(true)}
+                />
+              );
+            }
+            return (
+              <button
+                key={item.key}
+                ref={(el) => {
+                  itemRefs.current[i] = el;
+                }}
+                type="button"
+                role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
+                aria-checked={item.checked}
+                aria-disabled={item.disabled || undefined}
+                tabIndex={i === active ? 0 : -1}
+                className={cx('menu-item', i === active && 'menu-item-active')}
+                onClick={() => choose(item)}
+                onMouseEnter={() => setActive(i)}
+              >
+                <span className="menu-check" aria-hidden="true">
+                  {item.checked ? '✓' : ''}
+                </span>
+                <span className="col">
+                  <span>{item.label}</span>
+                  {item.detail !== undefined && <span className="sm">{item.detail}</span>}
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
     </span>

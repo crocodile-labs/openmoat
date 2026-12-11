@@ -20,6 +20,9 @@ export function SearchBox({ label, placeholder, value, onChange, wide = false }:
   );
 }
 
+/** The search field under the product standard's name: the same SearchBox. */
+export const SearchField = SearchBox;
+
 export interface FilterOption {
   readonly value: string;
   readonly label: string;

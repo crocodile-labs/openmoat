@@ -37,7 +37,7 @@ export function useNewItems(links: ShellLinks, permissions: readonly ShellPermis
 
 export function NewMenu({ items, menu, placement }: { readonly items: readonly NewItem[]; readonly menu: MenuState; readonly placement: 'below' | 'beside-top' }) {
   return (
-    <div id={menu.menuId} className={cx('shell-menu', placement)} role="menu" tabIndex={-1} aria-label={shell.newMenu} onKeyDown={menu.onKeyDown}>
+    <div id={menu.menuId} className={cx('shell-menu', placement)} role="menu" tabIndex={-1} aria-label={shell.newMenu} onKeyDown={menu.onKeyDown} {...menu.presence}>
       <ul role="none">
         {items.map((item) => (
           <li key={item.id} role="none">

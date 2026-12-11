@@ -7,11 +7,17 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
+import { usePresence } from '../lib/presence';
+import type { Presence } from '../lib/presence';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled])';
 
 export interface MenuState {
   readonly open: boolean;
+  /** Whether to draw the menu: while open, and while its close fade plays. */
+  readonly mounted: boolean;
+  /** Spread on the menu's root: its open or closed state, for the fade. */
+  readonly presence: Presence['props'];
   readonly toggle: () => void;
   readonly show: () => void;
   /** Closes it; focus returns to the opener unless `returnFocus` is false (a navigation). */
@@ -23,8 +29,9 @@ export interface MenuState {
   readonly onKeyDown: (e: KeyboardEvent<HTMLElement>) => void;
 }
 
+/** The menu's own items; a sub-menu's items, inside it while open, move by its own keys. */
 function focusables(root: HTMLElement | null): HTMLElement[] {
-  return root === null ? [] : [...root.querySelectorAll<HTMLElement>(FOCUSABLE)];
+  return root === null ? [] : [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.closest('.menu-sub') === null);
 }
 
 export function useMenu(): MenuState {
@@ -93,5 +100,6 @@ export function useMenu(): MenuState {
     [close, menuId],
   );
 
-  return { open, toggle, show, close, buttonId, menuId, onKeyDown };
+  const presence = usePresence(open);
+  return { open, mounted: presence.mounted, presence: presence.props, toggle, show, close, buttonId, menuId, onKeyDown };
 }

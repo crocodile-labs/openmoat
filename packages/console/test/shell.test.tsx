@@ -1,8 +1,6 @@
 // The shell: the sidebar and top bar, the workspace and profile menus, the collapsed rail
 // and the loading nav, elevation and the SSO step-up, the command palette, the New menu,
 // local mode, white-label branding, and the THREAT_MODEL's Console rows for the shell.
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import brandFacts from '@openmoat/facts/brand.json';
 import { QueryClient } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -13,7 +11,6 @@ import { ConsoleApp, navFor, resolveBrand, defaultBrand } from '../src';
 import type { ConsoleAppProps, SearchHit, Workspace } from '../src';
 import { ACME, CONTOSO, LINKS, MAYA, NORTHWIND, renderConsole, sample } from './helpers';
 
-const require = createRequire(import.meta.url);
 
 const TEAM_ONLY = ['Cases', 'Usage', 'Machine approvals', 'Policy rollout', 'Policy library', 'Roles', 'Groups', 'Service accounts', 'SSO', 'Access reviews'];
 const CLOUD_ONLY = ['Members', 'API keys', 'Agent access', 'Evidence', 'Audit export', 'Billing', 'Organisation', 'Activity log'];
@@ -134,7 +131,7 @@ describe('the shell', () => {
 
   it('the loading state: skeleton rows until the workspace answers', () => {
     cloud({ navLoading: true });
-    expect(screen.getByRole('status', { name: 'Loading the navigation' })).toBeTruthy();
+    expect(screen.getByRole('status', { name: 'Loading navigation' })).toBeTruthy();
     expect(within(nav()).queryByRole('link', { name: /^Inbox/ })).toBeNull();
   });
 
@@ -168,14 +165,16 @@ describe('local mode', () => {
     await user.click(screen.getByRole('button', { name: 'maya-mbp: this machine, read-only. Open the menu' }));
     const menu = screen.getByRole('menu', { name: 'This machine' });
     expect(within(menu).getByText('This machine · read-only')).toBeTruthy();
-    expect(within(menu).getByRole('group', { name: 'Appearance' })).toBeTruthy();
+    const row = within(menu).getByRole('menuitem', { name: /^Appearance/ });
+    expect(row.getAttribute('aria-haspopup')).toBe('menu');
     expect(within(menu).getByRole('menuitem', { name: 'Help' }).getAttribute('href')).toBe(brandFacts.urls.docs);
     expect(within(menu).getByText('Ctrl-C in the terminal')).toBeTruthy();
     expect(within(menu).queryByRole('group', { name: 'Workspaces' })).toBeNull();
     expect(within(menu).queryByText('Acme Labs')).toBeNull();
-    await user.click(within(menu).getByRole('button', { name: 'Dark' }));
+    await user.click(row);
+    await user.click(within(screen.getByRole('menu', { name: 'Appearance' })).getByRole('menuitemradio', { name: 'Dark' }));
     expect(document.documentElement.dataset['theme']).toBe('dark');
-    expect(within(menu).getByRole('button', { name: 'Dark' }).getAttribute('aria-pressed')).toBe('true');
+    expect(row.querySelector('.menu-value')?.textContent).toBe('Dark');
     document.documentElement.dataset['theme'] = 'light';
   });
 });
@@ -320,24 +319,31 @@ describe('the profile menu', () => {
     const menu = screen.getByRole('menu', { name: 'Your profile' });
     expect(avatar.getAttribute('aria-expanded')).toBe('true');
     expect(menu.querySelector('.shell-menu-head')?.textContent).toBe('MRMaya R.maya@acme.example');
-    expect([...menu.querySelectorAll('[role="menuitem"]')].map((m) => m.textContent)).toEqual(['Account settings', 'Documentation', 'Help and feedback', 'Switch account', 'Sign out']);
+    expect([...menu.querySelectorAll('[role="menuitem"]')].map((m) => m.textContent)).toEqual(['Account settings', 'Documentation', 'Help and feedback', 'ThemeLight', 'Switch account', 'Sign out']);
     expect(within(menu).getByRole('menuitem', { name: 'Account settings' }).getAttribute('href')).toBe('/account/profile');
     expect(within(menu).getByRole('menuitem', { name: 'Documentation' }).getAttribute('href')).toBe(brandFacts.urls.docs);
     expect(within(menu).getByRole('menuitem', { name: 'Documentation' }).getAttribute('target')).toBe('_blank');
     expect(within(menu).getByRole('menuitem', { name: 'Help and feedback' }).getAttribute('href')).toBe(brandFacts.urls.issues);
     expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Account settings' }));
-    // The theme row's label reads in full: the control sits on its own line under it, and nothing cuts it.
-    const themeLabel = menu.querySelector<HTMLElement>('.theme-row > .theme-label');
-    expect(themeLabel?.textContent).toBe('Theme');
-    expect(themeLabel?.classList.contains('trunc')).toBe(false);
-    expect(themeLabel?.classList.contains('grow')).toBe(false);
-    const rules = readFileSync(require.resolve('@openmoat/ui/components.css'), 'utf8');
-    const themeRules = rules.match(/\.theme-(row|label)[^{]*\{[^}]*\}/g) ?? [];
-    expect(themeRules.length).toBeGreaterThan(0);
-    for (const r of themeRules) expect(r).not.toMatch(/ellipsis|overflow:\s*hidden/);
-    expect(rules).toMatch(/\.theme-row > \.seg \{[^}]*flex-basis: 100%/);
-    await user.click(within(within(menu).getByRole('group', { name: 'Theme' })).getByRole('button', { name: 'Dark' }));
+    // Theme is one row, "Theme  Light ›", whose sub-menu opens before it (the menu is at the window's right edge).
+    const theme = within(menu).getByRole('menuitem', { name: /^Theme/ });
+    expect(theme.getAttribute('aria-haspopup')).toBe('menu');
+    expect(theme.getAttribute('aria-expanded')).toBe('false');
+    expect(theme.querySelector('.menu-value')?.textContent).toBe('Light');
+    await user.click(theme);
+    const sub = screen.getByRole('menu', { name: 'Theme' });
+    expect(sub.classList.contains('start')).toBe(true);
+    expect(within(sub).getAllByRole('menuitemradio').map((r) => [r.textContent, r.getAttribute('aria-checked')])).toEqual([
+      ['✓Light', 'true'],
+      ['Dark', 'false'],
+      ['System', 'false'],
+    ]);
+    await user.click(within(sub).getByRole('menuitemradio', { name: 'Dark' }));
     expect(document.documentElement.dataset['theme']).toBe('dark');
+    // the sub-menu closes, the menu stays open with the row focused and its new value
+    expect(screen.queryByRole('menu', { name: 'Theme' })).toBeNull();
+    expect(document.activeElement).toBe(theme);
+    expect(theme.querySelector('.menu-value')?.textContent).toBe('Dark');
     document.documentElement.dataset['theme'] = 'light';
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('menu')).toBeNull();
@@ -348,6 +354,39 @@ describe('the profile menu', () => {
     await user.click(avatar);
     await user.click(screen.getByRole('menuitem', { name: 'Sign out' }));
     expect(onSignOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('the theme sub-menu works from the keyboard: ArrowRight or Enter opens it, ArrowLeft or Escape closes it alone', async () => {
+    const user = userEvent.setup();
+    cloud({ links: { ...LINKS, account: '/account/profile' } });
+    await user.click(screen.getByRole('button', { name: 'Your profile: Maya R.' }));
+    const menu = screen.getByRole('menu', { name: 'Your profile' });
+    const theme = within(menu).getByRole('menuitem', { name: /^Theme/ });
+    // Down from Help and feedback reaches the row; the sub-menu's items are not in the menu's own order
+    within(menu).getByRole('menuitem', { name: 'Help and feedback' }).focus();
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(theme);
+    await user.keyboard('{ArrowRight}');
+    const sub = screen.getByRole('menu', { name: 'Theme' });
+    expect(theme.getAttribute('aria-expanded')).toBe('true');
+    // focus lands on the checked choice
+    expect(document.activeElement).toBe(within(sub).getByRole('menuitemradio', { name: 'Light' }));
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(within(sub).getByRole('menuitemradio', { name: 'Dark' }));
+    await user.keyboard('{ArrowLeft}');
+    expect(screen.queryByRole('menu', { name: 'Theme' })).toBeNull();
+    expect(document.activeElement).toBe(theme);
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('menu', { name: 'Theme' })).toBeTruthy();
+    // Escape closes the sub-menu only; the profile menu stays open
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu', { name: 'Theme' })).toBeNull();
+    expect(screen.getByRole('menu', { name: 'Your profile' })).toBeTruthy();
+    expect(document.activeElement).toBe(theme);
+    await user.keyboard('{ArrowRight}{ArrowDown}{ArrowDown}{Enter}');
+    expect(document.documentElement.dataset['theme']).toBe(window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    expect(theme.querySelector('.menu-value')?.textContent).toBe('System');
+    document.documentElement.dataset['theme'] = 'light';
   });
 
   it('without an account link the row is not drawn; without a person there is no avatar', async () => {
@@ -377,8 +416,8 @@ describe('just-in-time elevation', () => {
     );
     const line = screen.getByRole('status', { name: 'Admin access, 1 h 12 min left' });
     expect(line.className).toBe('elev-line');
-    expect(line.textContent).toBe('Admin · 1 h 12 min leftEnd now');
-    await user.click(within(line).getByRole('button', { name: 'End now' }));
+    expect(line.textContent).toBe('Admin · 1 h 12 min leftEnd access');
+    await user.click(within(line).getByRole('button', { name: 'End access' }));
     expect(onEnd).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).toBeNull();
     rerender(
@@ -430,7 +469,7 @@ describe('the New menu', () => {
     const menu = screen.getByRole('menu', { name: 'New' });
     expect(within(menu).getAllByRole('menuitem').map((m) => [m.textContent, m.getAttribute('href')])).toEqual([
       ['Protect a machine', '/connect'],
-      ['Invite people', '/acme-labs/members/invite'],
+      ['Invite team members', '/acme-labs/members/invite'],
       ['New rule', '/policies/new'],
       ['New case', '/acme-labs/cases/new'],
     ]);

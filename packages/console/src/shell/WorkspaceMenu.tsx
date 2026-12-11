@@ -17,6 +17,7 @@ import type { MouseEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useBrand } from '../brand';
 import { avatarFill, markFill } from '../components/Parts';
+import { SubMenu } from '../components/SubMenu';
 import { externalHref, sameOriginHref } from '../lib/href';
 import { cx } from '../lib/cx';
 import { Icon } from './icons';
@@ -124,28 +125,20 @@ function Sep() {
   return <div className="shell-menu-div" role="separator" />;
 }
 
-/** Light, Dark or System: the label on its own line in full, the choice as a segmented control under it. */
-function ThemeRow({ label, theme, onTheme }: { readonly label: string; readonly theme: ThemeChoice; readonly onTheme: (t: ThemeChoice) => void }) {
-  const id = useId();
+/** One row, "Theme  System ›", that opens a sub-menu of Light, Dark and System. */
+function ThemeRow({ label, theme, onTheme, side }: { readonly label: string; readonly theme: ThemeChoice; readonly onTheme: (t: ThemeChoice) => void; readonly side: 'start' | 'end' }) {
   const l = shell.local;
-  const choices: readonly [ThemeChoice, string][] = [
-    ['light', l.light],
-    ['dark', l.dark],
-    ['system', l.system],
-  ];
+  const names: Record<ThemeChoice, string> = { light: l.light, dark: l.dark, system: l.system };
+  const order: readonly ThemeChoice[] = ['light', 'dark', 'system'];
   return (
-    <li role="none" className="shell-menu-item static theme-row">
-      <Icon name="moon" size={16} />
-      <span className="theme-label" id={id}>
-        {label}
-      </span>
-      <span role="group" aria-labelledby={id} className="seg">
-        {choices.map(([value, text]) => (
-          <button key={value} type="button" aria-pressed={theme === value} onClick={() => onTheme(value)}>
-            {text}
-          </button>
-        ))}
-      </span>
+    <li role="none">
+      <SubMenu
+        icon="moon"
+        label={label}
+        value={names[theme]}
+        side={side}
+        items={order.map((value) => ({ key: value, label: names[value], checked: theme === value, onSelect: () => onTheme(value) }))}
+      />
     </li>
   );
 }
@@ -194,7 +187,7 @@ export function WorkspaceMenu({ current, workspaces = [], onSwitchWorkspace, onS
   });
 
   return (
-    <div id={menu.menuId} className={cx('shell-menu', placement)} role="menu" tabIndex={-1} aria-label={w.menu} onKeyDown={menu.onKeyDown}>
+    <div id={menu.menuId} className={cx('shell-menu', placement)} role="menu" tabIndex={-1} aria-label={w.menu} onKeyDown={menu.onKeyDown} {...menu.presence}>
       <div className="shell-menu-head">
         <WorkspaceMark workspace={current} size="lg" user={user} />
         <span className="grow ws-row-text">
@@ -273,7 +266,7 @@ export function ProfileMenu({ user, links = {}, onSignOut, onSwitchAccount, them
   const docs = externalHref(brand.docsUrl);
   const help = externalHref(brand.supportUrl);
   return (
-    <div id={menu.menuId} className="shell-menu profile" role="menu" tabIndex={-1} aria-label={p.menu} onKeyDown={menu.onKeyDown}>
+    <div id={menu.menuId} className="shell-menu profile" role="menu" tabIndex={-1} aria-label={p.menu} onKeyDown={menu.onKeyDown} {...menu.presence}>
       <div className="shell-menu-head">
         <span className={`avatar md a${avatarFill(user.name)}`} aria-hidden="true">
           {user.initials}
@@ -288,7 +281,7 @@ export function ProfileMenu({ user, links = {}, onSignOut, onSwitchAccount, them
         <ActionRow icon="user" label={p.account} href={links.account} onSelect={undefined} close={menu.close} />
         <ExternalRow href={docs} icon="page" label={p.docs} close={menu.close} />
         <ExternalRow href={help} icon="help" label={p.help} close={menu.close} />
-        <ThemeRow label={p.theme} theme={theme} onTheme={onTheme} />
+        <ThemeRow label={p.theme} theme={theme} onTheme={onTheme} side="start" />
       </ul>
       <Sep />
       <ul role="none">
@@ -304,7 +297,7 @@ export function LocalMenu({ machine, theme, onTheme, menu, placement }: { readon
   const brand = useBrand();
   const l = shell.local;
   return (
-    <div id={menu.menuId} className={cx('shell-menu', placement)} role="menu" tabIndex={-1} aria-label={l.menu} onKeyDown={menu.onKeyDown}>
+    <div id={menu.menuId} className={cx('shell-menu', placement)} role="menu" tabIndex={-1} aria-label={l.menu} onKeyDown={menu.onKeyDown} {...menu.presence}>
       <div className="shell-menu-head">
         <MachineMark size="lg" />
         <span className="grow ws-row-text">
@@ -314,7 +307,7 @@ export function LocalMenu({ machine, theme, onTheme, menu, placement }: { readon
       </div>
       <Sep />
       <ul role="none">
-        <ThemeRow label={l.appearance} theme={theme} onTheme={onTheme} />
+        <ThemeRow label={l.appearance} theme={theme} onTheme={onTheme} side="end" />
         <ExternalRow href={externalHref(brand.docsUrl)} icon="help" label={l.help} close={menu.close} />
       </ul>
       <Sep />

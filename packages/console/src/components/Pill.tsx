@@ -6,9 +6,13 @@ import { common } from '../messages';
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'info' | 'grey';
 
+/** A badge ("Verified", "Owner"): a 20px pill, 12/16 600, on its tone's tint. */
 export function Pill({ tone, className, children }: { readonly tone: Tone; readonly className?: string; readonly children: ReactNode }) {
   return <span className={cx('pill', tone, className)}>{children}</span>;
 }
+
+/** The badge under the product standard's name: the same Pill. */
+export const Badge = Pill;
 
 /** A verdict with its mark: "✕ deny". `fixed` gives every verdict the same width, as in the timelines. */
 export function VerdictPill({ verdict, fixed = false }: { readonly verdict: Verdict; readonly fixed?: boolean }) {

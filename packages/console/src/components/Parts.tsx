@@ -14,6 +14,8 @@ import { cx } from '../lib/cx';
 import { common, parts } from '../messages';
 import { Icon } from '../shell/icons';
 import type { IconName } from '../shell/icons';
+import { Button } from './Button';
+import { Card } from './Card';
 import { offControl, refuse } from './OffReason';
 
 export type PartTone = 'grey' | 'info' | 'review' | 'allow' | 'deny';
@@ -145,42 +147,17 @@ export function IconTile({ icon, tone = 'grey', large = false }: { readonly icon
 
 // ---- rows in a card ----
 
-/** A card holding a list of rows (`card_list()`). */
+/** A card holding a list of rows (`card_list()`): a flush Card around them. */
 export function RowsCard({ label, title, aside, children }: { readonly label: string; readonly title?: ReactNode; readonly aside?: ReactNode; readonly children: ReactNode }) {
-  const id = useId();
   return (
-    <section className="card flush" aria-label={title === undefined ? label : undefined} aria-labelledby={title === undefined ? undefined : id}>
-      {title !== undefined && (
-        <div className="card-head">
-          <h2 className="st grow" id={id}>
-            {title}
-          </h2>
-          {aside}
-        </div>
-      )}
+    <Card title={title} aside={aside} label={label} flush>
       <ul className="rows">{children}</ul>
-    </section>
+    </Card>
   );
 }
 
-/** A titled card with a 14px head and a padded or flush body. */
-export function Panel({ title, aside, flush = false, label, className, children }: { readonly title?: ReactNode; readonly aside?: ReactNode; readonly flush?: boolean; readonly label?: string; readonly className?: string; readonly children: ReactNode }) {
-  const id = useId();
-  const head = title !== undefined;
-  return (
-    <section className={cx('card', (flush || head) && 'flush', className)} aria-labelledby={head ? id : undefined} aria-label={head ? undefined : label}>
-      {head && (
-        <div className="card-head">
-          <h2 className="st grow" id={id}>
-            {title}
-          </h2>
-          {aside}
-        </div>
-      )}
-      {flush ? children : head ? <div className="panel-pad">{children}</div> : children}
-    </section>
-  );
-}
+/** The card under its older name: the same Card. */
+export const Panel = Card;
 
 // ---- commands ----
 
@@ -281,12 +258,12 @@ export function identProps(value: string, className?: string): { readonly classN
 
 // ---- tabs, key-value, a person, a verdict bar ----
 
-/** Underlined tabs that are links to sibling pages (`tabs_line()`). */
+/** Underlined tabs that are links to sibling pages (`.tabs`): the current one 600 over a 2px line. */
 export function TabsLine({ label, items, current }: { readonly label: string; readonly items: readonly { readonly id: string; readonly label: ReactNode; readonly to: string }[]; readonly current: string }) {
   return (
-    <nav aria-label={label} className="tabs-line">
+    <nav aria-label={label} className="tabs">
       {items.map((t) => (
-        <Link key={t.id} to={t.to} aria-current={t.id === current ? 'page' : undefined}>
+        <Link key={t.id} className="tab" to={t.to} aria-current={t.id === current ? 'page' : undefined}>
           {t.label}
         </Link>
       ))}
@@ -306,9 +283,9 @@ export function TabsFilter<V extends string>({ label, choices, value, onChange }
     ((e.currentTarget.parentElement?.querySelectorAll('[role="tab"]') ?? []) as NodeListOf<HTMLElement>)[n]?.focus();
   };
   return (
-    <div role="tablist" aria-label={label} className="tabs-line">
+    <div role="tablist" aria-label={label} className="tabs">
       {choices.map((c, i) => (
-        <button key={c.value} type="button" role="tab" aria-selected={c.value === value} tabIndex={c.value === value ? 0 : -1} onClick={() => onChange(c.value)} onKeyDown={(e) => onKey(e, i)}>
+        <button key={c.value} type="button" role="tab" className="tab" aria-selected={c.value === value} tabIndex={c.value === value ? 0 : -1} onClick={() => onChange(c.value)} onKeyDown={(e) => onKey(e, i)}>
           {c.label}
           {c.count !== undefined && <span className="seg-n">{c.count}</span>}
         </button>
@@ -317,18 +294,41 @@ export function TabsFilter<V extends string>({ label, choices, value, onChange }
   );
 }
 
-/** A grid of keys and values; the key column is 128px, or one of the other set widths. */
-export function Kv({ rows, keyWidth = 128 }: { readonly rows: readonly (readonly [ReactNode, ReactNode])[]; readonly keyWidth?: 80 | 96 | 110 | 120 | 128 | 170 }) {
+/** One read-only row of a record: its label and its value (a missing value reads "Not set"). */
+export interface DetailRow {
+  readonly label: ReactNode;
+  readonly value: ReactNode;
+  readonly mono?: boolean;
+  /** React's key for the row; the label when it is a string, else its place. */
+  readonly key?: string;
+}
+
+/** The label column's widths: 200px on a record's page, narrower in a drawer or a side card. */
+export type DetailLabelWidth = 80 | 96 | 110 | 120 | 128 | 170 | 200;
+
+/**
+ * A record's read-only `label | value` rows (`.kv`): the label column 200px in grey, the
+ * value the rest in ink. A value that is `null`, `undefined` or empty reads "Not set".
+ */
+export function DetailRows({ rows, labelWidth = 200, className }: { readonly rows: readonly DetailRow[]; readonly labelWidth?: DetailLabelWidth; readonly className?: string }) {
   return (
-    <dl className={cx('kvg', keyWidth !== 128 && `k${keyWidth}`)}>
-      {rows.map(([k, v], i) => (
-        <div key={i} className="contents">
-          <dt>{k}</dt>
-          <dd>{v}</dd>
-        </div>
-      ))}
+    <dl className={cx('kv', labelWidth !== 200 && `k${labelWidth}`, className)}>
+      {rows.map((r, i) => {
+        const missing = r.value === undefined || r.value === null || r.value === '';
+        return (
+          <div key={r.key ?? (typeof r.label === 'string' ? r.label : i)}>
+            <dt>{r.label}</dt>
+            <dd className={cx(missing ? 'kv-unset' : r.mono === true && 'mono')}>{missing ? parts.notSet : r.value}</dd>
+          </div>
+        );
+      })}
     </dl>
   );
+}
+
+/** Rows as `[label, value]` pairs, the label column 128px or another set width: DetailRows. */
+export function Kv({ rows, keyWidth = 128 }: { readonly rows: readonly (readonly [ReactNode, ReactNode])[]; readonly keyWidth?: DetailLabelWidth }) {
+  return <DetailRows rows={rows.map(([label, value], i) => ({ label, value, key: String(i) }))} labelWidth={keyWidth} />;
 }
 
 /**
@@ -419,17 +419,39 @@ export function LoadingRows({ rows = 4 }: { readonly rows?: number }) {
   );
 }
 
-/** A centred state: icon, title, one sentence and the next step (`empty_state()`). */
-export function StateBlock({ icon, tone = 'grey', title, body, action, compact = false }: { readonly icon: IconName; readonly tone?: PartTone; readonly title: string; readonly body: ReactNode; readonly action?: ReactNode; readonly compact?: boolean }) {
+/** The older tone names an EmptyState also takes: `ok`, `warn`, `bad`. */
+const STATE_TONE: Record<'ok' | 'warn' | 'bad', PartTone> = { ok: 'allow', warn: 'review', bad: 'deny' };
+
+export interface EmptyStateProps {
+  readonly icon: IconName;
+  readonly tone?: PartTone | 'ok' | 'warn' | 'bad';
+  /** The one bold line. */
+  readonly title: string;
+  /** One short sentence, only when the title alone does not say what to do. */
+  readonly body?: ReactNode;
+  /** The one button. */
+  readonly action?: ReactNode;
+  /** A little tighter (a state inside a card beside others). */
+  readonly compact?: boolean;
+  /** The dashed frame of an empty list inside a card. */
+  readonly dashed?: boolean;
+}
+
+/** An empty or page state, centred: the icon, one bold line, one button (`.empty`). */
+export function EmptyState({ icon, tone = 'grey', title, body, action, compact = false, dashed = false }: EmptyStateProps) {
+  const t: PartTone = tone === 'ok' || tone === 'warn' || tone === 'bad' ? STATE_TONE[tone] : tone;
   return (
-    <div className={cx('pstate', compact && 'compact')}>
-      <IconTile icon={icon} tone={tone} large />
-      <h2 className="st">{title}</h2>
-      <p className="sub">{body}</p>
+    <div className={cx('empty', compact && 'compact', dashed && 'dashed')}>
+      <IconTile icon={icon} tone={t} large />
+      <h2 className="empty-title">{title}</h2>
+      {body !== undefined && <p>{body}</p>}
       {action !== undefined && <div className="act">{action}</div>}
     </div>
   );
 }
+
+/** The empty state under its older name: the same EmptyState. */
+export const StateBlock = EmptyState;
 
 /**
  * A deep link to a page the person's role cannot use (`st_noperm()`): who to ask, the
@@ -488,16 +510,39 @@ export function PlanGate({ feature, plan, body }: { readonly feature: string; re
 
 // ---- the drawer and the dialog ----
 
+const TABBABLE = 'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href]';
+
+/**
+ * A modal's keyboard: focus moves into it (the element marked `data-autofocus`, else the
+ * first control), Tab and Shift+Tab stay inside it, Escape closes it, and focus goes back
+ * to what had it before.
+ */
 function useDismiss(onClose: () => void) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const before = document.activeElement as HTMLElement | null;
-    ref.current?.querySelector<HTMLElement>('[data-autofocus], button, a, input')?.focus();
+    ref.current?.querySelector<HTMLElement>(`[data-autofocus], ${TABBABLE}`)?.focus();
     return () => before?.focus?.();
   }, []);
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent): void => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        onClose();
+        return;
+      }
+      const node = ref.current;
+      if (e.key !== 'Tab' || node === null) return;
+      const all = [...node.querySelectorAll<HTMLElement>(TABBABLE)];
+      const first = all[0];
+      const last = all.at(-1);
+      if (first === undefined || last === undefined) return;
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -505,7 +550,7 @@ function useDismiss(onClose: () => void) {
   return ref;
 }
 
-/** A panel at the right over the page (a finding, a log entry); Escape or Close closes it. */
+/** A panel at the right over the dimmed page (a finding, a log entry): it slides in; Escape or Close closes it. */
 export function Drawer({ label, onClose, head, children, foot }: { readonly label: string; readonly onClose: () => void; readonly head: ReactNode; readonly children: ReactNode; readonly foot?: ReactNode }) {
   const ref = useDismiss(onClose);
   return (
@@ -526,21 +571,92 @@ export function Drawer({ label, onClose, head, children, foot }: { readonly labe
   );
 }
 
-/** A dialog over the dimmed page (`mini_dialog()`): its title, the body and its buttons. */
-export function Dialog({ title, sub, onClose, actions, wide = false, children }: { readonly title: string; readonly sub?: ReactNode; readonly onClose: () => void; readonly actions: ReactNode; readonly wide?: boolean; readonly children: ReactNode }) {
+export interface DialogProps {
+  /** The 18/26 700 title; the dialog is named by it. */
+  readonly title: string;
+  /** One grey sentence under the title: the consequence, said once. */
+  readonly sub?: ReactNode;
+  readonly onClose: () => void;
+  /** The buttons at the right of the foot: Cancel, then the primary one ("Save changes"). */
+  readonly actions?: ReactNode;
+  /** 720px instead of 540px (a form with a table or a long field). */
+  readonly wide?: boolean;
+  /** A confirm that asks before something happens (`alertdialog`). */
+  readonly alert?: boolean;
+  readonly children?: ReactNode;
+}
+
+/**
+ * A dialog over the dimmed page: 540px (720px `wide`), its title, the body and the
+ * buttons at the right of its foot. It rises in 300ms over a 200ms backdrop fade; focus
+ * moves into it and stays there, Escape closes it, and focus goes back to its opener.
+ */
+export function Dialog({ title, sub, onClose, actions, wide = false, alert = false, children }: DialogProps) {
   const ref = useDismiss(onClose);
   const id = useId();
   return (
     <div className="modal-backdrop">
-      <div ref={ref} className={cx('dialog', wide && 'wide')} role="dialog" aria-modal="true" aria-labelledby={id}>
-        <h2 className="st" id={id}>
+      <div ref={ref} className={cx('dialog', wide && 'wide')} role={alert ? 'alertdialog' : 'dialog'} aria-modal="true" aria-labelledby={`${id}-t`} aria-describedby={sub === undefined ? undefined : `${id}-s`}>
+        <h2 className="dialog-title" id={`${id}-t`}>
           {title}
         </h2>
-        {sub !== undefined && <p className="sub">{sub}</p>}
-        <div className="mt12">{children}</div>
-        <div className="dialog-actions">{actions}</div>
+        {sub !== undefined && (
+          <p className="dialog-sub" id={`${id}-s`}>
+            {sub}
+          </p>
+        )}
+        {children !== undefined && <div className="dialog-body">{children}</div>}
+        {actions !== undefined && <div className="dialog-actions">{actions}</div>}
       </div>
     </div>
+  );
+}
+
+/** The usual foot of a dialog: Cancel, then the primary action. */
+export function DialogActions({ onCancel, confirm, onConfirm, danger = false, pending = false }: { readonly onCancel: () => void; readonly confirm: string; readonly onConfirm: () => void; readonly danger?: boolean; readonly pending?: boolean }) {
+  return (
+    <>
+      <Button variant="secondary" onClick={onCancel}>
+        {parts.cancel}
+      </Button>
+      <Button variant={danger ? 'danger' : 'primary'} pending={pending} onClick={onConfirm}>
+        {confirm}
+      </Button>
+    </>
+  );
+}
+
+// ---- badges, a state's dot, the "+ Filter" chip ----
+
+/** A state as a dot and a word ("● Active", "● Enabled"). */
+export function StatusDot({ tone = 'grey', children }: { readonly tone?: 'ok' | 'warn' | 'bad' | 'info' | 'grey'; readonly children: ReactNode }) {
+  return <span className={cx('status-dot', tone !== 'grey' && tone)}>{children}</span>;
+}
+
+/**
+ * A list page's filter chip: "+ Status" (dashed) while nothing is filtered, "Status:
+ * Active ×" once a value is set. `onOpen` opens the choice (a Picker or a Menu the host
+ * shows); × runs `onClear`.
+ */
+export function FilterChip({ name, value, onOpen, onClear }: { readonly name: string; readonly value?: string; readonly onOpen: () => void; readonly onClear?: () => void }) {
+  if (value === undefined) {
+    return (
+      <button type="button" className="filter-chip" onClick={onOpen}>
+        {parts.filterAdd(name)}
+      </button>
+    );
+  }
+  return (
+    <span className="filter-chip set">
+      <button type="button" onClick={onOpen}>
+        {parts.filterSet(name, value)}
+      </button>
+      {onClear && (
+        <button type="button" aria-label={parts.filterClear(name)} onClick={onClear}>
+          <Icon name="x" size={12} />
+        </button>
+      )}
+    </span>
   );
 }
 

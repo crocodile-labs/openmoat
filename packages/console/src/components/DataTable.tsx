@@ -22,7 +22,7 @@ export interface DataTableProps<T> {
   readonly empty?: ReactNode;
   readonly selectedKey?: string | null;
   readonly rowClassName?: (row: T) => string | undefined;
-  /** `compact`: the 44px rows of the live tables; `tall`: the 50px rows. */
+  /** `normal`: 52px rows; `compact`: the 44px rows of the live tables; `tall`: the 64px rows of two lines. */
   readonly density?: 'compact' | 'normal' | 'tall';
   readonly showHeader?: boolean;
   readonly className?: string;

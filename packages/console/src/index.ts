@@ -46,20 +46,34 @@ export type { ConsoleAction, ConsoleCapabilities, ConsoleConfig, ConsoleMode } f
 // The screens themselves are in '@openmoat/console/screens', so this entry keeps each
 // one in its own lazily loaded chunk.
 
-// The building blocks, for a host's own pages inside the shell.
+// The building blocks, for a host's own pages inside the shell. One component per job
+// (the product standard): Button, Dialog, Menu, Picker and Select, Tabs (TabsLine,
+// TabsFilter), Badge and StatusDot, Card, DetailRows, EmptyState, Toast, Drawer,
+// DataTable, SearchField and FilterChip. A host never draws its own copy of one.
 export { Banner } from './components/Banner';
 export { Button } from './components/Button';
-export type { ButtonProps, ButtonVariant } from './components/Button';
+export type { ButtonProps, ButtonSize, ButtonVariant } from './components/Button';
 export { Card } from './components/Card';
+export type { CardProps } from './components/Card';
 export { CommandBox } from './components/CommandBox';
 export { CommandPalette } from './components/CommandPalette';
 export type { CommandPaletteProps, PaletteGroup, PaletteItem } from './components/CommandPalette';
 export { DataTable } from './components/DataTable';
 export type { Column, DataTableProps } from './components/DataTable';
 export { DefinitionList } from './components/DefinitionList';
-export { SearchBox } from './components/Filters';
+export type { Definition } from './components/DefinitionList';
+export { FilterSelect, SearchBox, SearchField } from './components/Filters';
+export { Picker, placeList } from './components/Picker';
+export type { PickerOption, PickerProps } from './components/Picker';
+export { SubMenu } from './components/SubMenu';
+export type { SubMenuItem, SubMenuProps } from './components/SubMenu';
+export { Toast, ToastStack } from './components/Toast';
+export type { ToastProps, ToastTone } from './components/Toast';
 export { VerdictBar } from './components/charts/VerdictBar';
-export { Avatar, Callout, CmdBox, CmdInline, Dialog, Drawer, IconTile, KpiStrip, Kv, LoadingRows, NoAccess, Panel, Person, PlanGate, QuietAction, RowsCard, Seg, StateBlock, TabsFilter, TabsLine, TopBarActions, avatarFill, initialsOf, markFill, useTrail } from './components/Parts';
+export { Avatar, Callout, CmdBox, CmdInline, DetailRows, Dialog, DialogActions, Drawer, FilterChip, IconTile, KpiStrip, Kv, LoadingRows, NoAccess, Panel, Person, PlanGate, QuietAction, RowsCard, Seg, Select, StateBlock, StatusDot, TabsFilter, TabsLine, TopBarActions, avatarFill, initialsOf, markFill, useTrail } from './components/Parts';
+export type { DetailLabelWidth, DetailRow, DialogProps } from './components/Parts';
+export { usePresence } from './lib/presence';
+export type { Presence } from './lib/presence';
 // The console's icons (one stroke set, 24×24): `<Icon name="plus" />`, or `ICON` for the paths.
 export { ICON, Icon } from './shell/icons';
 export type { IconName } from './shell/icons';
@@ -70,9 +84,11 @@ export { ConflictNotice } from './components/ConflictNotice';
 export type { ConflictNoticeProps } from './components/ConflictNotice';
 export { KpiTile } from './components/KpiTile';
 export { Menu } from './components/Menu';
+export type { MenuEntry, MenuItem, MenuProps, MenuSeparator, MenuSubmenu } from './components/Menu';
 export { PageHeader } from './components/PageHeader';
-export { Pill, RuleTag, ToBuild, VerdictPill } from './components/Pill';
+export { Badge, Pill, RuleTag, ToBuild, VerdictPill } from './components/Pill';
 export { RadioCards } from './components/RadioCards';
 export { EmptyState, ErrorBoundary, ErrorState } from './components/States';
+export type { EmptyStateProps } from './components/States';
 export { Toggle } from './components/Toggle';
 export * as format from './lib/format';

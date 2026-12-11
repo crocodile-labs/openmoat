@@ -79,8 +79,9 @@ import { ConsoleApp, createSampleData } from '@openmoat/console';
 ```
 
 In local mode the sidebar's footer names this machine (`machineName`, or the one machine
-the data reports) and its menu holds Appearance, Help and "Stop · Ctrl-C in the
-terminal"; there is no bell, no New, no profile menu and no workspace list.
+the data reports) and its menu holds Appearance (a row, "Appearance Light ›", whose
+sub-menu has Light, Dark and System), Help and "Stop · Ctrl-C in the terminal"; there is
+no bell, no New, no profile menu and no workspace list.
 
 The shell, in either mode: a 232px sidebar with the product's mark and name in a fixed
 top row (with the collapse button), the pages in flat groups (Home without a label, then
@@ -88,7 +89,9 @@ Observe, Control and, in Cloud, Workspace) that scroll between the top row and a
 footer, and the footer's workspace button; a 56px top bar with the breadcrumb, the page's
 own actions, Search (⌘K), New and the bell, and the person's avatar, which opens the
 profile menu (Account settings, Documentation, Help and feedback, Theme, Switch account,
-Sign out). Collapsed, the sidebar is a rail of icons, each with a tooltip and an
+Sign out). Theme is one row, "Theme Light ›": ArrowRight, Enter or a click opens its
+sub-menu (Light, Dark, System), ArrowLeft or Escape closes it and gives the row focus
+back, and choosing one keeps the profile menu open. Collapsed, the sidebar is a rail of icons, each with a tooltip and an
 accessible name that keeps its count. The first link on the page is "Skip to content",
 which moves focus to the page; a host does not need its own.
 
@@ -161,12 +164,12 @@ section shows the whole embedding):
 - `@openmoat/console/screens` exports each screen, `ConnectPanel`, `ConnectedPanel` and
   `LocalStopped`, for a host that composes its own routes. `ConnectedPanel` is the set-up
   flow's "… is connected" from props alone (`machine`, `agents`, `first` decisions, `home`), for
-  a setup flow that has its own enrolment: a tick and the 28/36 title, the agents line,
+  a setup flow that has its own enrolment: a tick and the 24/32 title, the agents line,
   the "First decisions, live" card with its six-column table (Time, Verdict, Agent, Tool,
   Call, Rule) and "Go to the console ›", in a 720px column. It draws no setup steps,
   since the host's setup header shows them; pass `steps` to draw them above the panel, as
   the console's own /connect does.
-- `PlannedTag` is the dashed "Planned" tag (`.tb`): a 20px pill, 11px 500 in the quiet
+- `PlannedTag` is the dashed "Planned" tag (`.tb`): a 20px pill, 12px 600 in the quiet
   ink, a dashed `--line-2` border on `--bg-2`.
 - A page head (`PageHeader`, `.page-top`) keeps its title and line 2px apart inside the
   console's rows and columns: the console's 8px default gap (`.main :where(.row, .col)`)
@@ -178,6 +181,25 @@ section shows the whole embedding):
   set their breadcrumb (`useTrail(trail)` after the workspace, `useTrail(trail, 'full')`
   on its own) and open the workspace menu (`useWorkspaceMenu().open()`, for a "Go to
   your workspaces" link). An info callout's bold title is set in `--info-ink`.
+- The shared components, one of each, for the console and a host's own pages alike
+  (`@openmoat/ui`'s README has each one's sizes):
+  - `Button` (`variant` `primary`, `secondary`, `danger`, `ghost`; `size` `md` 32px or
+    `lg` 44px; `block`).
+  - `Dialog` (`title`, `sub`, `wide` 720px instead of 540px, `alert`, `actions`) with
+    `DialogActions` (Cancel, then one primary or `danger` button, `pending`). Tab stays
+    inside it; Escape and Cancel close it and give focus back.
+  - `Menu` (items, `{ separator: true }`, `{ label, value, items }` a sub-menu) and
+    `SubMenu` (the row "Label Value ›" with its own list).
+  - `Picker`: a fixed list of choices under a select-like button, each with an optional
+    line under it; it opens upward near the bottom of the window (`placeList`).
+  - `TabsLine` and `TabsFilter` (the underlined tabs), `Badge` (`Pill`) and `StatusDot`,
+    `Card` (`title`, `sub`, `aside`, `foot`, `flush`), `DetailRows` (a 200px label column,
+    "Not set" for an empty value; `Kv` and `DefinitionList` draw through it),
+    `EmptyState` (icon, title, one line, one action), `Toast` and `ToastStack`, `Drawer`,
+    `DataTable`, `SearchField` (`SearchBox`) and `FilterChip` (the dashed "+ Filter").
+  - `usePresence(open)` keeps a closing menu on the page for its 100ms fade.
+  - Former names stay as aliases of the one part: `Panel` is `Card`, `StateBlock` is
+    `EmptyState`.
 - `avatarFill(name)` picks a person's fill (1 … 7, `.avatar.a1` … `.a7`) and
   `markFill(name)` an organisation's (`.ws-mark.a1` … `.a7`), the same name always the
   same colour: the sample's people and organisations get fixed colours (Maya R.

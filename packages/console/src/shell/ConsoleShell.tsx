@@ -255,7 +255,7 @@ export function ConsoleShell(props: ConsoleShellProps) {
   }, [toggleCollapsed, showWsMenu, hasMenu]);
 
   const menuPlacement = collapsed ? 'beside' : 'bottom';
-  const menu = !wsMenu.open ? null : local ? (
+  const menu = !wsMenu.mounted ? null : local ? (
     <LocalMenu machine={machine ?? ''} theme={themeNow} onTheme={chooseTheme} menu={wsMenu} placement={menuPlacement} />
   ) : workspace ? (
     <WorkspaceMenu {...props} current={workspace} menu={wsMenu} placement={menuPlacement} />
@@ -443,8 +443,8 @@ export function ConsoleShell(props: ConsoleShellProps) {
               </button>
             )}
           </div>
-          {newMenu.open && <NewMenu items={newItems} menu={newMenu} placement="below" />}
-          {profileMenu.open && profileUser !== undefined && (
+          {newMenu.mounted && <NewMenu items={newItems} menu={newMenu} placement="below" />}
+          {profileMenu.mounted && profileUser !== undefined && (
             <ProfileMenu user={profileUser} links={links} {...(onSignOut ? { onSignOut } : {})} {...(onSwitchAccount ? { onSwitchAccount } : {})} theme={themeNow} onTheme={chooseTheme} menu={profileMenu} />
           )}
         </header>

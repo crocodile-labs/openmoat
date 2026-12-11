@@ -2,9 +2,9 @@
 // real style sheets loaded, so the cascade is the one a browser applies:
 // - a page head's title and its line 2px apart wherever it sits in the
 //   console's 8px rows and columns, and the other parts' own gaps kept too;
-// - ConnectedPanel in a host's setup flow: no steps of its own unless asked, a 28/36 600 title after a
+// - ConnectedPanel in a host's setup flow: no steps of its own unless asked, a 24/32 700 title after a
 //   24px tick, the first decisions in a six-column table;
-// - PlannedTag (`.tb`), the dashed tag: 20px, 11px 500, the quiet ink.
+// - PlannedTag (`.tb`), the dashed tag: 20px, 12px 600, the quiet ink.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { render, screen, within } from '@testing-library/react';
@@ -120,7 +120,7 @@ describe('ConnectedPanel', () => {
     expect(items[2]?.getAttribute('aria-current')).toBe('step');
   });
 
-  it('a 24px tick, then the title at 28/36 600, and the 15/24 agents line', async () => {
+  it('a 24px tick, then the title at the page title’s 24/32 700, and the 14/20 agents line', async () => {
     const { container } = render(
       <MemoryRouter>
         <ConnectedPanel machine="maya-mbp" agents={['Claude Code', 'Codex', 'Cursor']} first={await firstDecisions()} home="/acme-labs" />
@@ -128,9 +128,9 @@ describe('ConnectedPanel', () => {
     );
     const title = screen.getByRole('heading', { level: 1, name: 'maya-mbp is connected' });
     expect(title.className).toBe('h1 connected-title');
-    expect(css(title, 'font-size')).toBe('28px');
-    expect(css(title, 'line-height')).toBe('36px');
-    expect(css(title, 'font-weight')).toBe('600');
+    expect(css(title, 'font-size')).toBe('24px');
+    expect(css(title, 'line-height')).toBe('32px');
+    expect(css(title, 'font-weight')).toBe('700');
     const tick = one(container, '.connected-head > .connected-tick svg');
     expect(tick.getAttribute('width')).toBe('24');
     expect(tick.getAttribute('aria-hidden')).toBe('true');
@@ -138,8 +138,8 @@ describe('ConnectedPanel', () => {
     expect(css(one(container, '.connected-head'), 'margin-bottom')).toBe('6px');
     const sub = screen.getByText('Claude Code, Codex and Cursor · metadata only · each call decided on the machine');
     expect(sub.className).toBe('sub connected-sub');
-    expect(css(sub, 'font-size')).toBe('15px');
-    expect(css(sub, 'line-height')).toBe('24px');
+    expect(css(sub, 'font-size')).toBe('14px');
+    expect(css(sub, 'line-height')).toBe('20px');
     expect(css(sub, 'margin-bottom')).toBe('28px');
   });
 
@@ -187,11 +187,12 @@ describe('ConnectedPanel', () => {
     expect(go.getAttribute('href')).toBe('/acme-labs');
     expect(go.className).toBe('btn lg');
     expect(css(go, 'min-height')).toBe('44px');
-    expect(css(go, 'font-size')).toBe('15px');
+    expect(css(go, 'font-size')).toBe('14px');
+    expect(css(go, 'font-weight')).toBe('600');
     const next = one(container, '.connected-next');
     expect(css(next, 'gap')).toBe('16px');
     expect(css(next, 'margin-top')).toBe('28px');
-    expect(screen.getByText('Invite teammates from the “Get set up” card on the Inbox, when you want.').className).toBe('meta connected-hint');
+    expect(screen.getByText('Invite team members later from the Inbox.').className).toBe('meta connected-hint');
   });
 
   it('the console’s own /connect draws the steps over the same panel once connected', async () => {
@@ -203,7 +204,7 @@ describe('ConnectedPanel', () => {
 });
 
 describe('PlannedTag (.tb)', () => {
-  it('is a dashed tag: a 20px pill, 11px 500, the quiet ink on --bg-2', () => {
+  it('is a dashed tag: a 20px pill, 12px 600 like a badge, the quiet ink on --bg-2', () => {
     render(<PlannedTag />);
     const tag = screen.getByText('Planned');
     expect(tag.tagName).toBe('SPAN');
@@ -211,8 +212,8 @@ describe('PlannedTag (.tb)', () => {
     expect(css(tag, 'display')).toBe('inline-flex');
     expect(css(tag, 'height')).toBe('20px');
     expect(css(tag, 'padding-left')).toBe('7px');
-    expect(css(tag, 'font-size')).toBe('11px');
-    expect(css(tag, 'font-weight')).toBe('500');
+    expect(css(tag, 'font-size')).toBe('12px');
+    expect(css(tag, 'font-weight')).toBe('600');
     expect(css(tag, 'border-top-style')).toBe('dashed');
     // #d1d5db, #4b5563 and #f7f8fa: the dashed line, quiet ink and grey
     expect(css(tag, 'border-top-color')).toBe('rgb(209, 213, 219)');
@@ -223,7 +224,7 @@ describe('PlannedTag (.tb)', () => {
   it('the sizes it uses are the tokens’', () => {
     const tokens = readFileSync(require.resolve('@openmoat/ui/tokens.css'), 'utf8');
     expect(tokens).toMatch(/--tag-h: 20px;/);
-    expect(tokens).toMatch(/--text-xs: 11px;/);
+    expect(tokens).toMatch(/--text-meta: 12px;/);
     expect(tokens).toMatch(/--quiet: #4b5563;/);
     expect(tokens).toMatch(/--line-2: #d1d5db;/);
     expect(tokens).toMatch(/--bg-2: #f7f8fa;/);

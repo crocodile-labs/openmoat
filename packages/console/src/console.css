@@ -169,16 +169,18 @@
 }
 .connect-title {
   margin: 0;
-  font-size: 40px;
-  font-weight: 800;
-  letter-spacing: -0.035em;
+  font-size: var(--h1-app);
+  line-height: var(--lh-h1-app);
+  font-weight: var(--weight-h1-app);
+  letter-spacing: var(--track-h1-app);
 }
 .connect-title:focus:not(:focus-visible) {
   outline: none;
 }
 .connect-sub {
   margin: 8px 0 0;
-  font-size: 15px;
+  font-size: var(--text-body);
+  line-height: var(--lh-body);
   color: var(--muted);
 }
 .connect-skel {
@@ -307,19 +309,6 @@
   margin: 0;
 }
 
-/* ---- the dimmed page behind a dialog (New rule, confirmations) ---- */
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 48px 16px;
-  overflow-y: auto;
-  background: var(--scrim);
-}
-
 /* ==================================================================================
    The page frame inside the shell. The content style itself (the 24/32
    title, 14/22 body, 44px table heads and 44px rows, 20px pills, 32px buttons, the 2px
@@ -394,8 +383,8 @@
   border-radius: 8px;
   background: var(--bg-2);
   color: var(--ink-2);
-  font-size: 14px;
-  line-height: 22px;
+  font-size: var(--text-body);
+  line-height: var(--lh-body);
 }
 .callout > svg {
   flex: none;
@@ -553,6 +542,9 @@
   white-space: normal;
   text-align: left;
   pointer-events: none;
+  /* a tooltip opens as a popover does (@openmoat/ui's om-pop-in) */
+  transform-origin: top left;
+  animation: om-pop-in var(--dur-pop) var(--ease-out);
 }
 .off-wrap:not(.off-group):hover > .off-why,
 .off-wrap:not(.off-group):focus-within > .off-why,
@@ -578,7 +570,7 @@
   border-radius: 4px;
   background: var(--surface-2);
   color: var(--ink);
-  font: 400 12px / 18px var(--mono);
+  font: 400 var(--text-meta) / var(--lh-meta) var(--mono);
   white-space: nowrap;
 }
 .cmd-inline button {
@@ -616,7 +608,7 @@ code.cmd-text,
   flex: 1;
   min-width: 0;
   margin: 0;
-  font: 400 13px / 20px var(--mono);
+  font: 400 var(--text-meta) / var(--lh-body) var(--mono);
   color: var(--ink);
   white-space: pre;
   overflow-x: auto;
@@ -636,79 +628,30 @@ code.cmd-text,
   border-radius: 6px;
   background: var(--surface);
   color: var(--ink-2);
-  font: 500 12px var(--font);
+  font: var(--weight-strong) var(--text-meta) / var(--lh-meta) var(--font);
   cursor: pointer;
 }
 
-/* ---- underlined page tabs (Overview · Protection …) ---- */
-.tabs-line {
-  display: flex;
-  gap: 20px;
-  border-bottom: 1px solid var(--line);
+/* ---- DetailRows' narrower label columns (a drawer, a side card); 200px is the default ---- */
+.kv.k80 {
+  --kv-key: 80px;
 }
-.tabs-line > a,
-.tabs-line > button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 2px;
-  border: 0;
-  background: transparent;
-  font: 500 14px var(--font);
-  color: var(--muted);
-  text-decoration: none;
-  cursor: pointer;
+.kv.k96 {
+  --kv-key: 96px;
 }
-.tabs-line > [aria-current='page'],
-.tabs-line > [aria-selected='true'] {
-  color: var(--ink);
-  box-shadow: inset 0 -2px 0 var(--ink);
+.kv.k110 {
+  --kv-key: 110px;
+}
+.kv.k120 {
+  --kv-key: 120px;
+}
+.kv.k128 {
+  --kv-key: 128px;
+}
+.kv.k170 {
+  --kv-key: 170px;
 }
 
-/* ---- key and value grid ---- */
-.kvg {
-  display: grid;
-  grid-template-columns: var(--kv-key, 128px) minmax(0, 1fr);
-  gap: 10px 16px;
-  margin: 0;
-}
-.kvg > dt {
-  padding-top: 2px;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--faint);
-}
-.kvg > dd {
-  margin: 0;
-  min-width: 0;
-}
-
-/* ---- a page state in a card: loading, empty, no access, plan, error ---- */
-.pstate {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 48px 24px;
-  text-align: center;
-}
-.pstate .st {
-  margin-top: 8px;
-}
-.pstate .sub {
-  max-width: 420px;
-}
-.pstate > .act {
-  margin-top: 8px;
-}
-/* "You don't have access" (st_noperm()): a little tighter, its line narrower */
-.pstate.compact {
-  padding: 36px 24px;
-}
-.pstate.compact .sub {
-  max-width: 380px;
-}
 .skel-rows > div {
   display: flex;
   align-items: center;
@@ -761,58 +704,13 @@ code.cmd-text,
   background: var(--accent);
 }
 
-/* ---- the right-hand drawer over a page (finding, log entry) ---- */
-.drawer-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 35;
-  background: var(--scrim);
-}
-.drawer {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 36;
-  width: min(460px, 100%);
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 24px;
-  overflow-y: auto;
-  background: var(--surface);
-  box-shadow: var(--shadow-dialog);
-}
-.drawer-foot {
-  margin-top: auto;
-  display: flex;
-  gap: 8px;
-}
+/* the drawer, the dialog and their backdrops are @openmoat/ui's (.drawer, .dialog) */
 .diff-box {
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--bg-2);
-  font: 400 12px / 20px var(--mono);
-}
-
-/* ---- a dialog over a dimmed page (mini_dialog(), dialog()) ---- */
-.dialog {
-  width: min(380px, 100%);
-  padding: 20px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow-dialog);
-}
-.dialog.wide {
-  width: min(640px, 100%);
-  padding: 24px;
-}
-.dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 16px;
+  font: 400 var(--text-meta) / var(--lh-body) var(--mono);
 }
 
 /* ---- small bars: a share of calls by verdict ---- */
@@ -972,8 +870,9 @@ p.sub-2 {
   align-items: stretch;
 }
 .big-num {
-  font-size: 18px;
-  font-weight: 600;
+  font-size: var(--h-record);
+  line-height: var(--lh-h-record);
+  font-weight: var(--weight-strong);
   font-variant-numeric: tabular-nums;
 }
 .panel-pad {
@@ -1012,21 +911,6 @@ p.sub-2 {
 .contents {
   display: contents;
 }
-.kvg.k80 {
-  --kv-key: 80px;
-}
-.kvg.k96 {
-  --kv-key: 96px;
-}
-.kvg.k110 {
-  --kv-key: 110px;
-}
-.kvg.k120 {
-  --kv-key: 120px;
-}
-.kvg.k170 {
-  --kv-key: 170px;
-}
 .skel.w1 {
   width: 180px;
 }
@@ -1057,7 +941,7 @@ p.sub-2 {
   line-height: var(--lh-dialog-title);
 }
 .title-sm {
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 /* ---- pieces of single screens ---- */
@@ -1238,8 +1122,9 @@ p.sub-2 {
 }
 .issue-count {
   width: 28px;
-  font-size: 18px;
-  font-weight: 600;
+  font-size: var(--h-record);
+  line-height: var(--lh-h-record);
+  font-weight: var(--weight-strong);
 }
 .fix-col {
   flex-direction: column;
@@ -1287,7 +1172,7 @@ p.sub-2 {
   border-radius: 6px;
   background: transparent;
   color: var(--ink-2);
-  font: 400 14px var(--font);
+  font: 400 var(--text-body) / var(--lh-body) var(--font);
   text-align: left;
   cursor: pointer;
 }

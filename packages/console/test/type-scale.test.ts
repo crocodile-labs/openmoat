@@ -1,9 +1,10 @@
-// The app's type scale and control sizes, pinned: @openmoat/ui's tokens must keep these
-// values, so a change to one of them is a deliberate one. The
-// scale: a page title 24/32 600, a dialog title 18/26 600, a section title 15/22 600,
-// body 14/22, meta 12/18, a table head 13px 600, a KPI number 20/28; a 32px button, a
-// 36px field, 44px table heads over 44px rows (56px with two lines); the shell's 232px
-// sidebar with 32px rows and its 56px top bar.
+// The product standard's type scale, sizes, elevation and motion, pinned: @openmoat/ui's
+// tokens must keep these values, so a change to one of them is a deliberate one. The
+// scale: a page title 24/32 700, a record's name 20/26 700, a dialog title 18/26 700, a
+// card title 16/22 700, body 14/20, small 12/16, a table head 14px 600; a 32px button and
+// field, 44px table heads over 52px rows (64px with two lines); 12px cards and dialogs,
+// 8px menus and table frames, 6px controls; the shell's 232px sidebar with 32px rows and
+// its 56px top bar; menus open in 160ms and close in 100ms, dialogs open in 300ms.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
@@ -33,36 +34,60 @@ describe('the type scale', () => {
   it.each([
     ['--h1-app', '24px'],
     ['--lh-h1-app', '32px'],
+    ['--weight-h1-app', '700'],
+    ['--track-h1-app', '-0.01em'],
+    ['--h-record', '20px'],
+    ['--lh-h-record', '26px'],
     ['--text-dialog-title', '18px'],
     ['--lh-dialog-title', '26px'],
-    ['--text-th', '13px'],
-    ['--weight-th', '600'],
-    ['--weight-h1-app', '600'],
-    ['--track-h1-app', '-0.01em'],
-    ['--h2-app', '15px'],
+    ['--h2-app', '16px'],
     ['--lh-h2-app', '22px'],
+    ['--weight-title', '700'],
+    ['--weight-strong', '600'],
+    ['--text-th', '14px'],
+    ['--weight-th', '600'],
     ['--text-body', '14px'],
-    ['--lh-body', '22px'],
+    ['--lh-body', '20px'],
     ['--text-meta', '12px'],
-    ['--lh-meta', '18px'],
-    ['--text-lead', '15px'],
-    ['--lh-lead', '24px'],
+    ['--lh-meta', '16px'],
+    ['--track-badge', '0.01em'],
+    ['--text-lead', '14px'],
+    ['--lh-lead', '20px'],
     ['--text-kpi-app', '20px'],
-    ['--lh-kpi-app', '28px'],
-    ['--h1-setup', '28px'],
-    ['--lh-h1-setup', '36px'],
-    ['--text-xs', '11px'],
+    ['--lh-kpi-app', '26px'],
+    ['--h1-setup', '24px'],
+    ['--lh-h1-setup', '32px'],
   ])('%s is %s', (name, value) => {
     expect(token(name)).toBe(value);
   });
 
+  it('has no size outside the scale: every text-size token is 12, 14, 16, 18, 20 or 24px', () => {
+    const shared = /:root\s*\{([^}]*)\}/.exec(tokens.replace(/\/\*[\s\S]*?\*\//g, ''))?.[1] ?? '';
+    const sizes = [...shared.matchAll(/--(?:text-[\w-]+|h1-app|h-record|h2-app|h1-setup)\s*:\s*([^;]+);/g)].map((m) => m[1]?.trim());
+    expect(sizes.length).toBeGreaterThan(10);
+    for (const s of sizes) expect(['12px', '14px', '16px', '18px', '20px', '24px']).toContain(s);
+  });
+
   it.each([
     ['--btn-h', '32px'],
-    ['--field-h', '36px'],
+    ['--field-h', '32px'],
     ['--control-h-lg', '44px'],
     ['--head-row-h', '44px'],
-    ['--row-h', '44px'],
-    ['--row-h-two', '56px'],
+    ['--row-h', '52px'],
+    ['--row-h-two', '64px'],
+    ['--menu-item-h', '32px'],
+    ['--menu-pad', '4px'],
+    ['--radius-card', '12px'],
+    ['--radius-dialog', '12px'],
+    ['--radius-table', '8px'],
+    ['--radius-menu', '8px'],
+    ['--radius-control', '6px'],
+    ['--radius-item', '4px'],
+    ['--card-pad', '24px'],
+    ['--dialog-pad', '24px'],
+    ['--dialog-w', '540px'],
+    ['--dialog-w-wide', '720px'],
+    ['--detail-label', '200px'],
     ['--nav-w', '232px'],
     ['--rail-w', '64px'],
     ['--nav-item-h', '32px'],
@@ -87,7 +112,7 @@ describe('the type scale', () => {
     const th = rule('.tbl th');
     expect(th).toMatch(/font-size:\s*var\(--text-th\)/);
     expect(th).toMatch(/font-weight:\s*var\(--weight-th\)/);
-    expect(th).toMatch(/background:\s*var\(--strip\)/);
+    expect(th).toMatch(/background:\s*var\(--th-bg\)/);
     expect(th).not.toMatch(/text-transform/);
     expect(th).not.toMatch(/letter-spacing/);
     expect(rule('.tbl')).toMatch(/font-size:\s*var\(--text-body\)/);
@@ -105,17 +130,57 @@ describe('the elevation ladder', () => {
   }
 
   it('menus and dialogs share the one soft shadow; the scrim is the ink at 20%', () => {
-    const soft = '0 0 0 1px rgba(17, 24, 39, 0.08), 0 12px 60px rgba(17, 24, 39, 0.12), 0 16px 36px -20px rgba(17, 24, 39, 0.2)';
+    const soft = '0 0 0 1px rgba(0, 9, 50, 0.12), 0 12px 60px rgba(0, 0, 0, 0.15), 0 12px 32px -16px rgba(0, 9, 50, 0.12)';
     expect(light('--shadow-dialog')).toBe(soft);
     expect(light('--shadow-popover')).toBe(soft);
     expect(light('--shadow-menu')).toBe('var(--shadow-popover)');
     expect(light('--shadow-palette')).toBe('var(--shadow-dialog)');
     expect(light('--scrim')).toBe('rgba(17, 24, 39, 0.2)');
-    expect(rule('.shell-menu')).toMatch(/box-shadow:\s*var\(--shadow-popover\)/);
-    expect(rule('.shell-menu')).toMatch(/border-radius:\s*var\(--radius\)/);
-    expect(rule('.menu-list')).toMatch(/box-shadow:\s*var\(--shadow-popover\)/);
+    expect(light('--line')).toBe('rgba(0, 9, 50, 0.12)');
+    expect(light('--control-ring')).toBe('rgba(0, 6, 46, 0.2)');
+    expect(light('--menu-line')).toBe('rgba(0, 0, 47, 0.15)');
+    expect(light('--th-bg')).toBe('rgba(0, 0, 85, 0.024)');
+    for (const menu of ['.shell-menu', '.menu-list', '.picker-list']) {
+      expect(rule(menu)).toMatch(/box-shadow:\s*var\(--shadow-popover\)/);
+      expect(rule(menu)).toMatch(/border-radius:\s*var\(--radius-menu\)/);
+      expect(rule(menu)).toMatch(/padding:\s*var\(--menu-pad\)/);
+    }
+    expect(rule('.dialog')).toMatch(/box-shadow:\s*var\(--shadow-dialog\)/);
+    expect(rule('.dialog')).toMatch(/border-radius:\s*var\(--radius-dialog\)/);
+    expect(rule('.card')).toMatch(/border-radius:\s*var\(--radius-card\)/);
+    expect(rule('.card')).toMatch(/padding:\s*var\(--card-pad\)/);
+    expect(rule('.card')).not.toMatch(/box-shadow/);
+    expect(rule('.btn2')).toMatch(/box-shadow:\s*inset 0 0 0 1px var\(--control-ring\)/);
+    expect(rule('.btnd')).toMatch(/background:\s*var\(--danger-soft\)/);
     expect(rule('.palette')).toMatch(/box-shadow:\s*var\(--shadow-dialog\)/);
     expect(rule('.palette-backdrop')).toMatch(/background:\s*var\(--scrim\)/);
+  });
+});
+
+describe('motion', () => {
+  it.each([
+    ['--ease-out', 'cubic-bezier(0.16, 1, 0.3, 1)'],
+    ['--dur-exit', '100ms'],
+    ['--dur-hover', '120ms'],
+    ['--dur-pop', '160ms'],
+    ['--dur-fade', '200ms'],
+    ['--dur-slide', '240ms'],
+    ['--dur-dialog', '300ms'],
+  ])('%s is %s', (name, value) => {
+    expect(token(name)).toBe(value);
+  });
+
+  it('menus pop in, fade out when closed; dialogs, drawers and toasts have their own', () => {
+    const css = components.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(rule('.shell-menu,\n.menu-list,\n.picker-list')).toMatch(/animation:\s*om-pop-in var\(--dur-pop\) var\(--ease-out\)/);
+    expect(css).toMatch(/@keyframes om-pop-in \{\s*from \{\s*opacity: 0;\s*transform: translateY\(-4px\) scale\(0\.97\);/);
+    expect(css).toMatch(/@keyframes om-dialog-in \{\s*from \{\s*opacity: 0;\s*transform: translateY\(5px\) scale\(0\.97\);/);
+    expect(css).toMatch(/\[data-state='closed'\][^{]*\{[^}]*om-pop-out var\(--dur-exit\)/);
+    expect(css).toMatch(/\.dialog \{\s*animation: om-dialog-in var\(--dur-dialog\) var\(--ease-out\)/);
+    expect(css).toMatch(/\.drawer \{\s*animation: om-drawer-in var\(--dur-slide\)/);
+    expect(css).toMatch(/\.toast \{\s*animation: om-toast-in var\(--dur-fade\)/);
+    // under reduced motion every animation and transition is off
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{[^@]*animation: none !important;[^@]*transition: none !important;/);
   });
 });
 
