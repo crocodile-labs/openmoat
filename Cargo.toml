@@ -82,7 +82,7 @@ schemars = { version = "1.2", default-features = false, features = ["derive", "s
 # The state directory's access list on Windows (ADR-083): the current
 # account, a folder's owner and DACL, a new DACL. Already in the lock on
 # Windows through rustix, tempfile and errno; the same version.
-windows-sys = { version = "0.61.2", default-features = false }
+windows-sys = { version = "0.101.0", default-features = false }
 # macOS's VM boundary of `openmoat run` (ADR-146): Apple's Virtualization
 # framework through its Objective-C classes. std has no Objective-C bridge;
 # these are the bindings ADR-023 option (a) names, generated from Apple's
