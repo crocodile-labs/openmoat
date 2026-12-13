@@ -2,7 +2,7 @@
 
 Status: proposed · Date: 2026-12-13 · Builds on ADR-117 (the
 possession gate), ADR-119 (team mode), ADR-152 decision 8 (team bundles), ADR-153
-decision 7 (`TeamApplyReport`), ADR-155 (team bundles from Cloud, `--from`), ADR-163
+decision 7 (`TeamApplyReport`), ADR-155 (team bundles from Cloud, `--from`), ADR-156 (system key paths), ADR-163
 (enrolment with a pairing code) · Depends on ADR-155's `team update --from <url>` being
 built first
 
@@ -33,46 +33,53 @@ Terms used below:
 
 ## Decision
 
-1. **`cloud enrol` offers the team rules after `enrolled`.** When the workspace has a
-   published bundle, `cloud enrol` fetches the descriptor and files as `team update
+1. **The team key comes from the person, never from Cloud** (ADR-155 decision 8: "the
+   team key is never taken from Cloud"). `cloud enrol` uses a team key only from one of:
+   - `--team-signer <key-file>` on the command line;
+   - a key file an admin or MDM tool placed beside ADR-156's organisation key:
+     `/Library/Application Support/OpenMoat/team.pub`, `/etc/openmoat/team.pub` or
+     `C:\ProgramData\OpenMoat\team.pub`. A public key needs integrity, not secrecy, so
+     the file is refused unless it is a regular file that neither the person's account
+     nor any other non-admin account can write, in a folder they cannot write;
+   - a key already pinned by an earlier `team join`.
+
+   The signer the descriptor names is only a hint: a bundle not signed by the person's
+   key is refused with `wrong_signer`.
+
+2. **With a team key, `cloud enrol` offers the team rules after `enrolled`.** When the
+   workspace has a published bundle, it fetches the descriptor and files as `team update
    --from` does (ADR-155 decision 2: same limits, HTTPS only, no redirect), verifies the
-   signature and every digest, and shows:
+   signature against the person's key and every digest, and shows:
 
    ```
    acme has team rules: version 13 · 6 rules · only stricter
-   Signed by security@acme.example  SHA256:Qm4f…9xT2
+   Signed by your team key  SHA256:Qm4f…9xT2
    Use acme's team rules on this machine? [Y/n]
    ```
 
-   Yes runs `team join`'s path unchanged on the fetched folder: it pins that signer,
+   Yes runs `team join`'s path unchanged on the fetched folder: it pins the key,
    installs the bundle, re-pins the lock after the possession code when the gate is on
    (ADR-117), and records the change in the policy-change ledger. No keeps the machine
    enrolled without team rules.
 
-2. **With `--pair` (ADR-163), the question moves to the onboarding page.** The page
-   shows the same three lines with a "Use acme's team rules" box, ticked by default. The
-   CLI asks nothing, as ADR-163 decision 3 says, and acts on what the person chose on
-   the page, carried in the enrolment answer. It prints the version, the signer
-   fingerprint and `openmoat team leave` to undo.
+3. **Without a team key, `cloud enrol` names the one command.** It enrols the machine,
+   installs no team rules, and prints:
 
-3. **Why the first signer may come from Cloud.** The descriptor is not trusted, so the
-   first pin is trust on first use: a Cloud that was taken over could offer its own key.
-   This is bounded by the layer: a team bundle cannot allow (a bundle with an allow
-   rule does not parse), and the never-widen check shows any widening and waits for the
-   person's `y` on every later serial. The worst a wrong signer can do is block too
-   much, which the person sees and undoes with `team leave`. Teams that want more pin
-   the signer themselves:
-   - `cloud enrol --team-signer <key-file>`: install only a bundle signed by that key,
-     refusing any other with `wrong_signer`. MDM tools pass this.
-   - A workspace setting, **Require the signer on the command line** (Business and
-     Enterprise): `cloud enrol` without `--team-signer` then enrols the machine and
-     offers no team rules. It names the flag.
+   ```
+   acme has team rules. Get the team key from your admin, then run:
+     openmoat team join --from https://cloud.openmoat.dev/acme/team --signer <key-file>
+   ```
+
+   With `--pair` (ADR-163) the CLI still asks nothing: with a key it acts on the "Use
+   acme's team rules" box the person ticked on the onboarding page, carried in the
+   enrolment answer; without one it prints the command above. Either way it prints the
+   version, the key's fingerprint and `openmoat team leave` to undo.
 
 4. **No bundle published yet.** `cloud enrol` says nothing about team rules. Later,
    `openmoat team update` with no argument, on an enrolled machine with no team pin,
-   reads the descriptor URL from the enrolment record and offers the same question as
-   decision 1. So one command, `openmoat team update`, covers both the first join and
-   every new version.
+   reads the descriptor URL from the enrolment record and, with a team key from decision
+   1, offers the same question as decision 2; without one it prints decision 3's
+   command. So `openmoat team update` covers both the first join and every new version.
 
 5. **A new outcome, additive within v1.1.** `TeamApplyReport.outcome` gains
    `not_joined`: the machine is enrolled and has no team pin, because the person said no
@@ -87,12 +94,14 @@ Terms used below:
 
 ## Consequences
 
-- One command connects a machine and gives it the workspace's rules. The person reads
-  the version and signer and says yes once.
+- A machine with the team key (from the admin, or placed by MDM) gets the workspace's
+  rules in the enrol step, with one yes. Without it, the person gets the exact command.
 - Cloud screens no longer need the word "team" beyond "team rules": the workspace is the
   team.
-- A taken-over Cloud can offer a wrong signer at the first join. The layer keeps the
-  damage to over-blocking, and Business and Enterprise can require an out-of-band pin.
+- A taken-over Cloud cannot make a machine trust another key: the key always comes from
+  the person or the admin's MDM, as ADR-155 requires.
+- The admin has one more thing to hand out: the team's public key file. Cloud's
+  onboarding page says so; it does not serve the key.
 - A machine that said no is visible in Cloud as "Not using team rules", not hidden
   among "Not fetched".
 
@@ -100,7 +109,8 @@ Terms used below:
 
 | Threat | Mitigation | Residual |
 |---|---|---|
-| Cloud offers its own signer at the first join | The bundle cannot allow; later widenings wait for `y`; the fingerprint is shown; `--team-signer` and the workspace setting pin it out of band | Trust on first use without `--team-signer` |
+| Cloud offers its own signer at the first join | The key comes only from `--team-signer`, the admin's system file or an earlier pin; any other signer is refused with `wrong_signer` | — |
+| A user-writable file poses as the admin's team key | The system file is refused unless no non-admin account, the person's included, can write it or its folder | An admin account on the machine can still replace it |
 | An agent runs `cloud enrol` or `team update` to install rules it wrote | Both need a terminal and no agent parent; `kernel-self` denies them | — |
 | A changed descriptor names other files | Every file's digest must be in the signed manifest | — |
 | The person says no and is forgotten | `not_joined` is reported and shown with its fix | The person can keep saying no |
@@ -108,6 +118,8 @@ Terms used below:
 ## Rejected
 
 - **Join silently at enrol.** The person would not see which key they now trust.
+- **Take the first team key from Cloud (trust on first use).** Simpler, but a taken-over
+  Cloud could make every new machine trust its key, against ADR-155 decision 8.
 - **Cloud makes and holds the team key.** Cloud would then be able to sign rules,
   against ADR-152 decision 8.
 - **A separate `openmoat cloud join-rules` command.** One more command to learn, and
@@ -115,8 +127,9 @@ Terms used below:
 
 ## Tests (when built)
 
-Enrol with a published bundle: yes installs and pins, no reports `not_joined`.
-`--team-signer` with another key refuses with `wrong_signer`. `--pair` with the box
+Enrol with a published bundle and `--team-signer`: yes installs and pins, no reports
+`not_joined`. A bundle signed by another key refuses with `wrong_signer`. No key: nothing
+installs and the command is printed. A user-writable system key file is refused. `--pair` with the box
 ticked installs without a question; unticked installs nothing. `team update` on an
 unjoined machine offers the join. A descriptor with an extra file is refused. No terminal
 or an agent parent refuses both commands. A fuzz target for the descriptor parser on
