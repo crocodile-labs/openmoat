@@ -185,7 +185,7 @@ describe('a host page’s breadcrumb', () => {
       extraRoutes: [{ path: 'members/join-requests', element: <h1>Join requests</h1>, breadcrumb: [{ text: 'Members', to: 'members' }, { text: 'Join requests' }] }],
     });
     const crumbs = await screen.findByRole('navigation', { name: 'Breadcrumb' });
-    await waitFor(() => expect(crumbs.textContent).toBe('Acme Labs/Members/Join requests'));
+    await waitFor(() => expect(crumbs.textContent).toBe('Members/Join requests'));
     expect(within(crumbs).getByRole('link', { name: 'Members' }).getAttribute('href')).toBe('/members');
   });
 });

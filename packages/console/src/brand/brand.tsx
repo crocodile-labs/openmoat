@@ -27,8 +27,8 @@ export const BRAND_TOKENS: Readonly<Record<BrandColor, readonly string[]>> = {
   accentStrong: ['--accent-strong', '--button-hover'],
   onAccent: ['--on-button'],
   sidebar: ['--sidebar'],
-  navSelected: ['--nav-selected'],
-  navHover: ['--nav-hover'],
+  navSelected: ['--nav-selected', '--sidebar-selected'],
+  navHover: ['--nav-hover', '--sidebar-hover'],
   focus: ['--focus'],
 };
 

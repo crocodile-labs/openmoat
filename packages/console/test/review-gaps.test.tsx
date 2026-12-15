@@ -94,18 +94,6 @@ describe('the Inbox week strip', () => {
   });
 });
 
-describe('the sidebar’s plan tags (248px)', () => {
-  it('beside a tag the label keeps its width and the tag gives way, cut with an ellipsis', () => {
-    const ui = css('../ui/src/components.css');
-    const label = rule(ui, '.nav-label:has(+ .nav-tag)');
-    expect(label).toContain('flex-shrink: 0');
-    expect(label).toContain('max-width: 75%');
-    const tag = rule(ui, '.nav-tag');
-    expect(tag).toContain('min-width: 0');
-    expect(tag).toContain('text-overflow: ellipsis');
-  });
-});
-
 describe('commands are never split inside a word or a flag', () => {
   it('command boxes keep each line whole and scroll sideways', () => {
     const consoleCss = css('src/console.css');

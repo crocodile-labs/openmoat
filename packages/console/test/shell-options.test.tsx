@@ -1,16 +1,15 @@
 // The shell's host options for Cloud: a breadcrumb without the workspace, the banner
-// strip under the top bar, the workspace menu opened from a page, the sidebar's groups,
+// strip under the top bar, the switcher opened from a page, the sidebar's groups,
 // and the avatar and organisation-mark fills. Each is optional: a host that passes none
 // gets the shell as before.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { Link } from 'react-router';
 import { WorkspaceMark, avatarFill, markFill, useTrail, useWorkspaceMenu } from '../src';
 import type { ConsoleAppProps, ExtraRoute } from '../src';
-import { navFor } from '../src';
 import { ACME, CONTOSO, LINKS, MAYA, NORTHWIND, renderConsole, sample } from './helpers';
 
 const nav = (): HTMLElement => screen.getByRole('navigation', { name: 'Workspace' });
@@ -36,16 +35,17 @@ describe('the breadcrumb without the workspace', () => {
     expect(crumbs().textContent).toBe('Settings/Profile');
     expect(within(crumbs()).getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('/settings');
     expect(within(crumbs()).getByText('Profile').getAttribute('aria-current')).toBe('page');
-    expect(within(crumbs()).queryByText('Acme Labs')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Switch workspace' })).toBeNull();
   });
 
-  it('left out, a host trail still starts at the workspace, as before', async () => {
+  it('left out, a host trail follows the workspace’s switcher', async () => {
     cloud({ route: '/members/requests', extraRoutes: [{ path: 'members/requests', element: <h1>Join requests</h1>, breadcrumb: [{ text: 'Members', to: 'members' }, { text: 'Join requests' }] }] });
     expect(await screen.findByRole('heading', { name: 'Join requests' })).toBeTruthy();
-    expect(crumbs().textContent).toBe('Acme Labs/Members/Join requests');
+    expect(screen.getByRole('button', { name: 'Switch workspace' }).textContent).toBe('Acme Labs');
+    expect(crumbs().textContent).toBe('Members/Join requests');
   });
 
-  it('a page sets it with useTrail(trail, "full"); leaving the page gives the workspace back', async () => {
+  it('a page sets it with useTrail(trail, "full"); leaving the page gives the switcher back', async () => {
     const user = userEvent.setup();
     function Account() {
       useTrail([{ text: 'Settings' }, { text: 'Notifications' }], 'full');
@@ -54,8 +54,10 @@ describe('the breadcrumb without the workspace', () => {
     cloud({ route: '/account', extraRoutes: [{ path: 'account', element: <Account /> }] });
     expect(await screen.findByRole('link', { name: 'Back to the inbox' })).toBeTruthy();
     expect(crumbs().textContent).toBe('Settings/Notifications');
+    expect(screen.queryByRole('button', { name: 'Switch workspace' })).toBeNull();
     await user.click(screen.getByRole('link', { name: 'Back to the inbox' }));
-    expect(crumbs().textContent).toBe('Acme Labs/Inbox');
+    expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Switch workspace' })).toBeTruthy();
   });
 
   it('in local mode a full trail leaves out this machine too', async () => {
@@ -99,7 +101,7 @@ describe('the banner slot', () => {
   });
 });
 
-describe('opening the workspace menu from a page', () => {
+describe('opening the switcher from a page', () => {
   function GoToWorkspaces() {
     const menu = useWorkspaceMenu();
     return (
@@ -109,29 +111,24 @@ describe('opening the workspace menu from a page', () => {
     );
   }
 
-  it('useWorkspaceMenu().open() opens the workspace menu; Escape closes it and gives focus back to the page’s button', async () => {
+  it('useWorkspaceMenu().open() opens the switcher; Escape closes it and gives focus back to the page’s button', async () => {
     const user = userEvent.setup();
     cloud({ route: '/no-access', extraRoutes: [{ path: 'no-access', element: <GoToWorkspaces /> }] });
     const go = await screen.findByRole('button', { name: 'Go to your workspaces' });
     expect(go.hasAttribute('disabled')).toBe(false);
     await user.click(go);
-    const menu = screen.getByRole('menu', { name: 'Workspace menu' });
-    expect(within(menu).getAllByRole('menuitemradio').map((r) => r.textContent)).toEqual([
-      'MRPersonalnothing waiting',
-      'AAcme Labs2 waiting for you',
-      'NNorthwindneeds company sign-in',
-      'CContosoread-only',
-    ]);
-    expect(screen.getByRole('button', { name: /^Workspace: Acme Labs/ }).getAttribute('aria-expanded')).toBe('true');
+    const menu = screen.getByRole('menu', { name: 'Switch workspace' });
+    expect(within(menu).getAllByRole('menuitemradio').map((r) => r.querySelector('.ws-row-name')?.textContent)).toEqual(['Personal', 'Acme Labs', 'Northwind', 'Contoso']);
+    expect(screen.getByRole('button', { name: 'Switch workspace' }).getAttribute('aria-expanded')).toBe('true');
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('menu')).toBeNull();
     expect(document.activeElement).toBe(go);
   });
 
-  it('the control itself still gives focus back to the control', async () => {
+  it('the switcher’s button itself still gets focus back', async () => {
     const user = userEvent.setup();
     cloud();
-    const control = screen.getByRole('button', { name: /^Workspace: Acme Labs/ });
+    const control = screen.getByRole('button', { name: 'Switch workspace' });
     await user.click(control);
     await user.keyboard('{Escape}');
     expect(document.activeElement).toBe(control);
@@ -154,30 +151,9 @@ describe('the sidebar groups', () => {
     ['Billing', '/billing'],
   ])('%s shows every group with its rows', (_page, route) => {
     cloud({ route });
-    expect(groupLabels()).toEqual(['Observe', 'Control', 'Workspace']);
-    for (const label of ['Inbox', 'Machines', 'Approvals', 'Members', 'Billing']) expect(within(nav()).getByRole('link', { name: new RegExp(`^${label}`) })).toBeTruthy();
-  });
-
-  it('a host row named for a former group (identity, settings) lands in Workspace, after its anchor', () => {
-    const sections = navFor('cloud', [
-      { section: 'identity', id: 'jit', label: 'Access requests', path: 'access-requests', icon: 'M4 4h16v16H4z', after: 'groups' },
-      { section: 'settings', id: 'workspace-settings', label: 'Settings', path: 'settings', icon: 'M4 4h16v16H4z' },
-    ], { kind: 'team', plan: 'Teams' });
-    expect(sections.map((s) => s.id)).toEqual(['home', 'observe', 'control', 'workspace']);
-    const ids = sections.find((s) => s.id === 'workspace')?.entries.map((e) => e.id) ?? [];
-    expect(ids.indexOf('jit')).toBe(ids.indexOf('groups') + 1);
-    expect(ids.at(-1)).toBe('workspace-settings');
-  });
-
-  it('the list scrolls alone: a line shows under the top row once it has moved', () => {
-    cloud();
-    const top = nav().querySelector('.side-top');
-    const list = nav().querySelector<HTMLElement>('.nav-scroll');
-    expect(top?.classList.contains('scrolled')).toBe(false);
-    if (list === null) throw new Error('no list');
-    list.scrollTop = 120;
-    fireEvent.scroll(list);
-    expect(top?.classList.contains('scrolled')).toBe(true);
+    expect(groupLabels()).toEqual(['You', 'Policy', 'Team']);
+    for (const label of ['Inbox', 'Machines', 'Approvals', 'Members']) expect(within(nav()).getByRole('link', { name: new RegExp(`^${label}`) })).toBeTruthy();
+    for (const label of ['Governance', 'Audit']) expect(within(nav()).getByRole('button', { name: label })).toBeTruthy();
   });
 });
 

@@ -1,7 +1,7 @@
 # @openmoat/console
 
 OpenMoat's console: the shell (the sidebar with its workspace menu, and the top bar with
-Search, the bell and the profile menu), and the
+the workspace switcher, Search, the bell and the profile menu), and the
 daily-use screens that show what your
 machines decided and what needs a person: the Inbox (the first page), Findings (with a
 finding's detail, the decoy hit among them), Cases, Analytics (with Usage and CI runs),
@@ -81,17 +81,17 @@ import { ConsoleApp, createSampleData } from '@openmoat/console';
 In local mode the sidebar's footer names this machine (`machineName`, or the one machine
 the data reports) and its menu holds Appearance (a row, "Appearance Light ›", whose
 sub-menu has Light, Dark and System), Help and "Stop · Ctrl-C in the terminal"; there is
-no bell, no New, no profile menu and no workspace list.
+no bell, no switcher, no profile menu and no workspace list.
 
-The shell, in either mode: a 232px sidebar with the product's mark and name in a fixed
-top row (with the collapse button), the pages in flat groups (Home without a label, then
-Observe, Control and, in Cloud, Workspace) that scroll between the top row and a fixed
-footer, and the footer's workspace button; a 56px top bar with the breadcrumb, the page's
-own actions, Search (⌘K), New and the bell, and the person's avatar, which opens the
-profile menu (Account settings, Documentation, Help and feedback, Theme, Switch account,
-Sign out). Theme is one row, "Theme Light ›": ArrowRight, Enter or a click opens its
-sub-menu (Light, Dark, System), ArrowLeft or Escape closes it and gives the row focus
-back, and choosing one keeps the profile menu open. Collapsed, the sidebar is a rail of icons, each with a tooltip and an
+The shell, in either mode: a 240px grey sidebar with the product's mark and name in a
+fixed top row (with the collapse button), the pages in flat groups (the daily pages
+without a label, then You, Policy and, in Cloud, Team, whose Governance and Audit open to
+show their pages) that scroll between the top row and a fixed footer, and the footer's
+workspace button, whose menu holds Invite team members, Team settings and Sign out; a
+56px top bar with the workspace's name, which opens the switcher (each workspace with
+its plan and members, then New workspace), a page's own trail and actions, Search (⌘K)
+and the bell, and the person's avatar, which opens the profile menu (the person, then
+Profile and Settings; signing out is the workspace menu's). Collapsed, the sidebar is a rail of icons, each with a tooltip and an
 accessible name that keeps its count. The first link on the page is "Skip to content",
 which moves focus to the page; a host does not need its own.
 
@@ -103,23 +103,22 @@ section shows the whole embedding):
   data={cloudData}
   mode="cloud"
   cacheScope={['org', orgId]}
-  workspace={{ id: orgId, name: 'Acme Labs', kind: 'team', role: 'Owner', plan: 'Teams', members: 6, href: '/acme-labs', live: { text: '2 waiting for you', tone: 'waiting' } }}
+  workspace={{ id: orgId, name: 'Acme Labs', kind: 'team', role: 'Owner', plan: 'Teams', members: 6, href: '/acme-labs' }}
   workspaces={workspaces}
   user={{ name: 'Maya R.', initials: 'MR', email: 'maya@acme.example' }}
-  links={{ upgrade: '/acme-labs/plans', settings: '/acme-labs/settings', account: '/account/profile', invite: '/acme-labs/members/invite', newWorkspace: '/new', notifications: '/acme-labs/notifications', newCase: '/acme-labs/cases/new' }}
-  permissions={['billing.manage', 'members.manage', 'policies.edit', 'cases.manage']}
+  links={{ upgrade: '/acme-labs/plans', settings: '/acme-labs/settings', account: '/account/profile', invite: '/acme-labs/members/invite', newWorkspace: '/new', notifications: '/acme-labs/notifications' }}
+  permissions={['members.manage']}
   bellCount={5}
   onSignOut={signOut}
   onSsoStepUp={(id) => openStepUp(id)}
   extraRoutes={[{ path: 'members', element: <MembersPage /> }]}
-  extraNav={[{ section: 'settings', id: 'plan-usage', label: 'Plan usage', path: 'plan-usage', icon: 'M4 4h16v16H4z' }]}
   onAction={(action) => runHostAction(action)}
 />
 ```
 
 - `workspaces` are the person's workspaces (the "Shell props" table below). The
-  workspace menu shows each as a link to its `href` (so ⌘-click opens it in a new tab),
-  with its mark, its live line and a tick on the current one. Switching is navigation.
+  switcher shows each as a link to its `href` (so ⌘-click opens it in a new tab), with
+  its mark, its plan and members and a tick on the current one. Switching is navigation.
   `onSwitchWorkspace` is optional: it is told the workspace's id when the person follows
   its link in the same tab, before the navigation (to remember the last workspace on this
   device, say).
@@ -288,20 +287,20 @@ starting with one `/`, or a full URL of the same origin. Any other (`javascript:
 
 | Prop | What it does |
 |---|---|
-| `workspace`, `workspaces` | `{ id, name, kind: 'personal' \| 'team', role, plan, href, markTone?, members?, live?, needsSso? }`. `markTone` colours a team's mark: `info` (the default, blue), `ok`, `warn`, `bad`, `grey`, or `name` for a fill picked from its name (`markFill`). `members` gives "Teams · 6 members"; `live` is the row's live line `{ text, tone?: 'plain' \| 'waiting' \| 'sign-in' }` (`waiting` amber, `sign-in` a lock), `null` when it failed to load (shown "—"). A Personal workspace hides the team-only rows; `plan` (one of `PLANS`) puts a plan tag on rows above it. At 7 workspaces the menu gets a filter field |
+| `workspace`, `workspaces` | `{ id, name, kind: 'personal' \| 'team', role, plan, href, markTone?, members?, needsSso? }`. The shell draws each workspace's mark as its letter on a quiet square; `markTone` colours `WorkspaceMark` on a host's own pages: `info` (the default, blue), `ok`, `warn`, `bad`, `grey`, or `name` for a fill picked from its name (`markFill`). `members` gives "12 members" in the workspace menu and, with `plan`, "Teams · 12 members" in the switcher; `needsSso` adds a lock. A Personal workspace hides the team-only rows. At 7 workspaces the switcher gets a filter field |
 | `onSwitchWorkspace(id)` | Told before a same-tab switch |
 | `onSsoStepUp(id)` | A row with `needsSso` was chosen: the host shows the company sign-in step-up instead of the shell navigating |
 | `user` | `{ name, initials, email? }`: the avatar and the head of the profile menu (with the e-mail), the initials on a Personal workspace's mark |
-| `links` | `{ upgrade?, settings?, account?, invite?, switchAccount?, newWorkspace?, signOut?, notifications?, newCase?, joinRequests?, pendingChanges?, pendingChange?, signingKey?, machineTokens?, slack? }`: the host's pages. A menu row shows only with its link: `settings` is the workspace menu's "Workspace settings", `invite` its "Invite team members", `newWorkspace` its "Create workspace"; `account` is the profile menu's "Account settings" and `switchAccount` its "Switch account"; `upgrade` is "Compare plans" on a plan's state, `joinRequests` and `pendingChanges` the inbox's "Answer" and "Review change", `pendingChange` a template with `{id}` (`/acme-labs/changes/{id}`) that "Review change" opens for a row with a `changeId` (the list otherwise), `invite` also the Personal inbox's "Invite", `signingKey` Policies' "Signing key ›", `machineTokens` the quiet action on Machines, `slack` the Slack line on Approvals |
-| `permissions` | `'billing.manage'`, `'members.manage'`, `'policies.edit'`, `'cases.manage'`. `billing.manage` gates no shell row now (the workspace menu has no Upgrade; "Compare plans" shows with `links.upgrade`); "Invite team members" and "Invite people" `members.manage`; "New rule" `policies.edit` (and `policyDrafts`); "New case" `cases.manage` (and `cases`). Left out, every linked row shows |
-| `onSignOut`, `onSwitchAccount` | Sign out and Switch account as buttons (the `links` forms otherwise) |
+| `links` | `{ upgrade?, settings?, account?, invite?, newWorkspace?, signOut?, notifications?, newCase?, joinRequests?, pendingChanges?, pendingChange?, signingKey?, machineTokens?, slack? }`: the host's pages. A menu row shows only with its link: `settings` is the workspace menu's "Team settings" and the profile menu's "Settings", `invite` its "Invite team members", `signOut` its "Sign out" without `onSignOut`, `newWorkspace` the switcher's "New workspace" (Cloud passes it to Owners and Admins only); `account` is the profile menu's "Profile"; `upgrade` is "Compare plans" on a plan's state, `joinRequests` and `pendingChanges` the inbox's "Answer" and "Review change", `pendingChange` a template with `{id}` (`/acme-labs/changes/{id}`) that "Review change" opens for a row with a `changeId` (the list otherwise), `invite` also the Personal inbox's "Invite", `signingKey` Policies' "Signing key ›", `machineTokens` the quiet action on Machines, `slack` the Slack line on Approvals |
+| `permissions` | `'members.manage'`: "Invite team members" and "Invite people". Left out, every linked row shows |
+| `onSignOut` | The workspace menu's Sign out as a button (`links.signOut` otherwise) |
 | `bellCount`, `onOpenNotifications` | The bell's unread count; a plain click calls `onOpenNotifications` (the `links.notifications` link opens otherwise) |
 | `elevation` | `{ role, endsAt, onEnd }`: a just-in-time role (Enterprise, `rbac.jit`). An amber line counts down to `endsAt` on the console's clock; "End now" calls `onEnd` and asks nothing; at zero it is gone |
 | `navLoading` | Skeleton rows until the workspace answers |
 | `hiddenNav` | Nav row ids the role cannot use: hidden, not greyed out. Pages without a row take theirs too (`approval-settings`, `ci-runs`, `PAGES`). A deep link to one shows "You don’t have access to …", the permission it needs and who to ask (`accessContact`) |
 | `grants`, `accessContact` | The person's permissions, for the controls on a page; who a person without access asks |
 | `navBadges` | `{ [rowId]: { count, waiting? } }` for rows the host owns (Machine approvals) |
-| `extraNav`, `extraRoutes` | The host's own rows and pages. A route's `breadcrumb` sets the top bar's trail after the workspace for a page under another: `[{ text: 'Members', to: 'members' }, { text: 'Join requests' }]` (each `to` relative to the console's mount). With `breadcrumbMode: 'full'` the trail stands alone, for a page outside the workspace: `[{ text: 'Settings', to: 'settings' }, { text: 'Profile' }]` reads "Settings / Profile" |
+| `extraRoutes` | The host's own pages. A route's `breadcrumb` sets the top bar's trail after the workspace for a page under another: `[{ text: 'Members', to: 'members' }, { text: 'Join requests' }]` (each `to` relative to the console's mount). With `breadcrumbMode: 'full'` the trail stands alone, for a page outside the workspace: `[{ text: 'Settings', to: 'settings' }, { text: 'Profile' }]` reads "Settings / Profile" |
 | `machineName` | Local mode: this machine's name |
 | `topBarActions` | Quiet actions at the right of the top bar, after the page's own |
 | `topBarStart` | A quiet note after the breadcrumb ("Sample data"); the right side stays for actions |
@@ -309,16 +308,17 @@ starting with one `/`, or a full URL of the same origin. Any other (`javascript:
 | `theme`, `onThemeChange` | `'light' \| 'dark' \| 'system'`; the local menu's Appearance sets it (on `<html data-theme>` when the host does not) |
 | `brand` | White-label branding (below) |
 
-Which nav rows show follows from `navFor(mode, extraNav, { kind, plan, capabilities,
-hidden })`: `everywhere` rows in both modes, `cloud` rows in Cloud, `team` rows in a team
-workspace; a row with a capability (Cases, Machine approvals, Policy rollout and
-library, Evidence, Audit export, the Activity log) shows only while it is on. Every group
-stays open, so every page is one click away; the list scrolls when the window is short.
-A host row with `section: 'identity'` or `section: 'settings'` lands in the Workspace
-group (after the row its `after` names, or at the end).
+Which nav rows show follows from `navFor(mode, { kind, capabilities, hidden })`:
+`everywhere` rows in both modes, `cloud` rows in Cloud, `team` rows in a team workspace; a
+row with a capability (Evidence, Audit export, the Activity log) shows only while it is
+on, and the host's `hiddenNav` hides what the role or plan cannot use. Governance and
+Audit open to show their pages (open from the start while one of them is the page); a
+folder with no row left is not drawn. Every group stays open; the list scrolls when the
+window is short. Cases, Usage, Machine approvals, Fleet health, Policy rollout and
+Policy library have no row: they open by address and from other pages.
 
 Keyboard: ⌘K (Ctrl+K) opens the palette, ⌘\ collapses the sidebar to its rail, ⌘O opens
-the workspace menu (then ⌘1–9 jumps to a workspace), Escape closes a menu or the palette
+the switcher (then ⌘1–9 jumps to a workspace; locally, this machine's menu), Escape closes a menu or the palette
 and gives focus back to what opened it. Focus stays inside an open menu or the palette;
 arrow keys, Home and End move between a menu's rows. The current page's row carries
 `aria-current="page"`.

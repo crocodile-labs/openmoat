@@ -1,20 +1,20 @@
-// The console's frame. The sidebar is 232px and white: a fixed 56px top row with the
+// The console's frame. The sidebar is 240px and grey: a fixed 56px top row with the
 // product's mark and name and the collapse button; the page list in flat groups (the
-// daily pages, then Observe, Control and Workspace under 12px labels), which alone
-// scrolls, a thin line showing under the top row once it has; and a fixed footer with
-// the workspace (its mark, name, plan and members) that opens the workspace menu.
-// Collapsed, it is a rail of icons, each with its name for screen readers and as a tip.
-// The 56px top bar holds the breadcrumb, the page's quiet actions, "Search ⌘K", New, the
-// bell and the person's avatar, which opens the profile menu. The host's optional
-// `banner` runs full width under the top bar. A page opens the workspace menu with
+// daily pages, then You, Policy and Team under 12px labels; Team's Governance and Audit
+// open to show their pages), which alone scrolls; and a fixed footer with the workspace
+// (its mark and name) that opens the workspace menu. Collapsed, it is a rail of icons,
+// each with its name for screen readers and as a tip. The 56px top bar holds the
+// workspace's name, which opens the switcher, a page's own trail, its quiet actions,
+// Search, the bell and the person's avatar, which opens the profile menu. The host's
+// optional `banner` runs full width under the top bar. A page opens the switcher with
 // `useWorkspaceMenu().open()`.
 //
-// Local mode keeps the same frame: the footer names this machine and its menu holds
-// Appearance, Help and how to stop; there is no bell, New, avatar or workspace list.
+// Local mode keeps the same frame: the top bar and the footer name this machine, and the
+// footer's menu holds Appearance, Help and how to stop; there is no switcher, bell or avatar.
 //
 // Keyboard: a skip link leads to the page; ⌘K (Ctrl+K) opens the palette, ⌘\ collapses
-// or expands the sidebar, ⌘O opens the workspace menu, Escape closes what is open and
-// gives focus back to its opener.
+// or expands the sidebar, ⌘O opens the switcher (this machine's menu locally), Escape
+// closes what is open and gives focus back to its opener.
 //
 // `<main key={screenKey}>` remounts the screen when the screen changes: each screen starts
 // fresh (its filters, its selection, its focus). The key is the cache scope (the
@@ -27,7 +27,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import type { MouseEvent } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 import { useBrand } from '../brand';
-import { PageChromeContext, avatarFill } from '../components/Parts';
+import { PageChromeContext } from '../components/Parts';
 import type { BreadcrumbMode, Crumb } from '../components/Parts';
 import { useConsoleKeys, useShellInfo, useThisMachine } from '../data/hooks';
 import type { ShellInfo } from '../data/types';
@@ -36,16 +36,15 @@ import { useConsoleConfig, useNow, usePath } from '../lib/config';
 import { sameOriginHref } from '../lib/href';
 import { Icon } from './icons';
 import { shell } from './messages';
-import { activeEntry, navFor, visibleEntries } from './nav';
-import type { NavEntry, NavSection } from './nav';
-import { NewMenu, useNewItems } from './NewMenu';
+import { activeEntry, navFor, sectionEntries } from './nav';
+import type { NavEntry, NavFolder, NavSection } from './nav';
 import { ShellPalette } from './ShellPalette';
 import type { ConsoleShellProps, NavBadge, ThemeChoice } from './types';
 import { useMenu } from './useMenu';
 import { WorkspaceMenuContext } from './menuControl';
-import { ElevationLine, LocalMenu, ProfileMenu, WorkspaceControl, WorkspaceMark, WorkspaceMenu } from './WorkspaceMenu';
+import { ElevationLine, LocalMenu, ProfileMenu, SHORTCUT_O, WorkspaceControl, WorkspaceMenu, WorkspaceSwitcher } from './WorkspaceMenu';
 
-export type { ConsoleShellProps, ConsoleUser, NavBadge, ShellElevation, ShellLinks, ShellPermission, ThemeChoice, Workspace, WorkspaceLive, WorkspaceMarkTone } from './types';
+export type { ConsoleShellProps, ConsoleUser, NavBadge, ShellElevation, ShellLinks, ShellPermission, ThemeChoice, Workspace, WorkspaceMarkTone } from './types';
 
 function applyTheme(choice: ThemeChoice): void {
   const dark = choice === 'dark' || (choice === 'system' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -74,31 +73,52 @@ function useTheme(theme: ThemeChoice | undefined, onChange: ((t: ThemeChoice) =>
 function Badge({ badge }: { readonly badge: NavBadge | undefined }) {
   if (!badge || badge.count <= 0) return null;
   return (
-    <span className={cx('nav-badge num', badge.waiting && 'wait')} aria-label={badge.waiting ? shell.waitingBadge(badge.count) : shell.countBadge(badge.count)}>
+    <span className="nav-badge num" aria-label={badge.waiting ? shell.waitingBadge(badge.count) : shell.countBadge(badge.count)}>
       {badge.count}
     </span>
   );
 }
 
-/** Whether a row's link matches only its own path (the Inbox, Analytics with Usage under it). */
+/** Whether a row's link matches only its own path: the Inbox, and Analytics, whose Usage page is not its row. */
 function exact(e: NavEntry): boolean {
   return e.path === '' || e.path === 'analytics';
 }
 
-function NavRow({ entry, badge }: { readonly entry: NavEntry; readonly badge: NavBadge | undefined }) {
+/** A page's row; inside a folder it has no icon and sits under the folder's name. */
+function NavRow({ entry, badge, sub = false }: { readonly entry: NavEntry; readonly badge: NavBadge | undefined; readonly sub?: boolean }) {
   const to = usePath();
   return (
-    <NavLink to={to(entry.path)} end={exact(entry)} className={cx('nav-item', entry.sub && 'nav-sub')}>
-      {!entry.sub && <Icon d={entry.icon} size={16} />}
+    <NavLink to={to(entry.path)} end={exact(entry)} className={cx('nav-item', sub && 'nav-sub')}>
+      {!sub && <Icon d={entry.icon} size={16} />}
       <span className="nav-label">{entry.label}</span>
-      {entry.planTag !== undefined ? (
-        <span className="nav-tag" title={shell.planTag(entry.planTag)}>
-          {entry.planTag}
-        </span>
-      ) : (
-        <Badge badge={badge} />
-      )}
+      <Badge badge={badge} />
     </NavLink>
+  );
+}
+
+/** Governance, Audit: a button that shows or hides its pages; open from the start while one of them is the page. */
+function NavFolderRow({ folder, activeId, badges }: { readonly folder: NavFolder; readonly activeId: string | null; readonly badges: Readonly<Record<string, NavBadge>> }) {
+  const listId = useId();
+  const holdsActive = folder.entries.some((e) => e.id === activeId);
+  const [state, setState] = useState({ open: holdsActive, holdsActive });
+  // Arriving at one of its pages from elsewhere opens it; leaving keeps it as it was.
+  if (state.holdsActive !== holdsActive) setState({ open: state.open || holdsActive, holdsActive });
+  const { open } = state;
+  return (
+    <>
+      <button type="button" className="nav-item nav-folder" aria-expanded={open} aria-controls={listId} onClick={() => setState({ open: !open, holdsActive })}>
+        <Icon d={folder.icon} size={16} />
+        <span className="nav-label">{folder.label}</span>
+        <span className="nav-chev">
+          <Icon name="chevr" size={14} strokeWidth={2} />
+        </span>
+      </button>
+      <div id={listId} className="nav-folder-list" hidden={!open}>
+        {folder.entries.map((e) => (
+          <NavRow key={e.id} entry={e} badge={badges[e.id]} sub />
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -113,9 +133,14 @@ function NavGroup({ section, activeId, badges }: { readonly section: NavSection;
           {section.name}
         </p>
       )}
-      {visibleEntries(section, activeId).map((e) => (
-        <NavRow key={e.id} entry={e} badge={badges[e.id]} />
-      ))}
+      {section.items.map((item) => {
+        switch (item.kind) {
+          case 'page':
+            return <NavRow key={item.id} entry={item} badge={badges[item.id]} />;
+          case 'folder':
+            return <NavFolderRow key={item.id} folder={item} activeId={activeId} badges={badges} />;
+        }
+      })}
     </div>
   );
 }
@@ -152,15 +177,8 @@ function approvalsBadgeCount(info: ShellInfo | undefined, local: boolean, relay:
   return info.approvalsOwn ?? 0;
 }
 
-/** Whether the page list has scrolled: the top row then draws its line. */
-function useScrolled() {
-  const [scrolled, setScrolled] = useState(false);
-  const onScroll = useCallback((e: { readonly currentTarget: HTMLElement }) => setScrolled(e.currentTarget.scrollTop > 0), []);
-  return [scrolled, onScroll] as const;
-}
-
 export function ConsoleShell(props: ConsoleShellProps) {
-  const { workspace, user, links = {}, permissions, bellCount, onOpenNotifications, elevation, navLoading = false, hiddenNav, navBadges, extraNav = [], machineName, topBarActions, topBarStart, banner, theme, onThemeChange, onSignOut, onSwitchAccount, children } = props;
+  const { workspace, user, links = {}, permissions, bellCount, onOpenNotifications, elevation, navLoading = false, hiddenNav, navBadges, machineName, topBarActions, topBarStart, banner, theme, onThemeChange, onSignOut, children } = props;
   const { mode, base, capabilities } = useConsoleConfig();
   const brand = useBrand();
   const info = useShellInfo();
@@ -176,10 +194,9 @@ export function ConsoleShell(props: ConsoleShellProps) {
   const moveFocusToToggle = useRef(false);
   const [collapsed, setCollapsed] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [scrolled, onNavScroll] = useScrolled();
   const [themeNow, chooseTheme] = useTheme(theme, onThemeChange);
   const wsMenu = useMenu();
-  const newMenu = useMenu();
+  const switcher = useMenu();
   const profileMenu = useMenu();
   // A page's quiet actions render into this slot; its trail replaces the nav row's name.
   const [slot, setSlot] = useState<HTMLSpanElement | null>(null);
@@ -190,9 +207,8 @@ export function ConsoleShell(props: ConsoleShellProps) {
   const thisMachine = useThisMachine(local && machineName === undefined);
   const machine = local ? (machineName ?? thisMachine.data ?? shell.local.fallbackName) : null;
 
-  const sections = navFor(mode, extraNav, {
+  const sections = navFor(mode, {
     kind: workspace?.kind ?? 'team',
-    ...(workspace ? { plan: workspace.plan } : {}),
     capabilities,
     ...(hiddenNav ? { hidden: hiddenNav } : {}),
   });
@@ -206,11 +222,11 @@ export function ConsoleShell(props: ConsoleShellProps) {
     approvals: { count: approvalsBadgeCount(info.data, local, capabilities.answerApprovals), waiting: true },
     ...navBadges,
   };
-  const newItems = useNewItems(links, permissions);
   const screenKey = `${JSON.stringify(keys.all())}/${path}`;
   const bellHref = sameOriginHref(links.notifications);
   const showBell = !local && (bellHref !== null || onOpenNotifications !== undefined);
   const hasMenu = local || workspace !== undefined;
+  const hasSwitcher = !local && workspace !== undefined;
   const profileUser = local ? undefined : user;
 
   // The brand's colours, written onto this wrapper as tokens: everything inside reads them.
@@ -233,7 +249,8 @@ export function ConsoleShell(props: ConsoleShellProps) {
     moveFocusToToggle.current = false;
   }, [collapsed]);
 
-  const { show: showWsMenu } = wsMenu;
+  // ⌘O and a page's `useWorkspaceMenu().open()` open the switcher, or locally this machine's menu.
+  const showWsMenu = hasSwitcher ? switcher.show : wsMenu.show;
   const wsMenuControl = useMemo(() => ({ available: hasMenu, open: () => (hasMenu ? showWsMenu() : undefined) }), [hasMenu, showWsMenu]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -258,7 +275,7 @@ export function ConsoleShell(props: ConsoleShellProps) {
   const menu = !wsMenu.mounted ? null : local ? (
     <LocalMenu machine={machine ?? ''} theme={themeNow} onTheme={chooseTheme} menu={wsMenu} placement={menuPlacement} />
   ) : workspace ? (
-    <WorkspaceMenu {...props} current={workspace} menu={wsMenu} placement={menuPlacement} />
+    <WorkspaceMenu links={links} {...(permissions ? { permissions } : {})} {...(onSignOut ? { onSignOut } : {})} current={workspace} menu={wsMenu} placement={menuPlacement} />
   ) : null;
 
   const bellLabel = shell.notifications(bellCount ?? 0);
@@ -295,13 +312,13 @@ export function ConsoleShell(props: ConsoleShellProps) {
   const footer = hasMenu && (
     <div className="ws-control">
       {elevated && elevation && <ElevationLine role={elevation.role} left={left} onEnd={elevation.onEnd} />}
-      <WorkspaceControl workspace={workspace} user={user} machine={machine} menu={wsMenu} />
+      <WorkspaceControl workspace={workspace} machine={machine} menu={wsMenu} rail={false} />
     </div>
   );
 
   const sidebar = (
     <nav aria-label={shell.navLabel} className="side-nav">
-      <div className={cx('side-top', scrolled && 'scrolled')}>
+      <div className="side-top">
         <Link className="side-brand" to={to('')} aria-label={shell.home(brand.productName)}>
           {brand.logo !== null && <span className="side-logo">{brand.logo}</span>}
           <span className="side-product">{brand.productName}</span>
@@ -310,7 +327,7 @@ export function ConsoleShell(props: ConsoleShellProps) {
           <Icon name="collapse" />
         </button>
       </div>
-      <div className="nav-scroll" onScroll={onNavScroll}>
+      <div className="nav-scroll">
         {navLoading ? <NavSkeleton /> : sections.map((s) => <NavGroup key={s.id} section={s} activeId={activeId} badges={badges} />)}
       </div>
       {footer}
@@ -342,44 +359,28 @@ export function ConsoleShell(props: ConsoleShellProps) {
           sections.map((s, i) => (
             <div key={s.id} className="rail-group" role="group" aria-label={s.name}>
               {i > 0 && <span className="rail-div" aria-hidden="true" />}
-              {s.entries.filter((e) => !e.sub).map(railItem)}
+              {sectionEntries(s).map(railItem)}
             </div>
           ))}
       </div>
       {hasMenu && (
         <div className="ws-control">
-          <button
-            id={wsMenu.buttonId}
-            type="button"
-            className="rail-btn ws"
-            aria-haspopup="menu"
-            aria-expanded={wsMenu.open}
-            aria-controls={wsMenu.open ? wsMenu.menuId : undefined}
-            aria-label={machine !== null ? shell.local.control(machine) : shell.workspace.control(workspace?.name ?? '')}
-            aria-keyshortcuts="Meta+O Control+O"
-            onClick={wsMenu.toggle}
-          >
-            {workspace && !local ? (
-              <WorkspaceMark workspace={workspace} size="md" user={user} />
-            ) : (
-              <span className="ws-mark md machine" aria-hidden="true">
-                <Icon name="machine" size={14} />
-              </span>
-            )}
-          </button>
+          <WorkspaceControl workspace={workspace} machine={machine} menu={wsMenu} rail />
         </div>
       )}
       {menu}
     </nav>
   );
 
+  // In Cloud the workspace's name opens the switcher and a page's own trail follows it; a
+  // nav page has none, its row already says where it is. Locally the trail starts at this
+  // machine and ends at the page.
   const crumbs: { readonly text: string; readonly to: string | null }[] = [];
-  if (trail.mode !== 'full') {
-    if (machine !== null) crumbs.push({ text: machine, to: to('') });
-    else if (workspace) crumbs.push({ text: workspace.name, to: to('') });
-  }
+  const startsAtWorkspace = trail.mode !== 'full';
+  if (startsAtWorkspace && machine !== null) crumbs.push({ text: machine, to: to('') });
   if (trail.crumbs !== null) for (const c of trail.crumbs) crumbs.push({ text: c.text, to: c.to ?? null });
-  else if (active) crumbs.push({ text: active.entry.label, to: null });
+  else if (local && active) crumbs.push({ text: active.entry.label, to: null });
+  const showSwitcher = hasSwitcher && startsAtWorkspace && workspace !== undefined;
 
   return (
     <PageChromeContext.Provider value={chrome}>
@@ -392,25 +393,53 @@ export function ConsoleShell(props: ConsoleShellProps) {
       <div className="app-body">
         <header className="top-bar">
           {fetching > 0 && <span className="topbar-progress" role="progressbar" aria-label={shell.loadingData} />}
-          <nav className="top-crumbs" aria-label={shell.breadcrumb}>
-            {crumbs.map((c, i) => {
-              const last = i === crumbs.length - 1;
-              return (
-                <span key={`${i}-${c.text}`} className="row">
-                  {last ? (
-                    <span aria-current="page">{c.text}</span>
-                  ) : (
-                    <>
-                      {c.to !== null ? <Link to={c.to}>{c.text}</Link> : <span>{c.text}</span>}
-                      <span className="sep" aria-hidden="true">
-                        /
-                      </span>
-                    </>
-                  )}
-                </span>
-              );
-            })}
-          </nav>
+          {showSwitcher && (
+            <button
+              id={switcher.buttonId}
+              type="button"
+              className="top-workspace"
+              aria-label={shell.workspace.switcher}
+              aria-haspopup="menu"
+              aria-expanded={switcher.open}
+              aria-controls={switcher.open ? switcher.menuId : undefined}
+              aria-keyshortcuts={SHORTCUT_O}
+              onClick={switcher.toggle}
+            >
+              {workspace.name}
+              <Icon name="chevud" size={14} strokeWidth={2} />
+            </button>
+          )}
+          {switcher.mounted && workspace !== undefined && (
+            <WorkspaceSwitcher
+              current={workspace}
+              links={links}
+              {...(props.workspaces ? { workspaces: props.workspaces } : {})}
+              {...(props.onSwitchWorkspace ? { onSwitchWorkspace: props.onSwitchWorkspace } : {})}
+              {...(props.onSsoStepUp ? { onSsoStepUp: props.onSsoStepUp } : {})}
+              menu={switcher}
+            />
+          )}
+          {crumbs.length > 0 && (
+            <nav className="top-crumbs" aria-label={shell.breadcrumb}>
+              {crumbs.map((c, i) => {
+                const last = i === crumbs.length - 1;
+                return (
+                  <span key={`${i}-${c.text}`} className="row">
+                    {last ? (
+                      <span aria-current="page">{c.text}</span>
+                    ) : (
+                      <>
+                        {c.to !== null ? <Link to={c.to}>{c.text}</Link> : <span>{c.text}</span>}
+                        <span className="sep" aria-hidden="true">
+                          /
+                        </span>
+                      </>
+                    )}
+                  </span>
+                );
+              })}
+            </nav>
+          )}
           {topBarStart !== undefined && <span className="top-note">{topBarStart}</span>}
           <div className="top-actions" role="group" aria-label={shell.pageActions}>
             <span ref={setSlot} className="row page-actions" />
@@ -420,19 +449,13 @@ export function ConsoleShell(props: ConsoleShellProps) {
             <button type="button" className="top-search" aria-label={shell.searchLabel} aria-keyshortcuts="Meta+K Control+K" onClick={() => setPaletteOpen(true)}>
               <Icon name="search" size={16} />
               <span>{shell.search}</span>
-              <kbd aria-hidden="true">{shell.searchKey}</kbd>
             </button>
-            {!local && newItems.length > 0 && (
-              <button id={newMenu.buttonId} type="button" className="top-icon" aria-label={shell.newMenu} aria-haspopup="menu" aria-expanded={newMenu.open} aria-controls={newMenu.open ? newMenu.menuId : undefined} onClick={newMenu.toggle}>
-                <Icon name="plus" />
-              </button>
-            )}
             {bell}
             {profileUser !== undefined && (
               <button
                 id={profileMenu.buttonId}
                 type="button"
-                className={`avatar md top-avatar a${avatarFill(profileUser.name)}`}
+                className="avatar top-avatar"
                 aria-label={shell.profile.button(profileUser.name)}
                 aria-haspopup="menu"
                 aria-expanded={profileMenu.open}
@@ -443,9 +466,8 @@ export function ConsoleShell(props: ConsoleShellProps) {
               </button>
             )}
           </div>
-          {newMenu.mounted && <NewMenu items={newItems} menu={newMenu} placement="below" />}
           {profileMenu.mounted && profileUser !== undefined && (
-            <ProfileMenu user={profileUser} links={links} {...(onSignOut ? { onSignOut } : {})} {...(onSwitchAccount ? { onSwitchAccount } : {})} theme={themeNow} onTheme={chooseTheme} menu={profileMenu} />
+            <ProfileMenu user={profileUser} links={links} menu={profileMenu} />
           )}
         </header>
         {banner !== undefined && banner !== null && banner !== false && <div className="shell-banner">{banner}</div>}

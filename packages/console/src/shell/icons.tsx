@@ -25,7 +25,7 @@ export const ICON = {
   shield: 'M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6zM9 12l2 2 4-4',
   rule: 'M6 3h9l4 4v14H6zM9 12h7M9 16h5',
   case: 'M4 7h16v13H4zM9 7V4h6v3M4 12h16',
-  user: 'M16 19v-1a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v1M10 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
   machine: 'M3 4h18v12H3zM8 20h8M12 16v4',
   session: 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z',
   page: 'M6 3h9l4 4v14H6zM14 3v5h5',

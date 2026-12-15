@@ -1,77 +1,77 @@
-// The sidebar: four flat groups and their rows, in order: the daily pages (Inbox first,
-// no label), Observe, Control and Workspace; and the rules that decide which rows show.
-// Every group is always open; the list scrolls between the sidebar's fixed top row and
-// its fixed footer.
+// The sidebar: four flat groups and their rows, in order: the daily pages (no label),
+// You, Policy and Team. Team's Governance and Audit are rows that open to show their
+// pages. The list scrolls between the sidebar's fixed top row and its fixed footer.
 //
 // Which rows show is never written per workspace. It follows from where the console runs
 // and what the host says about the workspace:
 // - `availability`: `everywhere` rows show in the local console too; `cloud` rows only
 //   in Cloud; `team` rows only in a Cloud team workspace (a Personal workspace hides
 //   them, it does not grey them out);
-// - `capability`: the row shows only while that capability is on (Cases, Policy rollout);
-// - `plan`: a row above the workspace's plan keeps its place with a small plan tag, and
-//   its page shows the upgrade state;
-// - the host's `hidden` ids: rows the person's role cannot use.
-// A host adds its own rows with `extraNav`.
+// - `capability`: the row shows only while that capability is on (Activity log, Evidence);
+// - the host's `hidden` ids: rows the person's role or plan cannot use.
+// A folder with no row left is not drawn.
 
 import type { ConsoleCapabilities, ConsoleMode } from '../lib/config';
-import { ICON } from './icons';
 import { shell } from './messages';
 
-/**
- * A sidebar group. `identity` and `settings` are the names of two former groups, kept so
- * a host's `ExtraNavItem` that names one still places its row: both now land in
- * `workspace`.
- */
-export type NavSectionId = 'home' | 'observe' | 'control' | 'workspace' | 'identity' | 'settings';
-
-/** The group a host row lands in: the former Identity & access and Settings groups are Workspace now. */
-export function groupOf(section: NavSectionId): NavSectionId {
-  return section === 'identity' || section === 'settings' ? 'workspace' : section;
-}
+export type NavSectionId = 'home' | 'you' | 'policy' | 'team';
 
 /** Where a row shows: the local console too, Cloud only, or Cloud team workspaces only. */
 export type NavAvailability = 'everywhere' | 'cloud' | 'team';
 
-/** OpenMoat Cloud's plans, lowest first. */
-export const PLANS = ['Personal', 'Teams', 'Business', 'Enterprise'] as const;
-export type PlanName = (typeof PLANS)[number];
-
 export interface NavEntry {
+  readonly kind: 'page';
   readonly id: string;
   readonly label: string;
   /** The console path, relative to where the console is mounted ("" is the Inbox). */
   readonly path: string;
-  /** An SVG path in a 24×24 box, drawn with the current colour. */
+  /** An SVG path in a 24×24 box, drawn with the current colour; inside a folder, only on the rail. */
   readonly icon: string;
   readonly availability?: NavAvailability;
-  /** Drawn indented under the entry before it (Usage under Analytics), and only while either is the page. */
-  readonly sub?: boolean;
-  /** The lowest plan the page works on. */
-  readonly plan?: PlanName;
   /** Shown only while this capability is on. */
   readonly capability?: keyof ConsoleCapabilities;
-  /** Set by `navFor`: the plan to show as a tag, when the workspace's plan is below `plan`. */
-  readonly planTag?: PlanName;
   /** The host's permission the page needs, named in its "no access" state. */
   readonly permission?: string;
 }
 
+/** A row that opens to show its pages (Governance, Audit): open while one of them is the page. */
+export interface NavFolder {
+  readonly kind: 'folder';
+  readonly id: string;
+  readonly label: string;
+  readonly icon: string;
+  readonly entries: readonly NavEntry[];
+}
+
+export type NavItem = NavEntry | NavFolder;
+
+/** An item's pages: itself, or a folder's rows. */
+export function entriesOf(item: NavItem): readonly NavEntry[] {
+  switch (item.kind) {
+    case 'page':
+      return [item];
+    case 'folder':
+      return item.entries;
+  }
+}
+
+const page = (entry: Omit<NavEntry, 'kind'>): NavEntry => ({ kind: 'page', ...entry });
+
 /**
  * The pages that have no nav row of their own, with what they need: Approval settings
- * (under Approvals) and CI runs (from Analytics). A host hides one with `hiddenNav`, as
- * it hides a row; a deep link then shows "no access".
+ * (under Approvals), CI runs (from Analytics), and the pages the sidebar no longer lists.
+ * A host hides one with `hiddenNav`, as it hides a row; a deep link then shows "no access".
  */
 export const PAGES: readonly NavEntry[] = [
-  { id: 'approval-settings', label: shell.nav.approvalSettings, path: 'approvals/settings', icon: '', availability: 'team', capability: 'approvalSettings', permission: 'org.settings.manage' },
-  { id: 'ci-runs', label: shell.nav.ciRuns, path: 'ci', icon: '', availability: 'team', capability: 'ciRuns' },
+  page({ id: 'approval-settings', label: shell.nav.approvalSettings, path: 'approvals/settings', icon: '', availability: 'team', capability: 'approvalSettings', permission: 'org.settings.manage' }),
+  page({ id: 'ci-runs', label: shell.nav.ciRuns, path: 'ci', icon: '', availability: 'team', capability: 'ciRuns' }),
+  page({ id: 'cases', label: shell.nav.cases, path: 'cases', icon: '', availability: 'team', capability: 'cases', permission: 'cases.view' }),
+  page({ id: 'usage', label: shell.nav.usage, path: 'analytics/usage', icon: '', availability: 'team' }),
+  page({ id: 'machine-approvals', label: shell.nav.machineApprovals, path: 'machine-approvals', icon: '', availability: 'team', capability: 'machineApprovals', permission: 'machines.manage' }),
+  page({ id: 'fleet', label: shell.nav.fleet, path: 'fleet', icon: '' }),
+  page({ id: 'policy-rollout', label: shell.nav.policyRollout, path: 'policy-rollout', icon: '', availability: 'team', capability: 'rolloutLinks', permission: 'policies.publish' }),
+  page({ id: 'policy-library', label: shell.nav.policyLibrary, path: 'policy-library', icon: '', availability: 'team', capability: 'policyLibrary' }),
 ];
-
-/** A row or a page by its id, from the whole list (before any filter). */
-export function entryById(id: string): NavEntry | null {
-  for (const s of NAV) for (const e of s.entries) if (e.id === id) return e;
-  return PAGES.find((p) => p.id === id) ?? null;
-}
 
 export interface NavSection {
   readonly id: NavSectionId;
@@ -79,39 +79,38 @@ export interface NavSection {
   readonly name: string;
   /** The first group (the daily pages) is drawn without a label. */
   readonly unlabelled?: boolean;
-  readonly entries: readonly NavEntry[];
+  readonly items: readonly NavItem[];
+}
+
+/** A section's pages, folders opened. */
+export function sectionEntries(section: NavSection): NavEntry[] {
+  return section.items.flatMap(entriesOf);
 }
 
 const n = shell.nav;
 const I = {
-  inbox: 'M3 13h5l2 3h4l2-3h5M5 5h14l2 8v6H3v-6z',
-  findings: 'M12 4l9 16H3zM12 10v4M12 17v.5',
-  cases: 'M4 7h16v13H4zM9 7V4h6v3M4 12h16',
-  analytics: 'M4 20V11M10 20V5M16 20v-6M21 20H3',
-  usage: 'M4 19h16M7 15l4-4 3 3 5-6',
-  machines: 'M3 4h18v12H3zM8 20h8M12 16v4',
-  machineApprovals: 'M3 4h18v12H3zM9 10l2 2 4-4M8 20h8',
-  fleet: 'M3 12h4l3-8 4 16 3-8h4',
-  agents: 'M4 5h16v14H4zM8 10l2 2-2 2M12 14h4',
-  sessions: 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z',
-  live: 'M3 12h3l2-5 3 10 2-5h8',
-  policies: 'M6 3h9l4 4v14H6zM9 12h7M9 16h5',
-  rollout: 'M4 12h12M12 6l6 6-6 6M20 4v16',
-  library: 'M4 4h4v16H4zM10 4h4v16h-4zM16 5l4 1-3 15-4-1z',
-  prompt: 'M4 5h16v11H8l-4 4zM8 10h8',
-  mcp: 'M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4',
+  inbox: 'M22 12h-6l-2 3h-4l-2-3H2M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z',
+  findings: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM12 8v4M12 16h.01',
+  analytics: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  machines: 'M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM2 20h20',
+  agents: 'M4 17l6-6-6-6M12 19h8',
+  sessions: 'M4 6h16M4 12h16M4 18h10',
+  live: 'M3 12h4l3-7 4 14 3-7h4',
+  approvals: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM8.5 12.5l2.5 2.5 4.5-5',
+  policies: 'M6 3h9l4 4v14H6zM15 3v4h4',
+  prompt: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
+  mcp: 'M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0zM12 17v4',
+  secrets: 'M6 11h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2zM8 11V7a4 4 0 0 1 8 0v4',
+  members: 'M12.5 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM2.5 20a6.5 6.5 0 0 1 13 0M17 8.5a3 3 0 0 1 0 6M19 20a5 5 0 0 0-2-4',
+  governance: 'M12 3v18M5 8l7-5 7 5M3 14l2-6 2 6a2 2 0 0 1-4 0zM17 14l2-6 2 6a2 2 0 0 1-4 0z',
   roles: 'M12 3l8 4v5c0 4.4-3.4 8-8 9-4.6-1-8-4.6-8-9V7zM12 8v5M12 16v.5',
-  groups: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20v-1a5 5 0 0 1 10 0v1M12 20v-1a5 5 0 0 1 10 0v1',
-  service: 'M4 6h16v12H4zM8 10h3M8 14h6M16 10v4',
-  apiKeys: 'M10.5 13.5a4 4 0 1 1 1.2-1.2L20 20.5M16.5 17l2-2',
-  agentAccess: 'M4 6h16v12H4zM8 10l2 2-2 2M13 14h3',
   sso: 'M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3',
   reviews: 'M9 11l2 2 4-4M4 4h16v16H4z',
-  evidence: 'M6 3h9l4 4v14H6zM9 13l2 2 4-4',
-  audit: 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5',
-  billing: 'M3 6h18v12H3zM3 10h18M7 15h3',
-  org: 'M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6',
+  apiKeys: 'M10.5 13.5a4 4 0 1 1 1.2-1.2L20 20.5M16.5 17l2-2',
+  audit: 'M5 4h14v16H5zM9 9h6M9 13h6M9 17h3',
   activity: 'M12 7v5l3 2M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',
+  exports: 'M12 4v11M8 11l4 4 4-4M4 20h16',
+  evidence: 'M6 3h9l4 4v14H6zM9 13l2 2 4-4',
 } as const;
 
 export const NAV: readonly NavSection[] = [
@@ -119,90 +118,76 @@ export const NAV: readonly NavSection[] = [
     id: 'home',
     name: shell.sections.home,
     unlabelled: true,
-    entries: [
-      { id: 'inbox', label: n.inbox, path: '', icon: I.inbox, availability: 'everywhere' },
-      { id: 'findings', label: n.findings, path: 'findings', icon: I.findings, availability: 'everywhere' },
-      { id: 'cases', label: n.cases, path: 'cases', icon: I.cases, availability: 'team', capability: 'cases', permission: 'cases.view' },
-      { id: 'analytics', label: n.analytics, path: 'analytics', icon: I.analytics, availability: 'everywhere' },
-      { id: 'usage', label: n.usage, path: 'analytics/usage', icon: I.usage, availability: 'team', sub: true },
+    items: [
+      page({ id: 'inbox', label: n.inbox, path: '', icon: I.inbox }),
+      page({ id: 'findings', label: n.findings, path: 'findings', icon: I.findings }),
+      page({ id: 'analytics', label: n.analytics, path: 'analytics', icon: I.analytics }),
     ],
   },
   {
-    id: 'observe',
-    name: shell.sections.observe,
-    entries: [
-      { id: 'machines', label: n.machines, path: 'machines', icon: I.machines, availability: 'everywhere' },
-      { id: 'machine-approvals', label: n.machineApprovals, path: 'machine-approvals', icon: I.machineApprovals, availability: 'team', capability: 'machineApprovals', permission: 'machines.manage' },
-      { id: 'fleet', label: n.fleet, path: 'fleet', icon: I.fleet, availability: 'everywhere' },
-      { id: 'agents', label: n.agents, path: 'agents', icon: I.agents, availability: 'everywhere' },
-      { id: 'sessions', label: n.sessions, path: 'sessions', icon: I.sessions, availability: 'everywhere' },
-      { id: 'live', label: n.live, path: 'live', icon: I.live, availability: 'everywhere' },
+    id: 'you',
+    name: shell.sections.you,
+    items: [
+      page({ id: 'machines', label: n.machines, path: 'machines', icon: I.machines }),
+      page({ id: 'agents', label: n.agents, path: 'agents', icon: I.agents }),
+      page({ id: 'sessions', label: n.sessions, path: 'sessions', icon: I.sessions }),
+      page({ id: 'live', label: n.live, path: 'live', icon: I.live }),
     ],
   },
   {
-    id: 'control',
-    name: shell.sections.control,
-    entries: [
-      { id: 'approvals', label: n.approvals, path: 'approvals', icon: ICON.approvals, availability: 'everywhere', permission: 'approvals.answer' },
-      { id: 'policies', label: n.policies, path: 'policies', icon: I.policies, availability: 'everywhere' },
-      { id: 'policy-rollout', label: n.policyRollout, path: 'policy-rollout', icon: I.rollout, availability: 'team', capability: 'rolloutLinks', permission: 'policies.publish' },
-      { id: 'policy-library', label: n.policyLibrary, path: 'policy-library', icon: I.library, availability: 'team', capability: 'policyLibrary' },
-      { id: 'prompt-checks', label: n.promptChecks, path: 'prompt-checks', icon: I.prompt, availability: 'everywhere' },
-      { id: 'mcp', label: n.mcp, path: 'mcp', icon: I.mcp, availability: 'everywhere' },
-      { id: 'secrets', label: n.secrets, path: 'secrets', icon: ICON.lock, availability: 'everywhere' },
+    id: 'policy',
+    name: shell.sections.policy,
+    items: [
+      page({ id: 'approvals', label: n.approvals, path: 'approvals', icon: I.approvals, permission: 'approvals.answer' }),
+      page({ id: 'policies', label: n.policies, path: 'policies', icon: I.policies }),
+      page({ id: 'prompt-checks', label: n.promptChecks, path: 'prompt-checks', icon: I.prompt }),
+      page({ id: 'mcp', label: n.mcp, path: 'mcp', icon: I.mcp }),
+      page({ id: 'secrets', label: n.secrets, path: 'secrets', icon: I.secrets }),
     ],
   },
   {
-    // The team, its access and its records: the former Identity & access and Settings
-    // groups, in that order. A host row placed in either lands here.
-    id: 'workspace',
-    name: shell.sections.workspace,
-    entries: [
-      { id: 'members', label: n.members, path: 'members', icon: ICON.members, availability: 'cloud' },
-      { id: 'roles', label: n.roles, path: 'roles', icon: I.roles, availability: 'team' },
-      { id: 'groups', label: n.groups, path: 'groups', icon: I.groups, availability: 'team', plan: 'Business' },
-      { id: 'service-accounts', label: n.serviceAccounts, path: 'service-accounts', icon: I.service, availability: 'team', plan: 'Enterprise' },
-      { id: 'api-keys', label: n.apiKeys, path: 'api-keys', icon: I.apiKeys, availability: 'cloud' },
-      { id: 'agent-access', label: n.agentAccess, path: 'agent-access', icon: I.agentAccess, availability: 'cloud' },
-      { id: 'sso', label: n.sso, path: 'sso', icon: I.sso, availability: 'team', plan: 'Business' },
-      { id: 'access-reviews', label: n.accessReviews, path: 'access-reviews', icon: I.reviews, availability: 'team', plan: 'Enterprise' },
-      { id: 'evidence', label: n.evidence, path: 'evidence', icon: I.evidence, availability: 'cloud', capability: 'evidence', permission: 'evidence.export' },
-      { id: 'audit', label: n.audit, path: 'audit', icon: I.audit, availability: 'cloud', capability: 'auditExport', permission: 'audit.export' },
-      { id: 'billing', label: n.billing, path: 'billing', icon: I.billing, availability: 'cloud' },
-      { id: 'organisation', label: n.organisation, path: 'organisation', icon: I.org, availability: 'cloud' },
-      { id: 'activity', label: n.activity, path: 'activity', icon: I.activity, availability: 'cloud', capability: 'activityLog', permission: 'audit.read' },
+    id: 'team',
+    name: shell.sections.team,
+    items: [
+      page({ id: 'members', label: n.members, path: 'members', icon: I.members, availability: 'cloud' }),
+      {
+        kind: 'folder',
+        id: 'governance',
+        label: n.governance,
+        icon: I.governance,
+        entries: [
+          page({ id: 'roles', label: n.roles, path: 'roles', icon: I.roles, availability: 'team' }),
+          page({ id: 'sso', label: n.sso, path: 'sso', icon: I.sso, availability: 'team' }),
+          page({ id: 'access-reviews', label: n.accessReviews, path: 'access-reviews', icon: I.reviews, availability: 'team' }),
+          page({ id: 'api-keys', label: n.apiKeys, path: 'api-keys', icon: I.apiKeys, availability: 'cloud' }),
+        ],
+      },
+      {
+        kind: 'folder',
+        id: 'audit-group',
+        label: n.auditGroup,
+        icon: I.audit,
+        entries: [
+          page({ id: 'activity', label: n.activity, path: 'activity', icon: I.activity, availability: 'cloud', capability: 'activityLog', permission: 'audit.read' }),
+          page({ id: 'audit', label: n.audit, path: 'audit', icon: I.exports, availability: 'cloud', capability: 'auditExport', permission: 'audit.export' }),
+          page({ id: 'evidence', label: n.evidence, path: 'evidence', icon: I.evidence, availability: 'cloud', capability: 'evidence', permission: 'evidence.export' }),
+        ],
+      },
     ],
   },
 ];
 
-/** An entry a host app adds to the sidebar, for one of its own `extraRoutes`. */
-export interface ExtraNavItem {
-  /** Its group; `identity` and `settings` land in `workspace` (`groupOf`). */
-  readonly section: NavSectionId;
-  readonly id: string;
-  readonly label: string;
-  readonly path: string;
-  readonly icon: string;
-  /** Put it after the entry with this id; at the end of the section otherwise. */
-  readonly after?: string;
-  /** Hidden in a Personal workspace when `team`; Cloud rows never show locally. */
-  readonly availability?: Exclude<NavAvailability, 'everywhere'>;
-  readonly plan?: PlanName;
+/** A row or a page by its id, from the whole list (before any filter). */
+export function entryById(id: string): NavEntry | null {
+  return [...NAV.flatMap(sectionEntries), ...PAGES].find((e) => e.id === id) ?? null;
 }
 
 export interface NavOptions {
   /** The workspace's kind; a Personal workspace hides the `team` rows. Default `team`. */
   readonly kind?: 'personal' | 'team';
-  /** The workspace's plan ("Teams"); rows above it carry a plan tag. A plan outside `PLANS` tags nothing. */
-  readonly plan?: string;
   readonly capabilities?: ConsoleCapabilities;
-  /** Row ids the person's role cannot use: hidden, not greyed out. */
+  /** Row ids the person's role or plan cannot use: hidden, not greyed out. */
   readonly hidden?: readonly string[];
-}
-
-/** The rank of a plan, or -1 when it is not one of `PLANS`. */
-export function planRank(plan: string | undefined): number {
-  return plan === undefined ? -1 : (PLANS as readonly string[]).indexOf(plan);
 }
 
 function shows(e: NavEntry, mode: ConsoleMode, o: NavOptions): boolean {
@@ -213,46 +198,29 @@ function shows(e: NavEntry, mode: ConsoleMode, o: NavOptions): boolean {
   return !(o.hidden ?? []).includes(e.id);
 }
 
-/** The sidebar for a mode and workspace: rows filtered and tagged, extra rows placed, empty sections dropped. */
-export function navFor(mode: ConsoleMode, extra: readonly ExtraNavItem[] = [], options: NavOptions = {}): NavSection[] {
-  const rank = planRank(options.plan);
-  const tag = (e: NavEntry): NavEntry =>
-    e.plan !== undefined && rank >= 0 && options.kind !== 'personal' && planRank(e.plan) > rank ? { ...e, planTag: e.plan } : e;
-  return NAV.map((section) => {
-    const entries: NavEntry[] = [...section.entries];
-    for (const x of extra.filter((x) => groupOf(x.section) === section.id)) {
-      const entry: NavEntry = { id: x.id, label: x.label, path: x.path, icon: x.icon, availability: x.availability ?? 'cloud', ...(x.plan ? { plan: x.plan } : {}) };
-      const at = x.after === undefined ? -1 : entries.findIndex((e) => e.id === x.after);
-      if (at < 0) entries.push(entry);
-      else entries.splice(at + 1, 0, entry);
+/** The sidebar for a mode and workspace: rows filtered, empty folders and sections dropped. */
+export function navFor(mode: ConsoleMode, options: NavOptions = {}): NavSection[] {
+  const keep = (item: NavItem): NavItem[] => {
+    switch (item.kind) {
+      case 'page':
+        return shows(item, mode, options) ? [item] : [];
+      case 'folder': {
+        const entries = item.entries.filter((e) => shows(e, mode, options));
+        return entries.length === 0 ? [] : [{ ...item, entries }];
+      }
     }
-    return { ...section, entries: entries.filter((e) => shows(e, mode, options)).map(tag) };
-  }).filter((s) => s.entries.length > 0);
+  };
+  return NAV.map((section) => ({ ...section, items: section.items.flatMap(keep) })).filter((s) => s.items.length > 0);
 }
 
 /** The entry for a console path: the longest entry path that is the path or a parent of it. */
 export function activeEntry(sections: readonly NavSection[], path: string): { readonly section: NavSectionId; readonly entry: NavEntry } | null {
   let best: { section: NavSectionId; entry: NavEntry } | null = null;
   for (const s of sections) {
-    for (const e of s.entries) {
+    for (const e of sectionEntries(s)) {
       const hit = e.path === '' ? path === '' : path === e.path || path.startsWith(`${e.path}/`);
       if (hit && (best === null || e.path.length > best.entry.path.length)) best = { section: s.id, entry: e };
     }
   }
   return best;
-}
-
-/** A section's rows on screen: a child row only while it or its parent is the page. */
-export function visibleEntries(section: NavSection, activeId: string | null): NavEntry[] {
-  const out: NavEntry[] = [];
-  let parent: string | null = null;
-  for (const e of section.entries) {
-    if (!e.sub) {
-      parent = e.id;
-      out.push(e);
-    } else if (activeId !== null && (activeId === e.id || activeId === parent)) {
-      out.push(e);
-    }
-  }
-  return out;
 }

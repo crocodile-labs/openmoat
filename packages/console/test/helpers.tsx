@@ -13,7 +13,6 @@ export const ACME: Workspace = {
   plan: 'Teams',
   members: 6,
   href: '/acme-labs',
-  live: { text: '2 waiting for you', tone: 'waiting' },
 };
 export const NORTHWIND: Workspace = {
   id: 'northwind',
@@ -24,10 +23,9 @@ export const NORTHWIND: Workspace = {
   href: '/northwind',
   markTone: 'grey',
   needsSso: true,
-  live: { text: 'needs company sign-in', tone: 'sign-in' },
 };
-export const MAYA: Workspace = { id: 'maya', name: 'Personal', kind: 'personal', role: 'Owner', plan: 'Personal', members: 1, href: '/~maya', live: { text: 'nothing waiting' } };
-export const CONTOSO: Workspace = { id: 'contoso', name: 'Contoso', kind: 'team', role: 'Auditor', plan: 'Teams', href: '/contoso', live: { text: 'read-only' } };
+export const MAYA: Workspace = { id: 'maya', name: 'Personal', kind: 'personal', role: 'Owner', plan: 'Personal', members: 1, href: '/~maya' };
+export const CONTOSO: Workspace = { id: 'contoso', name: 'Contoso', kind: 'team', role: 'Auditor', plan: 'Teams', href: '/contoso' };
 
 /** The host's links, as Cloud passes them. */
 export const LINKS = {
@@ -35,7 +33,6 @@ export const LINKS = {
   settings: '/account/profile',
   invite: '/acme-labs/members/invite',
   newWorkspace: '/new',
-  newCase: '/acme-labs/cases/new',
   notifications: '/acme-labs/notifications',
   signOut: '/signed-out',
 } as const;

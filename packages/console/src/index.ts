@@ -16,14 +16,13 @@ export type {
   ShellPermission,
   ThemeChoice,
   Workspace,
-  WorkspaceLive,
   WorkspaceMarkTone,
 } from './shell/ConsoleShell';
 export { WorkspaceMark } from './shell/WorkspaceMenu';
 export { useWorkspaceMenu } from './shell/menuControl';
 export type { WorkspaceMenuControl } from './shell/menuControl';
-export { NAV, PAGES, PLANS, entryById, navFor, planRank } from './shell/nav';
-export type { ExtraNavItem, NavAvailability, NavEntry, NavOptions, NavSection, NavSectionId, PlanName } from './shell/nav';
+export { NAV, PAGES, entryById, navFor, sectionEntries } from './shell/nav';
+export type { NavAvailability, NavEntry, NavFolder, NavItem, NavOptions, NavSection, NavSectionId } from './shell/nav';
 export { BRAND_TOKENS, BrandLogo, defaultBrand, resolveBrand } from './brand';
 export type { BrandColor, BrandLink, BrandLogoImage, ConsoleBrand, ResolvedBrand } from './brand';
 export { externalHref, sameOriginHref } from './lib/href';

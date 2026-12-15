@@ -141,11 +141,13 @@
   --mark-ml: 28px;
   --mark-lg: 32px;
   --mark-xl: 40px;
-  /* the shell: a 232px sidebar (a 64px rail collapsed) with 32px rows, a 56px top bar,
-     and 34px menu rows; the sidebar's top row is as tall as the top bar */
-  --nav-w: 232px;
+  /* the shell: a 240px sidebar (a 64px rail collapsed) with 36px rows (32px under a
+     folder), a 56px top bar, and 32px menu rows; the sidebar's top row is as tall as the
+     top bar */
+  --nav-w: 240px;
   --rail-w: 64px;
-  --nav-item-h: 32px;
+  --nav-item-h: 36px;
+  --nav-sub-h: 32px;
   --top-bar-h: 56px;
   --menu-item-h: 32px;
   --auth-w: 400px;
@@ -181,10 +183,13 @@
   --surface: #ffffff;
   --surface-2: #f3f4f6;
   --strip: #f9fafb;
-  /* the shell's sidebar: white, a 1px line at its edge; a hovered and a selected row */
-  --sidebar: #ffffff;
-  --sidebar-line: #e5e7eb;
-  --sidebar-field: #f3f4f6;
+  /* the shell's sidebar: grey, a 1px line at its edge, its own hovered and selected row;
+     the menus' rows hover on --nav-hover */
+  --sidebar: #f2f4f7;
+  --sidebar-line: #e4e7ec;
+  --sidebar-field: #eaecf0;
+  --sidebar-hover: #e4e7ec;
+  --sidebar-selected: #e4e7ec;
   --nav-selected: #efeff1;
   --nav-hover: #f5f5f6;
   /* the page behind a dialog, a drawer or the palette */
@@ -331,6 +336,8 @@
   --sidebar: #0f1115;
   --sidebar-line: #2a2f37;
   --sidebar-field: #1e222a;
+  --sidebar-hover: #1e222a;
+  --sidebar-selected: #262b33;
   --nav-selected: #262b33;
   --nav-hover: #1e222a;
   --scrim: rgba(0, 0, 0, 0.5);

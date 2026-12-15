@@ -168,11 +168,13 @@ body text).
 | `--menu-line` | `rgba(0, 0, 47, 0.15)` | `rgba(255, 255, 255, 0.1)` | a menu's separator (`.menu-sep`, `.shell-menu-div`) |
 | `--th-bg` | `rgba(0, 0, 85, 0.024)` | `rgba(255, 255, 255, 0.03)` | a table's header row (`.tbl th`) |
 | `--danger-soft` / `--danger-soft-ink` | `#fff7f8` / `#c3264c` | `#3b1220` / `#fda4af` | the danger button (`.btnd`): a pale red fill, red letters |
-| `--sidebar` | `#ffffff` | `#0f1115` | the shell's white sidebar and rail |
-| `--sidebar-line` | `#e5e7eb` | `#2a2f37` | the sidebar's 1px edge, its footer's line, the rail's dividers |
-| `--sidebar-field` | `#f3f4f6` | `#1e222a` | a count's pill on a nav row |
-| `--nav-selected` | `#efeff1` | `#262b33` | the selected nav row, an open menu's button |
-| `--nav-hover` | `#f5f5f6` | `#1e222a` | a nav row or menu item on hover |
+| `--sidebar` | `#f2f4f7` | `#0f1115` | the shell's grey sidebar and rail |
+| `--sidebar-line` | `#e4e7ec` | `#2a2f37` | the sidebar's 1px edge, the line under its top row, the rail's dividers, the frame of Search and of the shell's marks |
+| `--sidebar-field` | `#eaecf0` | `#1e222a` | a count's pill on a nav row, a mark in the switcher |
+| `--sidebar-hover` | `#e4e7ec` | `#1e222a` | a sidebar row on hover |
+| `--sidebar-selected` | `#e4e7ec` | `#262b33` | the current sidebar row |
+| `--nav-selected` | `#efeff1` | `#262b33` | an open menu's button |
+| `--nav-hover` | `#f5f5f6` | `#1e222a` | a menu item on hover, the switcher's current workspace |
 | `--scrim` | `rgba(17, 24, 39, 0.2)` | `rgba(0, 0, 0, 0.5)` | the page behind a dialog, a drawer or the palette |
 
 ### Text
@@ -390,9 +392,10 @@ change unnoticed.
 The mark sizes one by one: `--mark-sm` 20px (the sidebar), `--mark-md` 24px (the menu's
 rows, the rail), `--mark-ml` 28px, `--mark-lg` 32px (the menu's head), `--mark-xl` 40px
 (a page). A mark's corners are a quarter of its side and its letter 0.55 of it.
-| `--nav-w` | `232px`: the sidebar |
+| `--nav-w` | `240px`: the sidebar |
 | `--rail-w` | `64px`: the sidebar collapsed to its rail |
-| `--nav-item-h` | `32px`: a nav row (radius `--radius-xs`) |
+| `--nav-item-h` | `36px`: a nav row (radius `--radius-sm`) |
+| `--nav-sub-h` | `32px`: a page's row inside a nav folder |
 | `--top-bar-h` | `56px`: the top bar, and the sidebar's top row |
 | `--menu-item-h` | `32px`: a row of every menu (`.menu-item`, `.shell-menu-item`, `.picker-option`) |
 | `--auth-w` | `400px`: the sign-in card |
@@ -777,7 +780,7 @@ Used on: device authorisation.
 
 ## Console parts
 
-### The shell: `.app-shell` `.skip-link` `.side-nav` `.side-top` `.scrolled` `.side-brand` `.side-logo` `.side-product` `.side-btn` `.nav-scroll` `.nav-group` `.nav-group-label` `.nav-item` `.nav-label` `.nav-badge` `.nav-tag` `.nav-skel` `.ws-control` `.ws-button` `.ws-title` `.elev-line` `.top-bar` `.top-crumbs` `.top-actions` `.quiet-action` `.top-tools` `.top-search` `.top-icon` `.top-dot` `.top-avatar` `.ws-mark` `.avatar` `.main`
+### The shell: `.app-shell` `.skip-link` `.side-nav` `.side-top` `.side-brand` `.side-logo` `.side-product` `.side-btn` `.nav-scroll` `.nav-group` `.nav-group-label` `.nav-item` `.nav-label` `.nav-badge` `.nav-folder` `.nav-chev` `.nav-folder-list` `.nav-sub` `.nav-skel` `.ws-control` `.ws-button` `.ws-title` `.elev-line` `.top-bar` `.top-workspace` `.top-crumbs` `.top-actions` `.quiet-action` `.top-tools` `.top-search` `.top-icon` `.top-dot` `.top-avatar` `.ws-mark` `.avatar` `.main`
 
 Used on: the console shell, open, collapsed and with an elevation.
 
@@ -792,26 +795,25 @@ Used on: the console shell, open, collapsed and with an elevation.
     <div class="nav-scroll">
       <div class="nav-group" role="group" aria-label="Home">
         <a class="nav-item" href="/" aria-current="page"><svg …></svg><span class="nav-label">Inbox</span><span class="nav-badge">6</span></a>
-        <a class="nav-item nav-sub" href="/analytics/usage"><span class="nav-label">Usage</span></a>
       </div>
-      <div class="nav-group" role="group" aria-labelledby="g-control">
-        <p class="nav-group-label" id="g-control">Control</p>
-        <a class="nav-item" href="/approvals"><svg …></svg><span class="nav-label">Approvals</span><span class="nav-badge wait">3</span></a>
-        <a class="nav-item" href="/groups"><svg …></svg><span class="nav-label">Groups</span><span class="nav-tag">Business</span></a>
+      <div class="nav-group" role="group" aria-labelledby="g-team">
+        <p class="nav-group-label" id="g-team">Team</p>
+        <button class="nav-item nav-folder" type="button" aria-expanded="true" aria-controls="f-audit"><svg …></svg><span class="nav-label">Audit</span><span class="nav-chev">…</span></button>
+        <div class="nav-folder-list" id="f-audit"><a class="nav-item nav-sub" href="/activity" aria-current="page"><span class="nav-label">Activity log</span></a></div>
       </div>
     </div>
     <div class="ws-control">
       <div class="elev-line" role="status">…<span><b>Admin</b> · 1 h 12 min left</span><button type="button">End now</button></div>
-      <button class="ws-button" type="button" aria-haspopup="menu" aria-expanded="false"><span class="ws-mark md" aria-hidden="true">A</span>
-        <span class="ws-name"><span class="ws-title">Acme Labs</span><span class="ws-sub">Teams · 6 members</span></span><span class="ws-chev">…</span></button>
+      <button class="ws-button" type="button" aria-haspopup="menu" aria-expanded="false"><span class="ws-mark plain md" aria-hidden="true">A</span>
+        <span class="ws-name"><span class="ws-title">Acme Labs</span></span><span class="ws-chev">…</span></button>
     </div>
   </nav>
   <div class="app-body">
     <header class="top-bar">
-      <nav class="top-crumbs" aria-label="Breadcrumb"><a href="/">Acme Labs</a><span class="sep">/</span><span aria-current="page">Inbox</span></nav>
+      <button class="top-workspace" type="button" aria-label="Switch workspace" aria-haspopup="menu" aria-expanded="false">Acme Labs…</button>
       <div class="top-actions"><a class="quiet-action" href="/connect">…Protect a machine</a></div>
       <div class="top-tools">
-        <button class="top-search" type="button" aria-label="Search, shortcut Command K">…<span>Search</span><kbd>⌘K</kbd></button>
+        <button class="top-search" type="button" aria-label="Search, shortcut Command K">…<span>Search</span></button>
         <button class="top-icon" type="button" aria-label="Notifications, 5 unread">…<span class="top-dot" aria-hidden="true"></span></button>
         <button class="avatar md top-avatar a5" type="button" aria-label="Your profile: Maya R." aria-haspopup="menu" aria-expanded="false">MR</button>
       </div>
@@ -821,35 +823,36 @@ Used on: the console shell, open, collapsed and with an elevation.
 </div>
 ```
 
-The sidebar is `--nav-w` (232px) on `--sidebar` (white in the light theme), with a
-`--sidebar-line` border on its right. `.skip-link` is the first link on the page; it shows
+The sidebar is `--nav-w` (240px) on `--sidebar` (grey in the light theme), with a
+`--sidebar-line` border on its right; its rows hover and select on `--sidebar-hover` and
+`--sidebar-selected`. `.skip-link` is the first link on the page; it shows
 only on keyboard focus and moves focus to the `.main` region. `.side-top` is the fixed
 `--top-bar-h` (56px) row: `.side-brand` links home with the 24px `.side-logo` and the
-`.side-product` name, and the 28px `.side-btn` collapses the sidebar. `.nav-scroll`
-scrolls the rows between the fixed top row and the fixed footer; once it scrolls, the top
-row gets `.scrolled`, a hairline under it. Rows sit in flat `.nav-group` groups, each
-named by a `.nav-group-label` (12px grey; the first group has none). `.nav-item` rows are
-`--nav-item-h` (32px), 14px, radius 6, with a 16px icon; the current one carries
-`aria-current="page"`, the `--nav-selected` fill and weight 600. `.nav-sub` indents a
-child row, `.nav-badge` is the count on the right (`.wait` the amber "waiting" one), and
-`.nav-tag` the plan a row needs; when a row is short of room the tag shrinks (cut with an
-ellipsis, its `title` naming the plan) and the label stays whole up to three quarters of
-the row. `.nav-skel` (with `.sec`) are the loading rows, made of `.skel` lines.
+`.side-product` name, and the 28px `.side-btn` collapses the sidebar; a hairline runs
+under it. `.nav-scroll` scrolls the rows between the fixed top row and the fixed footer.
+Rows sit in flat `.nav-group` groups, each named by a `.nav-group-label` (12px grey; the
+first group has none). `.nav-item` rows are `--nav-item-h` (36px), 14px at weight 500,
+radius 8, with a 16px icon; the current one carries `aria-current="page"` and the
+`--nav-selected` fill. `.nav-folder` is a row that is a button (Governance, Audit): its
+`.nav-chev` turns as it opens its `.nav-folder-list`, whose `.nav-sub` rows are
+`--nav-sub-h` (32px), weight 400, without an icon. `.nav-badge` is the grey count on the
+right. `.nav-skel` (with `.sec`) are the loading rows, made of `.skel` lines.
 
 `.ws-control` is the footer. `.ws-button` is the workspace button: a `.ws-mark`, the
-`.ws-name` holding the `.ws-title` and the `.ws-sub` line ("Teams · 6 members", or local
-mode's "This machine · read-only"), and `.ws-chev`. `.elev-line` is the amber
+`.ws-name` holding the `.ws-title` (and in local mode the `.ws-sub` line "This machine ·
+read-only"), and `.ws-chev`. `.elev-line` is the amber
 just-in-time elevation line above it.
 
 The top bar is `--top-bar-h` (56px) on `--bg` with a `--line` border under it.
-`.top-crumbs` is the 14px breadcrumb (`.sep` between, the title `aria-current="page"` at
+`.top-workspace` is the workspace's name that opens the switcher, and `.top-crumbs` a
+page's own 14px trail (`.sep` between, the title `aria-current="page"` at
 weight 500), `.top-actions` the page's actions, and `.quiet-action` a quiet
-text-and-icon action. `.top-tools` on the right holds `.top-search` (the "Search ⌘K"
-button), `.top-icon` icon buttons (the bell with its `.top-dot`, New) and the
+text-and-icon action. `.top-tools` on the right holds `.top-search` (the 200px framed
+"Search" button), the `.top-icon` bell with its `.top-dot`, and the
 `.top-avatar` that opens the profile menu. `.main` is the page, 40px from the sides.
 
 `.ws-mark` is a 20px workspace mark (`.md` 24px, `.ml` 28px, `.lg` 32px, `.xl` 40px, `.machine` this machine's
-grey square). `.avatar` is a person's initials in a circle (`.sm` 24px beside a name,
+grey square, `.plain` the shell's quiet one: the letter on a framed white square). `.avatar` is a person's initials in a circle (`.sm` 24px beside a name,
 `.md` 28px in the top bar), and `.a1`, `.a2`, `.a3`, `.a4`, `.a5`, `.a6` or `.a7` give it one of the
 seven `--avatar-*` fills; the app
 picks the fill from the person's name, so the same person always has the same colour
@@ -871,7 +874,7 @@ in ink (also inside a link) and a `.meta` line under it.
 
 The sidebar becomes a `--rail-w` (64px) rail with the same fixed top row and footer:
 40px-wide `.rail-btn` icons (`.ws` the workspace mark in the footer), a row with a count
-keeps a small `.rail-dot` (`.wait` amber), and groups are split by `.rail-div` inside a
+keeps a small `.rail-dot` (`.wait` amber), a folder's pages stand in its group, and groups are split by `.rail-div` inside a
 `.rail-group`. A rail button's `data-tip` is drawn beside it on hover and keyboard focus;
 its `aria-label` says the same, with the count.
 
@@ -880,7 +883,7 @@ its `aria-label` says the same, with the count.
   <nav class="side-nav" aria-label="Workspace">
     <div class="side-top"><button class="rail-btn" type="button" aria-label="Expand sidebar" data-tip="Expand sidebar">…</button></div>
     <div class="nav-scroll">
-      <div class="rail-group" role="group" aria-label="Control"><span class="rail-div"></span>
+      <div class="rail-group" role="group" aria-label="Policy"><span class="rail-div"></span>
         <a class="rail-btn" href="/approvals" aria-label="Approvals · 3 waiting" data-tip="Approvals · 3 waiting">…<span class="rail-dot wait" aria-hidden="true"></span></a></div>
     </div>
     <div class="ws-control"><button class="rail-btn ws" type="button" aria-haspopup="menu" aria-label="Workspace: Acme Labs">…</button></div>
@@ -888,37 +891,39 @@ its `aria-label` says the same, with the count.
 </div>
 ```
 
-### The shell's menus: `.shell-menu` `.profile` `.shell-menu-head` `.shell-menu-title` `.shell-menu-meta` `.shell-menu-label` `.shell-menu-line` `.shell-menu-item` `.shell-menu-div` `.ws-row-text` `.ws-live` `.ws-tick` `.ws-filter`
+### The shell's menus: `.shell-menu` `.profile` `.shell-menu-head` `.shell-menu-title` `.shell-menu-meta` `.shell-menu-label` `.shell-menu-line` `.shell-menu-item` `.shell-menu-div` `.switcher` `.ws-row` `.ws-row-text` `.ws-row-name` `.ws-row-meta` `.ws-tick` `.ws-filter`
 
-Used on: the workspace menu, the profile menu, the New menu, the local menu. White,
+Used on: the workspace menu, the switcher, the profile menu, the local menu. White,
 `--radius-menu` (8px) corners, `--menu-pad` (4px) inside, `--shadow-popover`,
 `--menu-item-h` (32px) `.shell-menu-item` rows with `--radius-item` corners and 16px
 icons (`.accent` for a row in the accent colour, `.static` for a row that is not a
 control), `.shell-menu-div` separators in `--menu-line`, and `.shell-menu-label` a small
-grey label over a group ("Switch workspace"). Theme is one row, "Theme Light ›", that
+grey label over a group ("Workspaces"). Theme is one row, "Theme Light ›", that
 opens a sub-menu (`.menu-sub-wrap`, below). `.bottom` anchors it above the
-sidebar's footer, `.beside` beside the rail, `.profile` under the top bar's avatar,
-`.below` under the New icon and `.beside-top` beside the rail's top row. A workspace
-row's `.ws-row-text` holds its name and `.ws-live` line (`.waiting` amber), and
-`.ws-tick` marks the current one; `.ws-filter` is the filter field at 7 workspaces or
+sidebar's footer, `.beside` beside the rail, `.profile` under the top bar's avatar and
+`.switcher` under the workspace's name. A `.ws-row` (44px) holds its `.ws-row-text`: the
+`.ws-row-name` and the `.ws-row-meta` line ("Teams · 6 members"), and `.ws-tick` marks
+the current one; `.ws-filter` is the filter field at 7 workspaces or
 more.
 
 ```html
 <div class="shell-menu bottom" role="menu" aria-label="Workspace menu">
-  <div class="shell-menu-head"><span class="ws-mark lg" aria-hidden="true">A</span>
-    <span class="ws-row-text"><span class="shell-menu-title">Acme Labs</span><span class="shell-menu-meta">Teams · 6 members</span></span></div>
+  <div class="shell-menu-head"><span class="ws-mark plain xl" aria-hidden="true">A</span>
+    <span class="ws-row-text"><span class="shell-menu-title">Acme Labs</span><span class="shell-menu-meta">6 members</span></span></div>
   <div class="shell-menu-div" role="separator"></div>
-  <ul role="none"><li role="none"><a class="shell-menu-item" role="menuitem" href="/acme-labs/settings">…Workspace settings</a></li></ul>
-  <div class="shell-menu-div" role="separator"></div>
-  <div class="shell-menu-label" id="ws-switch">Switch workspace</div>
+  <ul role="none"><li role="none"><a class="shell-menu-item" role="menuitem" href="/acme-labs/settings">…Team settings</a></li></ul>
+</div>
+<div class="shell-menu switcher" role="menu" aria-label="Switch workspace">
+  <div class="shell-menu-label" id="ws-switch">Workspaces</div>
   <input class="in ws-filter" type="search" aria-label="Filter workspaces">
   <ul role="group" aria-labelledby="ws-switch"><li role="none">
-    <a class="shell-menu-item" role="menuitemradio" aria-checked="true" href="/acme-labs"><span class="ws-mark" aria-hidden="true">A</span>
-      <span class="ws-row-text"><span>Acme Labs</span><span class="ws-live waiting">2 waiting for you</span></span><span class="ws-tick">…</span></a></li></ul>
+    <a class="shell-menu-item ws-row" role="menuitemradio" aria-checked="true" href="/acme-labs"><span class="ws-mark plain ml" aria-hidden="true">A</span>
+      <span class="ws-row-text"><span class="ws-row-name">Acme Labs</span><span class="ws-row-meta">Teams · 6 members</span></span><span class="ws-tick">…</span></a></li></ul>
 </div>
 <div class="shell-menu profile" role="menu" aria-label="Your profile">
-  <div class="shell-menu-line shell-menu-meta">maya@acme.example</div>
-  <ul role="none"><li role="none"><a class="shell-menu-item" role="menuitem" href="/account">…Account settings</a></li></ul>
+  <div class="shell-menu-head"><span class="avatar" aria-hidden="true">MR</span><span class="ws-row-text"><span class="shell-menu-title">Maya R.</span><span class="shell-menu-meta">maya@acme.example</span></span></div>
+  <ul role="none"><li role="none"><a class="shell-menu-item" role="menuitem" href="/account/profile">…Profile</a></li>
+    <li role="none"><a class="shell-menu-item" role="menuitem" href="/acme-labs/settings">…Settings</a></li></ul>
   <div class="shell-menu-item static">…Stop<span class="shell-menu-meta">Ctrl-C in the terminal</span></div>
 </div>
 ```

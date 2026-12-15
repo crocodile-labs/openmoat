@@ -14,6 +14,7 @@ import type { SearchHit, SearchKind } from '../data/types';
 import { useConsoleConfig, usePath } from '../lib/config';
 import { ICON } from './icons';
 import { shell } from './messages';
+import { sectionEntries } from './nav';
 import type { NavSection } from './nav';
 
 const p = shell.palette;
@@ -44,7 +45,7 @@ export function ShellPalette({ open, onClose, sections }: { readonly open: boole
   };
 
   const pages = sections
-    .flatMap((s) => s.entries.map((e) => ({ e, section: s.name })))
+    .flatMap((s) => sectionEntries(s).map((e) => ({ e, section: s.name })))
     .filter(({ e }) => q === '' || e.label.toLowerCase().includes(q.toLowerCase()))
     .map(({ e, section }) => item(`page-${e.id}`, e.label, section, e.icon, e.path));
   const hits: readonly SearchHit[] = q === '' ? [] : (search.data ?? []);

@@ -30,9 +30,8 @@ const ACME: Workspace = {
   plan: 'Teams',
   members: 6,
   href: '/?workspace=acme',
-  live: { text: '2 waiting for you', tone: 'waiting' },
 };
-const MAYA: Workspace = { id: 'maya', name: 'Personal', kind: 'personal', role: 'Owner', plan: 'Personal', members: 1, href: '/?workspace=maya', live: { text: 'nothing waiting' } };
+const MAYA: Workspace = { id: 'maya', name: 'Personal', kind: 'personal', role: 'Owner', plan: 'Personal', members: 1, href: '/?workspace=maya' };
 const NORTHWIND: Workspace = {
   id: 'northwind',
   name: 'Northwind',
@@ -42,7 +41,6 @@ const NORTHWIND: Workspace = {
   href: '/?workspace=northwind',
   markTone: 'grey',
   needsSso: true,
-  live: { text: 'needs company sign-in', tone: 'sign-in' },
 };
 const WORKSPACES: readonly Workspace[] = [MAYA, ACME, NORTHWIND];
 
@@ -93,10 +91,9 @@ function Playground() {
           topBarStart="Sample data"
           bellCount={5}
           onOpenNotifications={() => window.alert('The host app opens its notifications panel.')}
-          links={{ upgrade: '/?page=plans', settings: '/?page=settings', account: '/?page=account', invite: '/?page=invite', newWorkspace: '/?page=new-workspace', newCase: '/?page=new-case', signOut: '/?page=signed-out', joinRequests: '/?page=join-requests', pendingChanges: '/?page=pending-changes', machineTokens: '/?page=tokens' }}
+          links={{ upgrade: '/?page=plans', settings: '/?page=settings', account: '/?page=account', invite: '/?page=invite', newWorkspace: '/?page=new-workspace', signOut: '/?page=signed-out', joinRequests: '/?page=join-requests', pendingChanges: '/?page=pending-changes', machineTokens: '/?page=tokens' }}
           accessContact="Maya R. (Owner), Lena W. or Arjun K. (Admins)"
           onSsoStepUp={(id) => window.alert(`The host app asks for ${id}'s company sign-in.`)}
-          navBadges={{ 'machine-approvals': { count: 2, waiting: true } }}
           cacheScope={['org', `${mode}-${scenario}`]}
           workspace={personal ? MAYA : ACME}
           workspaces={WORKSPACES}
