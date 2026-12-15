@@ -7,24 +7,21 @@
 import { createContext, useContext, useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { useBrand, useProduct } from '../../brand';
-import { AcceptNote } from '../../components/AcceptNote';
+import { useProduct } from '../../brand';
 import { AnswerControls, canRelay } from '../../components/AnswerControls';
-import { CmdBox, CmdInline, CmdText, IconTile, KpiStrip, LoadingRows, Panel, RowsCard, Seg, StateBlock, TopBarActions, QuietAction } from '../../components/Parts';
+import { CmdBox, CmdInline, IconTile, KpiStrip, LoadingRows, Panel, RowsCard, Seg, StateBlock, TopBarActions, QuietAction } from '../../components/Parts';
 import type { PartTone } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
-import { useInbox, useShellInfo } from '../../data/hooks';
+import { useInbox } from '../../data/hooks';
 import type { Inbox, InboxCall, InboxItem, Protection } from '../../data/types';
 import { hostHref, hostTemplateHref, useConsoleConfig, useNow, usePath } from '../../lib/config';
 import { formatCount, formatCountdown, formatDayTime, formatDuration, formatMinSec, formatDay, formatAgo, formatWeekday } from '../../lib/format';
-import { docsHref } from '../../lib/href';
 import { inboxPriority, rankInbox } from '../../lib/priority';
 import { allowCommand, hexPrefix, keyed, serverLabel } from '../../lib/ids';
 import { common } from '../../messages';
 import { Icon } from '../../shell/icons';
 import type { IconName } from '../../shell/icons';
-import { SetupCard } from './SetupCard';
 import { m } from './messages';
 
 const it = m.item;
@@ -406,78 +403,21 @@ function YourAgents({ inbox, local }: { readonly inbox: Inbox; readonly local: b
   );
 }
 
-/** "No machines yet": the enrol commands, the install command, the guide and an invite. */
-function NoMachines({ enrol, invite }: { readonly enrol: string | null; readonly invite: string | null }) {
-  const p = useProduct();
-  const e = m.noMachines;
-  const guide = docsHref(useBrand().docsUrl, e.guidePage);
-  return (
-    <section className="card" aria-labelledby="om-no-machines">
-      <div className="col g12">
-        <div className="row g10">
-          <IconTile icon="machine" />
-          <h2 className="st" id="om-no-machines">
-            {e.title}
-          </h2>
-        </div>
-        <p className="m0">{e.body(p)}</p>
-        {/* The accept line is a step of its own: say why before it is pasted. */}
-        {enrol !== null && <AcceptNote className="meta m0" />}
-        {enrol !== null && <CmdBox label={e.enrol} lines={[enrol, m.commands.accept]} />}
-        <div className="col g6">
-          <span className="row-title">{e.notInstalled(p)}</span>
-          <CmdBox label={e.installLabel} lines={[e.install]} />
-        </div>
-        <div className="row g16">
-          {guide !== null && (
-            <a href={guide} target="_blank" rel="noreferrer">
-              {e.guide}
-            </a>
-          )}
-          {invite !== null && <Link to={invite}>{e.invite}</Link>}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/** "Recent decisions" before the first one: where they will appear, and how to watch them live. */
-function RecentDecisionsEmpty() {
-  const r = m.recent;
-  return (
-    <Panel title={r.title}>
-      <p className="sub">{r.none}</p>
-      <p className="meta m0">
-        {r.watchBefore}
-        <CmdText>{r.watch}</CmdText>
-        {r.watchAfter}
-      </p>
-    </Panel>
-  );
-}
-
 export default function InboxPage() {
-  const { mode, capabilities, links } = useConsoleConfig();
+  const { mode, capabilities } = useConsoleConfig();
   const q = useInbox();
   const now = useNow(1000);
   const to = usePath();
-  const info = useShellInfo();
   const [show, setShow] = useState<'all' | 'mine'>('all');
   const [picked, setPicked] = useState<string | null>(null);
   const detailId = useId();
   const inbox = q.data;
-  const enrol = info.data?.enrolCommand ?? null;
   const local = mode === 'local';
   const personal = local || inbox?.workspace === 'personal';
   const items = inbox ? rankInbox(inbox.items.filter((i) => visible(i, capabilities, local))) : [];
   const shown = show === 'mine' ? items.filter((i) => i.mine) : items;
-  const noMachines = inbox !== undefined && inbox.setup.machines === 0;
-  // "Get set up" stays until a machine reported a decision and, in a team, someone joined.
-  const settingUp = !local && inbox !== undefined && (noMachines || inbox.setup.firstDecisionAt === null || (!personal && inbox.setup.joined === 0));
-  const sub = !inbox ? '' : noMachines ? m.subEmpty : local ? m.subLocal(items.length) : personal ? m.subPersonal(items.length) : m.sub(items.length);
+  const sub = !inbox ? '' : local ? m.subLocal(items.length) : personal ? m.subPersonal(items.length) : m.sub(items.length);
   const machine = inbox?.agents[0]?.machine ?? '';
-  const invite = mode === 'cloud' ? hostHref(links.invite) : null;
-  const inviteTeammates = mode === 'cloud' ? (invite ?? to('members')) : null;
 
   // The open item: the one picked, or the first (highest risk) while none is.
   const openItem = shown.find((i) => i.id === picked) ?? shown[0];
@@ -508,7 +448,7 @@ export default function InboxPage() {
 
   return (
     <div className="page">
-      {mode === 'cloud' && !noMachines && (
+      {mode === 'cloud' && (
         <TopBarActions>
           <QuietAction icon="shield" to={to('connect')}>
             {m.protect}
@@ -520,13 +460,7 @@ export default function InboxPage() {
           <h1 className="h1">{m.title}</h1>
           <p className="sub">{inbox ? sub : <span className="skel short" />}</p>
         </div>
-        {noMachines && mode === 'cloud' && (
-          <Link className="btn" to={to('connect')}>
-            <Icon name="shield" size={16} />
-            {m.protect}
-          </Link>
-        )}
-        {inbox && !personal && !noMachines && (
+        {inbox && !personal && (
           <Seg
             label={m.filter}
             value={show}
@@ -544,51 +478,13 @@ export default function InboxPage() {
           <LoadingRows rows={5} />
         </div>
       )}
-      {inbox && noMachines && (
-        <>
-          <div className="split side-400">
-            <div className="split-main">
-              <NoMachines enrol={enrol} invite={inviteTeammates} />
-            </div>
-            <div className="split-side">
-              {!local && <SetupCard setup={inbox.setup} personal={personal} now={now} enrol={enrol} />}
-              <RecentDecisionsEmpty />
-            </div>
-          </div>
-          {personal && invite !== null && (
-            <section className="card row g12" aria-label={m.inviteTeam}>
-              <span className="accent-text row">
-                <Icon name="users" size={18} />
-              </span>
-              <span className="grow">{m.invite}</span>
-              <Link className="btn2" to={invite}>
-                {m.inviteTeam}
-              </Link>
-            </section>
-          )}
-        </>
-      )}
-      {inbox && settingUp && !noMachines && <SetupCard setup={inbox.setup} personal={personal} now={now} enrol={enrol} />}
-      {inbox && !noMachines && (
+      {inbox && (
         <>
           {!local && <WeekStrip inbox={inbox} />}
           {list}
           {personal && !local && (
             <div className="inbox-below">
               {inbox.agents.length > 0 && <YourAgents inbox={inbox} local={false} />}
-                {mode === 'cloud' && (
-                  <section className="card">
-                    <p className="m0">{m.invite}</p>
-                    {invite !== null && (
-                      <div className="mt12">
-                        <Link className="btn2" to={invite}>
-                          <Icon name="userplus" size={16} />
-                          {m.inviteButton}
-                        </Link>
-                      </div>
-                    )}
-                  </section>
-                )}
             </div>
           )}
           {local && inbox.agents.length > 0 && <YourAgents inbox={inbox} local />}

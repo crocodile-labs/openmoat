@@ -26,6 +26,7 @@ import type {
   McpDecisionInput,
   McpPage,
   McpServer,
+  Overview,
   Policies,
   PolicyRule,
   Range,
@@ -85,6 +86,9 @@ type Method = Exclude<keyof ConsoleData, 'subscribeDecisions'>;
 /** Acme Labs' whole fleet: 214 machines, 212 in policy, 2 revoked. */
 const TEAM_MACHINES = 214;
 const TEAM_OFF_POLICY = 2;
+/** Acme Labs' members and the invitations still open, as its Members page lists them. */
+const TEAM_MEMBERS = 12;
+const TEAM_INVITATIONS = 3;
 /** Revoked machines beyond the one the sample lists (old-laptop). */
 const TEAM_REVOKED_UNLISTED = 1;
 
@@ -283,13 +287,6 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
     const inPolicy = machines.filter((m) => m.status !== 'lock-drift' && m.status !== 'silent' && (m.team === null || m.team.behind === 0)).length;
     return {
       workspace: team || empty ? 'team' : 'personal',
-      setup: enrolling
-        ? { machines: machines.length, installedOn: 'maya-mbp', firstMachine: null, firstDecisionAt: null, joined: 0, slackConnected: false }
-        : empty
-        ? { machines: 0, installedOn: null, firstMachine: null, firstDecisionAt: null, joined: 0, slackConnected: false }
-        : personal
-          ? { machines: 1, installedOn: 'maya-mbp', firstMachine: { name: 'maya-mbp', at: dayAt(t, 0, '14:02') }, firstDecisionAt: dayAt(t, 0, '14:04'), joined: null, slackConnected: false }
-          : { machines: TEAM_MACHINES, installedOn: 'maya-mbp', firstMachine: { name: 'maya-mbp', at: dayAt(start, 1, '13:58') }, firstDecisionAt: dayAt(start, 1, '14:04'), joined: 5, slackConnected: false },
       items: inboxItems(),
       week: empty
         ? { from: monday, stopped: 0, answered: 0, medianAnswerMs: null, inPolicy: 0, machines: 0 }
@@ -694,6 +691,23 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
           // A Personal workspace is one person's: every held call in it is their own.
           const own = personal ? waiting : waiting.filter((a) => a.own === true);
           return { enrolCommand: personal ? null : 'openmoat cloud enrol acme-labs', approvalsWaiting: waiting.length, approvalsOwn: own.length, inbox: inboxItems().length };
+        },
+        o,
+      ),
+    // The sample's person is Maya R., the Owner: her own machine, and the setup an Owner sees.
+    overview: (o) =>
+      answer(
+        'overview',
+        (): Overview => {
+          const enrolled = machines.filter((m) => m.status !== 'revoked');
+          const own = enrolled.find((m) => m.person === MY_TEAM[0]) ?? null;
+          const counted = own ?? enrolled[0] ?? null;
+          // The built-in policy is inferred from enrolment: `openmoat init` applies it first.
+          return {
+            machine: own === null ? null : { name: own.name, os: own.os, connectedAt: own.lastReportAt, online: own.status !== 'silent' },
+            setup: { kind: 'owner', connected: counted?.name ?? null, pending: null, policyApplied: counted !== null, invited: team },
+            team: team ? { members: TEAM_MEMBERS, invitations: TEAM_INVITATIONS } : { members: 1, invitations: 0 },
+          };
         },
         o,
       ),

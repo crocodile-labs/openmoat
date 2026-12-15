@@ -67,7 +67,7 @@ describe('answering a held call: the relay is PLANNED', () => {
     const inbox = await data.inbox();
     const calls = inbox.items.flatMap((i) => (i.kind === 'approvals' ? i.calls : []));
     expect(calls.length).toBeGreaterThan(1);
-    renderConsole({ route: '/', data });
+    renderConsole({ route: '/inbox', data });
     const list = await screen.findByRole('region', { name: 'Needs a person' });
     for (const c of calls) expect(within(list).getByText(allowOne(c.id))).toBeTruthy();
     expect(within(list).queryByText('openmoat allow --last')).toBeNull();

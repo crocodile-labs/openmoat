@@ -3,7 +3,9 @@
 OpenMoat's console: the shell (the sidebar with its workspace menu, and the top bar with
 the workspace switcher, Search, the bell and the profile menu), and the
 daily-use screens that show what your
-machines decided and what needs a person: the Inbox (the first page), Findings (with a
+machines decided and what needs a person: the Overview (the first page: what is left to
+set up, the person's own machine, the recent activity and the team in numbers), the
+Inbox (at `inbox`), Findings (with a
 finding's detail, the decoy hit among them), Cases, Analytics (with Usage and CI runs),
 Machines (each with its Protection tab), Machine approvals, Fleet health, Agents,
 Sessions (each with its replay), Live activity, Approvals (with Approval settings),
@@ -299,6 +301,7 @@ starting with one `/`, or a full URL of the same origin. Any other (`javascript:
 | `navLoading` | Skeleton rows until the workspace answers |
 | `hiddenNav` | Nav row ids the role cannot use: hidden, not greyed out. Pages without a row take theirs too (`approval-settings`, `ci-runs`, `PAGES`). A deep link to one shows "You don’t have access to …", the permission it needs and who to ask (`accessContact`) |
 | `grants`, `accessContact` | The person's permissions, for the controls on a page; who a person without access asks |
+| `readOnly` | Why the workspace takes no changes now (Cloud's read-only line). Change controls stay visible but off, with this as their reason |
 | `navBadges` | `{ [rowId]: { count, waiting? } }` for rows the host owns (Machine approvals) |
 | `extraRoutes` | The host's own pages. A route's `breadcrumb` sets the top bar's trail after the workspace for a page under another: `[{ text: 'Members', to: 'members' }, { text: 'Join requests' }]` (each `to` relative to the console's mount). With `breadcrumbMode: 'full'` the trail stands alone, for a page outside the workspace: `[{ text: 'Settings', to: 'settings' }, { text: 'Profile' }]` reads "Settings / Profile" |
 | `machineName` | Local mode: this machine's name |
@@ -429,6 +432,12 @@ console shows what is there and says what is not:
   deny as waiting.
 - `machineProtection(id)`: a protection the machine did not report is `null`, never
   `'off'`.
+- `overview()`: every part from what you hold. `setup` follows who the person is: the
+  workspace's Owner gets `owner` (a machine connected, the built-in policy applied, the
+  team invited), anyone else who enrols machines `member` (their own machine connected),
+  and nobody else gets a setup (`null`). Count the policy as applied once that
+  machine is enrolled and approved: `openmoat init` applies the built-in policy and
+  enrolment runs after it (inferred until machines report it). The local data answers with this machine and no setup or team.
 - Cloud's pages (`approvalSettings`, `machineApprovals`, `cases`, `case`, `evidence`,
   `audit`, `activity`, `activityEntry`, `ciRuns`, `library`, `rollout`) hold metadata
   only, as the rest: keyed hashes and rule ids, never a path or a call's text. The local

@@ -1,4 +1,5 @@
-// The sidebar: four flat groups and their rows, in order: the daily pages (no label),
+// The sidebar: four flat groups and their rows, in order: the daily pages (no label,
+// Overview first: the workspace's home),
 // You, Policy and Team. Team's Governance and Audit are rows that open to show their
 // pages. The list scrolls between the sidebar's fixed top row and its fixed footer.
 //
@@ -23,7 +24,7 @@ export interface NavEntry {
   readonly kind: 'page';
   readonly id: string;
   readonly label: string;
-  /** The console path, relative to where the console is mounted ("" is the Inbox). */
+  /** The console path, relative to where the console is mounted ("" is the Overview). */
   readonly path: string;
   /** An SVG path in a 24×24 box, drawn with the current colour; inside a folder, only on the rail. */
   readonly icon: string;
@@ -54,6 +55,9 @@ export function entriesOf(item: NavItem): readonly NavEntry[] {
       return item.entries;
   }
 }
+
+/** The Inbox's path; the console's home ("") is the Overview. */
+export const INBOX_PATH = 'inbox';
 
 const page = (entry: Omit<NavEntry, 'kind'>): NavEntry => ({ kind: 'page', ...entry });
 
@@ -89,6 +93,7 @@ export function sectionEntries(section: NavSection): NavEntry[] {
 
 const n = shell.nav;
 const I = {
+  overview: 'M4.5 3h4A1.5 1.5 0 0 1 10 4.5v6A1.5 1.5 0 0 1 8.5 12h-4A1.5 1.5 0 0 1 3 10.5v-6A1.5 1.5 0 0 1 4.5 3zM15.5 3h4A1.5 1.5 0 0 1 21 4.5v2A1.5 1.5 0 0 1 19.5 8h-4A1.5 1.5 0 0 1 14 6.5v-2A1.5 1.5 0 0 1 15.5 3zM15.5 12h4a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-4a1.5 1.5 0 0 1-1.5-1.5v-6a1.5 1.5 0 0 1 1.5-1.5zM4.5 16h4A1.5 1.5 0 0 1 10 17.5v2A1.5 1.5 0 0 1 8.5 21h-4A1.5 1.5 0 0 1 3 19.5v-2A1.5 1.5 0 0 1 4.5 16z',
   inbox: 'M22 12h-6l-2 3h-4l-2-3H2M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z',
   findings: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM12 8v4M12 16h.01',
   analytics: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
@@ -119,7 +124,8 @@ export const NAV: readonly NavSection[] = [
     name: shell.sections.home,
     unlabelled: true,
     items: [
-      page({ id: 'inbox', label: n.inbox, path: '', icon: I.inbox }),
+      page({ id: 'overview', label: n.overview, path: '', icon: I.overview }),
+      page({ id: 'inbox', label: n.inbox, path: INBOX_PATH, icon: I.inbox }),
       page({ id: 'findings', label: n.findings, path: 'findings', icon: I.findings }),
       page({ id: 'analytics', label: n.analytics, path: 'analytics', icon: I.analytics }),
     ],

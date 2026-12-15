@@ -111,7 +111,7 @@ describe('gating: local, workspace, capability, role', () => {
 
 describe('Inbox', () => {
   it('team: every kind with its place or its one fix, highest risk first', async () => {
-    renderConsole();
+    renderConsole({ route: '/inbox' });
     const list = await screen.findByRole('region', { name: 'Needs a person' });
     for (const text of [/calls? waiting for approval/, /new MCP server needs review/, /MCP tool definition changed/, /Policy rollout drifted on/, /silent for 2 days/, /on an old OpenMoat version/, /without protection/, /open case/, /asked to join/, /^Four-eyes/]) {
       expect(within(list).getAllByText(text).length).toBeGreaterThan(0);
@@ -138,7 +138,7 @@ describe('Inbox', () => {
   });
 
   it('a held call opens with its details and only the answers that exist: the command at its machine', async () => {
-    renderConsole();
+    renderConsole({ route: '/inbox' });
     const list = await screen.findByRole('region', { name: 'Needs a person' });
     const detail = list.querySelector<HTMLElement>('.inbox-detail');
     if (detail === null) throw new Error('an item is open');
@@ -149,26 +149,26 @@ describe('Inbox', () => {
   });
 
   it('the hours-saved estimate shows only when an Admin turned it on', async () => {
-    renderConsole();
+    renderConsole({ route: '/inbox' });
     await screen.findByRole('region', { name: 'Needs a person' });
     expect(screen.queryByText('hours saved · estimate')).toBeNull();
-    renderConsole({ data: sample({ hoursSaved: true }) });
+    renderConsole({ route: '/inbox', data: sample({ hoursSaved: true }) });
     expect(await screen.findByText('hours saved · estimate')).toBeTruthy();
   });
 
   it('Cloud-only rows hide without their capability', async () => {
-    renderConsole({ capabilities: { cases: false, rolloutLinks: false } });
+    renderConsole({ route: '/inbox', capabilities: { cases: false, rolloutLinks: false } });
     const list = await screen.findByRole('region', { name: 'Needs a person' });
     expect(within(list).queryByText(/open case/)).toBeNull();
     expect(within(list).queryByRole('link', { name: 'See drift' })).toBeNull();
   });
 
-  it('personal: its own items, the agents on the machine, and the invite card', async () => {
-    renderConsole({ data: sample({ scenario: 'personal' }), workspace: MAYA });
+  it('personal: its own items and the agents on the machine (inviting is the Overview’s)', async () => {
+    renderConsole({ route: '/inbox', data: sample({ scenario: 'personal' }), workspace: MAYA });
     expect(await screen.findByText('4 things for you · Personal workspace')).toBeTruthy();
     expect(screen.getAllByText('1 call waiting for you').length).toBe(2);
     expect(screen.getByText('Your agents · maya-mbp')).toBeTruthy();
-    expect(screen.getByText(/Invite one person/)).toBeTruthy();
+    expect(screen.queryByText(/Invite one person/)).toBeNull();
     expect(screen.queryByRole('group', { name: 'Show' })).toBeNull();
   });
 
@@ -176,7 +176,7 @@ describe('Inbox', () => {
     const data = sample({ scenario: 'personal' });
     const held = (await data.approvals()).waiting[0];
     if (!held) throw new Error('the sample has a held call');
-    const { container } = renderConsole({ mode: 'local', data });
+    const { container } = renderConsole({ route: '/inbox', mode: 'local', data });
     expect(await screen.findByText(/things? on this machine needs? you/)).toBeTruthy();
     // The held call by its id, as `openmoat allow <call-id>` takes it.
     expect(commandsOn(container)).toContain(`openmoat allow ${held.id.slice(0, 6)}`);
@@ -193,14 +193,14 @@ describe('Inbox', () => {
     const data = sample();
     const inbox = await data.inbox();
     vi.spyOn(data, 'inbox').mockResolvedValue({ ...inbox, items: [] });
-    renderConsole({ data });
+    renderConsole({ route: '/inbox', data });
     expect(await screen.findByText('Nothing waiting')).toBeTruthy();
     expect(screen.getByText('214 machines reporting, all on acme v13.')).toBeTruthy();
   });
 });
 
 describe('every command a page shows is a real one', () => {
-  for (const route of ['/', '/fleet', '/machines', '/machines/maya-mbp/protection', '/secrets', '/live', '/policy-rollout', '/audit', '/ci', '/approvals']) {
+  for (const route of ['/inbox', '/fleet', '/machines', '/machines/maya-mbp/protection', '/secrets', '/live', '/policy-rollout', '/audit', '/ci', '/approvals']) {
     it(route, async () => {
       const { container } = renderConsole({ route });
       await screen.findByRole('heading', { level: 1 });

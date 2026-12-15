@@ -27,6 +27,7 @@ export const ICON = {
   case: 'M4 7h16v13H4zM9 7V4h6v3M4 12h16',
   user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
   machine: 'M3 4h18v12H3zM8 20h8M12 16v4',
+  laptop: 'M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM2 20h20',
   session: 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z',
   page: 'M6 3h9l4 4v14H6zM14 3v5h5',
   moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',

@@ -188,6 +188,11 @@ export interface ConsoleConfig {
   readonly hidden: readonly string[];
   /** Who a person without access asks ("Maya R. (Owner) or Lena W. (Admin)"); `null`: "an administrator". */
   readonly accessContact: string | null;
+  /**
+   * Why the workspace takes no changes now (the host's read-only line); `null` while it
+   * does. Change controls stay visible but off, with this as their reason (OffReason).
+   */
+  readonly readOnly: string | null;
   /** The plans page, for "Compare plans" in a plan's state; `null` hides the link. */
   readonly upgradeHref: string | null;
   /** The host's own pages a screen links to, each checked to stay in the host's origin (`hostHref`). */
@@ -231,6 +236,7 @@ export const ConsoleConfigContext =createContext<ConsoleConfig>({
   permissions: null,
   hidden: [],
   accessContact: null,
+  readOnly: null,
   upgradeHref: null,
   links: {},
   viewer: null,

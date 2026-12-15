@@ -34,8 +34,9 @@ import { ConsoleShell } from './shell/ConsoleShell';
 import type { ConsoleShellProps } from './shell/ConsoleShell';
 import { Icon } from './shell/icons';
 import { shell } from './shell/messages';
-import { entryById } from './shell/nav';
+import { INBOX_PATH, entryById } from './shell/nav';
 
+const OverviewPage = lazy(() => import('./features/overview'));
 const InboxPage = lazy(() => import('./features/inbox'));
 const FindingsPage = lazy(() => import('./features/findings'));
 const AnalyticsPage = lazy(() => import('./features/analytics'));
@@ -132,6 +133,8 @@ export interface ConsoleAppProps extends Omit<ConsoleShellProps, 'children'> {
   readonly grants?: readonly string[];
   /** Who a person without access asks, as one phrase ("Maya R. (Owner) or Lena W. (Admin)"). */
   readonly accessContact?: string;
+  /** Why the workspace takes no changes now (Cloud's read-only line); left out while it does. */
+  readonly readOnly?: string;
   /**
    * Shows the host's sign-in over the page when a change the person sent was
    * refused as `unauthorised` (New rule's "Add to draft"); the form is kept meanwhile.
@@ -271,7 +274,7 @@ function Layout({ config, shellProps, onError }: { readonly config: ConsoleConfi
 
 const NO_SCOPE: CacheScope = [];
 
-export function ConsoleApp({ data, mode, brand, capabilities, extraRoutes = [], queryClient, cacheScope = NO_SCOPE, clock, onError, onAction, grants, accessContact, onSessionExpired, ...shellProps }: ConsoleAppProps) {
+export function ConsoleApp({ data, mode, brand, capabilities, extraRoutes = [], queryClient, cacheScope = NO_SCOPE, clock, onError, onAction, grants, accessContact, readOnly, onSessionExpired, ...shellProps }: ConsoleAppProps) {
   const resolvedBrand = useMemo(() => resolveBrand(brand, defaultBrand), [brand]);
   const [ownClient] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 15_000, refetchOnWindowFocus: false } } }));
   const client = queryClient ?? ownClient;
@@ -295,12 +298,13 @@ export function ConsoleApp({ data, mode, brand, capabilities, extraRoutes = [], 
       permissions: grantsKey === null ? null : (JSON.parse(grantsKey) as string[]),
       hidden: JSON.parse(hiddenKey) as string[],
       accessContact: accessContact ?? null,
+      readOnly: readOnly ?? null,
       upgradeHref: hostHref(upgrade),
       links: JSON.parse(linksKey) as ShellLinks,
       viewer,
       onSessionExpired: onSessionExpired ?? null,
     }),
-    [mode, capabilities, clock, onAction, base, shellProps.workspace?.name, shellProps.workspace?.kind, grantsKey, hiddenKey, accessContact, upgrade, linksKey, viewer, onSessionExpired],
+    [mode, capabilities, clock, onAction, base, shellProps.workspace?.name, shellProps.workspace?.kind, grantsKey, hiddenKey, accessContact, readOnly, upgrade, linksKey, viewer, onSessionExpired],
   );
   const extras = mode === 'cloud' ? extraRoutes : [];
   const g = (id: string, el: ReactNode) => <Guard id={id}>{el}</Guard>;
@@ -311,7 +315,8 @@ export function ConsoleApp({ data, mode, brand, capabilities, extraRoutes = [], 
           <ConsoleDataContext.Provider value={data}>
             <Routes key={scopeHash}>
               <Route element={<Layout config={config} shellProps={shellProps} {...(onError ? { onError } : {})} />}>
-                <Route index element={<InboxPage />} />
+                <Route index element={<OverviewPage />} />
+                <Route path={INBOX_PATH} element={<InboxPage />} />
                 <Route path="findings" element={<FindingsPage />} />
                 <Route path="findings/:findingId" element={<FindingsPage />} />
                 <Route path="cases" element={g('cases', <CasesPage />)} />

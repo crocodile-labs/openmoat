@@ -6,7 +6,7 @@
 
 import { ConsoleDataError } from '../ConsoleData';
 import type { ConsoleData, ConsoleDataErrorKind, RequestOptions, StreamStatus, Unsubscribe } from '../ConsoleData';
-import type { Decision, DecisionFilter, DecisionsPage, InventoryPage, MachineProtection, MachinesPage } from '../types';
+import type { Decision, DecisionFilter, DecisionsPage, InventoryPage, MachineProtection, MachinesPage, Overview } from '../types';
 
 export interface LocalDataOptions {
   /** The run's token, from the link `openmoat serve` opened (`readToken`). */
@@ -77,6 +77,9 @@ export function createLocalData(options: LocalDataOptions): ConsoleData {
 
   return {
     shell: (opts) => get('shell', {}, opts),
+    // The API has no overview endpoint: this machine is the person's own, and there is
+    // no setup or team on one machine.
+    overview: async (opts) => overviewOf(await get<MachinesPage>('machines', { search: '', protection: 'all' }, opts)),
     inbox: (opts) => get('inbox', {}, opts),
     findings: (q, opts) => get('findings', { view: q.view, type: q.type }, opts),
     markReviewed: refuse,
@@ -163,6 +166,16 @@ export function createLocalData(options: LocalDataOptions): ConsoleData {
     ciRuns: cloudOnly,
     library: cloudOnly,
     rollout: cloudOnly,
+  };
+}
+
+/** The Overview of the local console: this machine, which enrolled nowhere it can tell. */
+export function overviewOf(machines: MachinesPage): Overview {
+  const self = machines.items[0];
+  return {
+    machine: self === undefined ? null : { name: self.name, os: self.os, connectedAt: null, online: self.status !== 'silent' },
+    setup: null,
+    team: null,
   };
 }
 

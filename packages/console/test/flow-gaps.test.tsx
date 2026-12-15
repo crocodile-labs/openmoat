@@ -40,13 +40,13 @@ describe('inbox: each row opens the thing it is about', () => {
   };
 
   it('four-eyes opens the very change through the host’s template', async () => {
-    renderConsole({ links: { pendingChange: '/acme-labs/changes/{id}', pendingChanges: '/acme-labs/changes' } });
+    renderConsole({ route: '/inbox', links: { pendingChange: '/acme-labs/changes/{id}', pendingChanges: '/acme-labs/changes' } });
     await openItem(/Four-eyes: Lena W\. proposes disabling SSO/);
     expect(hrefOf('Review change')).toBe('/acme-labs/changes/chg_sso_off');
   });
 
   it('without a template, or with one that leaves the host, it falls back to the list', async () => {
-    renderConsole({ links: { pendingChange: 'https://evil.example/{id}', pendingChanges: '/acme-labs/changes' } });
+    renderConsole({ route: '/inbox', links: { pendingChange: 'https://evil.example/{id}', pendingChanges: '/acme-labs/changes' } });
     await openItem(/Four-eyes:/);
     expect(hrefOf('Review change')).toBe('/acme-labs/changes');
   });
@@ -59,7 +59,7 @@ describe('inbox: each row opens the thing it is about', () => {
   });
 
   it('the MCP-changed row opens MCP servers on its Changes tab, kept in the address', async () => {
-    renderConsole();
+    renderConsole({ route: '/inbox' });
     await openItem(/MCP tool definition changed/);
     expect(hrefOf('Compare')).toBe('/mcp?tab=changes');
   });
@@ -76,15 +76,9 @@ describe('Personal inbox', () => {
     const data = sample({ scenario: 'personal' });
     const inbox = await data.inbox();
     vi.spyOn(data, 'inbox').mockResolvedValue({ ...inbox, items: [] });
-    renderConsole({ data, workspace: MAYA });
+    renderConsole({ route: '/inbox', data, workspace: MAYA });
     expect(await screen.findByText('Nothing waiting')).toBeTruthy();
     expect(screen.getByText('Every agent on maya-mbp is protected.')).toBeTruthy();
-  });
-
-  it('“Invite one person…” opens the host’s name-your-team page', async () => {
-    renderConsole({ data: sample({ scenario: 'personal' }), workspace: MAYA, links: { invite: '/~maya/name-your-team' } });
-    expect(await screen.findByText(/Invite one person to make this a team inbox/)).toBeTruthy();
-    expect(hrefOf('Invite team members')).toBe('/~maya/name-your-team');
   });
 });
 
@@ -460,7 +454,7 @@ describe('CI runs', () => {
 
 describe('the local console', () => {
   it('a changed MCP definition is accepted on the machine: openmoat mcp accept', async () => {
-    renderConsole({ mode: 'local', data: sample({ scenario: 'personal' }) });
+    renderConsole({ route: '/inbox', mode: 'local', data: sample({ scenario: 'personal' }) });
     await userEvent.setup().click(await screen.findByRole('button', { name: /MCP tool definition changed/ }));
     const row = document.querySelector('.inbox-detail');
     expect(row?.textContent).toContain('its tools are refused until you accept');
@@ -473,7 +467,7 @@ describe('the local console', () => {
     const approvals = await data.approvals();
     vi.spyOn(data, 'inbox').mockResolvedValue({ ...inbox, items: [] });
     vi.spyOn(data, 'approvals').mockResolvedValue({ ...approvals, waiting: [] });
-    const { unmount } = renderConsole({ mode: 'local', data });
+    const { unmount } = renderConsole({ route: '/inbox', mode: 'local', data });
     expect(await screen.findByText('Every agent on maya-mbp is protected.')).toBeTruthy();
     unmount();
     renderConsole({ route: '/approvals', mode: 'local', data });
@@ -518,7 +512,7 @@ describe('“Connected”, for a host’s setup flow', () => {
     const table = within(screen.getByRole('region', { name: 'First decisions, live' })).getByRole('table', { name: 'First decisions' });
     expect(within(table).getAllByRole('row')).toHaveLength(first.length + 1);
     expect(hrefOf('Go to the console ›')).toBe('/acme-labs');
-    expect(screen.getByText('Invite team members later from the Inbox.')).toBeTruthy();
+    expect(screen.getByText('Invite team members later from the Overview.')).toBeTruthy();
   });
 });
 

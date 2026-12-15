@@ -144,7 +144,7 @@ export const parts = {
     title: (page: string) => `You don’t have access to ${page}`,
     ask: (who: string | null, workspace: string | null) => `Ask ${who ?? 'an administrator'}${workspace !== null ? ` of ${workspace}` : ''}`,
     safe: '.',
-    back: 'Back to Inbox',
+    back: 'Back to Overview',
   },
   plan: {
     title: (feature: string, plan: string) => `${feature} is on ${plan}`,

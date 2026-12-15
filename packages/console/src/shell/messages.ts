@@ -25,6 +25,7 @@ export const shell = {
     settings: 'Settings',
   },
   nav: {
+    overview: 'Overview',
     inbox: 'Inbox',
     findings: 'Findings',
     cases: 'Cases',
@@ -67,7 +68,7 @@ export const shell = {
   notFound: {
     title: 'This page does not exist',
     body: 'The link may be old or wrong.',
-    back: 'Go to Inbox',
+    back: 'Go to Overview',
   },
   workspace: {
     control: (name: string) => `Workspace: ${name}. Open the workspace menu`,

@@ -60,7 +60,7 @@ describe('a page head inside the console’s rows and columns', () => {
   });
 
   it('on every console page that has one', async () => {
-    for (const route of ['/', '/findings', '/machines', '/policies', '/activity']) {
+    for (const route of ['/inbox', '/findings', '/machines', '/policies', '/activity']) {
       const { container, unmount } = renderConsole({ route });
       await screen.findByRole('heading', { level: 1 });
       expect(css(one(container, '.page-top > .col'), 'gap')).toBe('2px');
@@ -192,7 +192,7 @@ describe('ConnectedPanel', () => {
     const next = one(container, '.connected-next');
     expect(css(next, 'gap')).toBe('16px');
     expect(css(next, 'margin-top')).toBe('28px');
-    expect(screen.getByText('Invite team members later from the Inbox.').className).toBe('meta connected-hint');
+    expect(screen.getByText('Invite team members later from the Overview.').className).toBe('meta connected-hint');
   });
 
   it('the console’s own /connect draws the steps over the same panel once connected', async () => {

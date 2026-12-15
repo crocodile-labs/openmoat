@@ -25,11 +25,15 @@ import type {
   FindingType,
   FindingView,
   McpDecisionInput,
+  OverviewSetup,
   Range,
 } from './types';
 
 /** The Machines list with no filter: the local console's one machine reads this entry too. */
 const ALL_MACHINES: MachineFilter = { search: '', protection: 'all' };
+
+/** Every decision, whatever its verdict or tool. */
+const NO_FILTER: DecisionFilter = {};
 
 export const ConsoleDataContext = createContext<ConsoleData | null>(null);
 
@@ -68,6 +72,7 @@ export function consoleKeys(scope: CacheScope = []) {
     /** Every key of this scope starts with this: invalidate or remove it to drop the workspace's data. */
     all: () => all,
     shell: () => [...all, 'shell'] as const,
+    overview: () => [...all, 'overview'] as const,
     inbox: () => [...all, 'inbox'] as const,
     findings: (view: FindingView, type: FindingType | 'all') => [...all, 'findings', view, type] as const,
     findingsAll: () => [...all, 'findings'] as const,
@@ -120,6 +125,44 @@ export function useShellInfo() {
   const data = useConsoleData();
   const keys = useConsoleKeys();
   return useQuery({ queryKey: keys.shell(), queryFn: ({ signal }) => data.shell({ signal }) });
+}
+
+/**
+ * How often the Overview asks again while a setup step is left, so a machine enrolled from
+ * a terminal or another tab ticks its step without a reload. Done, it asks again only when
+ * the window regains focus.
+ */
+export const OVERVIEW_SETUP_POLL_MS = 5_000;
+
+export function useOverview() {
+  const data = useConsoleData();
+  const keys = useConsoleKeys();
+  return useQuery({
+    queryKey: keys.overview(),
+    queryFn: ({ signal }) => data.overview({ signal }),
+    refetchInterval: (query) => (setupLeft(query.state.data?.setup ?? null) ? OVERVIEW_SETUP_POLL_MS : false),
+  });
+}
+
+/** Whether a step of `setup` is still to do. */
+function setupLeft(setup: OverviewSetup | null): boolean {
+  if (setup === null) return false;
+  switch (setup.kind) {
+    case 'member':
+      return setup.connected === null;
+    case 'owner':
+      return setup.connected === null || !setup.policyApplied || !setup.invited;
+  }
+}
+
+/** The newest decisions, at most `limit`, as they were when asked (no stream). */
+export function useRecentDecisions(limit: number) {
+  const data = useConsoleData();
+  const keys = useConsoleKeys();
+  return useQuery({
+    queryKey: keys.decisions(NO_FILTER, limit),
+    queryFn: ({ signal }) => data.decisions({ filter: NO_FILTER, cursor: null, limit }, { signal }),
+  });
 }
 
 export function useInbox() {

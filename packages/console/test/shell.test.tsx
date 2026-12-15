@@ -40,11 +40,11 @@ describe('the shell', () => {
   it('renders the sidebar, the top bar and the footer: the daily pages unlabelled, then You, Policy and Team', async () => {
     cloud();
     expect(sections()).toEqual(['You', 'Policy', 'Team']);
-    expect(rows()).toEqual(['Inbox', 'Findings', 'Analytics', 'Machines', 'Agents', 'Sessions', 'Live', 'Approvals', 'Policies', 'Prompt checks', 'MCP', 'Secrets', 'Members', 'Governance', 'Roles', 'SSO', 'Access reviews', 'API keys', 'Audit', 'Activity log', 'Audit export', 'Evidence']);
+    expect(rows()).toEqual(['Overview', 'Inbox', 'Findings', 'Analytics', 'Machines', 'Agents', 'Sessions', 'Live', 'Approvals', 'Policies', 'Prompt checks', 'MCP', 'Secrets', 'Members', 'Governance', 'Roles', 'SSO', 'Access reviews', 'API keys', 'Audit', 'Activity log', 'Audit export', 'Evidence']);
     const links = within(nav()).getAllByRole('link');
     expect(links[0]?.getAttribute('aria-label')).toBe('OpenMoat home');
     expect(links[0]?.getAttribute('href')).toBe('/');
-    expect(within(nav()).getByRole('link', { name: /^Inbox/ }).getAttribute('aria-current')).toBe('page');
+    expect(within(nav()).getByRole('link', { name: /^Overview/ }).getAttribute('aria-current')).toBe('page');
     // The top bar: the workspace's name opens the switcher; no breadcrumb on a nav page, no New.
     const top = document.querySelector<HTMLElement>('.top-bar');
     if (top === null) throw new Error('no top bar');
@@ -149,7 +149,7 @@ describe('the shell', () => {
 
 describe('local mode', () => {
   it('the same shell: local rows only, no switcher, bell or avatar, the footer names this machine', async () => {
-    renderConsole({ mode: 'local', data: sample({ scenario: 'personal' }), machineName: 'maya-mbp' });
+    renderConsole({ route: '/inbox', mode: 'local', data: sample({ scenario: 'personal' }), machineName: 'maya-mbp' });
     for (const label of [...TEAM_ONLY, ...CLOUD_ONLY]) expect(rows()).not.toContain(label);
     expect(sections()).toEqual(['You', 'Policy']);
     expect(screen.queryByRole('button', { name: 'Switch workspace' })).toBeNull();
@@ -417,7 +417,7 @@ describe('the collapsed rail', () => {
     const approvals = await within(nav()).findByRole('link', { name: 'Approvals · 3 waiting' });
     expect(approvals.getAttribute('data-tip')).toBe('Approvals · 3 waiting');
     expect(approvals.querySelector('.rail-dot.wait')).toBeTruthy();
-    expect(within(nav()).getByRole('link', { name: /^Inbox/ }).getAttribute('aria-current')).toBe('page');
+    expect(within(nav()).getByRole('link', { name: /^Overview/ }).getAttribute('aria-current')).toBe('page');
     // Every page of every group is there, a folder's too, each with its name.
     for (const label of ['Machines', 'Policies', 'Members', 'Roles', 'Activity log']) expect(within(nav()).getByRole('link', { name: label })).toBeTruthy();
     expect(within(nav()).getByRole('group', { name: 'Team' })).toBeTruthy();
@@ -649,7 +649,10 @@ describe('Cloud’s layout: mounted under /:workspace/*', () => {
     await user.click(screen.getByRole('menuitemradio', { name: /Personal/ }));
     expect(onSwitch).toHaveBeenCalledWith('maya');
     expect(await screen.findByRole('button', { name: /^Workspace: Personal/ })).toBeTruthy();
-    expect(within(nav()).getByRole('link', { name: /^Inbox/ }).getAttribute('href')).toBe('/~maya/');
-    expect(await screen.findByText('4 things for you · Personal workspace')).toBeTruthy();
+    expect(within(nav()).getByRole('link', { name: /^Overview/ }).getAttribute('href')).toBe('/~maya');
+    expect(within(nav()).getByRole('link', { name: /^Inbox/ }).getAttribute('href')).toBe('/~maya/inbox');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeTruthy();
+    // The workspace's bare address (no trailing slash) is the Overview's row.
+    expect(within(nav()).getByRole('link', { name: /^Overview/ }).getAttribute('aria-current')).toBe('page');
   });
 });

@@ -24,5 +24,5 @@ export const m = {
   firstCaption: 'First decisions',
   cols: { time: 'Time', verdict: 'Verdict', agent: 'Agent', tool: 'Tool', call: 'Call', rule: 'Rule' },
   goToConsole: 'Go to the console ›',
-  inviteLater: 'Invite team members later from the Inbox.',
+  inviteLater: 'Invite team members later from the Overview.',
 } as const;

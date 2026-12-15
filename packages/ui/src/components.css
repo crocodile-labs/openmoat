@@ -2756,92 +2756,6 @@ button.avatar {
   height: 100%;
   background: var(--accent);
 }
-.setup-steps {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.setup-step {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-}
-.setup-step .mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 22px;
-  height: 22px;
-  box-sizing: border-box;
-  border: 1px solid var(--line-2);
-  border-radius: 50%;
-  color: var(--muted);
-  font-size: var(--text-xs);
-  font-weight: 700;
-}
-.setup-step .text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.setup-step .name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--ink-2);
-}
-.setup-step .act {
-  white-space: nowrap;
-  font-size: var(--text-tiny);
-  color: var(--faint);
-}
-.setup-step.done {
-  background: var(--accent-wash);
-  border-color: var(--accent-wash-line);
-}
-.setup-step.done .mark {
-  background: var(--button);
-  border-color: var(--button);
-  color: var(--on-button);
-  font-size: var(--text-meta);
-}
-.setup-step.done .name {
-  color: var(--muted);
-  text-decoration: line-through;
-}
-.setup-step[aria-current='step'] {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-halo);
-}
-.setup-step[aria-current='step'] .mark {
-  border: 2px solid var(--accent);
-  color: var(--accent);
-}
-.setup-step[aria-current='step'] .name {
-  color: var(--ink);
-}
-.setup-step[aria-current='step'] .act {
-  font-size: var(--text-meta);
-  font-weight: 600;
-  color: var(--accent);
-}
-@media (max-width: 900px) {
-  .setup-steps {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 .empty {
   display: flex;
   flex-direction: column;
@@ -3434,14 +3348,6 @@ pre.code-text {
   font: 600 var(--text-tiny) var(--mono);
   color: var(--ink);
 }
-/* a step that is not needed to finish (a Personal workspace's overview) */
-.setup-step.optional {
-  border-style: dashed;
-}
-.setup-step .act a {
-  font-weight: 600;
-  text-decoration: none;
-}
 /* a choice card as a button (role=radio) */
 button.radio {
   width: 100%;
@@ -3652,59 +3558,58 @@ a.menu-item:hover {
   margin-top: auto;
 }
 
-/* ---- toasts: short notes at the bottom right after an action (Toast) ---- */
+/* ---- toasts: short notes after an action (Toast), dark, at the top right under the
+   top bar; they take the width of their words ---- */
 .toast-stack {
   position: fixed;
-  right: var(--space-5);
-  bottom: var(--space-5);
+  top: calc(var(--top-bar-h) + 20px);
+  right: var(--space-6);
   z-index: 80;
   display: flex;
-  flex-direction: column-reverse;
+  flex-direction: column;
+  align-items: flex-end;
   gap: var(--space-2);
 }
 .toast {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  width: 360px;
-  max-width: calc(100vw - 32px);
+  width: max-content;
+  max-width: min(400px, calc(100vw - 32px));
   box-sizing: border-box;
-  padding: var(--space-3) var(--space-3) var(--space-3) 14px;
-  border-radius: var(--radius-menu);
-  background: var(--surface);
-  color: var(--ink);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--ink);
+  color: var(--surface);
   box-shadow: var(--shadow-popover);
+  font-weight: 500;
 }
+/* a warning, an error or a note marks itself; a success is its words alone */
 .toast-icon {
   display: inline-flex;
   flex: none;
   margin-top: 2px;
-  color: var(--accent);
-}
-.toast.warn .toast-icon {
-  color: var(--review);
-}
-.toast.bad .toast-icon {
-  color: var(--deny);
-}
-.toast.info .toast-icon {
-  color: var(--info);
+  color: inherit;
 }
 .toast-text {
   display: flex;
   flex: 1;
   flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
 .toast-title {
-  font-weight: var(--weight-strong);
+  font-weight: 500;
 }
 .toast-sub {
-  color: var(--muted);
+  font-weight: 400;
+  color: var(--line-2);
 }
 .toast .icon-btn {
   width: 24px;
   height: 24px;
+  margin: -2px -6px -2px 0;
+  color: inherit;
 }
 
 /* ---- the command palette: "Search ⌘K" open over a dimmed page ---- */
@@ -4048,7 +3953,7 @@ input.dot:focus-visible {
 @keyframes om-toast-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(-8px);
   }
 }
 .shell-menu,

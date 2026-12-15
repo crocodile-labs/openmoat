@@ -23,40 +23,136 @@
   height: 100vh;
 }
 
-/* ---- the inbox's "Get set up" list: a numbered step per row ---- */
-.setup-list {
+/* ---- the Overview (boards 5, 5b, 23g, 23l): a 760px column at the page's left, its
+   sections 32px apart, each a 14px title over a line and its rows. Secondary text is the
+   scale's 13/18 (`--text-secondary`) ---- */
+.main:has(> .page.overview) {
+  padding: 28px var(--space-6) 40px;
+}
+.main .page.overview {
+  max-width: 760px;
   margin: 0;
-  padding: 0 var(--space-4);
+  gap: var(--space-6);
+}
+.overview-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.overview-section {
+  display: flex;
+  flex-direction: column;
+}
+.overview-setup {
+  gap: var(--space-1);
+}
+.overview-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--line);
+}
+.overview-section-title {
+  margin: 0;
+  font: var(--weight-strong) var(--text-body) / var(--lh-body) var(--font);
+  color: var(--ink);
+}
+.overview-aside {
+  font-size: var(--text-secondary);
+  line-height: var(--lh-secondary);
+  color: var(--muted);
+}
+.overview-link {
+  font: 500 var(--text-secondary) / var(--lh-secondary) var(--font);
+  color: var(--quiet);
+}
+.overview-link:hover {
+  color: var(--ink);
+}
+.overview-steps,
+.overview-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
   list-style: none;
 }
-.setup-list > li {
+/* a step: its mark, its name over one line, its action or "Done" */
+.overview-step,
+.overview-row {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  min-height: 48px;
+  gap: 14px;
+  box-sizing: content-box; /* the board's heights: 56px (60px a step) inside the padding */
+  min-height: 56px;
+  margin: 0;
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--line-soft);
 }
-.setup-list > li:last-child {
+.overview-step {
+  min-height: 60px;
+}
+.overview-step:last-child {
   border-bottom: 0;
 }
-.setup-mark {
+.overview-row > svg {
+  flex: none;
+  color: var(--faint);
+}
+.overview-row-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.overview-row-title {
+  font-weight: 500;
+  color: var(--ink);
+}
+.overview-row-sub,
+.overview-none,
+.overview-done {
+  color: var(--muted);
+}
+.overview-row-sub,
+.overview-done {
+  font-size: var(--text-secondary);
+  line-height: var(--lh-secondary);
+}
+.overview-step.done .overview-row-title {
+  color: var(--muted);
+}
+/* a step's mark: an empty ring, filled with a tick once done */
+.overview-mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 22px;
-  height: 22px;
-  border: 1px solid var(--line-2);
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--line-2);
   border-radius: 50%;
-  color: var(--quiet);
-  font-size: var(--text-meta);
-  font-weight: 600;
-}
-.setup-list > li.done .setup-mark {
-  border-color: var(--button);
-  background: var(--button);
   color: var(--on-button);
+}
+.overview-step.done .overview-mark,
+.overview-complete .overview-mark {
+  border: 0;
+  background: var(--quiet);
+}
+/* "Setup is complete.": one line in a white box, Dismiss at its end */
+.overview-complete {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink-2);
 }
 
 /* ---- Live activity: the verdict counts that filter the stream ---- */

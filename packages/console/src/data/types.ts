@@ -79,20 +79,6 @@ export interface Count {
 /** How an agent is protected on a machine (inventory v1's tier). */
 export type Protection = 'hook-and-os-sandbox' | 'openmoat-run' | 'hook-only' | 'none';
 
-/** What the "Get set up" card reads. */
-export interface SetupState {
-  /** Machines with OpenMoat installed and enrolled. */
-  readonly machines: number;
-  /** The machine where OpenMoat was first installed by the person who signed up. */
-  readonly installedOn: string | null;
-  /** The first machine that connected, and when. */
-  readonly firstMachine: { readonly name: string; readonly at: Millis } | null;
-  readonly firstDecisionAt: Millis | null;
-  /** People who joined from an invite; `null` in a personal workspace. */
-  readonly joined: number | null;
-  readonly slackConnected: boolean;
-}
-
 /** One day of a "Calls checked" chart. */
 export interface DayBucket {
   readonly start: Millis;
@@ -192,7 +178,6 @@ export type InboxKind = InboxItem['kind'];
 export interface Inbox {
   /** `personal`: one person's machines (a personal workspace, or the local console). */
   readonly workspace: 'team' | 'personal';
-  readonly setup: SetupState;
   /** Highest priority first. */
   readonly items: readonly InboxItem[];
   /** "This week", from Monday to now. */
@@ -867,6 +852,55 @@ export interface ShellInfo {
   readonly approvalsOwn?: number;
   /** Things in the inbox, for its badge. */
   readonly inbox: number;
+}
+
+// ---- Overview (the workspace's home) ----
+
+/** The person's own machine, as the Overview's "Your machine" shows it. */
+export interface OverviewMachine {
+  /** Its computer name, as it reported it. */
+  readonly name: string;
+  /** Its operating system as people read it ("macOS"). */
+  readonly os: string;
+  /** When it enrolled; `null` where nobody can tell (the local console's own machine). */
+  readonly connectedAt: Millis | null;
+  /** It reports; a silent machine is not online. */
+  readonly online: boolean;
+}
+
+/**
+ * What is left to set up, by who the person is in the workspace. Its Owner connects a
+ * machine, has the built-in policy applied on it and invites the team; anyone who joined
+ * connects their own machine. A step is done from what the service saw, never from a click.
+ */
+export type OverviewSetup =
+  | {
+      readonly kind: 'owner';
+      /** The machine that counts: the Owner's own, else the workspace's first; `null` before one enrolled. */
+      readonly connected: string | null;
+      /** The Owner's own machine that enrolled and waits for an admin's approval; `null` when none does. */
+      readonly pending: string | null;
+      /** The built-in policy is on that machine: inferred from its enrolment, which runs after `openmoat init` applied it. */
+      readonly policyApplied: boolean;
+      /** Someone besides the Owner joined or was invited. */
+      readonly invited: boolean;
+    }
+  | {
+      readonly kind: 'member';
+      /** The person's own machine; `null` before theirs enrolled. */
+      readonly connected: string | null;
+      /** Their own machine that enrolled and waits for an admin's approval; `null` when none does. */
+      readonly pending: string | null;
+    };
+
+/** The workspace's home: the person's machine, what is left to set up and the team in numbers. */
+export interface Overview {
+  /** The person's own machine; `null` before one enrolled. */
+  readonly machine: OverviewMachine | null;
+  /** `null` where there is nothing to set up: the local console, or a role that enrols no machine. */
+  readonly setup: OverviewSetup | null;
+  /** Members who joined and invitations still open; `null` where the person cannot see them, or locally. */
+  readonly team: { readonly members: number; readonly invitations: number } | null;
 }
 
 /** The "Connect your first machine" panel. */

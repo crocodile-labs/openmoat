@@ -58,7 +58,7 @@ describe('inbox priority comes from the change’s type', () => {
   });
 
   it('the Inbox shows "Lena proposes disabling SSO" as P1, above the join request', async () => {
-    renderConsole({ route: '/' });
+    renderConsole({ route: '/inbox' });
     const list = await screen.findByRole('region', { name: 'Needs a person' });
     const rows = within(list).getAllByRole('listitem');
     const sso = rows.findIndex((r) => /Four-eyes: Lena W\. proposes disabling SSO/.test(r.textContent ?? ''));
@@ -132,12 +132,6 @@ describe('row actions fit inside their card', () => {
 
 describe('the first set-up step says why the accept line is there (ADR-148)', () => {
   const sentence = 'Accept on the machine: openmoat doctor --accept starts sending; only a person at the terminal can run it.';
-
-  it('Inbox, no machines yet: beside the enrol commands', async () => {
-    renderConsole({ route: '/', data: sample({ scenario: 'empty' }) });
-    const card = await screen.findByRole('region', { name: 'No machines yet' });
-    expect(within(card).getByText((_, el) => el?.tagName === 'P' && el.textContent === sentence)).toBeTruthy();
-  });
 
   it('Connect: under the title, before the command box', async () => {
     renderConsole({ route: '/connect', data: sample({ scenario: 'empty' }) });

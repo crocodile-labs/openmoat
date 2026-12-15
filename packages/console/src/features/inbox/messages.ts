@@ -1,5 +1,4 @@
-// Inbox (a team, a Personal workspace, the local console), and the set-up card and
-// "no machines yet". `p` is the brand's product name.
+// Inbox (a team, a Personal workspace, the local console). `p` is the brand's product name.
 const s = (n: number): string => (n === 1 ? '' : 's');
 
 export const m = {
@@ -8,7 +7,6 @@ export const m = {
   sub: (n: number) => `${n} thing${s(n)} need${n === 1 ? 's' : ''} a person · highest risk first`,
   subPersonal: (n: number) => `${n} thing${s(n)} for you · Personal workspace`,
   subLocal: (n: number) => `${n} thing${s(n)} on this machine need${n === 1 ? 's' : ''} you`,
-  subEmpty: 'Nothing here yet: no machine has reported.',
   protect: 'Protect a machine',
   filter: 'Show',
   all: 'All',
@@ -101,49 +99,4 @@ export const m = {
   agentCols: { agent: 'Agent', protection: 'Protection', state: 'State' },
   protected: 'protected',
   unprotected: 'unprotected',
-  invite: 'Invite one person to make this a team inbox.',
-  inviteButton: 'Invite team members',
-  noMachines: {
-    title: 'No machines yet',
-    body: (p: string) => `Run this on a machine with ${p} installed. Each person enrols their own.`,
-    guide: 'Read the enrolment guide',
-    /** Under the brand's documentation; its start page. */
-    guidePage: '',
-    notInstalled: (p: string) => `${p} not installed yet?`,
-    install: 'brew install crocodile-labs/tap/openmoat && openmoat init',
-    enrol: 'The enrol commands',
-    installLabel: 'The install command',
-    invite: 'Invite team members',
-  },
-  setup: {
-    title: 'Get set up',
-    progress: (done: number, total: number) => `${done} of ${total} done`,
-    progressPersonal: (done: number, total: number, optional: number) => `${done} of ${total} done · ${optional} optional`,
-    install: 'Install',
-    /** Two commands and the word between them; each command is drawn as one piece. */
-    installMeta: { first: 'brew install', then: ', then ', second: 'openmoat init' },
-    connect: 'Connect a machine',
-    connectMeta: { first: 'openmoat cloud enrol', then: ', then ', second: 'doctor --accept' },
-    first: 'First decision',
-    invite: 'Invite (optional)',
-    invitePersonal: 'Invite to make it a team',
-    machines: (n: string) => `${n} machines`,
-    doneOn: (machine: string) => `done on ${machine}`,
-    connectedOn: (machine: string, day: string) => `${machine}, ${day}`,
-    copy: 'Copy',
-    copyCommand: 'Copy command ↓',
-    afterStep: (n: number) => `after step ${n}`,
-    joined: (n: string) => `${n} joined`,
-    inviteLink: 'Invite ›',
-    optional: 'optional',
-    today: 'today',
-  },
-  recent: {
-    title: 'Recent decisions',
-    none: 'No decisions yet.',
-    watchBefore: 'On a machine, ',
-    watch: 'openmoat watch',
-    watchAfter: ' shows every call live.',
-  },
-  inviteTeam: 'Invite to make it a team',
 } as const;

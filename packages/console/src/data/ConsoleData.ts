@@ -59,6 +59,7 @@ import type {
   McpDecisionInput,
   McpPage,
   Millis,
+  Overview,
   Policies,
   PromptCheckStatus,
   Range,
@@ -99,6 +100,12 @@ export type StreamStatus = 'live' | 'reconnecting';
 
 export interface ConsoleData {
   shell(opts?: RequestOptions): Promise<ShellInfo>;
+  /**
+   * The workspace's home for the signed-in person: their own machine, what is left to set
+   * up, and how many joined and were invited. Every part from what the service holds; a
+   * part it cannot know is `null`, never a guess.
+   */
+  overview(opts?: RequestOptions): Promise<Overview>;
   /** What needs a person now, highest priority first, and this week's numbers. */
   inbox(opts?: RequestOptions): Promise<Inbox>;
   findings(q: { readonly view: FindingView; readonly type: FindingType | 'all' }, opts?: RequestOptions): Promise<FindingsPage>;

@@ -14,7 +14,8 @@ interface Case {
 }
 
 const CASES: readonly Case[] = [
-  { route: '/', title: 'Inbox', data: /calls? waiting for approval/, empty: 'No machines yet' },
+  { route: '/', title: 'Overview', data: 'Setup is complete.', empty: 'Connect a machine' },
+  { route: '/inbox', title: 'Inbox', data: /calls? waiting for approval/, empty: 'Nothing waiting' },
   { route: '/findings', title: 'Findings', data: 'Credential file read attempted', empty: 'No findings this week' },
   { route: '/analytics', title: 'Analytics', data: 'Top rules triggered', empty: 'No calls checked yet' },
   { route: '/analytics/usage', title: 'Usage', data: 'Token split', empty: 'No machine shares usage' },
@@ -149,8 +150,8 @@ describe('detail screens', () => {
 
   it('a screen that throws stays inside its boundary; the shell keeps working', async () => {
     const data = sample();
-    const broken = { ...data, inbox: () => Promise.resolve(null as never) };
-    renderConsole({ data: broken });
+    const broken = { ...data, overview: () => Promise.resolve(null as never) };
+    renderConsole({ route: '/', data: broken });
     expect(await screen.findByText('This screen stopped working')).toBeTruthy();
     expect(screen.getByRole('navigation', { name: 'Workspace' })).toBeTruthy();
   });

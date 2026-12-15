@@ -79,16 +79,25 @@ function Badge({ badge }: { readonly badge: NavBadge | undefined }) {
   );
 }
 
-/** Whether a row's link matches only its own path: the Inbox, and Analytics, whose Usage page is not its row. */
+/** Whether a row's link matches only its own path: the Overview (the home, ""), and Analytics, whose Usage page is not its row. */
 function exact(e: NavEntry): boolean {
   return e.path === '' || e.path === 'analytics';
+}
+
+/**
+ * A row's address without a trailing slash, so the Overview's row (`base/`) matches the
+ * workspace's own address (`/acme`) as well as `/acme/`.
+ */
+function rowHref(to: (path: string) => string, path: string): string {
+  const href = to(path);
+  return href.length > 1 ? href.replace(/\/$/, '') : href;
 }
 
 /** A page's row; inside a folder it has no icon and sits under the folder's name. */
 function NavRow({ entry, badge, sub = false }: { readonly entry: NavEntry; readonly badge: NavBadge | undefined; readonly sub?: boolean }) {
   const to = usePath();
   return (
-    <NavLink to={to(entry.path)} end={exact(entry)} className={cx('nav-item', sub && 'nav-sub')}>
+    <NavLink to={rowHref(to, entry.path)} end={exact(entry)} className={cx('nav-item', sub && 'nav-sub')}>
       {!sub && <Icon d={entry.icon} size={16} />}
       <span className="nav-label">{entry.label}</span>
       <Badge badge={badge} />
@@ -341,7 +350,7 @@ export function ConsoleShell(props: ConsoleShellProps) {
     const count = b && !b.waiting ? b.count : 0;
     const label = shell.railItem(e.label, waiting, count);
     return (
-      <NavLink key={e.id} to={to(e.path)} end={exact(e)} className="rail-btn" aria-label={label} data-tip={label}>
+      <NavLink key={e.id} to={rowHref(to, e.path)} end={exact(e)} className="rail-btn" aria-label={label} data-tip={label}>
         <Icon d={e.icon} />
         {b && b.count > 0 && <span className={cx('rail-dot', b.waiting && 'wait')} aria-hidden="true" />}
       </NavLink>

@@ -156,16 +156,6 @@ describe('the filters’ meaning', () => {
 });
 
 describe('before the first report', () => {
-  it('no machine yet: the enrol commands, Get set up and Recent decisions', async () => {
-    renderConsole({ data: sample({ scenario: 'empty' }) });
-    expect(await screen.findByText('Nothing here yet: no machine has reported.')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'No machines yet' })).toBeTruthy();
-    const setup = screen.getByRole('region', { name: 'Get set up' });
-    expect(within(setup).getByText('0 of 4 done')).toBeTruthy();
-    expect(within(setup).getByText('Invite (optional)')).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Recent decisions' }).textContent).toContain('openmoat watch');
-  });
-
   it('enrolled, not sending yet: what happens next on each machine, and the inbox row', async () => {
     const data = sample({ scenario: 'enrolled' });
     const view = renderConsole({ route: '/machines', data });
@@ -173,7 +163,7 @@ describe('before the first report', () => {
     expect(screen.getByRole('columnheader', { name: 'What happens next' })).toBeTruthy();
     expect(screen.getByText('Not sending yet')).toBeTruthy();
     view.unmount();
-    renderConsole({ data });
+    renderConsole({ route: '/inbox', data });
     expect((await screen.findAllByText('maya-mbp enrolled · not sending yet')).length).toBeGreaterThan(0);
   });
 });

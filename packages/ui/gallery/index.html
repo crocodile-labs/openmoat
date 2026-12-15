@@ -337,7 +337,7 @@
     </div>
   </div></div>
 
-  <div class="g-block"><p class="g-src">the overview: .seg.outline range, .bar-chart, .legend, .spark, .tiles.compact, .progress, .setup-steps</p><div class="g-demo g-col">
+  <div class="g-block"><p class="g-src">the overview: .seg.outline range, .bar-chart, .legend, .spark, .tiles.compact, .progress</p><div class="g-demo g-col">
     <div class="seg outline" role="group" aria-label="Range"><button type="button" aria-pressed="false">24 hours</button><button type="button" aria-pressed="true">7 days</button><button type="button" aria-pressed="false">30 days</button></div>
     <section class="card col g-w" aria-label="Decisions over time" style="gap: 10px;">
       <div class="row" style="align-items: flex-start;"><div><h3 class="h2">Decisions over time</h3><p class="sm mono" style="margin: 3px 0 0;">last 7 days · 48,210 decisions</p></div>
@@ -361,18 +361,11 @@
       <a class="tile info" href="#s-console">Silent over 24 hours <b>1</b></a>
     </div>
     <div class="col g-w" style="gap: 6px;"><span class="sm">4 of 5 done</span><span class="progress" role="progressbar" aria-label="Set-up" aria-valuenow="80" aria-valuemin="0" aria-valuemax="100"><span style="width: 80%;"></span></span></div>
-    <ol class="setup-steps">
-      <li class="setup-step done"><span class="mark" aria-hidden="true">✓</span><span class="text"><span class="name">Install</span><span class="act">done on maya-mbp</span></span></li>
-      <li class="setup-step" aria-current="step"><span class="mark" aria-hidden="true">2</span><span class="text"><span class="name">Connect a machine</span><span class="act">Copy command ↓</span></span></li>
-      <li class="setup-step"><span class="mark" aria-hidden="true">3</span><span class="text"><span class="name">First decision</span><span class="act">after step 2</span></span></li>
-      <li class="setup-step"><span class="mark" aria-hidden="true">4</span><span class="text"><span class="name">Invite (optional)</span><span class="act">Invite ›</span></span></li>
-      <li class="setup-step"><span class="mark" aria-hidden="true">5</span><span class="text"><span class="name">Slack (optional)</span><span class="act">to build</span></span></li>
-    </ol>
   </div></div>
 
-  <div class="g-block"><p class="g-src">the page states, the empty Machines page: .empty (.dashed), .empty-title, .state-icon (.ok .warn .bad .info, .round, .lg)</p><div class="g-demo">
+  <div class="g-block"><p class="g-src">the page states, the empty Machines page: .empty (.dashed), .empty-title, .act, .state-icon (.ok .warn .bad .info, .round, .lg)</p><div class="g-demo">
     <div class="empty dashed g-w"><span class="state-icon ok" aria-hidden="true">✓</span><h3 class="empty-title">Nothing is waiting for you</h3><p>Held calls show here within a second.</p></div>
-    <div class="card empty g-w"><span class="state-icon lg info" aria-hidden="true">▭</span><h3 class="empty-title">No machines yet</h3><p>Run this on a machine with OpenMoat installed.</p></div>
+    <div class="card empty g-w"><span class="state-icon lg info" aria-hidden="true">▭</span><h3 class="empty-title">No policies yet</h3><p>Start from a template or write your own.</p><div class="act"><button class="btn" type="button">New policy</button></div></div>
     <span class="state-icon warn" aria-hidden="true">!</span><span class="state-icon bad" aria-hidden="true">×</span><span class="state-icon" aria-hidden="true">·</span>
   </div></div>
 
@@ -445,13 +438,12 @@
     <div class="tabs g-w" role="tablist" aria-label="Approvals"><button class="tab" type="button" role="tab" aria-selected="true">Waiting <span class="pill warn xs">2</span></button><button class="tab" type="button" role="tab" aria-selected="false" tabindex="-1">Answered today 6</button><button class="tab" type="button" role="tab" aria-selected="false" tabindex="-1">Expired 1</button></div>
   </div></div>
 
-  <div class="g-block"><p class="g-src">Live activity, Findings, Secrets: .rule-tag, .pill.fixed, .pill.sev-critical, .live-badge (.paused), .info-badge; variants: .code.compact, .code-line, .cp.primary, .bar-chart.tall, .bar-labels.tall, .bar-ok.soft, .bar-value, .setup-step.optional, button.radio</p><div class="g-demo g-col">
+  <div class="g-block"><p class="g-src">Live activity, Findings, Secrets: .rule-tag, .pill.fixed, .pill.sev-critical, .live-badge (.paused), .info-badge; variants: .code.compact, .code-line, .cp.primary, .bar-chart.tall, .bar-labels.tall, .bar-ok.soft, .bar-value, button.radio</p><div class="g-demo g-col">
     <div class="row"><span class="rule-tag">secrets-paths</span><span class="pill bad fixed">✕ deny</span><span class="pill ok fixed">✓ allow</span><span class="pill sev-critical">Critical</span></div>
     <div class="row"><span class="live-badge" role="status"><span class="dot" aria-hidden="true"></span>Streaming · 41 calls/min</span><span class="live-badge paused" role="status"><span class="dot" aria-hidden="true"></span>Paused · 3 new</span><span class="info-badge">No secret value ever reaches this console</span></div>
     <div class="code compact g-w"><pre class="code-text"><span class="code-line"><span class="p">$ </span>openmoat cloud enrol acme-labs</span></pre><span class="tb">to build</span><button class="cp primary" type="button">Copy</button></div>
     <div class="code g-w"><pre class="code-text"><span class="code-line"><span class="p">$ </span>openmoat mcp wrap internal-wiki<span class="d">  # runs it through openmoat mcp proxy</span></span><span class="code-line"><span class="p">$ </span>openmoat mcp accept internal-wiki</span></pre><button class="cp" type="button">Copy</button></div>
     <div class="g-w"><div class="bar-chart tall" role="img" aria-label="Decisions by agent"><span class="axis" style="top: 18px;">30k</span><div class="bar"><span class="bar-value">29,804</span><span class="bar-ok" style="height: 185px;"></span></div><div class="bar"><span class="bar-value">9,112</span><span class="bar-ok soft" style="height: 56px;"></span></div></div><div class="bar-labels tall"><span>Claude Code</span><span>Codex</span></div></div>
-    <ol class="setup-steps g-w"><li class="setup-step done"><span class="mark" aria-hidden="true">✓</span><span class="text"><span class="name">First decision</span><span class="act">today 14:04</span></span></li><li class="setup-step optional"><span class="mark" aria-hidden="true">4</span><span class="text"><span class="name">Invite to make it a team</span><span class="act">optional · <a href="#s-controls">Invite ›</a></span></span></li></ol>
     <div class="col g-w" role="radiogroup" aria-label="Plan"><button class="radio on" type="button" role="radio" aria-checked="true"><span class="dot" aria-hidden="true"></span><span>Teams</span></button></div>
   </div></div>
 
@@ -530,9 +522,10 @@
       <div class="drawer-backdrop" role="presentation" style="position: absolute;"></div>
       <aside class="drawer" aria-label="Finding (sample)" style="position: absolute;"><h2 class="dialog-title">Finding</h2><p class="sub">A secret read was denied.</p><div class="drawer-foot"><button class="btn2" type="button">Close</button></div></aside>
     </div>
-    <div class="box" style="position: relative; height: 150px; overflow: hidden;">
+    <div class="box" style="position: relative; height: 200px; overflow: hidden;">
       <div class="toast-stack" style="position: absolute;">
-        <div class="toast" role="status"><span class="toast-icon" aria-hidden="true">✓</span><span class="toast-text"><span class="toast-title">Changes saved</span><span class="toast-sub">Machines pick it up within a minute.</span></span></div>
+        <div class="toast" role="status"><span class="toast-text"><span class="toast-title">Changes saved</span><span class="toast-sub">Machines pick it up within a minute.</span></span></div>
+        <div class="toast warn" role="status"><span class="toast-icon" aria-hidden="true">!</span><span class="toast-text"><span class="toast-title">Saved on 3 of 4 machines</span></span></div>
       </div>
     </div>
   </div></div>

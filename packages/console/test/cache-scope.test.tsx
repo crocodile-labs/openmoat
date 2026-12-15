@@ -35,8 +35,8 @@ describe('cache scope', () => {
     const qc = client();
     const team = sample();
     const personal = sample({ scenario: 'personal' });
-    mount(team, { queryClient: qc, cacheScope: ['org', 'a'] });
-    mount(personal, { queryClient: qc, cacheScope: ['org', 'b'], workspace: MAYA });
+    mount(team, { queryClient: qc, cacheScope: ['org', 'a'], route: '/inbox' });
+    mount(personal, { queryClient: qc, cacheScope: ['org', 'b'], workspace: MAYA, route: '/inbox' });
     const a = consoleKeys(['org', 'a']);
     const b = consoleKeys(['org', 'b']);
     await waitFor(() => {
@@ -65,8 +65,8 @@ describe('cache scope', () => {
     const qc = client();
     const team = sample();
     const personal = sample({ scenario: 'personal' });
-    mount(team, { queryClient: qc });
-    mount(personal, { queryClient: qc, workspace: MAYA });
+    mount(team, { queryClient: qc, route: '/inbox' });
+    mount(personal, { queryClient: qc, workspace: MAYA, route: '/inbox' });
     await waitFor(() => expect(qc.getQueryState(consoleKeys().shell())?.status).toBe('success'));
     // One entry for both: whichever answered last is what both workspaces show.
     expect(qc.getQueryCache().findAll({ queryKey: consoleKeys().shell() })).toHaveLength(1);

@@ -370,7 +370,7 @@ change unnoticed.
 | `--space-1` … `--space-9` | `4px`, `8px`, `12px`, `16px`, `24px`, `32px`, `48px`, `64px`, `96px` |
 | `--radius-xs` | `6px`: key hints, the copy button, the workspace mark |
 | `--radius-sm` | `8px`: buttons, inputs, nav items |
-| `--radius-md` | `10px`: banners, the command box, radio cards |
+| `--radius-md` | `10px`: banners, the command box, radio cards, toasts |
 | `--radius` | `12px`: cards, panels, terminals, every menu, picker and dialog |
 | `--radius-lg` | `14px`: the sign-in card |
 | `--radius-pill` | `999px`: pills and chips |
@@ -430,7 +430,7 @@ transform move.
 | `--dur-exit` | `100ms` | a menu, picker list or sub-menu closing (a fade) |
 | `--dur-hover` | `120ms` | hover and press colours |
 | `--dur-pop` | `160ms` | a menu, popover, picker list or tooltip opening: fade in, `translateY(-4px) scale(.97)` to none (from `+4px` when it opens upward) |
-| `--dur-fade` | `200ms` | a backdrop fading in; a toast rising |
+| `--dur-fade` | `200ms` | a backdrop fading in; a toast dropping in |
 | `--dur-slide` | `240ms` | the drawer sliding in from the right |
 | `--dur-dialog` | `300ms` | a dialog opening: fade in, `translateY(5px) scale(.97)` to none |
 | `--dur-1` | `150ms` | the website's hover and press |
@@ -1000,19 +1000,6 @@ Used on: the overview ("What needs attention").
 </div>
 ```
 
-### Set-up steps: `.setup-steps` `.setup-step`
-
-Used on: the overview, the empty Machines page.
-
-```html
-<ol class="setup-steps">
-  <li class="setup-step done"><span class="mark" aria-hidden="true">✓</span>
-    <span class="text"><span class="name">Install</span><span class="act">done on maya-mbp</span></span></li>
-  <li class="setup-step" aria-current="step"><span class="mark" aria-hidden="true">2</span>
-    <span class="text"><span class="name">Connect a machine</span><span class="act">Copy command ↓</span></span></li>
-</ol>
-```
-
 ### Empty state and state icon: `.empty` `.empty-title` `.state-icon`
 
 Used on: the console's page states, the empty Machines page, forgot password.
@@ -1220,7 +1207,7 @@ Used on: Live activity, Findings, a session's detail, Secrets.
 
 `.pill.fixed` gives every verdict the same 68px width in a timeline.
 
-### Variants: `.kpi-value.info` `.kpi-value.ok` `.code.compact` `.code-line` `.cp.primary` `.bar-chart.tall` `.bar-labels.tall` `.bar-ok.soft` `.bar-value` `.setup-step.optional`
+### Variants: `.kpi-value.info` `.kpi-value.ok` `.code.compact` `.code-line` `.cp.primary` `.bar-chart.tall` `.bar-labels.tall` `.bar-ok.soft` `.bar-value`
 
 - `.kpi-value.info` and `.ok` colour a number blue or green (Machines' "Silent",
   MCP servers' "Through the gateway").
@@ -1229,8 +1216,6 @@ Used on: Live activity, Findings, a session's detail, Secrets.
   green Copy of Machines and the set-up's connect step.
 - `.bar-chart.tall` with `.bar-labels.tall` is Analytics' 250px chart, each bar
   46px wide under its `.bar-value`; `.bar-ok.soft` is a lighter bar beside the largest.
-- `.setup-step.optional` is a dashed step that is not needed to finish
-  (a Personal workspace's overview).
 - A `button.radio` is a choice card that is a button with `role="radio"`.
 
 ### Menu: `.menu` `.menu-list` `.menu-end` `.menu-item` `.menu-item-active` `.menu-check` `.menu-sep` `.menu-sub-wrap` `.menu-value` `.menu-chev` `.menu-sub` `.start`
@@ -1330,13 +1315,15 @@ draw it.
 
 ```html
 <div class="toast-stack" aria-live="polite">
-  <div class="toast" role="status"><span class="toast-icon">✓</span>
+  <div class="toast" role="status">
     <span class="toast-text"><span class="toast-title">Changes saved</span><span class="toast-sub">Machines pick it up within a minute.</span></span></div>
 </div>
 ```
 
-At the window's bottom right, 360px wide, `--radius-menu`, `--shadow-popover`; it rises
-in over `--dur-fade` (200ms). `.warn`, `.bad` and `.info` colour its icon.
+Dark (`--ink`, its words in `--surface`) at the window's top right, 20px under the top
+bar, as wide as its words up to 400px, `--radius-md`, `--shadow-popover`; it drops in
+over `--dur-fade` (200ms). A success shows its words alone; `.warn`, `.bad` and `.info`
+show their icon before them.
 
 ### Command palette: `.palette-backdrop` `.palette` `.palette-input` `.palette-list` `.palette-group` `.palette-item` `.palette-item-active` `.palette-empty` `.palette-foot`
 
