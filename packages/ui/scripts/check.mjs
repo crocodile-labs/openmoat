@@ -112,8 +112,11 @@ const PAIRS = [
   ['--ink', '--accent-wash'],
   ['--muted', '--accent-wash'],
   // the shell's sidebar: nav text, section labels, badges and the search field on every
-  // sidebar fill (grey text there is --muted, never --faint)
-  ...['--ink', '--ink-2', '--muted'].flatMap((fg) => ['--sidebar', '--sidebar-field', '--nav-selected', '--nav-hover'].map((bg) => [fg, bg])),
+  // sidebar fill (grey text there is --muted, never --faint); on the two darker fills (a
+  // badge's, a selected list row's) the grey is --quiet, as --muted is below 4.5:1 there
+  ...['--ink', '--ink-2'].flatMap((fg) => ['--sidebar', '--sidebar-field', '--nav-selected', '--nav-hover'].map((bg) => [fg, bg])),
+  ...['--sidebar', '--nav-hover'].map((bg) => ['--muted', bg]),
+  ...['--sidebar-field', '--nav-selected'].map((bg) => ['--quiet', bg]),
   // the amber "waiting" badge and the just-in-time elevation line
   ['--review-ink', '--review-bg'],
   // a grey team mark's letter

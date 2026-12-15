@@ -65,6 +65,8 @@
   --weight-strong: 600;
   /* a button's label */
   --weight-button: 500;
+  /* a pill's word */
+  --weight-pill: 500;
   --text-lead: 14px;
   --lh-lead: 20px;
   --lh-body: 20px;
@@ -212,14 +214,14 @@
   --nav-selected: #efeff1;
   --nav-hover: #f5f5f6;
   /* the page behind a dialog, a drawer or the palette */
-  --scrim: rgba(17, 24, 39, 0.2);
+  --scrim: rgba(29, 41, 57, 0.2);
   --row-selected: #eef7f2;
   /* the hairline of a card, a table's frame and every divider */
-  --line: rgba(0, 9, 50, 0.12);
-  --line-2: #d1d5db;
-  --line-soft: #f0f1f3;
+  --line: #e4e7ec;
+  --line-2: #d0d5dd;
+  --line-soft: #eaecf0;
   /* the 1px inset ring of a secondary button, a field and a select */
-  --control-ring: rgba(0, 6, 46, 0.2);
+  --control-ring: #d0d5dd;
   /* a menu's separator */
   --menu-line: rgba(0, 0, 47, 0.15);
   /* a table's header row */
@@ -228,13 +230,13 @@
   --danger-soft: #fff7f8;
   --danger-soft-ink: #c3264c;
   /* text */
-  --ink: #111827;
-  --ink-2: #374151;
-  --muted: #5f6673;
+  --ink: #1d2939;
+  --ink-2: #344054;
+  --muted: #667085;
   /* 4.5:1 or more on every surface it sits on, a hovered and a selected row included */
   --faint: #646a76;
   /* the quiet grey: quiet buttons and actions, a segmented choice not chosen */
-  --quiet: #4b5563;
+  --quiet: #475467;
   /* brand and actions */
   --accent: #1f7a4f;
   --accent-strong: #165c3b;
@@ -269,9 +271,11 @@
   --chart-2: #5aa7c2;
   --chart-3: #b9dbe7;
   /* status and verdicts: the text colour, the tint it sits on and that tint's border */
-  --allow: #1f7a4f;
-  --allow-bg: #e7f5ee;
-  --allow-line: #b7dfc9;
+  --allow: #067647;
+  --allow-bg: #ecfdf3;
+  --allow-line: #abefc6;
+  /* the dot of an ok pill: brighter than its word, as the boards draw it */
+  --allow-dot: #17b26a;
   /* the amber of a hold and its timer: 4.5:1 or more on its tint and on a hovered row */
   --review: #a94e08;
   --review-bg: #fdf3e1;
@@ -419,6 +423,7 @@
   --allow: #86efac;
   --allow-bg: #0f2e1f;
   --allow-line: #22553b;
+  --allow-dot: #86efac;
   --review: #fcd34d;
   --review-bg: #33270d;
   --review-line: #5c4415;

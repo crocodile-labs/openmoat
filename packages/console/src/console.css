@@ -1125,6 +1125,10 @@ p.sub-2 {
   background: var(--nav-selected);
   color: var(--ink);
 }
+/* --muted is below 4.5:1 on --nav-selected: the selected row's meta takes --quiet */
+.inbox-li[aria-current='true'] .meta {
+  color: var(--quiet);
+}
 .inbox-li[aria-current='true'] .row-title > .trunc {
   font-weight: 600;
 }

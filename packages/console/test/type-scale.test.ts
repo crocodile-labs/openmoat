@@ -133,14 +133,15 @@ describe('the type scale', () => {
   });
 });
 
+/** A token's value in the light theme block. */
+function light(name: string): string {
+  const block = /:root,\s*:root\[data-theme='light'\]\s*\{([^}]*)\}/.exec(tokens.replace(/\/\*[\s\S]*?\*\//g, ''))?.[1] ?? '';
+  const m = new RegExp(`${name}\\s*:\\s*([^;]+);`).exec(block);
+  if (!m?.[1]) throw new Error(`no ${name} in the light theme`);
+  return m[1].trim();
+}
+
 describe('the elevation ladder', () => {
-  /** A token's value in the light theme block. */
-  function light(name: string): string {
-    const block = /:root,\s*:root\[data-theme='light'\]\s*\{([^}]*)\}/.exec(tokens.replace(/\/\*[\s\S]*?\*\//g, ''))?.[1] ?? '';
-    const m = new RegExp(`${name}\\s*:\\s*([^;]+);`).exec(block);
-    if (!m?.[1]) throw new Error(`no ${name} in the light theme`);
-    return m[1].trim();
-  }
 
   it('menus and dialogs share the one soft shadow; the scrim is the ink at 20%', () => {
     const soft = '0 0 0 1px rgba(0, 9, 50, 0.12), 0 12px 60px rgba(0, 0, 0, 0.15), 0 12px 32px -16px rgba(0, 9, 50, 0.12)';
@@ -148,9 +149,9 @@ describe('the elevation ladder', () => {
     expect(light('--shadow-popover')).toBe(soft);
     expect(light('--shadow-menu')).toBe('var(--shadow-popover)');
     expect(light('--shadow-palette')).toBe('var(--shadow-dialog)');
-    expect(light('--scrim')).toBe('rgba(17, 24, 39, 0.2)');
-    expect(light('--line')).toBe('rgba(0, 9, 50, 0.12)');
-    expect(light('--control-ring')).toBe('rgba(0, 6, 46, 0.2)');
+    expect(light('--scrim')).toBe('rgba(29, 41, 57, 0.2)');
+    expect(light('--line')).toBe('#e4e7ec');
+    expect(light('--control-ring')).toBe('#d0d5dd');
     expect(light('--menu-line')).toBe('rgba(0, 0, 47, 0.15)');
     expect(light('--th-bg')).toBe('rgba(0, 0, 85, 0.024)');
     for (const menu of ['.shell-menu', '.menu-list', '.picker-list']) {
@@ -173,6 +174,25 @@ describe('the elevation ladder', () => {
     expect(rule('.btnd')).toMatch(/background:\s*var\(--danger-soft\)/);
     expect(rule('.palette')).toMatch(/box-shadow:\s*var\(--shadow-dialog\)/);
     expect(rule('.palette-backdrop')).toMatch(/background:\s*var\(--scrim\)/);
+  });
+});
+
+describe('the boards’ palette', () => {
+  it('text, lines and the ok pill are the boards’ greys and green', () => {
+    expect(light('--ink')).toBe('#1d2939');
+    expect(light('--ink-2')).toBe('#344054');
+    expect(light('--quiet')).toBe('#475467');
+    expect(light('--muted')).toBe('#667085');
+    expect(light('--line')).toBe('#e4e7ec');
+    expect(light('--line-soft')).toBe('#eaecf0');
+    expect(light('--line-2')).toBe('#d0d5dd');
+    expect([light('--allow'), light('--allow-bg'), light('--allow-line'), light('--allow-dot')]).toEqual(['#067647', '#ecfdf3', '#abefc6', '#17b26a']);
+  });
+
+  it('a pill’s word is 500, and an ok pill’s dot is its own green', () => {
+    expect(token('--weight-pill')).toBe('500');
+    expect(rule('.pill')).toMatch(/font:\s*var\(--weight-pill\)/);
+    expect(rule('.pill.ok .dot,\n.pill.allow .dot')).toMatch(/background:\s*var\(--allow-dot\)/);
   });
 });
 

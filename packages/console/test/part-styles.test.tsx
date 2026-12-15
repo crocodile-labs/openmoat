@@ -215,9 +215,9 @@ describe('PlannedTag (.tb)', () => {
     expect(css(tag, 'font-size')).toBe('12px');
     expect(css(tag, 'font-weight')).toBe('600');
     expect(css(tag, 'border-top-style')).toBe('dashed');
-    // #d1d5db, #4b5563 and #f7f8fa: the dashed line, quiet ink and grey
-    expect(css(tag, 'border-top-color')).toBe('rgb(209, 213, 219)');
-    expect(css(tag, 'color')).toBe('rgb(75, 85, 99)');
+    // #d0d5dd, #475467 and #f7f8fa: the dashed line, quiet ink and grey
+    expect(css(tag, 'border-top-color')).toBe('rgb(208, 213, 221)');
+    expect(css(tag, 'color')).toBe('rgb(71, 84, 103)');
     expect(css(tag, 'background-color')).toBe('rgb(247, 248, 250)');
   });
 
@@ -225,8 +225,8 @@ describe('PlannedTag (.tb)', () => {
     const tokens = readFileSync(require.resolve('@openmoat/ui/tokens.css'), 'utf8');
     expect(tokens).toMatch(/--tag-h: 20px;/);
     expect(tokens).toMatch(/--text-meta: 12px;/);
-    expect(tokens).toMatch(/--quiet: #4b5563;/);
-    expect(tokens).toMatch(/--line-2: #d1d5db;/);
+    expect(tokens).toMatch(/--quiet: #475467;/);
+    expect(tokens).toMatch(/--line-2: #d0d5dd;/);
     expect(tokens).toMatch(/--bg-2: #f7f8fa;/);
   });
 

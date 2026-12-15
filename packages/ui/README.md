@@ -161,12 +161,12 @@ body text).
 | `--surface-2` | `#f3f4f6` | `#1e222a` | insets: command lines, tab tracks, hover |
 | `--strip` | `#f9fafb` | `#13161b` | table header bands, the sign-in card's foot, key hints |
 | `--row-selected` | `#eef7f2` | `#132a1f` | a selected table row (`tr.sel`) |
-| `--line` | `rgba(0, 9, 50, 0.12)` | `#2a2f37` | a card's and a table frame's 1px border, dividers |
-| `--line-2` | `#d1d5db` | `#3a404a` | radio dots, dashed empty states |
-| `--line-soft` | `#f0f1f3` | `#23272e` | table row dividers, chart grid lines |
+| `--line` | `#e4e7ec` | `#2a2f37` | a card's and a table frame's 1px border, dividers |
+| `--line-2` | `#d0d5dd` | `#3a404a` | radio dots, dashed empty states |
+| `--line-soft` | `#eaecf0` | `#23272e` | table row dividers, chart grid lines |
 | `--button-line` | `#d0d5dd` | `#3a404a` | the 1px inset ring of a secondary button (`.btn2`) |
 | `--button-ink` | `#344054` | `#d1d5db` | a secondary button's letters, and a pending primary's |
-| `--control-ring` | `rgba(0, 6, 46, 0.2)` | `rgba(255, 255, 255, 0.16)` | the 1px inset ring of a field (`.in`), a select and the search field; the dashed "+ Filter" chip |
+| `--control-ring` | `#d0d5dd` | `rgba(255, 255, 255, 0.16)` | the 1px inset ring of a field (`.in`), a select and the search field; the dashed "+ Filter" chip |
 | `--menu-line` | `rgba(0, 0, 47, 0.15)` | `rgba(255, 255, 255, 0.1)` | a menu's separator (`.menu-sep`, `.shell-menu-div`) |
 | `--th-bg` | `rgba(0, 0, 85, 0.024)` | `rgba(255, 255, 255, 0.03)` | a table's header row (`.tbl th`) |
 | `--danger-soft` / `--danger-soft-ink` | `#fff7f8` / `#c3264c` | `#3b1220` / `#fda4af` | the danger button (`.btnd`): a pale red fill, red letters |
@@ -177,16 +177,16 @@ body text).
 | `--sidebar-selected` | `#e4e7ec` | `#262b33` | the current sidebar row |
 | `--nav-selected` | `#efeff1` | `#262b33` | an open menu's button |
 | `--nav-hover` | `#f5f5f6` | `#1e222a` | a menu item on hover, the switcher's current workspace |
-| `--scrim` | `rgba(17, 24, 39, 0.2)` | `rgba(0, 0, 0, 0.5)` | the page behind a dialog, a drawer or the palette |
+| `--scrim` | `rgba(29, 41, 57, 0.2)` | `rgba(0, 0, 0, 0.5)` | the page behind a dialog, a drawer or the palette |
 
 ### Text
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--ink` | `#111827` | `#f3f4f6` | headings and main text |
-| `--ink-2` | `#374151` | `#d1d5db` | body text, table cells, labels |
-| `--muted` | `#5f6673` | `#9ca3af` | secondary text: a page's grey sentence (`.sub`), a detail row's label, a dialog's sub line (not `#6b7280`, see Deviations) |
-| `--quiet` | `#4b5563` | `#c4c9d1` | the quiet grey: `.btn2.quiet`, `.quiet-action`, a `.seg` choice not chosen |
+| `--ink` | `#1d2939` | `#f3f4f6` | headings and main text |
+| `--ink-2` | `#344054` | `#d1d5db` | body text, table cells, labels |
+| `--muted` | `#667085` | `#9ca3af` | secondary text: a page's grey sentence (`.sub`), a detail row's label, a dialog's sub line (on a selected list row, `--quiet`; see Deviations) |
+| `--quiet` | `#475467` | `#c4c9d1` | the quiet grey: `.btn2.quiet`, `.quiet-action`, a `.seg` choice not chosen |
 | `--faint` | `#646a76` | `#9ca3af` | the least important text (not `#9ca3af`, see Deviations); on the page, cards, strips, `--surface-2`, a hovered list item, a selected row and the amber tint |
 
 ### Brand, actions and focus
@@ -220,7 +220,8 @@ tiles and state icons use the set. The classes call them `ok`, `warn`, `bad`, `i
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--allow` / `--allow-bg` / `--allow-line` | `#1f7a4f` / `#e7f5ee` / `#b7dfc9` | `#86efac` / `#0f2e1f` / `#22553b` | ok, allowed, healthy |
+| `--allow` / `--allow-bg` / `--allow-line` | `#067647` / `#ecfdf3` / `#abefc6` | `#86efac` / `#0f2e1f` / `#22553b` | ok, allowed, healthy |
+| `--allow-dot` | `#17b26a` | `#86efac` | the dot of an ok pill (`.pill.ok .dot`) |
 | `--review` / `--review-bg` / `--review-line` | `#a94e08` / `#fdf3e1` / `#f6d8a8` | `#fcd34d` / `#33270d` / `#5c4415` | warn, held for review, a hold's countdown (not `#b45309`, see Deviations) |
 | `--review-ink` | `#92400e` | `#fcd34d` | text on `--review-bg` in the shell: the "waiting" badge, the elevation line |
 | `--deny` / `--deny-bg` / `--deny-line` | `#be123c` / `#fde8ec` / `#f3c6cf` | `#fda4af` / `#3b1220` / `#6b2236` | bad, denied, an error |
@@ -347,6 +348,7 @@ change unnoticed.
 | `--weight-title` | `600` | every title: card, dialog, record, empty state |
 | `--weight-strong` | `600` | the sign-in pages' and the website's buttons, an active tab, a table head, a form label, a badge |
 | `--weight-button` | `500` | a button's label (`.btn`, `.btn2`, `.btnd`, `.btnd2`) |
+| `--weight-pill` | `500` | a pill's word (`.pill`) |
 | `--track-badge` | `0.01em` | a badge's letters (`.pill`) |
 | `--text-lead` / `--lh-lead` | `14px` / `20px` | `.lead`, the line under an auth title; the 44px button and field |
 | `--lh-body` | `20px` | body text, table cells, `.sub` (with `--text-body` 14px) |
@@ -620,7 +622,7 @@ Used on: every account and console page.
 <span class="pill line">on the machine</span>     <!-- outlined, on white -->
 ```
 
-A pill (a badge) is 20px, 600 12/16 with `--track-badge`. `.warn` writes in
+A pill (a badge) is 20px, 500 12/16 (`--weight-pill`) with `--track-badge`. `.warn` writes in
 `--review-ink` on its tint.
 
 A status dot is the quieter form, an 8px dot before plain text:
@@ -1473,8 +1475,8 @@ success, `.deny`, `.review` and `.defer` a verdict, and `.pre` keeps a line's sp
 Where a reference value could not be reproduced as a reusable, accessible part, the package
 uses the nearest token:
 
-- **Muted text** is `#5f6673`, not the reference `#6b7280`: `#6b7280` is 4.39:1 on
-  `--surface-2` (`#f3f4f6`), below 4.5:1, and the website's tab tracks sit on that grey.
+- **Muted text** is the boards' `#667085`, except on a selected list row
+  (`--nav-selected`), where it is 4.33:1: that row's meta takes `--quiet` (`#475467`).
 - **Faint text** is `#646a76`, not the reference `#9ca3af` (2.54:1 on white): the
   palette's placeholder, the note under the sign-in card, KPI foot lines, chart axis
   labels, a machine's kind, the "or" divider. It is 4.76:1 on a hovered list item

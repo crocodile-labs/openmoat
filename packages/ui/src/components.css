@@ -749,7 +749,7 @@ button.tg {
   height: 20px;
   border-radius: var(--radius-pill);
   padding: 0 8px;
-  font: var(--weight-strong) var(--text-meta) / var(--lh-meta) var(--font);
+  font: var(--weight-pill) var(--text-meta) / var(--lh-meta) var(--font);
   letter-spacing: var(--track-badge);
   white-space: nowrap;
 }
@@ -804,6 +804,10 @@ button.tg {
   border: 0;
   border-radius: 50%;
   background: currentColor;
+}
+.pill.ok .dot,
+.pill.allow .dot {
+  background: var(--allow-dot);
 }
 /* a state as a dot and a word ("● Active", "● Enabled"): the word in ink, the dot in
    the state's colour (.ok .warn .bad .info; grey without one) */
