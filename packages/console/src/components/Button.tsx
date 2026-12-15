@@ -4,8 +4,11 @@ import { OffWrap, refuse, useOffControl } from './OffReason';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'danger-outline' | 'ghost';
 
-/** `md` is the 32px button every page uses; `lg` the 44px one of the sign-in and set-up pages. */
-export type ButtonSize = 'md' | 'lg';
+/**
+ * `md` is the 32px button every page uses; `action` the 36px one of a page's main action
+ * ("Invite team members"); `lg` the 44px green one of the sign-in and set-up pages.
+ */
+export type ButtonSize = 'md' | 'action' | 'lg';
 
 const CLASS: Record<ButtonVariant, string> = {
   primary: 'btn',
@@ -16,7 +19,7 @@ const CLASS: Record<ButtonVariant, string> = {
 };
 
 export interface ButtonProps extends Omit<ComponentPropsWithRef<'button'>, 'type'> {
-  /** Primary (the accent fill), secondary (white, a 1px ring), danger (pale red), danger-outline, or ghost (no ring, no fill). */
+  /** Primary (dark grey; green at `lg`), secondary (white, a 1px ring), danger (pale red), danger-outline, or ghost (no ring, no fill). */
   readonly variant?: ButtonVariant;
   readonly size?: ButtonSize;
   /** Full width. */
@@ -33,7 +36,7 @@ export interface ButtonProps extends Omit<ComponentPropsWithRef<'button'>, 'type
 }
 
 /**
- * A button in one of the five styles, 32px (44px `lg`). Its label is a verb and a noun in
+ * A button in one of the five styles, 32px (36px `action`, 44px `lg`). Its label is a verb and a noun in
  * sentence case ("Edit details"). Pending sets `aria-busy`, which
  * `@openmoat/ui` draws as a spinner before the label. Disabled and pending buttons stay
  * in the focus order (`aria-disabled`, never the native `disabled`) and refuse clicks;
@@ -47,7 +50,7 @@ export function Button({ variant = 'primary', size = 'md', block = false, pendin
       <button
         {...rest}
         type={type}
-        className={cx(CLASS[variant], size === 'lg' && 'lg', block && 'btn-block', inert && 'dis', className)}
+        className={cx(CLASS[variant], size !== 'md' && size, block && 'btn-block', inert && 'dis', className)}
         aria-disabled={off['aria-disabled']}
         aria-describedby={off['aria-describedby']}
         aria-busy={pending || undefined}

@@ -579,24 +579,31 @@ export interface DialogProps {
   readonly onClose: () => void;
   /** The buttons at the right of the foot: Cancel, then the primary one ("Save changes"). */
   readonly actions?: ReactNode;
-  /** 720px instead of 540px (a form with a table or a long field). */
-  readonly wide?: boolean;
   /** A confirm that asks before something happens (`alertdialog`). */
   readonly alert?: boolean;
   readonly children?: ReactNode;
 }
 
 /**
- * A dialog over the dimmed page: 540px (720px `wide`), its title, the body and the
+ * How wide a dialog is: 540px by default; `narrow` 440px (a short confirm), `roomy`
+ * 600px (a list of choices), `wide` 720px (a form with a table or a long field).
+ */
+export type DialogSize = 'default' | 'narrow' | 'roomy' | 'wide';
+
+/** `wide` is the older spelling of `size="wide"`; a dialog names one or the other. */
+export type DialogWidth = { readonly size?: DialogSize; readonly wide?: never } | { readonly wide?: boolean; readonly size?: never };
+
+/**
+ * A dialog over the dimmed page: 540px (`size`: 440px `narrow`, 600px `roomy`, 720px `wide`), its title, the body and the
  * buttons at the right of its foot. It rises in 300ms over a 200ms backdrop fade; focus
  * moves into it and stays there, Escape closes it, and focus goes back to its opener.
  */
-export function Dialog({ title, sub, onClose, actions, wide = false, alert = false, children }: DialogProps) {
+export function Dialog({ title, sub, onClose, actions, wide = false, size = wide ? 'wide' : 'default', alert = false, children }: DialogProps & DialogWidth) {
   const ref = useDismiss(onClose);
   const id = useId();
   return (
     <div className="modal-backdrop">
-      <div ref={ref} className={cx('dialog', wide && 'wide')} role={alert ? 'alertdialog' : 'dialog'} aria-modal="true" aria-labelledby={`${id}-t`} aria-describedby={sub === undefined ? undefined : `${id}-s`}>
+      <div ref={ref} className={cx('dialog', size !== 'default' && size)} role={alert ? 'alertdialog' : 'dialog'} aria-modal="true" aria-labelledby={`${id}-t`} aria-describedby={sub === undefined ? undefined : `${id}-s`}>
         <h2 className="dialog-title" id={`${id}-t`}>
           {title}
         </h2>

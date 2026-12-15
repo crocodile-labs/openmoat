@@ -6,7 +6,7 @@ import { act, render, renderHook, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DetailRows, Dialog, DialogActions, FilterChip, Menu, Picker, StatusDot, Toast, ToastStack, placeList, usePresence } from '../src';
+import { Button, DetailRows, Dialog, DialogActions, FilterChip, Menu, Picker, StatusDot, Toast, ToastStack, placeList, usePresence } from '../src';
 
 const rect = (top: number, left: number, width: number, height: number): DOMRect => ({ top, left, width, height, bottom: top + height, right: left + width, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
 
@@ -124,6 +124,18 @@ describe('Menu', () => {
 });
 
 describe('Dialog', () => {
+  it('is 540px by default, 440px narrow (a short confirm), 600px roomy (a list of choices), 720px wide', () => {
+    const widths = (['narrow', 'roomy', 'wide'] as const).map((size) => {
+      const { getByRole, unmount } = render(<Dialog title={size} size={size} onClose={() => undefined} />);
+      const name = getByRole('dialog').className;
+      unmount();
+      return name;
+    });
+    expect(widths).toEqual(['dialog narrow', 'dialog roomy', 'dialog wide']);
+    const { getByRole } = render(<Dialog title="Older spelling" wide onClose={() => undefined} />);
+    expect(getByRole('dialog').className).toBe('dialog wide');
+  });
+
   it('a title, a sub line, Cancel then the one danger button; Tab stays inside; Escape closes and focus goes back', async () => {
     const user = userEvent.setup();
     function Host() {
@@ -251,5 +263,20 @@ describe('usePresence', () => {
       vi.advanceTimersByTime(260);
     });
     expect(result.current.mounted).toBe(false);
+  });
+});
+
+describe('Button', () => {
+  it('is 32px; `action` is the 36px one of a page’s main action, `lg` the 44px green one of sign-in', () => {
+    render(
+      <>
+        <Button>Save</Button>
+        <Button size="action">Invite team members</Button>
+        <Button size="lg">Continue</Button>
+      </>,
+    );
+    expect(screen.getByRole('button', { name: 'Save' }).className).toBe('btn');
+    expect(screen.getByRole('button', { name: 'Invite team members' }).className).toBe('btn action');
+    expect(screen.getByRole('button', { name: 'Continue' }).className).toBe('btn lg');
   });
 });

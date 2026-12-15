@@ -70,7 +70,7 @@ export { Toast, ToastStack } from './components/Toast';
 export type { ToastProps, ToastTone } from './components/Toast';
 export { VerdictBar } from './components/charts/VerdictBar';
 export { Avatar, Callout, CmdBox, CmdInline, DetailRows, Dialog, DialogActions, Drawer, FilterChip, IconTile, KpiStrip, Kv, LoadingRows, NoAccess, Panel, Person, PlanGate, QuietAction, RowsCard, Seg, Select, StateBlock, StatusDot, TabsFilter, TabsLine, TopBarActions, avatarFill, initialsOf, markFill, useTrail } from './components/Parts';
-export type { DetailLabelWidth, DetailRow, DialogProps } from './components/Parts';
+export type { DetailLabelWidth, DetailRow, DialogProps, DialogSize, DialogWidth } from './components/Parts';
 export { usePresence } from './lib/presence';
 export type { Presence } from './lib/presence';
 // The console's icons (one stroke set, 24×24): `<Icon name="plus" />`, or `ICON` for the paths.

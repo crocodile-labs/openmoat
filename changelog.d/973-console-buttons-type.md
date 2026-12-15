@@ -1,0 +1,2 @@
+### Changed
+- The console draws its buttons, type and dialogs as the design boards do: the primary button is dark grey with 8px corners and a 13px label, a page's main action and a dialog's buttons are 36px, a disabled primary turns grey instead of dimming, secondary text is 13px, card titles 14px and dialog titles 18px, and a dialog can be narrow (440px) for a short confirm or roomy (600px) for a list of choices ([#973](https://github.com/crocodile-labs/openmoat/pull/973)).

@@ -231,6 +231,7 @@
 .connected .connected-title {
   font-size: var(--h1-setup);
   line-height: var(--lh-h1-setup);
+  font-weight: var(--weight-h1-setup);
 }
 .connected .connected-title:focus:not(:focus-visible) {
   outline: none;

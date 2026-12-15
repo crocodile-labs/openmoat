@@ -84,8 +84,8 @@
 }
 /* a meta line: 12/16 in the faint grey */
 .meta {
-  font-size: var(--text-meta);
-  line-height: var(--lh-meta);
+  font-size: var(--text-secondary);
+  line-height: var(--lh-secondary);
   color: var(--faint);
 }
 /* the lead line under an auth title: 14/20 */
@@ -121,7 +121,7 @@
   font-size: 0.9em;
 }
 .sm {
-  font-size: var(--text-small);
+  font-size: var(--text-secondary);
   color: var(--muted);
 }
 .faint {
@@ -262,7 +262,9 @@
 
 /* ==================================================================================
    Buttons (.btn primary, .btn2 secondary, .btn2.quiet ghost, .btnd danger, .btnd2
-   danger outline, .dis disabled): 32px, 0 12px, 6px corners, 14/20 600
+   danger outline, .dis disabled): 32px (.action 36px), 0 12px, 8px corners, 14/20 500.
+   The console's primary is dark grey; the green one is the sign-in and set-up pages'
+   44px .btn.lg and the website's .btn-primary
    ================================================================================== */
 .btn,
 .btn2,
@@ -275,8 +277,8 @@
   min-height: var(--btn-h);
   padding: 0 var(--space-3);
   border: 0;
-  border-radius: var(--radius-control);
-  font: var(--weight-strong) var(--text-body) / var(--lh-body) var(--font);
+  border-radius: var(--radius-button);
+  font: var(--weight-button) var(--text-button) / var(--lh-body) var(--font);
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
@@ -287,22 +289,22 @@
     transform var(--dur-hover) var(--ease-out);
 }
 .btn {
-  background: var(--button);
-  color: var(--on-button);
+  background: var(--action);
+  color: var(--on-action);
 }
 .btn:hover {
-  background: var(--button-hover);
-  color: var(--on-button);
+  background: var(--action-hover);
+  color: var(--on-action);
 }
 /* secondary: white with a 1px inset ring */
 .btn2 {
   background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--control-ring);
-  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--button-line);
+  color: var(--button-ink);
 }
 .btn2:hover {
   background: var(--strip);
-  color: var(--ink);
+  color: var(--button-ink);
 }
 /* a quiet (ghost) button: no ring, no fill */
 .btn2.quiet {
@@ -343,20 +345,58 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+/* the console's primary, disabled: a grey fill and grey letters; pending: the grey fill
+   with dark letters */
+.btn:is(.dis, :disabled, [aria-disabled='true']):not(.lg, .btn-primary),
+.btn:is(.dis, :disabled, [aria-disabled='true']):not(.lg, .btn-primary):hover {
+  background: var(--action-off);
+  color: var(--on-action-off);
+  opacity: 1;
+}
+.btn[aria-busy='true']:not(.lg, .btn-primary),
+.btn[aria-busy='true']:not(.lg, .btn-primary):hover {
+  color: var(--button-ink);
+}
 .btn-block {
   width: 100%;
 }
-/* the 44px button of the sign-in and set-up pages */
+/* a page's main action ("Invite team members") and a dialog's buttons: 36px */
+.btn.action,
+.btn2.action,
+.btnd.action,
+.btnd2.action,
+.dialog-actions > :is(.btn, .btn2, .btnd, .btnd2) {
+  min-height: var(--btn-h-action);
+}
+/* the 44px button of the sign-in and set-up pages: green, 6px corners, 600 */
 .btn.lg,
 .btn2.lg,
 .btnd.lg,
 .btnd2.lg {
   min-height: var(--control-h-lg);
   padding: 0 var(--space-4);
+  border-radius: var(--radius-control);
   font-size: var(--text-lead);
+  font-weight: var(--weight-strong);
+}
+.btn.lg {
+  background: var(--button);
+  color: var(--on-button);
+}
+.btn.lg:hover {
+  background: var(--button-hover);
+  color: var(--on-button);
 }
 /* the website's buttons, 40px, and the sign-in pages' 40px primary: .btn with
    .btn-primary or .btn-ghost; .btn-sm is the 32px one */
+.btn.btn-primary {
+  background: var(--button);
+  color: var(--on-button);
+}
+.btn.btn-primary:hover {
+  background: var(--button-hover);
+  color: var(--on-button);
+}
 .btn.btn-primary,
 .btn.btn-ghost {
   min-height: var(--control-h);
@@ -3548,6 +3588,16 @@ a.menu-item:hover {
   border-radius: var(--radius-dialog);
   background: var(--surface);
   box-shadow: var(--shadow-dialog);
+}
+.dialog.narrow {
+  width: min(var(--dialog-w-narrow), 100%);
+}
+.dialog.narrow .dialog-title {
+  font-size: var(--text-dialog-title-sm);
+  line-height: var(--lh-dialog-title-sm);
+}
+.dialog.roomy {
+  width: min(var(--dialog-w-roomy), 100%);
 }
 .dialog.wide {
   width: min(var(--dialog-w-wide), 100%);

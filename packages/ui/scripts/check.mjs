@@ -124,6 +124,11 @@ const PAIRS = [
   // buttons, the step pill, the workspace initial
   ['--on-button', '--button'],
   ['--on-button', '--button-hover'],
+  ['--on-action', '--action'],
+  ['--on-action', '--action-hover'],
+  // the console's pending primary: dark letters on the grey fill
+  ['--button-ink', '--action-off'],
+  ...['--surface', '--strip'].map((bg) => ['--button-ink', bg]),
   ['--on-deny', '--deny'],
   ['--on-deny', '--deny-strong'],
   // the danger button: red letters on its pale fill, and on a card

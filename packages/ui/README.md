@@ -164,7 +164,9 @@ body text).
 | `--line` | `rgba(0, 9, 50, 0.12)` | `#2a2f37` | a card's and a table frame's 1px border, dividers |
 | `--line-2` | `#d1d5db` | `#3a404a` | radio dots, dashed empty states |
 | `--line-soft` | `#f0f1f3` | `#23272e` | table row dividers, chart grid lines |
-| `--control-ring` | `rgba(0, 6, 46, 0.2)` | `rgba(255, 255, 255, 0.16)` | the 1px inset ring of a secondary button, a field (`.in`), a select and the search field; the dashed "+ Filter" chip |
+| `--button-line` | `#d0d5dd` | `#3a404a` | the 1px inset ring of a secondary button (`.btn2`) |
+| `--button-ink` | `#344054` | `#d1d5db` | a secondary button's letters, and a pending primary's |
+| `--control-ring` | `rgba(0, 6, 46, 0.2)` | `rgba(255, 255, 255, 0.16)` | the 1px inset ring of a field (`.in`), a select and the search field; the dashed "+ Filter" chip |
 | `--menu-line` | `rgba(0, 0, 47, 0.15)` | `rgba(255, 255, 255, 0.1)` | a menu's separator (`.menu-sep`, `.shell-menu-div`) |
 | `--th-bg` | `rgba(0, 0, 85, 0.024)` | `rgba(255, 255, 255, 0.03)` | a table's header row (`.tbl th`) |
 | `--danger-soft` / `--danger-soft-ink` | `#fff7f8` / `#c3264c` | `#3b1220` / `#fda4af` | the danger button (`.btnd`): a pale red fill, red letters |
@@ -200,7 +202,9 @@ body text).
 | `--accent-line` | `#b7dfc9` | `#22553b` | the chosen chip's border |
 | `--accent-halo` | `rgba(31, 122, 79, 0.1)` | `rgba(95, 211, 154, 0.18)` | the ring round the current set-up step |
 | `--glow` | `rgba(31, 122, 79, 0.13)` | `rgba(95, 211, 154, 0.1)` | the green glow behind the sign-in card |
-| `--button` | `#1f7a4f` | `#5fd39a` | the primary button, the avatar |
+| `--button` | `#1f7a4f` | `#5fd39a` | the sign-in and set-up pages' green button (`.btn.lg`), the website's `.btn-primary`, the avatar |
+| `--action` / `--action-hover` / `--on-action` | `#344054` / `#1d2939` / `#ffffff` | `#e4e7ec` / `#ffffff` / `#111827` | the console's primary button (`.btn`): its fill, on hover, its letters |
+| `--action-off` / `--on-action-off` | `#eaecf0` / `#667085` | `#262b33` / `#9ca3af` | the console's primary, disabled (a pending one keeps `--button-ink` letters) |
 | `--button-hover` | `#165c3b` | `#a7f0c9` | the primary button on hover |
 | `--on-button` | `#ffffff` | `#052e16` | text on the primary button |
 | `--focus` | `#0f6e8c` | `#7dd3fc` | the keyboard focus ring |
@@ -304,9 +308,11 @@ uses a white ring and black layers of the same shapes.
 | `--mono` | `'Geist Mono', ui-monospace, …` | code; inside the app's surfaces it points to `--mono-app` |
 | `--font-app` | `Inter, system-ui, -apple-system, 'Segoe UI', …` | the app's text |
 | `--mono-app` | `'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace` | the app's code |
-The product has one type scale and nothing else: 12/16 small text, 14/20 body, 16/22 a
-card title, 18/26 a dialog title, 20/26 a record's name, 24/32 a page title. Titles are
-700; buttons, an active tab, the current nav row, a table head and a form label are 600.
+The product has one type scale, the console boards', and nothing else: 12/16 small text
+and a table head (500), 13/18 secondary text (an address under a name, a count, a
+description) and a button's label (500), 14/20 body and a card title, 16/24 a short
+confirm's title, 18/28 a dialog title, 20/26 a record's name, 24/32 a page title. Titles
+are 600; an active tab, the current nav row and a form label are 600.
 The older size names below all land on one of these sizes, so CSS written against them
 follows the scale; new CSS uses `--text-body`, `--text-meta` and the title tokens.
 
@@ -315,7 +321,9 @@ follows the scale; new CSS uses `--text-body`, `--text-meta` and the title token
 | `--text-xs` | `12px` | small labels, nav sections (was 11px) |
 | `--text-tiny` | `12px` | key hints, the note under the sign-in card (was 11.5px) |
 | `--text-meta` | `12px` | small text: badges, chips, KPI foot lines (12/16 with `--lh-meta`) |
-| `--text-small` | `12px` | `.sm`, KPI labels, the copy button (was 12.5px) |
+| `--text-small` | `12px` | KPI labels, the copy button (was 12.5px) |
+| `--text-secondary` / `--lh-secondary` | `13px` / `18px` | secondary text: `.meta`, `.sm` |
+| `--text-button` | `13px` | a button's label (`.btn`, `.btn2`, `.btnd`, `.btnd2`; 500) |
 | `--text-sm` | `14px` | the same as `--text-body` (was 13px) |
 | `--text-body` | `14px` | the app's body: buttons, tables, menu items, inputs, banners (14/20 with `--lh-body`) |
 | `--text-md` | `14px` | the same as `--text-body` |
@@ -333,20 +341,23 @@ change unnoticed.
 | Token | Value | Use |
 |---|---|---|
 | `--h1-app` / `--lh-h1-app` | `24px` / `32px` | `.h1`, the page title |
-| `--weight-h1-app` / `--track-h1-app` | `700` / `-0.01em` | `.h1` |
-| `--h-record` / `--lh-h-record` | `20px` / `26px` | `.h-record`, a record's name on its own page (700, -0.01em) |
-| `--h2-app` / `--lh-h2-app` | `16px` / `22px` | `.h2` and `.st`, a section or card title (700) |
-| `--weight-title` | `700` | every title: card, dialog, record, empty state |
-| `--weight-strong` | `600` | buttons, an active tab, a table head, a form label, a badge |
+| `--weight-h1-app` / `--track-h1-app` | `600` / `-0.01em` | `.h1` |
+| `--h-record` / `--lh-h-record` | `20px` / `26px` | `.h-record`, a record's name on its own page (600, -0.01em) |
+| `--h2-app` / `--lh-h2-app` | `14px` / `20px` | `.h2` and `.st`, a section or card title (600) |
+| `--weight-title` | `600` | every title: card, dialog, record, empty state |
+| `--weight-strong` | `600` | the sign-in pages' and the website's buttons, an active tab, a table head, a form label, a badge |
+| `--weight-button` | `500` | a button's label (`.btn`, `.btn2`, `.btnd`, `.btnd2`) |
 | `--track-badge` | `0.01em` | a badge's letters (`.pill`) |
 | `--text-lead` / `--lh-lead` | `14px` / `20px` | `.lead`, the line under an auth title; the 44px button and field |
 | `--lh-body` | `20px` | body text, table cells, `.sub` (with `--text-body` 14px) |
 | `--lh-meta` | `16px` | `.meta`, `.lbl`, pills, field hints (with `--text-meta` 12px) |
 | `--text-kpi-app` / `--lh-kpi-app` | `20px` / `26px` | a number in the KPI strip |
-| `--text-dialog-title` / `--lh-dialog-title` | `18px` / `26px` | a dialog's title (`.dialog-title`, 700) |
-| `--text-th` / `--weight-th` | `14px` / `600` | a table's header row (`.tbl th`), on `--th-bg` |
+| `--text-dialog-title` / `--lh-dialog-title` | `18px` / `28px` | a dialog's title (`.dialog-title`, 600) |
+| `--text-dialog-title-sm` / `--lh-dialog-title-sm` | `16px` / `24px` | a narrow dialog's title (`.dialog.narrow`, a short confirm) |
+| `--text-th` / `--weight-th` | `12px` / `500` | a table's header row (`.tbl th`), on `--th-bg` |
 | `--lh-nav-label` | `16px` | a sidebar group's 12px label (`.nav-group-label`) |
 | `--h1-setup` / `--lh-h1-setup` | `24px` / `32px` | a set-up page's title: the page title's size |
+| `--weight-h1-setup` | `700` | a set-up page's title keeps the set-up boards' 700 |
 | `--track-tight` | `-0.03em` | letter spacing of large titles |
 | `--track-title` | `-0.02em` | `.h1`, KPI values |
 | `--track-label` | `0.08em` | `.lbl`, table headers, nav sections |
@@ -367,18 +378,21 @@ change unnoticed.
 | `--radius-dialog` | `12px`: a dialog (`.dialog`) |
 | `--radius-table` | `8px`: a table's frame (`.tbl-frame`) |
 | `--radius-menu` | `8px`: every menu, sub-menu, picker list and toast |
-| `--radius-control` | `6px`: a button, a field, a select, the search field |
+| `--radius-control` | `6px`: a field, a select, the search field, the sign-in pages' 44px button |
+| `--radius-button` | `8px`: a button |
 | `--radius-item` | `4px`: a row inside a menu |
 | `--card-pad` | `24px`: inside a card |
 | `--dialog-pad` | `24px`: inside a dialog |
 | `--menu-pad` | `4px`: inside a menu, its rows inset |
 | `--dialog-w` / `--dialog-w-wide` | `540px` / `720px`: a dialog, a wide one |
+| `--dialog-w-narrow` / `--dialog-w-roomy` | `440px` / `600px`: a narrow dialog (a short confirm), a roomy one (a list of choices) |
 | `--drawer-w` | `460px`: the drawer |
 | `--detail-label` | `200px`: the label column of a record's read-only rows (`.kv`) |
 | `--icon-sm` | `16px`: an icon in a menu row or a button |
 | `--control-h` | `40px`: the website's 40px buttons (`.btn-primary`, `.btn-ghost`) |
 | `--control-h-md` | `38px`: the older 38px buttons (no part uses it now) |
 | `--btn-h` | `32px`: `.btn`, `.btn2`, `.btnd`, `.btnd2` |
+| `--btn-h-action` | `36px`: `.action`, a page's main action, and a dialog's buttons |
 | `--field-h` | `32px`: `.in`, `.select`, `.search` |
 | `--control-h-lg` | `44px`: `.btn.lg`, `.in.lg` (sign-in and set-up) |
 | `--head-row-h` | `44px`: a table header row |
@@ -503,7 +517,8 @@ grids fall to one column under 720px.
 Used on: every account and console page; the website's sign-in pages for the 38px secondary buttons.
 
 ```html
-<button class="btn" type="button">Upgrade</button>              <!-- primary, 32px -->
+<button class="btn" type="button">Upgrade</button>              <!-- primary: dark grey, 32px -->
+<button class="btn action" type="button">Invite team members</button>  <!-- a page's main action, 36px -->
 <button class="btn2" type="button">Export</button>              <!-- secondary: a 1px inset ring -->
 <button class="btnd" type="button">Delete organisation</button> <!-- danger: pale red fill, red letters -->
 <button class="btnd2" type="button">Revoke token</button>       <!-- danger, a red ring -->
@@ -511,15 +526,18 @@ Used on: every account and console page; the website's sign-in pages for the 38p
 <button class="btn" type="button" aria-busy="true">Saving…</button>   <!-- pending -->
 <button class="btn btn-block" type="button">Continue</button>  <!-- full width -->
 <button class="btn2 quiet" type="button">Decline and open case</button>  <!-- ghost: no ring -->
-<button class="btn lg" type="button">Continue</button>          <!-- 44px -->
+<button class="btn lg" type="button">Continue</button>          <!-- the sign-in pages' green one, 44px -->
 ```
 
-`.dis`, `disabled` or `aria-disabled="true"` dims a button. `aria-busy="true"` puts a
+`.dis`, `disabled` or `aria-disabled="true"` dims a button (the console's primary turns grey instead). `aria-busy="true"` puts a
 spinner before its label (it turns only when motion is allowed); keep the label, and
 change it to say what is happening.
 
-A button is 32px, 600 14/20, with `--radius-control` (6px) corners and no border: the
-secondary one draws a 1px inset `--control-ring`; colours change in `--dur-hover` on
+A button is 32px, 500 13px, with `--radius-button` (8px) corners and no border. The
+primary one is the console's dark grey (`--action`); disabled, it turns to a grey fill
+(`--action-off`) instead of dimming, and pending keeps that fill with dark letters. The
+secondary one draws a 1px inset `--button-line` around `--button-ink` letters. `.action`
+makes any of them 36px, a page's main action; a dialog's buttons are 36px too. Colours change in `--dur-hover` on
 `--ease-out`. `.lg` is the
 44px one of the sign-in and set-up pages. The website's 40px buttons are
 `.btn.btn-primary` and `.btn.btn-ghost`; `.btn-sm` brings any of them to 32px:
@@ -543,7 +561,7 @@ Used on: every account and console page.
 
 `--card-pad` (24px) of padding, `--radius-card` (12px) corners and a 1px `--line`
 border, no shadow. `.card.flush` (or `.card-flush`) has no padding, for a table or rows
-that run to its edges. `.card-title` is a card's 16/22 700 title; `.card-sub` the line
+that run to its edges. `.card-title` is a card's 14/20 600 title; `.card-sub` the line
 under it.
 
 ### Fields: `.field` `.in`
@@ -668,7 +686,7 @@ Used on: the account pages' tables, every console list.
 ```
 
 The table: a `--head-row-h` (44px) header on `--th-bg`, its sentence-case labels
-`--text-th` (14px) at `--weight-th` (600); 14/20 cells in `--row-h` (52px) rows
+`--text-th` (12px) at `--weight-th` (500); 14/20 cells in `--row-h` (52px) rows
 (`.tbl.dense`: 36px; `tr.two`, a row with two lines, at least `--row-h-two`, 64px); a soft line between rows and none
 under the last. `.tbl-frame` puts a table in a 1px `--line` frame with
 `--radius-table` (8px) corners, outside a card. A row that opens a record is
@@ -1010,7 +1028,7 @@ Used on: the console's page states, the empty Machines page, forgot password.
 `.state-icon` is a 48px rounded square in a status tint (`.ok`, `.warn`, `.bad`,
 `.info`, or grey); `.round` is the 44px circle of forgot password, `.lg` the 56px one of
 the empty Machines page. An empty state is centred, 48px 24px of padding: the icon, a
-16/22 700 `.empty-title`, one muted line at most 420px wide, and one action
+14/20 600 `.empty-title`, one muted line at most 420px wide, and one action
 (`.empty > .act`). `.empty.dashed` adds the dashed frame; `.empty.compact` is the tighter
 one of "You don't have access". `@openmoat/console`'s `EmptyState` draws it.
 
@@ -1287,8 +1305,9 @@ Used on: every confirmation, New rule, the conflict review. `Dialog` and
 </div>
 ```
 
-`--dialog-w` (540px) wide, `.dialog.wide` `--dialog-w-wide` (720px); `--dialog-pad`
-(24px) inside, `--radius-dialog` (12px), `--shadow-dialog`. Its title is 18/26 700, the
+`--dialog-w` (540px) wide; `.dialog.narrow` `--dialog-w-narrow` (440px), a short confirm;
+`.dialog.roomy` `--dialog-w-roomy` (600px), a list of choices; `.dialog.wide` `--dialog-w-wide` (720px); `--dialog-pad`
+(24px) inside, `--radius-dialog` (12px), `--shadow-dialog`. Its title is 18/28 600 (a narrow one's 16/24), the
 sub line 14/20 muted, the actions at the right: Cancel, then the one primary or danger
 button. It opens in `--dur-dialog` (300ms) and its backdrop fades in `--dur-fade`.
 

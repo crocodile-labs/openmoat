@@ -89,8 +89,9 @@
     <div class="grid4"><div class="box"></div><div class="box"></div><div class="box"></div><div class="box"></div></div>
   </div></div>
 
-  <div class="g-block"><p class="g-src">.btn .btn2 .btnd .btnd2 .dis, 32px; .btn2.quiet; .lg 44px; pending (aria-busy); full width</p><div class="g-demo">
+  <div class="g-block"><p class="g-src">.btn .btn2 .btnd .btnd2 .dis, 32px; .action 36px; .btn2.quiet; .lg 44px (green); pending (aria-busy); full width</p><div class="g-demo">
     <button class="btn" type="button">Upgrade</button>
+    <button class="btn action" type="button">Invite team members</button>
     <button class="btn2" type="button">Export</button>
     <button class="btnd" type="button">Delete organisation</button>
     <button class="btnd2" type="button">Revoke token</button>
@@ -508,11 +509,20 @@
     </div>
     <div class="box" style="position: relative; height: 260px; overflow: hidden;">
       <div class="modal-backdrop" role="presentation" style="position: absolute; padding: 24px;">
-        <div class="dialog" role="dialog" aria-label="Revoke token (sample)">
+        <div class="dialog narrow" role="dialog" aria-label="Revoke token (sample)">
           <h2 class="dialog-title">Revoke token</h2>
           <p class="dialog-sub">The machine stops sending to Acme Labs.</p>
           <div class="dialog-body"><p class="sub">It keeps checking every call on the machine.</p></div>
           <div class="dialog-actions"><button class="btn2" type="button">Cancel</button><button class="btnd" type="button">Revoke token</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="box" style="position: relative; height: 260px; overflow: hidden;">
+      <div class="modal-backdrop" role="presentation" style="position: absolute; padding: 24px;">
+        <div class="dialog roomy" role="dialog" aria-label="Change member role (sample)">
+          <h2 class="dialog-title">Change member role</h2>
+          <p class="dialog-sub">You are changing the role for <b>ravi@acme.example</b>.</p>
+          <div class="dialog-actions"><button class="btn2" type="button">Cancel</button><button class="btn dis" type="button" aria-disabled="true">Change role</button></div>
         </div>
       </div>
     </div>
@@ -776,7 +786,7 @@
     '--sidebar', '--sidebar-line', '--sidebar-field', '--sidebar-hover', '--sidebar-selected', '--nav-selected', '--nav-hover', '--scrim',
     '--ink', '--ink-2', '--muted', '--faint', '--quiet',
     '--accent', '--accent-strong', '--accent-soft', '--accent-tint', '--accent-wash', '--accent-wash-line', '--accent-line', '--accent-halo', '--glow',
-    '--button', '--button-hover', '--on-button', '--focus',
+    '--button', '--button-hover', '--on-button', '--action', '--action-hover', '--on-action', '--action-off', '--on-action-off', '--button-ink', '--button-line', '--focus',
     '--logo-green', '--logo-blue', '--logo-eye', '--logo-pupil', '--knob',
     '--chart', '--chart-2', '--chart-3',
     '--allow', '--allow-bg', '--allow-line', '--review', '--review-bg', '--review-line', '--review-ink',
@@ -791,17 +801,17 @@
   var SHADOWS = ['--shadow-sm', '--shadow', '--shadow-lg', '--shadow-term', '--shadow-card', '--shadow-raised', '--shadow-popover', '--shadow-modal', '--shadow-dialog', '--shadow-menu', '--shadow-palette'];
   var VALUES = [
     '--font', '--mono', '--font-app', '--mono-app',
-    '--text-xs', '--text-tiny', '--text-meta', '--text-small', '--text-sm', '--text-body', '--text-md', '--text-lg', '--text-auth-title', '--text-kpi',
+    '--text-xs', '--text-tiny', '--text-meta', '--text-small', '--text-secondary', '--lh-secondary', '--text-button', '--text-sm', '--text-body', '--text-md', '--text-lg', '--text-auth-title', '--text-kpi',
     '--h1', '--h1-page', '--h2', '--track-tight', '--track-title', '--track-label', '--track-eyebrow',
     '--h1-app', '--lh-h1-app', '--weight-h1-app', '--track-h1-app', '--h2-app', '--lh-h2-app', '--text-lead', '--lh-lead', '--lh-body', '--lh-meta',
-    '--text-kpi-app', '--lh-kpi-app', '--text-dialog-title', '--lh-dialog-title', '--text-th', '--weight-th', '--lh-nav-label', '--h1-setup', '--lh-h1-setup',
-    '--h-record', '--lh-h-record', '--weight-title', '--weight-strong', '--track-badge',
-    '--radius-card', '--radius-dialog', '--radius-table', '--radius-menu', '--radius-control', '--radius-item',
-    '--card-pad', '--dialog-pad', '--menu-pad', '--dialog-w', '--dialog-w-wide', '--drawer-w', '--detail-label', '--icon-sm',
+    '--text-kpi-app', '--lh-kpi-app', '--text-dialog-title', '--lh-dialog-title', '--text-dialog-title-sm', '--lh-dialog-title-sm', '--text-th', '--weight-th', '--lh-nav-label', '--h1-setup', '--lh-h1-setup', '--weight-h1-setup',
+    '--h-record', '--lh-h-record', '--weight-title', '--weight-strong', '--weight-button', '--track-badge',
+    '--radius-card', '--radius-dialog', '--radius-table', '--radius-menu', '--radius-control', '--radius-button', '--radius-item',
+    '--card-pad', '--dialog-pad', '--menu-pad', '--dialog-w', '--dialog-w-narrow', '--dialog-w-roomy', '--dialog-w-wide', '--drawer-w', '--detail-label', '--icon-sm',
     '--ease-out', '--dur-exit', '--dur-hover', '--dur-pop', '--dur-fade', '--dur-slide', '--dur-dialog',
     '--space-1', '--space-2', '--space-3', '--space-4', '--space-5', '--space-6', '--space-7', '--space-8', '--space-9',
     '--radius-xs', '--radius-sm', '--radius-md', '--radius', '--radius-lg', '--radius-pill',
-    '--control-h', '--control-h-md', '--btn-h', '--field-h', '--control-h-lg', '--row-h', '--row-h-dense', '--row-h-two', '--head-row-h', '--avatar-sm', '--tag-h', '--mark-sm', '--mark-md', '--mark-ml', '--mark-lg', '--mark-xl', '--nav-w', '--rail-w', '--nav-item-h', '--nav-sub-h', '--top-bar-h', '--menu-item-h', '--auth-w',
+    '--control-h', '--control-h-md', '--btn-h', '--btn-h-action', '--field-h', '--control-h-lg', '--row-h', '--row-h-dense', '--row-h-two', '--head-row-h', '--avatar-sm', '--tag-h', '--mark-sm', '--mark-md', '--mark-ml', '--mark-lg', '--mark-xl', '--nav-w', '--rail-w', '--nav-item-h', '--nav-sub-h', '--top-bar-h', '--menu-item-h', '--auth-w',
     '--dur-1', '--dur-2', '--dur-3', '--dur-loop', '--ease', '--page-max'
   ];
   function swatch(name, kind) {

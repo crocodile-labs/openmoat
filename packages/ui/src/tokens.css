@@ -22,16 +22,22 @@
   --mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-app: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --mono-app: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  /* the product's type scale (the product standard): five sizes and nothing else.
-     14/20 for body text, table cells, menu items, inputs and buttons; 12/16 for small text
-     (badges, chips, key hints); 16/22 for a card or section title; 18/26 for a dialog's
-     title; 20/26 for a record's name; 24/32 for a page title. The older names below all
-     land on one of these sizes, so CSS written against them follows the scale.
+  /* the product's type scale, as the console boards draw it, and nothing else: 14/20 for
+     body text, table cells, menu items, inputs and a card or section title (600); 13/18
+     for secondary text (an address under a name, a count, a description) and buttons
+     (500); 12/16 for small text (badges, chips, key hints, a table head); 16/24 for a
+     short confirm's title; 18/28 for a dialog's title; 20/26 for a record's name; 24/32
+     for a page title. Titles are 600. The older names below all land on one of these
+     sizes, so CSS written against them follows the scale.
      test/type-scale.test.ts in @openmoat/console pins these values. */
   --text-xs: 12px;
   --text-tiny: 12px;
   --text-meta: 12px;
   --text-small: 12px;
+  /* secondary text and a button's label: 13px; secondary text's line 18px */
+  --text-secondary: 13px;
+  --lh-secondary: 18px;
+  --text-button: 13px;
   --text-sm: 14px;
   --text-body: 14px;
   --text-md: 14px;
@@ -42,38 +48,44 @@
   --h1: clamp(2.4rem, 1.6rem + 3.2vw, 3.75rem);
   --h1-page: clamp(1.75rem, 1.4rem + 1.2vw, 2.1rem);
   --h2: clamp(1.75rem, 1.3rem + 1.6vw, 2.4rem);
-  /* a page title: 24/32 700, -0.01em */
+  /* a page title: 24/32 600, -0.01em */
   --h1-app: 24px;
   --lh-h1-app: 32px;
-  --weight-h1-app: 700;
+  --weight-h1-app: 600;
   --track-h1-app: -0.01em;
-  /* a record's name on its own page: 20/26 700, -0.01em */
+  /* a record's name on its own page: 20/26 600, -0.01em */
   --h-record: 20px;
   --lh-h-record: 26px;
-  /* a card or section title: 16/22 700 */
-  --h2-app: 16px;
-  --lh-h2-app: 22px;
+  /* a card or section title: 14/20 600 */
+  --h2-app: 14px;
+  --lh-h2-app: 20px;
   /* every title's weight: page, record, card, dialog, empty state */
-  --weight-title: 700;
+  --weight-title: 600;
   /* buttons, an active tab, the current nav row, a table head, a form label: 600 */
   --weight-strong: 600;
+  /* a button's label */
+  --weight-button: 500;
   --text-lead: 14px;
   --lh-lead: 20px;
   --lh-body: 20px;
   --lh-meta: 16px;
   --text-kpi-app: 20px;
   --lh-kpi-app: 26px;
-  /* a dialog's title: 18/26 700 */
+  /* a dialog's title: 18/28 600; a narrow one's (a short confirm) 16/24 */
   --text-dialog-title: 18px;
-  --lh-dialog-title: 26px;
-  /* a table's header row: 14px 600 on the --th-bg tint */
-  --text-th: 14px;
-  --weight-th: 600;
+  --lh-dialog-title: 28px;
+  --text-dialog-title-sm: 16px;
+  --lh-dialog-title-sm: 24px;
+  /* a table's header row: 12px 500 on the --th-bg tint */
+  --text-th: 12px;
+  --weight-th: 500;
   /* a sidebar group's label: 12/16 500 */
   --lh-nav-label: 16px;
   /* a set-up page's title: the page title's 24/32 ("Connect your first machine") */
   --h1-setup: 24px;
   --lh-h1-setup: 32px;
+  /* the set-up boards keep their titles at 700 */
+  --weight-h1-setup: 700;
   /* a badge's letters, a hair apart */
   --track-badge: 0.01em;
   --track-tight: -0.03em;
@@ -106,13 +118,18 @@
   --radius-table: 8px;
   --radius-menu: 8px;
   --radius-control: 6px;
+  /* a button's corners: 8px, as the console boards draw them */
+  --radius-button: 8px;
   --radius-item: 4px;
   /* inside a card and a dialog: 24px; inside a menu: 4px, its rows inset */
   --card-pad: 24px;
   --dialog-pad: 24px;
   --menu-pad: 4px;
-  /* a dialog is 540px wide, a wide one 720px; the drawer 460px */
+  /* a dialog is 540px wide, a narrow one (a short confirm) 440px, a roomy one (a list of
+     choices) 600px, a wide one 720px; the drawer 460px */
   --dialog-w: 540px;
+  --dialog-w-narrow: 440px;
+  --dialog-w-roomy: 600px;
   --dialog-w-wide: 720px;
   --drawer-w: 460px;
   /* a record's read-only rows: the label column */
@@ -124,6 +141,8 @@
   --control-h-md: 38px;
   /* the app's controls: a 32px button, a 32px field or select, a 44px large one */
   --btn-h: 32px;
+  /* a page's main action and a dialog's buttons: 36px */
+  --btn-h-action: 36px;
   --field-h: 32px;
   --control-h-lg: 44px;
   /* a table's body row: 52px with one line, 64px with two; its head 44px */
@@ -229,6 +248,15 @@
   --button: #1f7a4f;
   --button-hover: #165c3b;
   --on-button: #ffffff;
+  /* the console's primary button: dark grey; its disabled and pending fill */
+  --action: #344054;
+  --action-hover: #1d2939;
+  --on-action: #ffffff;
+  --action-off: #eaecf0;
+  --on-action-off: #667085;
+  /* the secondary button's letters and ring */
+  --button-ink: #344054;
+  --button-line: #d0d5dd;
   --focus: #0f6e8c;
   /* the logo's two colours */
   --logo-green: #2f9a62;
@@ -369,6 +397,13 @@
   --button: #5fd39a;
   --button-hover: #a7f0c9;
   --on-button: #052e16;
+  --action: #e4e7ec;
+  --action-hover: #ffffff;
+  --on-action: #111827;
+  --action-off: #262b33;
+  --on-action-off: #9ca3af;
+  --button-ink: #d1d5db;
+  --button-line: #3a404a;
   --focus: #7dd3fc;
   /* the logo's two colours */
   --logo-green: #2f9a62;
