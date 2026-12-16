@@ -523,6 +523,7 @@ dependencies = [
 name = "openmoat-audit"
 version = "0.32.0"
 dependencies = [
+ "openmoat-check",
  "openmoat-core",
  "openmoat-protocol",
  "regex",
@@ -533,6 +534,13 @@ dependencies = [
  "sha2",
  "thiserror",
  "zeroize",
+]
+
+[[package]]
+name = "openmoat-check"
+version = "0.32.0"
+dependencies = [
+ "regex",
 ]
 
 [[package]]

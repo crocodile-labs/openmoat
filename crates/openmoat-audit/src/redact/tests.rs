@@ -1,6 +1,6 @@
 use super::{
-    KnownSecrets, Mask, PATTERNS, SHAPES, TOKEN_SHAPES, gate, mask_patterns, redact, redact_value,
-    rule, rules, token_shape,
+    KnownSecrets, Mask, PATTERNS, gate, mask_patterns, redact, redact_value, rule, rules,
+    token_shape,
 };
 use serde_json::json;
 
@@ -14,11 +14,6 @@ fn every_pattern_compiles() {
     for pattern in PATTERNS.iter() {
         assert!(pattern.regex().is_some(), "{}", pattern.rule.pattern);
     }
-    assert!(
-        SHAPES
-            .as_ref()
-            .is_some_and(|p| p.len() == TOKEN_SHAPES.len())
-    );
 }
 
 #[test]

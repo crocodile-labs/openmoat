@@ -29,6 +29,7 @@ type Found = BTreeMap<String, Vec<String>>;
 /// Every crate's sources, relative to `crates/`.
 const SOURCE_ROOTS: &[&str] = &[
     "openmoat-audit/src",
+    "openmoat-check/src",
     "openmoat-cli/src",
     "openmoat-core/src",
     "openmoat-hosts/src",

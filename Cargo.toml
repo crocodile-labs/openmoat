@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/openmoat-core",
     "crates/openmoat-hosts",
+    "crates/openmoat-check",
     "crates/openmoat-audit",
     "crates/openmoat-proxy",
     "crates/openmoat-protocol",
@@ -29,6 +30,7 @@ categories = ["command-line-utilities", "development-tools"]
 openmoat-core = { path = "crates/openmoat-core", version = "0.32.0" }
 openmoat-hosts = { path = "crates/openmoat-hosts", version = "0.32.0" }
 openmoat-audit = { path = "crates/openmoat-audit", version = "0.32.0" }
+openmoat-check = { path = "crates/openmoat-check", version = "0.32.0" }
 openmoat-proxy = { path = "crates/openmoat-proxy", version = "0.32.0" }
 openmoat-sdk = { path = "crates/openmoat-sdk", version = "0.32.0" }
 openmoat-protocol = { path = "crates/openmoat-protocol", version = "0.32.0" }

@@ -1,0 +1,20 @@
+[package]
+name = "openmoat-check"
+description = "OpenMoat's checks of a change and of a repository (ADR-050, ADR-165), from bytes and paths to findings: no git, no audit store, no process, no network."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories = ["development-tools"]
+
+# Only what the checks need, so OpenMoat Cloud links them beside its own
+# database: never openmoat-cli, openmoat-audit (its SQLite) or anything that
+# starts a process or opens a connection (tests/architecture.rs).
+[dependencies]
+regex.workspace = true
+
+[lints]
+workspace = true

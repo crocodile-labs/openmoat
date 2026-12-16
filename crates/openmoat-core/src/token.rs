@@ -11,7 +11,7 @@
 pub struct Shape {
     /// Short id used in atoms and reasons (`github`).
     pub id: &'static str,
-    /// What the token is, as `openmoat_audit::redact::token_shape` names it.
+    /// What the token is, as `openmoat_check::token_shape` names it.
     pub description: &'static str,
     /// Host names (and their subdomains) of the service the token is for.
     pub hosts: &'static [&'static str],
