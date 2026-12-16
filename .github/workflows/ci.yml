@@ -108,10 +108,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macos-15-intel for now: GitHub has no Apple silicon runners free and
-        # cancels the queued macos-15 job after 15 minutes. Back to macos-15
-        # once they are.
-        os: [ubuntu-latest, macos-15-intel, windows-latest]
+        os: [ubuntu-latest, macos-15, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:

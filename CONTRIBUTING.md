@@ -76,7 +76,7 @@ is pushed to `main` directly.
 | `facts` | `ubuntu-latest` | always, documentation-only pull requests included; Python only: `scripts/ci/check-versions.py`, `scripts/changelog-check.py`, `scripts/ci/check-facts.py`, and the tests of `check-facts.py` and `dco-check.py` (ADR-160) |
 | `dco` | `ubuntu-latest` | on a pull request: `scripts/ci/dco-check.py`, every commit has a `Signed-off-by:` matching its author ("Developer Certificate of Origin" below); no secrets |
 | `lint` | `ubuntu-latest` | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings`; planned, once each has run clean on this repository: `cargo deny check` (`deny.toml`) and `zizmor --min-severity medium .github/workflows` |
-| `test` | `ubuntu-latest`, `macos-15-intel` (Apple silicon `macos-15` while GitHub has runners for it), `windows-latest` | `cargo test --workspace --all-features --locked`; Linux installs bubblewrap first |
+| `test` | `ubuntu-latest`, `macos-15`, `windows-latest` | `cargo test --workspace --all-features --locked`; Linux installs bubblewrap first |
 | `js` | `ubuntu-latest` | `pnpm install --frozen-lockfile` and `pnpm -w check`, when a pull request changes `packages/**`, `apps/**`, `spec/facts/**`, the root `package.json`, `pnpm-*` or `turbo.json`; always on a push and a run by hand |
 | `required` | `ubuntu-latest` | fails when any job above failed or was cancelled; a skipped job is fine |
 
