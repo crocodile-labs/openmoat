@@ -723,6 +723,7 @@ dependencies = [
  "objc2-virtualization",
  "openmoat-api",
  "openmoat-audit",
+ "openmoat-check",
  "openmoat-core",
  "openmoat-hosts",
  "openmoat-protocol",
@@ -782,7 +783,12 @@ dependencies = [
 name = "openmoat-check"
 version = "0.32.0"
 dependencies = [
+ "openmoat-core",
+ "openmoat-hosts",
  "regex",
+ "serde_json",
+ "tempfile",
+ "thiserror",
 ]
 
 [[package]]
@@ -805,6 +811,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
+ "toml_edit",
 ]
 
 [[package]]

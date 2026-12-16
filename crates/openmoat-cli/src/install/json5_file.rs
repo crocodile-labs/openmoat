@@ -1,26 +1,15 @@
 //! A host's JSON5 file on disk: read, and refused for an edit that would drop
-//! its comments. [`crate::json5`] is the parser and touches no file; a host's
+//! its comments. [`openmoat_hosts::json5`] is the parser and touches no file; a host's
 //! spec says which files are JSON5 (`McpSyntax::Json5`, `HookLayout::Plugin`).
 
 use std::fs;
 use std::path::Path;
 
 use anyhow::{Context as _, Result, bail};
-use serde_json::{Map, Value};
+use serde_json::Value;
 
-use crate::json5::{Parsed, parse};
-
-/// `text` (a host's file, empty when there is none) as JSON5: an empty object
-/// for no text, where [`parse`] refuses it.
-pub fn parse_or_empty(text: &str) -> Result<Parsed> {
-    if text.trim().is_empty() {
-        return Ok(Parsed {
-            value: Value::Object(Map::new()),
-            comments: false,
-        });
-    }
-    parse(text)
-}
+use openmoat_hosts::json5::Parsed;
+pub use openmoat_hosts::json5::parse_or_empty;
 
 fn read_parsed(path: &Path) -> Result<Parsed> {
     let text = match fs::read_to_string(path) {

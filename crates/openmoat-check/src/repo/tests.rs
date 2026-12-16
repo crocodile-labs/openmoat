@@ -27,13 +27,10 @@ fn write(root: &Path, files: &[(&str, &str)]) {
 }
 
 fn check(root: &Path) -> (Vec<Finding>, usize) {
-    let user = Policy::parse(DEFAULT_POLICY).unwrap();
+    let policy = Policy::parse(DEFAULT_POLICY).unwrap();
     let repo = read_repo_policy(root).unwrap();
-    let policy = repo
-        .as_ref()
-        .map_or(user.clone(), |r| r.merge(&user, false).unwrap());
-    let posture = Posture::new(&policy, openmoat_audit::token_shape).unwrap();
-    check_tree(root, &posture, repo.as_ref()).unwrap()
+    let report = check_tree(root, &policy, repo.as_ref()).unwrap();
+    (report.findings, report.files_read)
 }
 
 fn rules_at<'a>(findings: &'a [Finding], path: &str) -> Vec<&'a str> {

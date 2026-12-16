@@ -2,15 +2,15 @@
 //! (`ProjectSettingsSpec`, `McpSpec::project_files`), read with that host's
 //! own parser and reader, so `check-repo` sees what the host loads.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use openmoat_core::finding::Finding;
 use openmoat_core::repo_posture::{Json, McpServer, Posture, unchecked};
-use openmoat_hosts::{Host, McpReader};
+use openmoat_hosts::read::{mcp_document, settings_object};
+use openmoat_hosts::{Host, McpCommandForm, McpReader};
 use serde_json::Value;
 
-use crate::mcp::servers::{self, Server, Source};
-use crate::mcp::wrap::server_command;
+use crate::mcp::server_command;
 
 /// The key of a remote server's address when the host's spec names none.
 const URL: &str = "url";
@@ -64,18 +64,15 @@ impl Files {
             if !names(path, file) {
                 continue;
             }
-            let source = Source {
-                host: *host,
-                path: PathBuf::from(path),
-                reader: *reader,
-                user: false,
-            };
-            match servers::parse(&source, text) {
-                Ok(list) => found.extend(
-                    list.iter()
-                        .flat_map(|server| posture.mcp_server(path, &neutral(server))),
-                ),
-                Err(_) => found.push(unreadable(path)),
+            let listed = mcp_document(reader.syntax(), text)
+                .ok()
+                .and_then(|doc| reader.servers(&doc).ok());
+            match listed {
+                Some(list) => found.extend(list.iter().flat_map(|server| {
+                    let server = neutral(*host, reader.command_form(), &server.entry);
+                    posture.mcp_server(path, &server)
+                })),
+                None => found.push(unreadable(path)),
             }
         }
         found
@@ -91,7 +88,7 @@ fn names(path: &str, file: &str) -> bool {
 }
 
 fn settings(posture: &Posture<'_>, path: &str, text: &str, comments: bool) -> Vec<Finding> {
-    let parsed = crate::project_settings::parse(Path::new(path), text.as_bytes(), comments)
+    let parsed = settings_object(Path::new(path), text.as_bytes(), comments)
         .ok()
         .and_then(|root| serde_json::from_value::<Json>(Value::Object(root)).ok());
     match parsed {
@@ -100,11 +97,9 @@ fn settings(posture: &Posture<'_>, path: &str, text: &str, comments: bool) -> Ve
     }
 }
 
-/// `server` in the form the core's checks read.
-fn neutral(server: &Server) -> McpServer {
-    let entry = &server.entry;
-    let url_keys: Vec<&str> = server
-        .host
+/// The definition `entry` of `host`'s, in `form`, as the core's checks read it.
+fn neutral(host: Host, form: McpCommandForm, entry: &Value) -> McpServer {
+    let url_keys: Vec<&str> = host
         .spec()
         .mcp
         .as_ref()
@@ -126,12 +121,12 @@ fn neutral(server: &Server) -> McpServer {
             .unwrap_or_default()
     };
     McpServer {
-        command: server_command(entry, server.form).unwrap_or_default(),
+        command: server_command(entry, form).unwrap_or_default(),
         url: url_keys
             .iter()
             .find_map(|key| entry.get(*key).and_then(Value::as_str))
             .map(str::to_owned),
-        values: [strings(server.form.env_key()), strings(HEADERS)].concat(),
+        values: [strings(form.env_key()), strings(HEADERS)].concat(),
     }
 }
 

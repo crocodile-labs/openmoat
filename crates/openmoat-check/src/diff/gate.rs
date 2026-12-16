@@ -11,18 +11,17 @@
 //! On top of the engine, what only a diff shows: a path that leaves the
 //! repository, a symbolic link and where it points, a submodule, a change to
 //! the policy files the check itself read, and added lines holding a known
-//! token shape (`openmoat_audit::token_shape`, the push check's scanner).
+//! token shape ([`crate::token_shape`], the push check's scanner).
 //!
 //! And what the added lines do (ADR-055, `content.rs`): the core's content
 //! checks, at the levels the policy's `check_diff.levels` sets.
 
-use anyhow::Result;
 use openmoat_core::change_path::{PathDecider, Placed, place};
 use openmoat_core::diffscan::Settings;
 use openmoat_core::rule_id::{
     DIFF_LINK, DIFF_PATH, DIFF_POLICY, DIFF_SECRET, DIFF_SUBMODULE, DIFF_UNCHECKED, DIFF_WIDENS,
 };
-use openmoat_core::{CompiledPolicy, Policy};
+use openmoat_core::{CompiledPolicy, Policy, PolicyError};
 
 pub use openmoat_core::finding::{Finding, Level};
 
@@ -36,6 +35,7 @@ const SUBMODULE_MODE: &str = "160000";
 
 /// The policy compiled for checking changes, and the repository paths of the
 /// policy files the check read, whose change it reports.
+#[derive(Debug)]
 pub struct Gate<'p> {
     paths: PathDecider<'p>,
     policy_files: Vec<String>,
@@ -44,7 +44,8 @@ pub struct Gate<'p> {
 }
 
 impl<'p> Gate<'p> {
-    pub fn new(policy: &'p Policy, policy_files: &[String]) -> Result<Self> {
+    /// The policy compiled once for every change [`Gate::check`] reads.
+    pub fn new(policy: &'p Policy, policy_files: &[String]) -> Result<Self, PolicyError> {
         let policy_files = policy_files
             .iter()
             .filter_map(|p| match place(p, "") {
@@ -173,7 +174,7 @@ fn secret_findings(file: &FileChange) -> Vec<Finding> {
     file.added
         .iter()
         .filter_map(|(line, text)| {
-            let shape = openmoat_audit::token_shape(text)?;
+            let shape = crate::token_shape::token_shape(text)?;
             Some(Finding {
                 line: Some(*line),
                 ..Finding::new(
@@ -251,12 +252,4 @@ pub fn widenings(path: &str, report: &openmoat_core::widen::Report) -> Vec<Findi
         out.push(Finding::new(level, path, DIFF_WIDENS, why));
     }
     out
-}
-
-#[cfg(test)]
-pub(super) fn placed_inside(raw: &str, dir: &str) -> Option<String> {
-    match place(raw, dir) {
-        Placed::Inside(p) => Some(p),
-        Placed::Outside => None,
-    }
 }

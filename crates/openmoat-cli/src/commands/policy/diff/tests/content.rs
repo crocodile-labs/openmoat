@@ -4,8 +4,9 @@
 use openmoat_core::{DEFAULT_POLICY, Policy};
 
 use super::{added, check, edit};
-use crate::commands::policy::diff::gate::{Gate, Level};
-use crate::commands::policy::diff::{output, parse};
+use crate::commands::policy::diff::output;
+use openmoat_check::diff::{Gate, parse};
+use openmoat_core::finding::Level;
 
 const WORKFLOW_LINE: &str = "      - uses: actions/checkout@v4";
 

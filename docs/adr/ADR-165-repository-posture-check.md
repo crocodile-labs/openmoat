@@ -90,18 +90,36 @@ needs one engine to check every repository a workspace connects.
    a pinned MCP server, a workflow with `contents: read` and pinned actions, a hook running
    `openmoat`, an ordinary `package.json`) runs in CI as a test, and any finding on it fails
    the build. It is built offline: the tests never download a repository.
-4. **Library first.** The checks live in `openmoat-core` (`repo_posture`), and the CLI is a
-   thin caller. Cloud can then link the engine at the pin (ADR-158), and needs no binary.
-   - What moves from `check-diff` to the core: the finding and its level
-     (`openmoat_core::finding`), and the path decisions (`openmoat_core::change_path`:
-     placing a path in the repository, its Windows spelling, and the engine's decision for
-     writing it). Its content checks were already there (`diffscan`, ADR-055).
-   - What stays in the CLI: reading git, the diff parser, the files of a working tree, the
-     output formats, and `check-diff`'s token check on added lines (`diff-secret`).
-   - What the CLI injects, since the core stays pure (no I/O, no internal dependency): the
-     push check's token scanner (`openmoat_audit::token_shape`) as a function, and the
-     settings and MCP files the host specs name (`openmoat-hosts`), read with the hosts'
-     own readers. The instruction files are the core's `PROTECTED_WRITES` entries that are
+4. **Library first.** The checks are a library, and the CLI is a thin caller. Cloud links
+   the library at the pin (ADR-158) and needs no binary.
+   - `openmoat-core`, pure (no I/O, no internal dependency):
+     - the finding and its level (`openmoat_core::finding`);
+     - the path decisions (`openmoat_core::change_path`: placing a path in the repository,
+       its Windows spelling, and the engine's decision for writing it);
+     - the posture checks (`repo_posture`), and the content checks (`diffscan`, ADR-055).
+   - `openmoat-check`, a library crate on `openmoat-core` and `openmoat-hosts`. It has no
+     SQLite, no CLI, no process and no network (its `tests/architecture.rs`):
+     - the token shapes (`token_shape`), which the push check, `diff-secret` and
+       `repo-secret` share and openmoat-audit masks;
+     - `check_diff(policy, repo_policy, policy_files, patch)` with
+       `MAX_DIFF_BYTES`. Behind it sit the diff parser (`diff::parse`, `FileChange`) and
+       `diff::Gate`, which finds paths, the policy files, links, submodules, `diff-secret`
+       and the content checks. `widenings` turns a policy comparison into findings;
+     - `check_tree(root, policy, repo_policy)` and `read_repo_policy(root)`. Behind them
+       sit the walk with its limits, `.git` and binary files skipped, each file handed to
+       the checks that read it, and the hosts' settings and MCP files;
+     - `mcp::server_command`, the program a server definition starts, unwrapped from
+       `openmoat mcp wrap`.
+   - `openmoat-hosts` reads a host's files: `json5`, and `read` (an MCP file in its
+     syntax, a settings file, TOML as JSON, a definition's program in its form). The CLI and
+     the library use the same readers.
+   - The CLI keeps:
+     - reading git (the change from the merge base, git's list of changed files and modes,
+       the policy files at the base revision, what the change widens) and stdin;
+     - loading the policy;
+     - the output formats and exit codes;
+     - provenance notes.
+   - The instruction files are the core's `PROTECTED_WRITES` entries that are
      instructions, so taint and the posture check name the same files.
 5. **Provenance needs no trailer.** Cloud tells which commits an agent wrote under OpenMoat
    from the session audit, not from a commit trailer anyone could type:

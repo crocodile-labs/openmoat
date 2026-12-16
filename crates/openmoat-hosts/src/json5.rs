@@ -10,8 +10,20 @@
 //! JavaScript objects do. No dependency: the grammar is small, and a parser
 //! here keeps reading in step with what the lock and the MCP pins see.
 
-use anyhow::{Result, bail};
 use serde_json::{Map, Number, Value};
+
+/// Why a text is not JSON5: where in it, and what.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{0}")]
+pub struct Json5Error(String);
+
+type Result<T> = std::result::Result<T, Json5Error>;
+
+macro_rules! bail {
+    ($($message:tt)*) => {
+        return Err(Json5Error(format!($($message)*)))
+    };
+}
 
 /// Nesting deeper than this is refused rather than recursed into.
 const MAX_DEPTH: usize = 128;
@@ -19,6 +31,7 @@ const MAX_DEPTH: usize = 128;
 /// A JSON5 document read as JSON.
 #[derive(Debug)]
 pub struct Parsed {
+    /// The document's value.
     pub value: Value,
     /// Whether the text has a `//` or `/* */` comment.
     pub comments: bool,
@@ -41,6 +54,18 @@ pub fn parse(text: &str) -> Result<Parsed> {
         value,
         comments: parser.comments,
     })
+}
+
+/// `text` (a host's file, empty when there is none) as JSON5: an empty object
+/// for no text, where [`parse`] refuses it.
+pub fn parse_or_empty(text: &str) -> Result<Parsed> {
+    if text.trim().is_empty() {
+        return Ok(Parsed {
+            value: Value::Object(Map::new()),
+            comments: false,
+        });
+    }
+    parse(text)
 }
 
 struct Parser {
@@ -318,7 +343,7 @@ impl Parser {
             value = value
                 .checked_mul(16)
                 .and_then(|v| v.checked_add(u64::from(d)))
-                .ok_or_else(|| anyhow::Error::msg(format!("{at}: number too large")))?;
+                .ok_or_else(|| Json5Error(format!("{at}: number too large")))?;
         }
         if self.pos == start {
             bail!("{at}: `0x` without digits");
@@ -329,7 +354,7 @@ impl Parser {
         let negative = i64::try_from(value)
             .ok()
             .and_then(i64::checked_neg)
-            .ok_or_else(|| anyhow::Error::msg(format!("{at}: number too large")))?;
+            .ok_or_else(|| Json5Error(format!("{at}: number too large")))?;
         Ok(Number::from(negative))
     }
 
@@ -368,7 +393,7 @@ impl Parser {
             text.push_str(&exponent);
         }
         text.parse::<Number>()
-            .map_err(|e| anyhow::Error::msg(format!("{at}: {e}")))
+            .map_err(|e| Json5Error(format!("{at}: {e}")))
     }
 
     fn digits(&mut self) -> String {
@@ -381,8 +406,8 @@ impl Parser {
     }
 }
 
-fn lone(at: &str) -> anyhow::Error {
-    anyhow::Error::msg(format!("{at}: a `\\u` escape names half a character"))
+fn lone(at: &str) -> Json5Error {
+    Json5Error(format!("{at}: a `\\u` escape names half a character"))
 }
 
 /// JSON5 white space and line breaks; the byte order mark counts as space.

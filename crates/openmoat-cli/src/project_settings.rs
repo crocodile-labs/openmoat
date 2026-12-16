@@ -114,37 +114,7 @@ fn read_bytes(path: &Path) -> Result<Option<Vec<u8>>> {
     Ok(Some(bytes))
 }
 
-/// The settings object `bytes` (read from `path`) hold; an error for text that
-/// is not one JSON object. With `comments`, the host reads its files as JSON
-/// with comments and trailing commas (OpenCode), read here as JSON5.
-pub(crate) fn parse(path: &Path, bytes: &[u8], comments: bool) -> Result<Map<String, Value>> {
-    if comments {
-        let text = std::str::from_utf8(bytes)
-            .with_context(|| format!("{} is not UTF-8", path.display()))?;
-        let parsed = crate::install::json5_file::parse_or_empty(text)
-            .with_context(|| format!("{} is not valid JSON with comments", path.display()))?;
-        return match parsed.value {
-            Value::Object(root) => Ok(root),
-            _ => bail!("{} is not a JSON object", path.display()),
-        };
-    }
-    if path.extension().is_some_and(|e| e == "toml") {
-        let text = std::str::from_utf8(bytes)
-            .with_context(|| format!("{} is not UTF-8", path.display()))?;
-        let doc: toml_edit::DocumentMut = text
-            .parse()
-            .with_context(|| format!("{} is not valid TOML", path.display()))?;
-        return match crate::mcp::servers::toml_to_json(doc.as_item()) {
-            Value::Object(root) => Ok(root),
-            _ => bail!("{} is not a TOML table", path.display()),
-        };
-    }
-    match serde_json::from_slice(bytes) {
-        Ok(Value::Object(root)) => Ok(root),
-        Ok(_) => bail!("{} is not a JSON object", path.display()),
-        Err(e) => Err(e).with_context(|| format!("{} is not valid JSON", path.display())),
-    }
-}
+pub(crate) use openmoat_hosts::read::settings_object as parse;
 
 /// What the bytes of one settings file set that `reading` names, or why they
 /// could not be read; `None` when the file is absent or sets nothing risky.

@@ -37,6 +37,7 @@ confined-fake-model = []
 openmoat-core.workspace = true
 openmoat-hosts.workspace = true
 openmoat-audit.workspace = true
+openmoat-check.workspace = true
 openmoat-proxy.workspace = true
 openmoat-protocol.workspace = true
 # The local console's API and its embedded files (`openmoat serve`, ADR-157).

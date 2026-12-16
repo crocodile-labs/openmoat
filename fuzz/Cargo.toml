@@ -32,11 +32,10 @@ missing_errors_doc = "allow"
 missing_panics_doc = "allow"
 
 [dependencies]
-# What crates/openmoat-cli/src/json5.rs (openclaw_json5) and
-# crates/openmoat-cli/src/mcp/relay.rs (mcp_relay_framing) use.
+# What crates/openmoat-cli/src/mcp/relay.rs (mcp_relay_framing) uses.
 anyhow = "1"
 serde = "1"
-# As the main workspace: json5.rs's numbers survive being written back.
+# As the main workspace: a JSON5 file's numbers survive being written back.
 serde_json = { version = "1", features = ["float_roundtrip"] }
 libfuzzer-sys = "0.4"
 openmoat-core = { path = "../crates/openmoat-core" }
@@ -47,6 +46,8 @@ openmoat-protocol = { path = "../crates/openmoat-protocol" }
 # type its data source returns.
 openmoat-api = { path = "../crates/openmoat-api" }
 openmoat-audit = { path = "../crates/openmoat-audit" }
+# The diff parser `check-diff` reads a change with (check_diff_parse).
+openmoat-check = { path = "../crates/openmoat-check" }
 
 [[bin]]
 name = "decide_shell"

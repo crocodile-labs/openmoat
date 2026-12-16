@@ -27,10 +27,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context as _, Result};
-use openmoat_hosts::{Host, McpCommandForm, McpFile, McpReader, McpSyntax};
-use serde_json::{Map, Value};
-use toml_edit::{DocumentMut, Item};
+use anyhow::Result;
+use openmoat_hosts::{Host, McpCommandForm, McpFile, McpReader};
+use serde_json::Value;
 
 use crate::home::{Home, user_home};
 use crate::install::HostConfig;
@@ -192,22 +191,7 @@ pub fn scan(sources: &[Source]) -> Scan {
 
 /// The servers `text`, the contents of `source`, defines.
 pub fn parse(source: &Source, text: &str) -> Result<Vec<Server>> {
-    let doc = match source.reader.syntax() {
-        McpSyntax::Json if text.trim().is_empty() => Value::Object(Map::new()),
-        McpSyntax::Json => serde_json::from_str(text).context("parsing JSON")?,
-        McpSyntax::Toml => {
-            let doc: DocumentMut = text.parse().context("parsing TOML")?;
-            toml_to_json(doc.as_item())
-        }
-        McpSyntax::Json5 => {
-            crate::install::json5_file::parse_or_empty(text)
-                .context("parsing JSON5")?
-                .value
-        }
-        McpSyntax::Yaml => openmoat_hosts::yaml_hooks::parse(text)
-            .map_err(anyhow::Error::msg)
-            .context("parsing YAML")?,
-    };
+    let doc = openmoat_hosts::read::mcp_document(source.reader.syntax(), text)?;
     let servers = source.reader.servers(&doc).map_err(anyhow::Error::msg)?;
     Ok(servers
         .into_iter()
@@ -222,45 +206,6 @@ pub fn parse(source: &Source, text: &str) -> Result<Vec<Server>> {
             form: source.reader.command_form(),
         })
         .collect())
-}
-
-/// A TOML item as JSON, so TOML and JSON definitions pin alike.
-pub fn toml_to_json(item: &Item) -> Value {
-    match item {
-        Item::None => Value::Null,
-        Item::Value(value) => toml_value(value),
-        Item::Table(table) => Value::Object(
-            table
-                .iter()
-                .map(|(k, v)| (k.to_owned(), toml_to_json(v)))
-                .collect(),
-        ),
-        Item::ArrayOfTables(tables) => Value::Array(
-            tables
-                .iter()
-                .map(|t| toml_to_json(&Item::Table(t.clone())))
-                .collect(),
-        ),
-    }
-}
-
-fn toml_value(value: &toml_edit::Value) -> Value {
-    use toml_edit::Value as T;
-    match value {
-        T::String(s) => Value::String(s.value().clone()),
-        T::Integer(i) => Value::from(*i.value()),
-        T::Float(f) => serde_json::Number::from_f64(*f.value())
-            .map_or_else(|| Value::String(f.value().to_string()), Value::Number),
-        T::Boolean(b) => Value::Bool(*b.value()),
-        T::Datetime(d) => Value::String(d.value().to_string()),
-        T::Array(items) => Value::Array(items.iter().map(toml_value).collect()),
-        T::InlineTable(table) => Value::Object(
-            table
-                .iter()
-                .map(|(k, v)| (k.to_owned(), toml_value(v)))
-                .collect(),
-        ),
-    }
 }
 
 #[cfg(test)]

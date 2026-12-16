@@ -391,8 +391,7 @@ proxy's own plaintext exchange, `openmoat_proxy::fuzzing`: the head and its `Hos
 the CONNECT host, the leak check, the request and `allow` rules, chunked bodies, one
 request per tunnel, and the answer's search for brokered values; TLS itself is rustls's
 and not fuzzed there) and
-`openclaw_json5` (any `openclaw.json`: the CLI's JSON5 reader, compiled from
-`crates/openmoat-cli/src/json5.rs`), `repo_policy_merge` (any repository
+`openclaw_json5` (any `openclaw.json`: the JSON5 reader, `openmoat_hosts::json5`), `repo_policy_merge` (any repository
 `.moat/policy.yaml` merged into the default policy: untrusted it never weakens a verdict
 of a fixed probe set, trusted it never allows what a deny rule denies),
 `mcp_relay_framing` (any lines the agent host and an MCP server send `openmoat mcp proxy`,
@@ -454,11 +453,12 @@ touch the manifests or the workflow run `dist plan` only. Running the workflow b
    and `git push origin vX.Y.Z`.
 4. Check the GitHub release and the tap commit, then approve the `release` environment in
    the workflow run; `publish-crates` publishes openmoat-core, then openmoat-protocol,
-   then openmoat-hosts, openmoat-audit and openmoat-proxy, then openmoat. `cargo publish
+   then openmoat-hosts, openmoat-check, openmoat-audit and openmoat-proxy, then openmoat. `cargo publish
    --workspace` includes openmoat-sdk and openmoat-protocol. Each one's first publish is
    manual, as the others' was (below), because trusted publishing can only be set up for
    a crate that already exists on crates.io: the first release after openmoat-protocol
-   joined the workspace needs it published by hand before `publish-crates` can succeed.
+   (or openmoat-check) joined the workspace needs it published by hand before
+   `publish-crates` can succeed.
 5. The JavaScript SDK is published by a maintainer, by hand, from the tagged commit:
    `scripts/ci/sdk-js.sh` (it builds `sdk/js/dist/openmoat.wasm` and runs every test),
    compare the printed SHA-256 with the CI job's, then `npm publish --access public` in

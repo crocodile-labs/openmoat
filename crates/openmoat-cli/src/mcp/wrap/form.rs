@@ -7,59 +7,8 @@
 use openmoat_hosts::McpCommandForm;
 use serde_json::Value;
 
-/// The `type` of an entry, when it has a string one.
-fn kind(entry: &Value) -> Option<&str> {
-    entry.get("type").and_then(Value::as_str)
-}
-
-/// `value` when it is a list of strings.
-fn strings(value: &Value) -> Option<Vec<String>> {
-    value
-        .as_array()?
-        .iter()
-        .map(|item| item.as_str().map(str::to_owned))
-        .collect()
-}
-
-/// The `args` of `entry`: none when it has no list.
-fn args_of(entry: &Value) -> Option<Vec<String>> {
-    match entry.get("args") {
-        None | Some(Value::Null) => Some(Vec::new()),
-        Some(args) => strings(args),
-    }
-}
-
-/// `entry`'s program and arguments when it is a local server in `form`.
-pub(super) fn parts(entry: &Value, form: McpCommandForm) -> Option<(String, Vec<String>)> {
-    match form {
-        McpCommandForm::CommandArgs => {
-            // `local` is GitHub Copilot CLI's word for a stdio server.
-            if kind(entry).is_some_and(|t| t != "stdio" && t != "local") {
-                return None;
-            }
-            let command = entry.get("command")?.as_str()?.to_owned();
-            Some((command, args_of(entry)?))
-        }
-        McpCommandForm::CommandList => {
-            if kind(entry) != Some("local") || entry.get("cmd").is_some() {
-                return None;
-            }
-            let mut line = strings(entry.get("command")?)?;
-            if line.is_empty() {
-                return None;
-            }
-            let program = line.remove(0);
-            Some((program, line))
-        }
-        McpCommandForm::CmdArgs => {
-            if kind(entry) != Some("stdio") || entry.get("command").is_some() {
-                return None;
-            }
-            let command = entry.get("cmd")?.as_str()?.to_owned();
-            Some((command, args_of(entry)?))
-        }
-    }
-}
+pub(super) use openmoat_hosts::read::command_parts as parts;
+use openmoat_hosts::read::entry_kind as kind;
 
 /// `entry` starting `program` with `args` in `form`; the rest stays as it was.
 pub(super) fn written(

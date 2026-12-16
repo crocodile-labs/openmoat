@@ -5,12 +5,12 @@
 //! the policy denies, 3 something only for review, 64 the change or a policy
 //! could not be read.
 
-mod gate;
 pub(super) mod output;
-mod parse;
 pub(super) mod source;
 
 use anyhow::Result;
+
+use openmoat_check::diff::{gate, parse};
 
 use crate::cli::{CheckDiffArgs, DiffFormat};
 use crate::exit::Code;

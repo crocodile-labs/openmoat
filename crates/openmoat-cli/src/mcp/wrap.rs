@@ -63,17 +63,8 @@ pub struct Done {
     pub entry: Value,
 }
 
-/// The original command and arguments of a wrapped definition.
-fn original(command: &str, args: &[String]) -> Option<(String, Vec<String>)> {
-    let program = Path::new(command).file_stem()?.to_str()?;
-    // `moat` is the name a wrap made before the rename wrote.
-    if !matches!(program, "openmoat" | "moat") || args.get(..2)? != ["mcp", "proxy"] {
-        return None;
-    }
-    let split = args.iter().position(|a| a == "--")?;
-    let (first, rest) = args.get(split + 1..)?.split_first()?;
-    Some((first.clone(), rest.to_vec()))
-}
+pub use openmoat_check::mcp::server_command;
+use openmoat_check::mcp::unwrapped as original;
 
 /// `entry` running through the proxy at `binary`, in the common form of a
 /// `command` and `args`; `None` when it is not a stdio server or is wrapped
@@ -123,15 +114,6 @@ pub fn proxy_args(entry: &Value, form: McpCommandForm) -> Option<Vec<String>> {
     let (command, args) = form::parts(entry, form)?;
     original(&command, &args)?;
     Some(args)
-}
-
-/// The command line `entry`, a definition in `form`, starts its server with:
-/// the original one of a wrapped definition. `None` when it starts no local
-/// program.
-pub fn server_command(entry: &Value, form: McpCommandForm) -> Option<Vec<String>> {
-    let (command, args) = form::parts(entry, form)?;
-    let (program, rest) = original(&command, &args).unwrap_or((command, args));
-    Some(std::iter::once(program).chain(rest).collect())
 }
 
 /// Wrapped `entry` given the arguments `args` for the proxy.

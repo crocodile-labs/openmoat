@@ -7,7 +7,13 @@ use std::fs;
 use std::path::Path;
 
 /// The only crates `[dependencies]` may name.
-const ALLOWED: &[&str] = &["regex"];
+const ALLOWED: &[&str] = &[
+    "openmoat-core",
+    "openmoat-hosts",
+    "regex",
+    "serde_json",
+    "thiserror",
+];
 
 /// Crates of this workspace, and others, the library must never depend on.
 const NEVER: &[&str] = &[

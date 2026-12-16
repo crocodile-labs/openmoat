@@ -198,7 +198,7 @@ fn read_settings(path: &Path) -> Result<Map<String, Value>> {
         let doc: toml_edit::DocumentMut = text
             .parse()
             .with_context(|| format!("parsing {}", path.display()))?;
-        crate::mcp::servers::toml_to_json(doc.as_item())
+        openmoat_hosts::read::toml_to_json(doc.as_item())
     } else if text.trim().is_empty() {
         Value::Null
     } else {

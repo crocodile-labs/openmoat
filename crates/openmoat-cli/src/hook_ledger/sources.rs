@@ -373,7 +373,11 @@ fn read_json(path: &Path) -> Option<Result<Value, ()>> {
         return Some(Err(()));
     }
     let text = fs::read_to_string(path).ok()?;
-    Some(crate::json5::parse(&text).map(|p| p.value).map_err(|_| ()))
+    Some(
+        openmoat_hosts::json5::parse(&text)
+            .map(|p| p.value)
+            .map_err(|_| ()),
+    )
 }
 
 /// The SHA-256 of a file's bytes, or of a directory's files by their paths

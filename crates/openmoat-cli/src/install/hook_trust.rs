@@ -8,7 +8,7 @@ pub(super) fn warning(config: &HostConfig) -> Option<String> {
         .ok()
         .and_then(|text| text.parse::<toml_edit::DocumentMut>().ok())
         .map_or(serde_json::Value::Null, |doc| {
-            crate::mcp::servers::toml_to_json(doc.as_item())
+            openmoat_hosts::read::toml_to_json(doc.as_item())
         });
     reader.warning(
         &config.read().ok()?,

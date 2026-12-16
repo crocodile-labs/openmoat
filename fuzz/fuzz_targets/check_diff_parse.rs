@@ -5,12 +5,8 @@
 
 #![no_main]
 
-// As openclaw_json5 does for json5.rs: `moat` is a binary crate, and the
-// parser is one file that uses only `std`.
-#[path = "../../crates/openmoat-cli/src/commands/policy/diff/parse.rs"]
-mod parse;
-
 use libfuzzer_sys::fuzz_target;
+use openmoat_check::diff::parse;
 
 /// The lines a `@@ -a,b +c,d @@` header says its hunk holds; `None` for a
 /// line that is not one.

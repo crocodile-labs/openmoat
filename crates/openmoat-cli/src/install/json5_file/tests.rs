@@ -1,7 +1,7 @@
 use serde_json::json;
 
 use super::{parse_or_empty, read, read_for_edit};
-use crate::json5::parse;
+use openmoat_hosts::json5::parse;
 
 #[test]
 fn no_text_is_an_empty_object_only_where_a_file_may_be_absent() {

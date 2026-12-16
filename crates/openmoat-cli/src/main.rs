@@ -41,7 +41,6 @@ mod home;
 mod hook_ledger;
 mod install;
 mod integrity;
-mod json5;
 mod key_file;
 mod lock_install;
 mod managed;

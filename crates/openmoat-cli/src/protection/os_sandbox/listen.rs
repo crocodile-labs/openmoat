@@ -60,7 +60,7 @@ fn in_file(path: &Path, key: &[&str]) -> InFile {
     let Ok(text) = std::fs::read_to_string(path) else {
         return InFile::Absent;
     };
-    let Ok(parsed_file) = crate::json5::parse(&text) else {
+    let Ok(parsed_file) = openmoat_hosts::json5::parse(&text) else {
         return InFile::Absent;
     };
     let mut value = &parsed_file.value;

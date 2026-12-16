@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, bail, ensure};
+use openmoat_check::MAX_DIFF_BYTES;
 use openmoat_core::{DEFAULT_POLICY, Policy, RepoPolicy};
 
 use super::gate::{self, Finding};
@@ -18,12 +19,7 @@ use super::parse::{self, FileChange};
 use crate::context;
 use crate::push::git::{Git, Unchecked};
 
-/// The repository policy's path in a repository (ADR-022).
-pub const REPO_POLICY: &str = ".moat/policy.yaml";
-
-/// At most this much of a diff is read. A larger change is still checked
-/// path by path; its added lines are not searched, which is a finding.
-const MAX_DIFF_BYTES: usize = 64 * 1024 * 1024;
+pub use openmoat_check::repo::POLICY_FILE as REPO_POLICY;
 /// At most this much of the list of changed files.
 const MAX_LIST_BYTES: usize = 16 * 1024 * 1024;
 /// At most this much of a policy file (`context::parse_policy` has the same limit).

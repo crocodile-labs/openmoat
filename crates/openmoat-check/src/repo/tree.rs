@@ -7,10 +7,11 @@ use std::fs;
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
-use anyhow::{Result, ensure};
 use openmoat_core::change_path::{Placed, place};
 use openmoat_core::finding::Finding;
 use openmoat_core::repo_posture::{MAX_FILE_BYTES, MAX_FILES, link_outside, unchecked};
+
+use crate::CheckError;
 
 /// git's own directory: its objects are the history, not the tree.
 const GIT_DIR: &str = ".git";
@@ -35,8 +36,10 @@ pub fn is_workflow(path: &str) -> bool {
 }
 
 /// Visit every file of the tree at `root`, sorted by path; how many were read.
-pub fn walk(root: &Path, mut visit: impl FnMut(Entry)) -> Result<usize> {
-    ensure!(root.is_dir(), "{} is not a directory", root.display());
+pub fn walk(root: &Path, mut visit: impl FnMut(Entry)) -> Result<usize, CheckError> {
+    if !root.is_dir() {
+        return Err(CheckError::NotADirectory(root.to_path_buf()));
+    }
     let mut stack: Vec<(PathBuf, String)> = vec![(root.to_path_buf(), String::new())];
     let (mut read, mut past_limit) = (0_usize, 0_usize);
     while let Some((dir, prefix)) = stack.pop() {

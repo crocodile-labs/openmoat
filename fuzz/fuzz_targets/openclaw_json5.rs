@@ -5,17 +5,8 @@
 
 #![no_main]
 
-// `moat` is a binary crate with no library to link against, and the parser
-// needs nothing beyond `anyhow` and `serde_json`, so the target compiles the
-// one source file the CLI ships. The repository's one-file-per-module rule
-// (crates/openmoat-core/tests/architecture.rs) covers `crates/`, not `fuzz/`.
-// rustfmt would follow the file's `#[cfg(test)] mod tests;` from here and not
-// find it; the file is formatted as part of the main workspace.
-#[rustfmt::skip]
-#[path = "../../crates/openmoat-cli/src/json5.rs"]
-mod json5;
-
 use libfuzzer_sys::fuzz_target;
+use openmoat_hosts::json5;
 use serde_json::Value;
 
 fuzz_target!(|data: &[u8]| {

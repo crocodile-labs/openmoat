@@ -122,7 +122,7 @@ fn pinned_form(contents: &[u8], form: Form) -> Option<Vec<u8>> {
     let value = if form.yaml {
         openmoat_hosts::yaml_hooks::parse(text).ok()?
     } else {
-        crate::json5::parse(text).ok()?.value
+        openmoat_hosts::json5::parse(text).ok()?.value
     };
     serde_json::to_vec(&(form.shape)(value)?).ok()
 }

@@ -11,6 +11,14 @@ use super::parse::{self, FileChange};
 mod content;
 mod fixtures;
 
+/// `raw` placed in the repository from its directory `dir`, when it stays inside.
+fn placed_inside(raw: &str, dir: &str) -> Option<String> {
+    match openmoat_core::change_path::place(raw, dir) {
+        openmoat_core::change_path::Placed::Inside(p) => Some(p),
+        openmoat_core::change_path::Placed::Outside => None,
+    }
+}
+
 fn check(diff: &str) -> Vec<Finding> {
     let policy = Policy::parse(DEFAULT_POLICY).unwrap();
     let gate = Gate::new(&policy, &[".moat/policy.yaml".to_owned()]).unwrap();
@@ -254,12 +262,9 @@ fn dot_dot_segments_cannot_hide_a_protected_path() {
         assert_eq!(found[0].level, Level::Deny, "{escaping}: {found:#?}");
         assert_eq!(found[0].rules, [DIFF_PATH]);
     }
-    assert_eq!(
-        gate::placed_inside("a\\..\\.env", ""),
-        Some(".env".to_owned())
-    );
-    assert_eq!(gate::placed_inside("../b", "a"), Some("b".to_owned()));
-    assert_eq!(gate::placed_inside("../../b", "a"), None);
+    assert_eq!(placed_inside("a\\..\\.env", ""), Some(".env".to_owned()));
+    assert_eq!(placed_inside("../b", "a"), Some("b".to_owned()));
+    assert_eq!(placed_inside("../../b", "a"), None);
 }
 
 #[test]
