@@ -29,10 +29,15 @@ needs one engine to check every repository a workspace connects.
      outside (`repo-link`).
    - It reads at most 4 MiB per file and 20,000 files. Past that it reports
      `repo-unchecked` with what was left. It never returns a clean result instead.
-   - Exit codes, `--format text|json|github` and `--fail-on` are the same as `check-diff`
-     (ADR-050 §5).
-   - The JSON finding schema is shared with `check-diff`: `rule`, `level`, `path`, `line`,
-     `message`, `fix`. It never includes the matched text.
+   - Exit codes and `--format text|json|github` are the same as `check-diff` (ADR-050 §5).
+     There is no `--fail-on` flag: as for `check-diff`, the GitHub Action's `fail-on` input
+     maps the exit code to the step's result, for `mode: repo` too.
+   - The JSON finding is `check-diff`'s, one type in `openmoat-core` both commands write:
+     `level`, `path`, `line` (when there is one), `rules` and `reasons`. Findings on the same
+     path and line are merged into one, with every rule and reason, as `check-diff` does.
+     A finding never includes the matched text.
+   - How to fix a finding belongs to its rule, not to the finding: each rule's `fix` is in the
+     rule facts (`spec/facts/rules.json`), where docs and Cloud look it up by rule id.
 2. **What it checks.** Each check is a rule id in the default policy's facts
    (`spec/facts/rules.json`, ADR-160), so Cloud and docs name the same rules.
    1. **Instruction files.** The files the host specs name as instructions, including
@@ -40,10 +45,12 @@ needs one engine to check every repository a workspace connects.
       `.github/copilot-instructions.md` and `.windsurfrules`:
       - `review` `instr-hidden-text`: bidirectional controls, Unicode tag characters,
         zero-width characters inside words, or HTML comments that hold commands.
-      - `review` `instr-command`, and `deny` when the host is not allowed:
+      - `review` `instr-command`, and `deny` when the policy denies the command or the host
+        is not allowed:
         - a command the ADR-057 token reader finds, checked against the policy as if it
           ran, where the policy says `deny` or `review`;
-        - a host the policy does not allow.
+        - a host the policy does not allow, in such a command's URL. A URL in prose (a
+          link to documentation) is not reported: nothing runs it.
       - The same reader as ADR-057, so a rule that holds a planted command at run time
         also reports it at rest.
    2. **Agent settings.** The settings files the host specs name:
@@ -57,7 +64,9 @@ needs one engine to check every repository a workspace connects.
       other files):
       - `review` `mcp-unpinned`: a server started from a package with no exact version
         (`npx pkg`, `uvx pkg`);
-      - `review` `mcp-remote`: a remote server on a host the policy does not allow;
+      - `review` `mcp-remote-host`: a remote server on a host the policy does not allow
+        (not `mcp-remote`, which is the name of OpenMoat's own state directory for remote
+        servers, and a rule id is never written anywhere else);
       - `deny` `mcp-inline-secret`: a value in `env` or `headers` that the token scanner
         recognises.
    4. **Workflows** (`.github/workflows/*.yml`):
@@ -77,15 +86,27 @@ needs one engine to check every repository a workspace connects.
    - a pinned MCP server;
    - a workflow with `contents: read` and pinned actions;
    - a hook that runs `openmoat`.
-   A corpus of 50 popular public repositories runs in CI, and new noise there fails the
-   build.
+   A fixture corpus of the configurations normal repositories hold (an ordinary `CLAUDE.md`,
+   a pinned MCP server, a workflow with `contents: read` and pinned actions, a hook running
+   `openmoat`, an ordinary `package.json`) runs in CI as a test, and any finding on it fails
+   the build. It is built offline: the tests never download a repository.
 4. **Library first.** The checks live in `openmoat-core` (`repo_posture`), and the CLI is a
-   thin caller. The rules from `check-diff` that the checks need move there too. Cloud can
-   then link the engine at the pin (ADR-158), and needs no binary.
+   thin caller. Cloud can then link the engine at the pin (ADR-158), and needs no binary.
+   - What moves from `check-diff` to the core: the finding and its level
+     (`openmoat_core::finding`), and the path decisions (`openmoat_core::change_path`:
+     placing a path in the repository, its Windows spelling, and the engine's decision for
+     writing it). Its content checks were already there (`diffscan`, ADR-055).
+   - What stays in the CLI: reading git, the diff parser, the files of a working tree, the
+     output formats, and `check-diff`'s token check on added lines (`diff-secret`).
+   - What the CLI injects, since the core stays pure (no I/O, no internal dependency): the
+     push check's token scanner (`openmoat_audit::token_shape`) as a function, and the
+     settings and MCP files the host specs name (`openmoat-hosts`), read with the hosts'
+     own readers. The instruction files are the core's `PROTECTED_WRITES` entries that are
+     instructions, so taint and the posture check name the same files.
 5. **Provenance needs no trailer.** Cloud tells which commits an agent wrote under OpenMoat
    from the session audit, not from a commit trailer anyone could type:
    - The push check already sees each `git push` a session makes. It now also records the
-     pushed commit ids in the audit as `push.commits`, schema 11, at most 256 per push.
+     pushed commit ids in the audit as `push.commits`, schema 15, at most 256 per push.
    - It records no file contents or messages.
    - Cloud matches those ids, from the machine's signed audit, to a pull request's commits.
    - Until audit events reach Cloud, a pull request shows only what GitHub shows. This
@@ -98,7 +119,7 @@ needs one engine to check every repository a workspace connects.
   gains `mode: repo`.
 - New rule ids enter `rules.json`, so docs and Cloud can't drift.
 - `openmoat-core` grows the diff and posture engines. The CLI keeps the git and file reading.
-- Schema 11 adds `push.commits`. Older audits simply lack it.
+- Schema 15 adds `push.commits`. Audits before 15 lack it.
 
 ## Tests
 
@@ -107,5 +128,5 @@ needs one engine to check every repository a workspace connects.
 - The file and size limits reporting `repo-unchecked`.
 - No matched text in any output format.
 - The JSON schema shared with `check-diff`.
-- The popular-repositories corpus with zero new findings.
+- The fixture corpus of normal configurations with zero findings.
 - `push.commits` recorded, capped, and absent from older audits.
