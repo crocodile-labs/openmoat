@@ -2,6 +2,9 @@
 //! onboarding page shows, against the fake Cloud: approved on the page, the
 //! machine sends at once; a bad or expired code keeps nothing.
 
+use std::thread;
+use std::time::{Duration, Instant};
+
 use serde_json::json;
 
 use super::{FakeCloud, check_kept, delivery, enrolled, leave, send, status};
@@ -43,6 +46,14 @@ fn a_paired_enrolment_sends_at_once() {
     );
     check_kept(&sb);
     assert_eq!(status(&sb)["sink"]["accepted"], true);
+    // Enrol itself started a delivery run, before any agent call: the run
+    // saved the sink's place and, on its way out, the guard's hold.
+    let ran = || delivery(&sb).join("cloud.json").is_file() && delivery(&sb).join("hold").is_file();
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while !ran() && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(100));
+    }
+    assert!(ran(), "enrol started no delivery run");
     send(&sb, &cloud);
     leave(&sb, &cloud);
 }

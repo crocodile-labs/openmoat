@@ -113,7 +113,21 @@ pub fn enrol(args: &CloudEnrolArgs) -> Result<Code> {
         &super::super::edit::answer,
     )?;
     out.finish()?;
+    if code == Code::Ok {
+        send_now(&home);
+    }
     Ok(code)
+}
+
+/// Start the background run the guard starts after each call, so the first
+/// batch leaves now, not at the next agent call. Only once a person accepted
+/// the sink (`--pair`, or a file `doctor --accept` already took): a run
+/// before that is refused and holds the guard off. It never fails and never
+/// waits; a run that does not start leaves the events for the next call.
+fn send_now(home: &Home) {
+    if matches!(crate::delivery::load_pinned(home), Ok(Some(_))) {
+        crate::delivery::kick(home);
+    }
 }
 
 /// Whether the sign-in page opens in a browser: not with `--no-browser`, and

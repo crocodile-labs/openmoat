@@ -418,26 +418,64 @@ fn a_webhook_gets_signed_bodies_and_the_batch_again_after_a_failure() {
     assert!(!got.head.contains(key));
 }
 
-#[test]
-fn a_refusing_sink_is_paused_until_a_person_flushes() {
-    let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);
-    calls(&sb);
-    let (port, received) = collector(&[401, 200], None);
-    configure(&sb, &otlp_config(port, ""));
+/// A refusal (`401`) pauses the sink for an hour; a background run within it
+/// sends nothing, and `status` says when it tries again.
+fn refused_then_paused(sb: &Sandbox, received: &Receiver<Received>) {
+    calls(sb);
     let out = sb.moat_as_person(&["audit", "deliver", "flush"]);
     assert_eq!(out.status.code(), Some(USAGE), "{}", text(&out));
     received.recv_timeout(WAIT).unwrap();
-    // The guard's background run leaves a paused sink alone.
     let out = sb.moat(&["audit", "deliver", "flush", "--background"]);
     assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
     // That run has ended, and a request is passed on before it is answered,
     // so one it sent would be in already.
     assert!(received.try_recv().is_err());
     let status = stdout(&sb.moat(&["audit", "deliver", "status"]));
-    assert!(status.contains("paused (HTTP 401)"), "{status}");
+    assert!(
+        status.contains("paused: HTTP 401 · tries again at "),
+        "{status}"
+    );
+}
+
+/// A person's flush tries a paused sink at once.
+#[test]
+fn a_person_s_flush_resumes_a_paused_sink_at_once() {
+    let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);
+    let (port, received) = collector(&[401, 200], None);
+    configure(&sb, &otlp_config(port, ""));
+    refused_then_paused(&sb, &received);
     let out = sb.moat_as_person(&["audit", "deliver", "flush"]);
     assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
     received.recv_timeout(WAIT).unwrap();
+}
+
+/// Once the hour is over (here the sink's state is moved past it), the
+/// background run the guard starts tries the paused sink by itself, and the
+/// events it was refused are delivered: the cursor never moved on a refusal.
+#[test]
+fn a_paused_sink_tries_again_by_itself_after_an_hour() {
+    let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);
+    let (port, received) = collector(&[401, 200], None);
+    configure(&sb, &otlp_config(port, ""));
+    refused_then_paused(&sb, &received);
+    let path = moat_dir(&sb).join("delivery/collector.json");
+    let mut state: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    let hour_ms = 3_600_000;
+    let next = state["next_attempt_ms"].as_i64().unwrap();
+    state["next_attempt_ms"] = Value::from(next - 2 * hour_ms);
+    std::fs::write(&path, serde_json::to_vec(&state).unwrap()).unwrap();
+    let out = sb.moat(&["audit", "deliver", "flush", "--background"]);
+    assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
+    let got = received.recv_timeout(WAIT).unwrap();
+    let raw = String::from_utf8_lossy(&got.body);
+    assert!(raw.contains("git status"), "the refused events: {raw}");
+    let status: Value = serde_json::from_str(&stdout(
+        &sb.moat(&["audit", "deliver", "status", "--format", "json"]),
+    ))
+    .unwrap();
+    assert_eq!(status["sinks"][0]["paused"], Value::Null, "{status}");
+    assert_eq!(status["sinks"][0]["failures"], 0, "{status}");
+    assert_eq!(status["sinks"][0]["behind"], 0, "{status}");
 }
 
 /// Events recorded straight into the sandbox's log, `n` of them.

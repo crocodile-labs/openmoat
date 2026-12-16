@@ -157,15 +157,21 @@ fn status_text(home: &Home, status: &Status) -> Result<()> {
             writeln!(out, "   last failure {}: {error}", time::timestamp(ms))?;
         }
         if let Some(why) = &s.paused {
-            writeln!(
-                out,
-                "   paused ({why}): fix the sink, then run `openmoat audit deliver flush`"
-            )?;
+            writeln!(out, "   paused: {}", paused_until(why, s.next_attempt_ms))?;
         } else if let Some(ms) = s.next_attempt_ms {
             writeln!(out, "   next try {}", time::timestamp(ms))?;
         }
     }
     Ok(())
+}
+
+/// A paused sink's refusal, and when a run tries it again by itself
+/// (ADR-166); with no time ahead, the next hook call tries it.
+pub fn paused_until(why: &str, next_attempt_ms: Option<i64>) -> String {
+    match next_attempt_ms {
+        Some(ms) => format!("{why} · tries again at {}", time::timestamp(ms)),
+        None => format!("{why} · tries again at the next hook call"),
+    }
 }
 
 #[derive(Debug, Serialize)]

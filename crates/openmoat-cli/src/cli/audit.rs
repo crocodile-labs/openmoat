@@ -66,7 +66,7 @@ pub enum DeliverCommand {
     /// touched.
     Test(DeliverTestArgs),
     /// Deliver now: every sink, including one waiting after a failure or paused
-    /// after an answer that trying again would not change.
+    /// after a refusal, which is otherwise tried again once an hour.
     Flush(DeliverFlushArgs),
 }
 

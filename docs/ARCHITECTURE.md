@@ -932,10 +932,12 @@ only while its bytes match the lock; its keys come from files in the state direc
 the keychain. A person accepts a change to it with `openmoat doctor --accept`; the one
 exception is `openmoat cloud enrol --pair` (ADR-163), which, after the person approved on
 Cloud's onboarding page, re-pins `delivery.yaml` alone to the bytes it wrote, and only
-when the file matched its pin before. A sink more than `max_backlog` events behind skips the oldest, records
+when the file matched its pin before, and then starts the same detached run so the first
+batch leaves at once. A sink more than `max_backlog` events behind skips the oldest, records
 `audit-delivery-overflow` (host `audit-delivery`, verdict `defer`) and sends the gap with
 its next request. Retryable answers wait 5 s doubling to 15 min; other errors pause the
-sink until a person's `flush`.
+sink for an hour (plus up to a fifth by jitter) in the same `next_attempt_ms`, after which
+one run tries it once more; a person's `flush` tries it at once (ADR-166).
 
 **Hash chain** (schema 2, `crates/openmoat-audit/src/store/chain.rs`). Each event also
 stores `prev_hash`, the `hash` of the event before it, and `hash`, the lowercase hex

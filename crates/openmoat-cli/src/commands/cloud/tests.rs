@@ -292,6 +292,7 @@ fn status_with_a_revoked_token_says_so_and_names_the_next_step() {
     state.pause(
         crate::delivery::http_error(crate::delivery::UNAUTHORIZED),
         2_000,
+        0.0,
     );
     sink_state(&home, &state);
     let shown = super::status::shown(&home, 5_000).unwrap();
@@ -313,14 +314,27 @@ fn status_with_a_revoked_token_says_so_and_names_the_next_step() {
     }
     assert!(!shown.contains("Paused"), "{shown}");
 
-    // Any other pause is shown as it is, under the plain heading.
+    // Any other pause is shown as it is, under the plain heading, with when
+    // it is tried again by itself: an hour after the refusal.
     let mut state = crate::delivery::State::default();
-    state.pause(crate::delivery::http_error(404), 2_000);
+    state.pause(crate::delivery::http_error(404), 2_000, 0.0);
     sink_state(&home, &state);
     let shown = super::status::shown(&home, 5_000).unwrap();
     assert!(shown.starts_with("✓ maya-mbp"), "{shown}");
-    assert!(shown.contains("  Paused          HTTP 404\n"), "{shown}");
+    let at = crate::time::timestamp(3_602_000);
+    assert!(
+        shown.contains(&format!(
+            "  Paused          HTTP 404 · tries again at {at}\n"
+        )),
+        "{shown}"
+    );
     assert!(!shown.contains("Next:"), "{shown}");
+    // Once that time has passed, the next hook call tries it.
+    let shown = super::status::shown(&home, 3_602_000).unwrap();
+    assert!(
+        shown.contains("  Paused          HTTP 404 · tries again at the next hook call\n"),
+        "{shown}"
+    );
 }
 
 /// After the person signs out of the console, a sending machine's status says

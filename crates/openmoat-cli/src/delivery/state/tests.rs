@@ -19,8 +19,9 @@ fn a_failure_waits_a_refusal_pauses_and_a_success_clears_both() {
     state.failed("HTTP 503".to_owned(), None, 1_000, 0.0);
     assert!(!state.due(1_000));
     assert!(state.due(6_000));
-    state.pause("HTTP 401".to_owned(), 7_000);
-    assert!(!state.due(i64::MAX));
+    state.pause("HTTP 401".to_owned(), 7_000, 0.0);
+    assert!(!state.due(8_000));
+    assert!(state.due(i64::MAX));
     state.gaps.push(Gap {
         first: EventId(1),
         last: EventId(2),
@@ -37,8 +38,38 @@ fn a_failure_waits_a_refusal_pauses_and_a_success_clears_both() {
     assert_eq!(state.last_error.as_deref(), Some("HTTP 401"));
 }
 
+/// A refusal waits an hour, at most a fifth more with jitter, and never
+/// less; a refusal at the next try waits an hour from then. The cursor and
+/// the reason stay until a request is accepted.
+#[test]
+fn a_pause_expires_after_an_hour_and_a_new_refusal_pauses_again() {
+    let hour = i64::try_from(PAUSE_WAIT.as_millis()).unwrap();
+    let mut state = State {
+        cursor: Some(EventId(7)),
+        ..State::default()
+    };
+    state.pause("HTTP 401".to_owned(), 1_000, 0.0);
+    assert_eq!(state.next_attempt_ms, 1_000 + hour);
+    assert!(!state.due(1_000 + hour - 1));
+    assert!(state.due(1_000 + hour));
+    // The next try, refused again: another hour from then.
+    let again = 1_000 + hour;
+    state.pause("HTTP 401".to_owned(), again, 0.0);
+    assert!(!state.due(again + hour - 1));
+    assert!(state.due(again + hour));
+    assert_eq!(state.failures, 2);
+    assert_eq!(state.paused.as_deref(), Some("HTTP 401"));
+    assert_eq!(state.cursor, Some(EventId(7)), "a refusal never moves it");
+    // Jitter adds up to a fifth, never takes away.
+    state.pause("HTTP 404".to_owned(), 0, 1.0);
+    assert_eq!(state.next_attempt_ms, hour + hour / 5);
+    state.pause("HTTP 404".to_owned(), 0, -3.0);
+    assert_eq!(state.next_attempt_ms, hour);
+}
+
 /// Every state a run saves reads back as it was: before the first run,
-/// at the start with no event sent (cursor `0`), after a failure there,
+/// at the start with no event sent (cursor `0`), after a failure and a
+/// refusal there,
 /// and after a success with a gap.
 #[test]
 fn every_saved_state_reads_back() {
@@ -52,6 +83,8 @@ fn every_saved_state_reads_back() {
     let empty = start.clone();
     start.failed("HTTP 503".to_owned(), Some(30), 1_000, 0.5);
     let failed = start.clone();
+    let mut paused = failed.clone();
+    paused.pause("HTTP 401".to_owned(), 1_500, 0.25);
     let mut done = failed.clone();
     done.gaps.push(Gap {
         first: EventId(1),
@@ -60,7 +93,7 @@ fn every_saved_state_reads_back() {
         reason: openmoat_audit::delivery::GapReason::BacklogFull,
     });
     done.accepted(Some(EventId(0x2a)), 11, 2_000);
-    for state in [fresh, empty, failed, done] {
+    for state in [fresh, empty, failed, paused, done] {
         state.save(&path).unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
         assert_eq!(State::load(&path).unwrap(), state, "{text}");

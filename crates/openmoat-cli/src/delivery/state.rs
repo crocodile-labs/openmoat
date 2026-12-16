@@ -19,6 +19,9 @@ const FIRST_WAIT: Duration = Duration::from_secs(5);
 pub const MAX_WAIT: Duration = Duration::from_mins(15);
 /// The longest `Retry-After` honoured.
 const MAX_RETRY_AFTER: Duration = Duration::from_hours(1);
+/// How long a sink waits after a refusal (a `401`, a `404`) before a run no
+/// person asked for tries it once more (ADR-166).
+pub const PAUSE_WAIT: Duration = Duration::from_hours(1);
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -32,12 +35,14 @@ pub struct State {
     /// Failed tries since the last accepted request.
     #[serde(default)]
     pub failures: u32,
-    /// Not before this time (ms) unless a person runs `flush`.
+    /// Not before this time (ms) unless a person runs `flush`: after a
+    /// failure, the backoff; after a refusal, [`PAUSE_WAIT`].
     #[serde(default)]
     pub next_attempt_ms: i64,
-    /// Why the sink stopped: an answer that trying again cannot change (a
-    /// `401`, a `404`). Only a person's `openmoat audit deliver flush`
-    /// resumes it.
+    /// Why the sink stopped: an answer that trying again soon cannot change
+    /// (a `401`, a `404`). A run no person asked for tries once more at
+    /// `next_attempt_ms`, an hour on; a person's `openmoat audit deliver
+    /// flush` tries at once. Cleared when the sink accepts a request.
     #[serde(default)]
     pub paused: Option<String>,
     /// The last failure, kept after a success for `status`.
@@ -78,9 +83,10 @@ impl State {
         write_private(path, &serde_json::to_vec_pretty(self)?)
     }
 
-    /// Whether a run that no person asked for may try now.
+    /// Whether a run that no person asked for may try now: once the wait
+    /// after a failure, or after a refusal, is over.
     pub fn due(&self, now_ms: i64) -> bool {
-        self.paused.is_none() && now_ms >= self.next_attempt_ms
+        now_ms >= self.next_attempt_ms
     }
 
     /// The sink accepted every event up to `last` and the gaps sent with them.
@@ -106,9 +112,14 @@ impl State {
         self.last_error_ms = Some(now_ms);
     }
 
-    /// An answer that trying again cannot change.
-    pub fn pause(&mut self, why: String, now_ms: i64) {
+    /// An answer that trying again soon cannot change: no run no person asked
+    /// for tries before [`PAUSE_WAIT`] is over, plus up to a fifth more by
+    /// `jitter` (0 to 1), so machines refused together do not come back
+    /// together. A refusal after that try pauses it again.
+    pub fn pause(&mut self, why: String, now_ms: i64, jitter: f64) {
         self.failures = self.failures.saturating_add(1);
+        let wait = PAUSE_WAIT + PAUSE_WAIT.mul_f64(jitter.clamp(0.0, 1.0) / 5.0);
+        self.next_attempt_ms = now_ms.saturating_add(i64::try_from(wait.as_millis()).unwrap_or(0));
         self.paused = Some(why.clone());
         self.last_error = Some(why);
         self.last_error_ms = Some(now_ms);

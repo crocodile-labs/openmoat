@@ -83,9 +83,14 @@ struct SinkStatus {
     delivered: u64,
     last_error: Option<String>,
     paused: Option<String>,
+    /// While paused: when a run tries the sink again by itself (ms), once an
+    /// hour (ADR-166).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    next_try_ms: Option<i64>,
     /// Cloud refused the machine token (`HTTP 401`): it was revoked in the
-    /// console or has expired. The sink is paused; nothing is sent until the
-    /// machine leaves and enrols again.
+    /// console or has expired. The sink is paused; each hourly try is
+    /// refused the same way and sends nothing until the machine leaves and
+    /// enrols again.
     token_refused: bool,
 }
 
@@ -167,6 +172,7 @@ fn build(
             delivered: state.delivered,
             last_error: state.last_error.clone(),
             paused: state.paused.clone(),
+            next_try_ms: state.paused.as_ref().map(|_| state.next_attempt_ms),
             token_refused: state.paused.as_deref() == Some(http_error(UNAUTHORIZED).as_str()),
         }),
         token_check: None,
@@ -253,7 +259,9 @@ fn text(out: &mut Deferred, status: &Status, sink: Option<&CloudSink>, now_ms: i
             http_error(UNAUTHORIZED)
         )?;
     } else if let Some(paused) = &progress.paused {
-        writeln!(out, "  Paused          {paused}")?;
+        let next = progress.next_try_ms.filter(|ms| *ms > now_ms);
+        let line = super::super::audit::deliver::paused_until(paused, next);
+        writeln!(out, "  Paused          {line}")?;
     } else if let Some(error) = &progress.last_error {
         writeln!(out, "  Last error      {error}")?;
     }

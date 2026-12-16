@@ -217,15 +217,13 @@ fn behind(home: &Home, config: &Config) -> Result<bool> {
 /// After a run: the earliest time a sink is due, for [`held`], and never
 /// sooner than [`MIN_SPACING`] from `now_ms`, so a burst of calls starts one
 /// run, not one per call (what the burst records, the next call after it
-/// sends); a paused sink is never due until a person resumes it. The run
+/// sends); a paused sink is due once its hour is over (ADR-166). The run
 /// failures [`error_hold`] counted start again from none.
 fn write_hold(home: &Home, config: &Config, dir: &Path, now_ms: i64) -> Result<()> {
     let mut until = i64::MAX;
     for sink in &config.sinks {
         let state = State::load(&State::path(home, &sink.id))?;
-        if state.paused.is_none() {
-            until = until.min(state.next_attempt_ms);
-        }
+        until = until.min(state.next_attempt_ms);
     }
     let spaced = now_ms.saturating_add(i64::try_from(MIN_SPACING.as_millis()).unwrap_or(0));
     home::write_private(
@@ -328,6 +326,13 @@ mod tests {
         state.save(&State::path(&home, "c")).unwrap();
         write_hold(&home, &config, &delivery, 5_000).unwrap();
         assert_eq!(read_hold(&delivery), Some((125_000, 0)));
+        // A paused sink holds the guard off until its hour is over, not
+        // for good.
+        let mut paused = State::default();
+        paused.pause("HTTP 401".to_owned(), 5_000, 0.0);
+        paused.save(&State::path(&home, "c")).unwrap();
+        write_hold(&home, &config, &delivery, 5_000).unwrap();
+        assert_eq!(read_hold(&delivery), Some((3_605_000, 0)));
     }
 
     /// The error path of a run writes the hold: a run whose audit log is
