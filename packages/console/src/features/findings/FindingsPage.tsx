@@ -7,6 +7,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { Banner } from '../../components/Banner';
 import { Button } from '../../components/Button';
 import { ConflictNotice } from '../../components/ConflictNotice';
+import { FindingsTabs } from '../../components/FindingsTabs';
 import { PlannedButton } from '../../components/Planned';
 import { Callout, CmdInline, CmdText, Drawer, Kv, LoadingRows, Seg, Select, StateBlock, useTrail } from '../../components/Parts';
 import { Pill, VerdictPill } from '../../components/Pill';
@@ -167,6 +168,7 @@ export default function FindingsPage() {
           )}
         </div>
       </div>
+      <FindingsTabs current="" />
       {conflict && (
         <ConflictNotice
           conflict={conflict}

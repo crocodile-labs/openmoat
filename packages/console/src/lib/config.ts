@@ -166,6 +166,16 @@ export type ConsoleAction =
   /** Open a case (Cloud, `cases`) about a session or a declined held call. */
   | { readonly type: 'open-case'; readonly from: { readonly session: string } | { readonly approval: string } };
 
+/**
+ * A host's own kind of finding, a tab of Findings beside the machines' (Cloud: its
+ * repositories). Its page is the host's `extraRoutes` entry at `findings/<path>`.
+ */
+export interface FindingsTab {
+  /** One path segment under `findings/` ("repositories"). */
+  readonly path: string;
+  readonly label: string;
+}
+
 export interface ConsoleConfig {
   readonly mode: ConsoleMode;
   readonly capabilities: ConsoleCapabilities;
@@ -208,6 +218,8 @@ export interface ConsoleConfig {
    * and the page only says so.
    */
   readonly onSessionExpired?: (() => void) | null;
+  /** The host's tabs of Findings (Cloud only); none: Findings is the machines' alone, untabbed. */
+  readonly findingsTabs: readonly FindingsTab[];
 }
 
 /** A host's link as a same-origin path, or `null` (an absolute or protocol-relative address is dropped). */
@@ -241,6 +253,7 @@ export const ConsoleConfigContext =createContext<ConsoleConfig>({
   links: {},
   viewer: null,
   onSessionExpired: null,
+  findingsTabs: [],
 });
 
 export function useConsoleConfig(): ConsoleConfig {

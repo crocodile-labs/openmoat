@@ -1,14 +1,14 @@
 // The shell's host options for Cloud: a breadcrumb without the workspace, the banner
 // strip under the top bar, the switcher opened from a page, the sidebar's groups,
-// and the avatar and organisation-mark fills. Each is optional: a host that passes none
-// gets the shell as before.
+// the avatar and organisation-mark fills, and the host's tabs of Findings. Each is
+// optional: a host that passes none gets the shell as before.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { Link } from 'react-router';
-import { WorkspaceMark, avatarFill, markFill, useTrail, useWorkspaceMenu } from '../src';
+import { FindingsTabs, WorkspaceMark, avatarFill, markFill, useTrail, useWorkspaceMenu } from '../src';
 import type { ConsoleAppProps, ExtraRoute } from '../src';
 import { ACME, CONTOSO, LINKS, MAYA, NORTHWIND, renderConsole, sample } from './helpers';
 
@@ -201,5 +201,41 @@ describe('organisation marks', () => {
     expect(acme?.className).toBe(`ws-mark a${markFill('Acme Labs')}`);
     expect(northwind?.className).toBe(`ws-mark a${markFill('Northwind')}`);
     expect(plain?.className).toBe('ws-mark');
+  });
+});
+
+describe('the host’s tabs of Findings', () => {
+  const tabs = [{ path: 'repositories', label: 'Repositories' }];
+  function Repositories() {
+    return (
+      <>
+        <h1>Repository findings</h1>
+        <FindingsTabs current="repositories" />
+      </>
+    );
+  }
+
+  it('Findings leads with the machines’ tab, then the host’s, each a link to its page', async () => {
+    const user = userEvent.setup();
+    cloud({ route: '/findings', findingsTabs: tabs, extraRoutes: [...HOST_PAGES, { path: 'findings/repositories', element: <Repositories /> }] });
+    const nav = await screen.findByRole('navigation', { name: 'Findings from' });
+    expect(within(nav).getByRole('link', { name: 'Machines' }).getAttribute('aria-current')).toBe('page');
+    await user.click(within(nav).getByRole('link', { name: 'Repositories' }));
+    expect(await screen.findByRole('heading', { name: 'Repository findings' })).toBeTruthy();
+    const again = screen.getByRole('navigation', { name: 'Findings from' });
+    expect(within(again).getByRole('link', { name: 'Repositories' }).getAttribute('aria-current')).toBe('page');
+    expect(within(again).getByRole('link', { name: 'Machines' }).getAttribute('href')).toBe('/findings');
+  });
+
+  it('without host tabs, and always in local mode, Findings has none', async () => {
+    cloud({ route: '/findings' });
+    expect(await screen.findByRole('heading', { name: 'Findings' })).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'Findings from' })).toBeNull();
+  });
+
+  it('local mode ignores a host’s tabs', async () => {
+    renderConsole({ mode: 'local', route: '/findings', machineName: 'maya-mbp', data: sample({ scenario: 'personal' }), findingsTabs: tabs });
+    expect(await screen.findByRole('heading', { name: 'Findings' })).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'Findings from' })).toBeNull();
   });
 });

@@ -25,7 +25,7 @@ import { CacheScopeContext, ConsoleDataContext, useShellInfo, useThisMachineFact
 import type { CacheScope } from './data/hooks';
 import { ConsoleConfigContext, capabilitiesFor, hostHref, useConsoleConfig, usePath } from './lib/config';
 import type { ShellLinks } from './shell/types';
-import type { ConsoleAction, ConsoleCapabilities, ConsoleConfig, ConsoleMode } from './lib/config';
+import type { ConsoleAction, ConsoleCapabilities, ConsoleConfig, ConsoleMode, FindingsTab } from './lib/config';
 import { BrandContext, defaultBrand, resolveBrand } from './brand';
 import type { ConsoleBrand } from './brand';
 import { LocalStopped, localMessages as local } from './features/local';
@@ -140,6 +140,11 @@ export interface ConsoleAppProps extends Omit<ConsoleShellProps, 'children'> {
    * refused as `unauthorised` (New rule's "Add to draft"); the form is kept meanwhile.
    */
   readonly onSessionExpired?: () => void;
+  /**
+   * Cloud mode only: the host's own kinds of finding, each a tab of Findings after the
+   * machines' ("Repositories"), its page one of `extraRoutes` at `findings/<path>`.
+   */
+  readonly findingsTabs?: readonly FindingsTab[];
 }
 
 function PageFallback() {
@@ -274,7 +279,7 @@ function Layout({ config, shellProps, onError }: { readonly config: ConsoleConfi
 
 const NO_SCOPE: CacheScope = [];
 
-export function ConsoleApp({ data, mode, brand, capabilities, extraRoutes = [], queryClient, cacheScope = NO_SCOPE, clock, onError, onAction, grants, accessContact, readOnly, onSessionExpired, ...shellProps }: ConsoleAppProps) {
+export function ConsoleApp({ data, mode, brand, capabilities, extraRoutes = [], queryClient, cacheScope = NO_SCOPE, clock, onError, onAction, grants, accessContact, readOnly, onSessionExpired, findingsTabs, ...shellProps }: ConsoleAppProps) {
   const resolvedBrand = useMemo(() => resolveBrand(brand, defaultBrand), [brand]);
   const [ownClient] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 15_000, refetchOnWindowFocus: false } } }));
   const client = queryClient ?? ownClient;
@@ -285,6 +290,7 @@ export function ConsoleApp({ data, mode, brand, capabilities, extraRoutes = [], 
   const grantsKey = grants === undefined ? null : JSON.stringify(grants);
   const upgrade = shellProps.links?.upgrade;
   const linksKey = JSON.stringify(shellProps.links ?? {});
+  const tabsKey = JSON.stringify(findingsTabs ?? []);
   const viewer = shellProps.user?.email ?? shellProps.user?.name ?? null;
   const config = useMemo<ConsoleConfig>(
     () => ({
@@ -303,8 +309,9 @@ export function ConsoleApp({ data, mode, brand, capabilities, extraRoutes = [], 
       links: JSON.parse(linksKey) as ShellLinks,
       viewer,
       onSessionExpired: onSessionExpired ?? null,
+      findingsTabs: mode === 'cloud' ? (JSON.parse(tabsKey) as FindingsTab[]) : [],
     }),
-    [mode, capabilities, clock, onAction, base, shellProps.workspace?.name, shellProps.workspace?.kind, grantsKey, hiddenKey, accessContact, readOnly, upgrade, linksKey, viewer, onSessionExpired],
+    [mode, capabilities, clock, onAction, base, shellProps.workspace?.name, shellProps.workspace?.kind, grantsKey, hiddenKey, accessContact, readOnly, upgrade, linksKey, viewer, onSessionExpired, tabsKey],
   );
   const extras = mode === 'cloud' ? extraRoutes : [];
   const g = (id: string, el: ReactNode) => <Guard id={id}>{el}</Guard>;

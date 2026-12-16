@@ -304,6 +304,7 @@ starting with one `/`, or a full URL of the same origin. Any other (`javascript:
 | `readOnly` | Why the workspace takes no changes now (Cloud's read-only line). Change controls stay visible but off, with this as their reason |
 | `navBadges` | `{ [rowId]: { count, waiting? } }` for rows the host owns (Machine approvals) |
 | `extraRoutes` | The host's own pages. A route's `breadcrumb` sets the top bar's trail after the workspace for a page under another: `[{ text: 'Members', to: 'members' }, { text: 'Join requests' }]` (each `to` relative to the console's mount). With `breadcrumbMode: 'full'` the trail stands alone, for a page outside the workspace: `[{ text: 'Settings', to: 'settings' }, { text: 'Profile' }]` reads "Settings / Profile" |
+| `findingsTabs` | The host's own kinds of finding, each a tab of Findings after the machines' (`[{ path: 'repositories', label: 'Repositories' }]`); its page is the `extraRoutes` entry at `findings/<path>`, which shows the same tabs with `<FindingsTabs current="repositories" />`. Left out, Findings has no tabs |
 | `machineName` | Local mode: this machine's name |
 | `topBarActions` | Quiet actions at the right of the top bar, after the page's own |
 | `topBarStart` | A quiet note after the breadcrumb ("Sample data"); the right side stays for actions |

@@ -40,7 +40,8 @@ export { CacheScopeContext, ConsoleDataContext, consoleKeys, OVERVIEW_SETUP_POLL
 export type { CacheScope, ConsoleKeys, ConsoleMutation } from './data/hooks';
 
 export { CLOUD_CAPABILITIES, CLOUD_ONLY, LOCAL_CAPABILITIES, ConsoleConfigContext, capabilitiesFor, hostHref, hostTemplateHref } from './lib/config';
-export type { ConsoleAction, ConsoleCapabilities, ConsoleConfig, ConsoleMode } from './lib/config';
+export type { ConsoleAction, ConsoleCapabilities, ConsoleConfig, ConsoleMode, FindingsTab } from './lib/config';
+export { FindingsTabs } from './components/FindingsTabs';
 
 // The screens themselves are in '@openmoat/console/screens', so this entry keeps each
 // one in its own lazily loaded chunk.
