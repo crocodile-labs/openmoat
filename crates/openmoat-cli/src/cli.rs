@@ -37,8 +37,8 @@ pub use mcp::{
     McpWrapArgs,
 };
 pub use policy::{
-    ActionKind, CheckArgs, CheckDiffArgs, CompileArgs, DiffArgs, DiffFormat, InstallArgs, LintArgs,
-    MigrateArgs, PolicyCommand, RemoveArgs, TrustKeyArgs, UpgradeArgs,
+    ActionKind, CheckArgs, CheckDiffArgs, CheckRepoArgs, CompileArgs, DiffArgs, DiffFormat,
+    InstallArgs, LintArgs, MigrateArgs, PolicyCommand, RemoveArgs, TrustKeyArgs, UpgradeArgs,
 };
 pub use provenance::{DiffProvenanceArgs, ProvenanceArgs, ProvenanceLevel};
 pub use serve::ServeArgs;

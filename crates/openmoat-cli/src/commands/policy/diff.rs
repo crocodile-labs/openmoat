@@ -6,15 +6,15 @@
 //! could not be read.
 
 mod gate;
-mod output;
+pub(super) mod output;
 mod parse;
-mod source;
+pub(super) mod source;
 
 use anyhow::Result;
 
 use crate::cli::{CheckDiffArgs, DiffFormat};
 use crate::exit::Code;
-use gate::{Gate, Level};
+use gate::{Finding, Gate, Level};
 use output::Report;
 
 pub fn run(args: &CheckDiffArgs) -> Result<Code> {
@@ -46,15 +46,20 @@ pub fn run(args: &CheckDiffArgs) -> Result<Code> {
     );
     let format = args.format.unwrap_or_else(default_format);
     crate::provenance::review::write(format, &report, provenance.as_ref(), output::write)?;
-    Ok(match output::worst(&findings) {
+    Ok(exit_code(&findings))
+}
+
+/// 2 for a deny, 3 for only review, 0 for nothing found.
+pub(super) fn exit_code(findings: &[Finding]) -> Code {
+    match output::worst(findings) {
         Some(Level::Deny) => Code::Deny,
         Some(Level::Review) => Code::Review,
         None => Code::Ok,
-    })
+    }
 }
 
 /// Workflow annotations when GitHub Actions runs the check, text otherwise.
-fn default_format() -> DiffFormat {
+pub(super) fn default_format() -> DiffFormat {
     if std::env::var_os("GITHUB_ACTIONS").is_some_and(|v| v == "true") {
         DiffFormat::Github
     } else {

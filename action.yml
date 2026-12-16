@@ -1,6 +1,8 @@
 # OpenMoat merge check (docs/MERGE_CHECK.md, ADR-050): runs `openmoat policy check-diff`
 # on a pull request's change and reports, as annotations on the pull request, every file
-# it changes that the policy protects and every added line holding a known token.
+# it changes that the policy protects and every added line holding a known token. With
+# `mode: repo` it runs `openmoat policy check-repo` on the checked-out tree instead
+# (ADR-165): what the repository already holds that steers a coding agent.
 #
 # The release is downloaded from GitHub, its sha256 checked against the release's
 # sha256.sum and its build attestation checked with `gh attestation verify`, as
@@ -17,12 +19,16 @@ inputs:
   version:
     description: OpenMoat release to run, such as 0.14.0 (no leading v).
     required: true
+  mode:
+    description: "`diff` checks the pull request's change; `repo` checks the whole checked-out tree."
+    required: false
+    default: diff
   fail-on:
     description: "Fail the step on `review` (anything found), `deny` (only what the policy denies) or `never`."
     required: false
     default: review
   policy:
-    description: Policy file to check against, as a path in the repository, read as the base revision has it. Empty is the default policy.
+    description: Policy file to check against, as a path in the repository, read as the base revision has it (with `mode: repo`, as the checked-out tree has it). Empty is the default policy.
     required: false
     default: ""
   base:
@@ -100,7 +106,7 @@ runs:
     # Notes are not fetched by actions/checkout. A repository without them, or a fork
     # whose remote has none, gets nothing here and the check stays as it was.
     - name: Fetch provenance notes
-      if: inputs.provenance != 'off'
+      if: inputs.provenance != 'off' && inputs.mode != 'repo'
       shell: bash
       run: |
         set -uo pipefail
@@ -116,6 +122,7 @@ runs:
         OPENMOAT_HEAD: ${{ inputs.head }}
         OPENMOAT_POLICY: ${{ inputs.policy }}
         OPENMOAT_FAIL_ON: ${{ inputs.fail-on }}
+        OPENMOAT_MODE: ${{ inputs.mode }}
         OPENMOAT_PROVENANCE: ${{ inputs.provenance }}
       run: |
         set -uo pipefail
@@ -133,17 +140,28 @@ runs:
             exit 1
             ;;
         esac
-        if [ -z "$OPENMOAT_BASE" ] || [ -z "$OPENMOAT_HEAD" ]; then
-          echo "::error title=OpenMoat::no base or head revision; run on pull_request or set the base and head inputs"
-          exit 1
-        fi
-        args=(policy check-diff "--base=$OPENMOAT_BASE" "--head=$OPENMOAT_HEAD" --format github)
+        case "$OPENMOAT_MODE" in
+          repo)
+            args=(policy check-repo . --format github)
+            ;;
+          diff)
+            if [ -z "$OPENMOAT_BASE" ] || [ -z "$OPENMOAT_HEAD" ]; then
+              echo "::error title=OpenMoat::no base or head revision; run on pull_request or set the base and head inputs"
+              exit 1
+            fi
+            args=(policy check-diff "--base=$OPENMOAT_BASE" "--head=$OPENMOAT_HEAD" --format github)
+            # `review` is the binary's own default, so older releases still run
+            if [ "$OPENMOAT_PROVENANCE" != review ]; then
+              args+=("--provenance=$OPENMOAT_PROVENANCE")
+            fi
+            ;;
+          *)
+            echo "::error title=OpenMoat::mode must be diff or repo, not '$OPENMOAT_MODE'"
+            exit 1
+            ;;
+        esac
         if [ -n "$OPENMOAT_POLICY" ]; then
           args+=("--policy=$OPENMOAT_POLICY")
-        fi
-        # `review` is the binary's own default, so older releases still run
-        if [ "$OPENMOAT_PROVENANCE" != review ]; then
-          args+=("--provenance=$OPENMOAT_PROVENANCE")
         fi
         # `shell: bash` runs this with `-e`, which would end the step at the check's own
         # exit code (3 for review, 2 for deny) before `fail-on` is read

@@ -47,6 +47,7 @@ mod predicate;
 mod programs;
 mod realpath;
 mod repo;
+pub mod repo_posture;
 mod requests;
 mod route;
 pub mod rule_id;

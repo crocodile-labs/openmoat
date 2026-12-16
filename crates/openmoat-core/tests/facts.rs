@@ -9,6 +9,7 @@
 use std::path::Path;
 
 use openmoat_core::diffscan::{self, Level};
+use openmoat_core::repo_posture;
 use openmoat_core::rule_id::{self, BUILTIN_RULES};
 use openmoat_core::{DEFAULT_POLICY, Defaults, Policy, RuleGroup, Verdict};
 use serde_json::{Value, json};
@@ -24,6 +25,7 @@ fn policy_rules(verdict: &str, groups: &[RuleGroup]) -> Vec<Value> {
                 "title": g.title,
                 "why": g.why,
                 "reason": g.reason,
+                "fix": null,
             })
         })
         .collect()
@@ -53,6 +55,7 @@ fn document() -> Value {
             "title": null,
             "why": null,
             "reason": null,
+            "fix": null,
         }));
     }
     for rule in BUILTIN_RULES {
@@ -63,6 +66,7 @@ fn document() -> Value {
             "title": rule.words.map(|w| w.title),
             "why": rule.words.map(|w| w.why),
             "reason": null,
+            "fix": null,
         }));
     }
     for rule in diffscan::RULES {
@@ -78,15 +82,28 @@ fn document() -> Value {
             "title": rule.summary,
             "why": null,
             "reason": null,
+            "fix": null,
+        }));
+    }
+    for rule in repo_posture::RULES {
+        rules.push(json!({
+            "id": rule.id,
+            "group": "check-repo",
+            "verdict": rule.level,
+            "title": rule.summary,
+            "why": null,
+            "reason": null,
+            "fix": rule.fix,
         }));
     }
     json!({
         "$comment": "Generated from the default policy (loaded through openmoat-core), the \
-                     built-in rule ids and policy check-diff's checks by \
+                     built-in rule ids, policy check-diff's and policy check-repo's checks by \
                      `OPENMOAT_WRITE_FACTS=1 cargo test -p openmoat-core --test facts`; do not \
                      edit (ADR-160). group: policy (default-v1.yaml; verdict is its list), \
                      default (no rule matched: `defaults:` per kind), builtin (decided by \
-                     OpenMoat's own code), check-diff (the merge check).",
+                     OpenMoat's own code), check-diff (the merge check), check-repo (a repository's \
+                     posture; `fix` says how to fix what a rule finds).",
         "rules": rules,
     })
 }

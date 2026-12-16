@@ -1268,6 +1268,21 @@
     {
       "aliases": [],
       "flags": [
+        "--format",
+        "--help",
+        "--policy",
+        "-h",
+        "-p"
+      ],
+      "hidden": false,
+      "path": "openmoat policy check-repo",
+      "positionals": [
+        "dir"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
         "--fixtures",
         "--format",
         "--help",
@@ -1398,6 +1413,13 @@
       "flags": [],
       "hidden": false,
       "path": "openmoat policy help check-diff",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat policy help check-repo",
       "positionals": []
     },
     {
@@ -2546,6 +2568,13 @@
       "flags": [],
       "hidden": false,
       "path": "openmoat help policy check-diff",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help policy check-repo",
       "positionals": []
     },
     {

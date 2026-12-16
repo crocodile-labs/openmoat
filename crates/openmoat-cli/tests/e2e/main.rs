@@ -21,6 +21,7 @@ mod binary_path;
 mod blocks;
 mod canary;
 mod check_diff;
+mod check_repo;
 mod checkpoint;
 mod claude_code_plugin;
 mod cli;

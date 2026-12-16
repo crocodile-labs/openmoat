@@ -2045,6 +2045,7 @@ reads `~`. The file must not exist yet, and an agent cannot run it.
 | `openmoat mcp proxy --server <name> [--host <agent>] [--sandbox] [--write PATH]… -- <command>` | the wrapper `openmoat mcp wrap` writes into the agent's configuration; the agent starts it, you do not. `--host` names the agent whose file starts it: only that agent's hook decisions let its calls through (a server wrapped before this option existed gets it the next time you run `openmoat mcp wrap`). It starts the server only when this command line is the one an accepted definition gives; otherwise it answers every request with an error naming `openmoat mcp accept <name>` and exits 1 ([ADR-049](adr/ADR-049-mcp-startup-gate.md)) |
 | `openmoat policy lint` · `openmoat policy check "<action>" [--kind shell\|fs-read\|fs-write\|net\|fetch\|mcp]` · `openmoat policy compile` | validate a policy · test an action against it · print what the OS layers enforce |
 | `openmoat policy check-diff [--base <rev> [--head <rev>]] [--policy <file>] [--format text\|json\|github]` | check a change before it is merged: from `--base` to `--head` (`HEAD`), or a unified diff on stdin; exit 0 nothing found, 2 something the policy denies, 3 something for review ([MERGE_CHECK.md](MERGE_CHECK.md)); `--provenance review\|info\|off` (default `review`) shows what provenance notes say agents wrote in the change, never changing the exit code |
+| `openmoat policy check-repo [<dir>] [--policy <file>] [--format text\|json\|github]` | check what a working tree (default `.`) already holds that steers a coding agent: hidden text and commands in instruction files, agents' hooks and wide permissions, MCP servers, GitHub workflows, tokens and the repository's own policy; runs nothing, follows no link out of the tree, reads at most 4 MiB per file and 20,000 files (`repo-unchecked` past that); exit codes and formats as `check-diff` ([MERGE_CHECK.md](MERGE_CHECK.md#checking-a-whole-repository)) |
 | `openmoat provenance [--range <rev-range>] [--write-notes] [--verify] [--format text\|json]` | which files and lines of commits an agent session wrote, from this machine's audit log, and whether it had read untrusted content first · keep a note per commit on `refs/notes/openmoat` (person-only) · check those notes against the log (exit 64 on a mismatch) ([PROVENANCE.md](PROVENANCE.md)) |
 | `openmoat policy diff OLD NEW [--widen] [--fixtures FILE]… [--format text\|json]` | the rules and settings that changed; with `--widen`, every call the new policy decides less strictly, and what was proven; exit 0 nothing widens, 2 something does, 3 a setting changed that is not ranked (docs/POLICY.md §8.3) |
 | `openmoat policy upgrade [--dry-run] [--diff] [--yes] [--accept-widening] [--undo]` | add what a new release's default policy changed, keeping your edits; one that widens only with `--accept-widening` · undo the last upgrade |
@@ -2154,9 +2155,9 @@ hook file was moved, for an agent that runs one file. A dry run has
 
 Exit codes: 0 allow or success, 1 the program `openmoat run` or `openmoat mcp proxy` started
 exited non-zero, or `openmoat mcp proxy` refused to start the server, or a layer `openmoat bench
---report` exercised failed, 2 deny, a change the policy denies (`policy check-diff`, `diff-widens`
-among them) or a widening (`policy diff --widen`),
-3 unresolved review (`policy check`), a change for review (`policy check-diff`), a widening
+--report` exercised failed, 2 deny, a change or a repository the policy denies (`policy check-diff`, `diff-widens`
+among them, `policy check-repo`) or a widening (`policy diff --widen`),
+3 unresolved review (`policy check`), a change or a repository for review (`policy check-diff`, `policy check-repo`), a widening
 upgrade without `--accept-widening` or a setting change not ranked (`policy diff --widen`), 64 usage or
 configuration error, something that needs you (`status`, `doctor`; `hooks list` while a hook
 waits for `openmoat hooks accept`), a checkpoint or export that does not verify (`audit verify

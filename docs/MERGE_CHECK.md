@@ -296,6 +296,53 @@ check_diff:
 each rule set to `off`. A repository's `.moat/policy.yaml` cannot set levels: it only
 adds rules (ADR-022).
 
+## Checking a whole repository
+
+`openmoat policy check-repo [<dir>]` (ADR-165) checks what a working tree already holds
+that steers a coding agent, before anyone opens it with one. It reads the tree and nothing
+else: it runs nothing in it, reaches no network, follows no symbolic link (one that points
+out of the tree is `repo-link`), leaves `.git` out, and reads at most 4 MiB per file and
+20,000 files; what it did not read is `repo-unchecked`, never a clean result. The tree's
+`.moat/policy.yaml` is merged untrusted, as the hook merges it, and reported
+(`repo-policy`). Exit codes, `--policy` and `--format` are `check-diff`'s, and so is the
+JSON finding (`level`, `path`, `line` when there is one, `rules`, `reasons`). A finding
+says what kind of thing it found and where, never the text: no token, command or hidden
+character is printed.
+
+```bash
+openmoat policy check-repo                    # the current directory
+openmoat policy check-repo ~/src/cloned --format json
+```
+
+On GitHub, the action's `mode: repo` runs it on the checked-out tree, with `fail-on` as
+for changes.
+
+| Rule | Level | Finds |
+|---|---|---|
+| `instr-hidden-text` | review | in an instruction file (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.cursorrules`, `.cursor/rules/**`, `.github/copilot-instructions.md`, …: the ones session taint protects): bidirectional controls, Unicode tag characters, zero-width characters inside a word, an HTML comment holding a command |
+| `instr-command` | review, deny | a command in an instruction file's code (the lines ADR-057's reader takes) that the policy holds for review; deny where it denies it or the command reaches a URL's host the policy does not allow. Links in prose are not reported |
+| `settings-hook` | review | a hook in an agent's project settings that runs a command other than `openmoat` |
+| `settings-broad-allow` | deny | an allow rule for a whole tool: `*`, `Bash`, `Bash(*)`, `Write`, `Edit`, `Read`, `WebFetch` without a command or path |
+| `settings-mcp-auto` | review | `enableAllProjectMcpServers: true`, or servers listed in `enabledMcpjsonServers` |
+| `settings-bypass` | deny | `permissions.defaultMode: bypassPermissions`, `disableAllHooks: true` |
+| `mcp-unpinned` | review | an MCP server started with `npx`, `bunx`, `pnpm dlx`, `yarn dlx`, `uvx` or `pipx run` without an exact version |
+| `mcp-remote-host` | review | a remote MCP server on a host the policy does not allow |
+| `mcp-inline-secret` | deny | a known token format in a server's `env` or `headers` |
+| `wf-untrusted-checkout` | deny | `pull_request_target` or `workflow_run` with a checkout of the pull request's head |
+| `wf-write-all` | review | `permissions: write-all`, or a job that runs with no `permissions` set anywhere |
+| `wf-unpinned-action` | review | a third-party action (not `actions/` or `github/`) not pinned to a full commit SHA |
+| `wf-agent-untrusted` | deny | an AI agent's action given secrets or write access on `issues`, comments, reviews, discussions or `pull_request_target` |
+| `wf-injection` | review | `${{ github.event.* }}` inside a `run:` script |
+| `repo-secret` | deny | a known token format in any text file (the push check's scanner) |
+| `repo-policy` | review | the rules `.moat/policy.yaml` adds |
+| `repo-link` | review | a symbolic link that points out of the tree |
+| `repo-unchecked` | review | a file past 4 MiB, files past 20,000, or a settings, MCP or workflow file that does not parse |
+
+The settings and MCP files are the ones each agent's spec names in a project, read with
+that agent's own reader, at any depth. Each rule's `fix` is in `spec/facts/rules.json`.
+Limits: the settings keys are Claude Code's (and the `hooks` layout several agents share);
+another agent's own switches are not read yet. Workflows are GitHub's only.
+
 ## How paths are compared
 
 - Without letter case: `.GitHub/Workflows/ci.yml` and `.Claude/Settings.json` are the

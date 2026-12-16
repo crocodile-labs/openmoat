@@ -204,8 +204,8 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         )],
         taint: &[crate::contract::Paths::new(
             "Cursor: its directory (hooks, MCP servers, rules) and a project's, and the\n\
-             rules file it loads into every session",
-            &["**/.cursor/**", "**/.cursorrules"],
+             rules it loads into every session",
+            &["**/.cursor/**", "**/.cursor/rules/**", "**/.cursorrules"],
         )],
         runs_later: &[
             crate::contract::RunsLater::agent_config(

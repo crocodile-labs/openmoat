@@ -173,18 +173,23 @@ fn permissions(
     }
 }
 
-fn unpinned(line: usize, value: &str, hits: &mut Vec<Hit>) {
-    let action = value.trim_matches(['"', '\'']);
+/// Whether `action`, a `uses:` value, cannot move: a local action, a full
+/// commit SHA, or an image digest.
+pub(crate) fn pinned(action: &str) -> bool {
     if action.starts_with("./") || action.is_empty() {
-        return;
+        return true;
     }
-    let pinned = match action.strip_prefix("docker://") {
+    match action.strip_prefix("docker://") {
         Some(image) => image.contains("@sha256:"),
         None => action
             .rsplit_once('@')
             .is_some_and(|(_, r)| r.len() == 40 && r.chars().all(|c| c.is_ascii_hexdigit())),
-    };
-    if !pinned {
+    }
+}
+
+fn unpinned(line: usize, value: &str, hits: &mut Vec<Hit>) {
+    let action = value.trim_matches(['"', '\'']);
+    if !pinned(action) {
         hits.push(Hit::new(
             CI_UNPINNED,
             Level::Review,

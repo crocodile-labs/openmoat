@@ -41,6 +41,7 @@ mod keys;
 mod lockfile;
 mod manifest;
 
+pub(crate) use ci::pinned;
 pub use hosts::new_hosts;
 pub use installed::{installed, requirement_includes};
 

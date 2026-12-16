@@ -138,6 +138,7 @@ pub fn run(cli: Cli) -> Result<Code> {
             PolicyCommand::Lint(args) => policy::lint(&args),
             PolicyCommand::Check(args) => policy::check(&args),
             PolicyCommand::CheckDiff(args) => policy::check_diff(&args),
+            PolicyCommand::CheckRepo(args) => policy::check_repo(&args),
             PolicyCommand::Diff(args) => policy::diff(&args),
             PolicyCommand::Compile(args) => policy::compile(&args),
             PolicyCommand::Upgrade(args) => policy::upgrade(&args),

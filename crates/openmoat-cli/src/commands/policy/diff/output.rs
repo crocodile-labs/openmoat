@@ -1,5 +1,5 @@
-//! The report of `openmoat policy check-diff`: text, JSON, or GitHub Actions
-//! workflow commands (`::error file=…::…`) followed by the text.
+//! The report of `openmoat policy check-diff` and `check-repo`: text, JSON,
+//! or GitHub Actions workflow commands (`::error file=…::…`) followed by the text.
 //!
 //! Paths and reasons come from the change under review, so the text passes
 //! through `render::clean` (no terminal control characters) and the workflow
@@ -16,13 +16,19 @@ use crate::render;
 
 pub use openmoat_core::finding::worst;
 
+/// What a change's report counts.
+const CHANGED_FILES: &str = "changed files";
+
 /// What one check found, with where its policy came from.
 #[derive(Debug, Serialize)]
 pub struct Report<'a> {
     /// `clean`, `review` or `deny`: the strictest level found.
     pub result: &'static str,
-    /// How many files the change touches.
+    /// How many files the change touches, or the check read.
     pub files: usize,
+    /// What `files` counts, in the text: `changed files`, `files read`.
+    #[serde(skip)]
+    pub counted: &'static str,
     pub policy: &'a str,
     pub repository_policy: Option<&'a str>,
     pub findings: &'a [Finding],
@@ -38,10 +44,16 @@ impl<'a> Report<'a> {
         Self {
             result: worst(findings).map_or("clean", Level::as_str),
             files,
+            counted: CHANGED_FILES,
             policy,
             repository_policy,
             findings,
         }
+    }
+
+    /// The report with `files` counting what `counted` names.
+    pub fn counting(self, counted: &'static str) -> Self {
+        Self { counted, ..self }
     }
 }
 
@@ -93,16 +105,17 @@ pub fn text(out: &mut impl Write, report: &Report<'_>) -> io::Result<()> {
     match report.result {
         "clean" => writeln!(
             out,
-            "clean: {} changed files, nothing {checked} protects",
-            report.files
+            "clean: {} {}, nothing {checked} protects",
+            report.files, report.counted
         ),
         _ => writeln!(
             out,
-            "{}: {} deny, {} review in {} changed files (checked against {checked})",
+            "{}: {} deny, {} review in {} {} (checked against {checked})",
             report.result,
             count(Level::Deny),
             count(Level::Review),
-            report.files
+            report.files,
+            report.counted
         ),
     }
 }

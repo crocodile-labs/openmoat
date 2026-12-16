@@ -44,7 +44,7 @@ const MCP_PREFIX: &str = "mcp__";
 /// written in JavaScript (`jest.config.js`), are not listed: they are code the run
 /// executes like any other file, and the command that runs them is named in a
 /// listed file (`package.json`).
-const PROTECTED_WRITES: &[&str] = &[
+pub(crate) const PROTECTED_WRITES: &[&str] = &[
     "**/.github/workflows/**",
     "**/.gitlab-ci.yml",
     "**/.circleci/**",
@@ -183,8 +183,9 @@ const PROTECTED_WRITES: &[&str] = &[
     // Codex: its directory (configuration, hooks, skills) and a project's
     "**/.codex/**",
     // Cursor: its directory (hooks, MCP servers, rules) and a project's, and the
-    // rules file it loads into every session
+    // rules it loads into every session
     "**/.cursor/**",
+    "**/.cursor/rules/**",
     "**/.cursorrules",
     // Continue CLI: its configuration, whose MCP servers it starts
     "**/.continue/config.yaml",

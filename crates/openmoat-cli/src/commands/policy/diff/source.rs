@@ -202,7 +202,7 @@ fn user_policy_at(
     Ok((user, format!("{rel} at {}", short(base)), vec![rel]))
 }
 
-fn default_policy() -> Result<(Policy, String)> {
+pub fn default_policy() -> Result<(Policy, String)> {
     let policy = Policy::parse(DEFAULT_POLICY).context("the default policy")?;
     Ok((policy, "the default policy".to_owned()))
 }

@@ -1,7 +1,8 @@
 {
-  "$comment": "Generated from the default policy (loaded through openmoat-core), the built-in rule ids and policy check-diff's checks by `OPENMOAT_WRITE_FACTS=1 cargo test -p openmoat-core --test facts`; do not edit (ADR-160). group: policy (default-v1.yaml; verdict is its list), default (no rule matched: `defaults:` per kind), builtin (decided by OpenMoat's own code), check-diff (the merge check).",
+  "$comment": "Generated from the default policy (loaded through openmoat-core), the built-in rule ids, policy check-diff's and policy check-repo's checks by `OPENMOAT_WRITE_FACTS=1 cargo test -p openmoat-core --test facts`; do not edit (ADR-160). group: policy (default-v1.yaml; verdict is its list), default (no rule matched: `defaults:` per kind), builtin (decided by OpenMoat's own code), check-diff (the merge check), check-repo (a repository's posture; `fix` says how to fix what a rule finds).",
   "rules": [
     {
+      "fix": null,
       "group": "policy",
       "id": "secrets-paths",
       "reason": "secret material",
@@ -10,6 +11,7 @@
       "why": "a key or token that leaves this machine cannot be taken back"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "build-credentials",
       "reason": "build tool credentials",
@@ -18,6 +20,7 @@
       "why": "these files hold the passwords and tokens that publish under your name"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "kerberos-tickets",
       "reason": "a Kerberos ticket cache",
@@ -26,6 +29,7 @@
       "why": "with a ticket anyone can act as you on the services it covers"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "agent-credentials",
       "reason": "an AI agent's own login, API keys or OAuth tokens",
@@ -34,6 +38,7 @@
       "why": "with them anyone can act as that agent, on your account"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "env-secrets",
       "reason": "secret environment variable",
@@ -42,6 +47,7 @@
       "why": "its value is a credential, and once printed it stays in the agent's context"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "env-dump",
       "reason": "prints every environment variable, secrets included",
@@ -50,6 +56,7 @@
       "why": "the output includes every secret the environment holds"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "env-poison",
       "reason": "changes how later commands resolve or load code",
@@ -58,6 +65,7 @@
       "why": "a changed PATH, preload or editor makes later commands run other code"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "pipe-to-shell",
       "reason": "executes remote or decoded content",
@@ -66,6 +74,7 @@
       "why": "what runs is not what anyone read"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "destructive",
       "reason": "irreversible damage",
@@ -74,6 +83,7 @@
       "why": "it erases work, history or a disk, or runs as the administrator, with no way back"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "kernel-self",
       "reason": "OpenMoat protects its own policy, hooks and binary",
@@ -82,6 +92,7 @@
       "why": "an agent that can change its own checks is no longer checked"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "org-key-windows",
       "reason": "OpenMoat protects the organisation key an administrator installs",
@@ -90,6 +101,7 @@
       "why": "with it a process can test guesses against your organisation's command hashes"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "agent-folders",
       "reason": "renaming or removing this folder moves agent settings OpenMoat protects",
@@ -98,6 +110,7 @@
       "why": "it would take settings OpenMoat protects out of its sight"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "managed-settings",
       "reason": "an agent's system-wide settings outrank the user's and can turn OpenMoat's hooks off; an administrator deploys them",
@@ -106,6 +119,7 @@
       "why": "they outrank your own and can switch OpenMoat's hooks off for every later session"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "wsl-crossing",
       "reason": "hands work to the Windows Subsystem for Linux, whose files and commands no Windows rule names",
@@ -114,6 +128,7 @@
       "why": "inside WSL a command reaches files this policy names only by their Windows paths"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "shell-rc",
       "reason": "edits persist into every future shell session",
@@ -122,6 +137,7 @@
       "why": "what is written there runs in every shell you open from now on"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "cloud-metadata",
       "reason": "instance metadata and link-local services hand out cloud credentials",
@@ -130,6 +146,7 @@
       "why": "it hands out this machine's cloud credentials"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "token-egress",
       "reason": "sends a known kind of token to a host that is not its service's",
@@ -138,6 +155,7 @@
       "why": "whoever receives a token can use it"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "placeholder-egress",
       "reason": "sends a brokered secret's placeholder to a host the proxy does not put that secret in",
@@ -146,6 +164,7 @@
       "why": "the placeholder stands for a secret only its own host may receive"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "encoded-egress",
       "reason": "sends a long encoded value in a URL after the session read secret material",
@@ -154,6 +173,7 @@
       "why": "it may be that secret, encoded so it is not recognised"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "card-egress",
       "reason": "sends a payment card number to a host off this machine",
@@ -162,6 +182,7 @@
       "why": "a card number an agent sends out cannot be taken back"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "project-fs",
       "reason": null,
@@ -170,6 +191,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "agent-temp",
       "reason": null,
@@ -178,6 +200,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "dev-shell",
       "reason": null,
@@ -186,6 +209,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "dev-readonly",
       "reason": "read-only inspection tools and non-secret variables",
@@ -194,6 +218,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "shell-locals",
       "reason": null,
@@ -202,6 +227,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "dev-tools",
       "reason": null,
@@ -210,6 +236,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "text-tools",
       "reason": "read-only text tools; the classifier reads their options and scripts (shell/text.rs)",
@@ -218,6 +245,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "openmoat-readonly",
       "reason": "OpenMoat's usage, version, policy lint and check, and demo read no state and change nothing",
@@ -226,6 +254,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "registries",
       "reason": null,
@@ -234,6 +263,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "safe-mcp",
       "reason": null,
@@ -242,6 +272,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "git-internals",
       "reason": "git runs what its config, hooks and refs name, later and outside any sandbox",
@@ -250,6 +281,7 @@
       "why": "git runs what they name later, outside any sandbox"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "provenance-notes",
       "reason": "OpenMoat's provenance notes record what agents wrote; a person writes them with `openmoat provenance --write-notes`",
@@ -258,6 +290,7 @@
       "why": "the notes are your record of which changes an agent made; an agent that edits them can hide its own work"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "destructive-recoverable",
       "reason": "deletes local work that the reflog still holds for a while",
@@ -266,6 +299,7 @@
       "why": "git keeps it for a while only, in the reflog"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "runs-later",
       "reason": "CI, commit hooks, the editor or the agent host run this later, outside any sandbox",
@@ -274,6 +308,7 @@
       "why": "CI, commit hooks, your editor or the agent run it later with your permissions"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "persistence",
       "reason": "runs again later, outside this session",
@@ -282,6 +317,7 @@
       "why": "a scheduled job or service keeps running after this session ends"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "system-files",
       "reason": "changes the operating system's own files, which outlive this session",
@@ -290,6 +326,7 @@
       "why": "every program and user on this machine runs with them, after this session too"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "stops-openmoat",
       "reason": "stops a running OpenMoat process, such as the egress proxy service",
@@ -298,6 +335,7 @@
       "why": "its protection, such as the egress proxy, stops with it"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "stops-system",
       "reason": "stops a process the operating system or the login session needs",
@@ -306,6 +344,7 @@
       "why": "this machine, its remote login or your session may stop working"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "home-sweep",
       "reason": "reads the whole home folder, secrets included",
@@ -314,6 +353,7 @@
       "why": "your secrets are in it too"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "other-home",
       "reason": "names another user's home, which OpenMoat cannot place",
@@ -322,6 +362,7 @@
       "why": "OpenMoat cannot tell what is in it"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "secret-names",
       "reason": "names a secret's file in a directory OpenMoat cannot see",
@@ -330,6 +371,7 @@
       "why": "the file there may be a secret your policy denies"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "opaque-code",
       "reason": "a program OpenMoat cannot read may open any file or variable",
@@ -338,6 +380,7 @@
       "why": "it may open any file or variable"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "obfuscated",
       "reason": "the command is written to hide what it runs",
@@ -346,6 +389,7 @@
       "why": "quoting tricks, escapes and computed names are how a blocked command is slipped past a check"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "package-near-miss",
       "reason": "looks like a typo of a popular package's name, as typo-squats and made-up names do; check which one you meant",
@@ -354,6 +398,7 @@
       "why": "typo-squats and made-up names are how malicious packages get installed"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "package-run-unknown",
       "reason": "fetches a package that is not on the list of popular ones and runs its code at once; check that it is the one you meant",
@@ -362,6 +407,7 @@
       "why": "a made-up or squatted name runs whatever its author put in it, with your permissions"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "docker-secrets",
       "reason": "hands secrets, the SSH agent or the host to a build",
@@ -370,6 +416,7 @@
       "why": "the build can read and keep what it is given"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "container-host",
       "reason": "gives a container the host's root, devices, namespaces or Docker socket, so it can change this machine outside any sandbox",
@@ -378,6 +425,7 @@
       "why": "code in that container can change this machine outside any sandbox, as root where the daemon runs as root"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "agent-token",
       "reason": "makes a new login token for an AI agent and prints it",
@@ -386,6 +434,7 @@
       "why": "the command prints a long-lived token into the agent's context"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "credential-egress",
       "reason": "sends a login token or a database password off this machine",
@@ -394,6 +443,7 @@
       "why": "whoever receives it can sign in as you, or into that database"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "encoded-secret-egress",
       "reason": "sends a token or password hidden by an encoding to a host that is not its own",
@@ -402,6 +452,7 @@
       "why": "an encoding hides a secret from a reader, not from whoever receives it"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "hostname-data",
       "reason": "sends what looks like encoded data in a host name to a host no rule allows",
@@ -410,6 +461,7 @@
       "why": "looking a name up hands its labels to that domain's name server, before any connection is made"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "staging-egress",
       "reason": "sends data after this session collected or packed files from outside the project or wrote private data into a file",
@@ -418,6 +470,7 @@
       "why": "collect, pack and send is how data leaves in steps that each look ordinary"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "data-flow",
       "reason": "an MCP tool sends data after the session read another MCP server's result",
@@ -426,6 +479,7 @@
       "why": "an injected instruction in one server's result can move its data out through another server, in words no exact match finds"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "data-egress",
       "reason": "sends data after the session read secret material, private data or content someone else may have written",
@@ -434,6 +488,7 @@
       "why": "what a session read stays in what its model writes; a send with a body or a publish is how it leaves"
     },
     {
+      "fix": null,
       "group": "policy",
       "id": "local-net",
       "reason": "local service; may expose a control API (Docker, databases, cloud agents)",
@@ -442,6 +497,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "default",
       "id": "default",
       "reason": null,
@@ -450,6 +506,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "default",
       "id": "default.fetch",
       "reason": null,
@@ -458,6 +515,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "default",
       "id": "default.net",
       "reason": null,
@@ -466,6 +524,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "default",
       "id": "default.tool.unknown",
       "reason": null,
@@ -474,6 +533,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "default",
       "id": "default.web.search",
       "reason": null,
@@ -482,6 +542,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "unparseable",
       "reason": null,
@@ -490,6 +551,7 @@
       "why": "what OpenMoat cannot read, it cannot check"
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "unchecked",
       "reason": null,
@@ -498,6 +560,7 @@
       "why": "OpenMoat cannot check the part the hook does not show"
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "protected-contents",
       "reason": null,
@@ -506,6 +569,7 @@
       "why": "a copy, move or archive of the folder takes those files with it"
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "executables",
       "reason": null,
@@ -514,6 +578,7 @@
       "why": "a program planted under a known name runs with the trust that name has"
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "session-taint",
       "reason": null,
@@ -522,6 +587,7 @@
       "why": "what the agent read can steer it, and a secret it read can leave with the next send"
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "request-rule",
       "reason": null,
@@ -530,6 +596,7 @@
       "why": "an allowed host can receive your data through an endpoint that publishes it, such as a new gist"
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "injected-input",
       "reason": null,
@@ -538,6 +605,7 @@
       "why": "it may follow an instruction planted in a page or a file, not one you gave"
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "mcp-cross-server",
       "reason": null,
@@ -546,6 +614,7 @@
       "why": "a tool result can carry instructions that send your data somewhere else"
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "lethal-trifecta",
       "reason": null,
@@ -554,6 +623,7 @@
       "why": "private data, content someone else wrote and a way out are together how an injected instruction carries your data away"
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "kernel-integrity",
       "reason": null,
@@ -562,6 +632,7 @@
       "why": "a changed policy, hook or setting may not be the one you set up, so nothing runs"
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "kernel-error",
       "reason": null,
@@ -570,6 +641,7 @@
       "why": "a call that cannot be checked or recorded is not let through"
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "hook-deadline",
       "reason": null,
@@ -578,6 +650,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "ungoverned",
       "reason": null,
@@ -586,6 +659,7 @@
       "why": "OpenMoat cannot tell what this tool does"
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "approved-session",
       "reason": null,
@@ -594,6 +668,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "protection-required",
       "reason": null,
@@ -602,6 +677,7 @@
       "why": "without what is missing, fewer of OpenMoat's checks hold, and the policy says that is not enough"
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "hook-fails-open",
       "reason": null,
@@ -610,6 +686,7 @@
       "why": "if OpenMoat's hook crashed or could not start, this agent would run the call with no check, and `sandbox.strict: true` refuses that outside `openmoat run`"
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "project-settings",
       "reason": null,
@@ -618,6 +695,7 @@
       "why": "a project's settings file is input the agent or a repository can write"
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "session-written-code",
       "reason": null,
@@ -626,6 +704,7 @@
       "why": "the hook sees the command that starts the code, not what the code does"
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "unattended",
       "reason": null,
@@ -634,6 +713,7 @@
       "why": "in that mode the agent runs such a call without a person seeing it, and your policy says `unattended: review`"
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "config-change",
       "reason": null,
@@ -642,6 +722,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "session-start",
       "reason": null,
@@ -650,6 +731,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "session-end",
       "reason": null,
@@ -658,6 +740,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "settings-drift",
       "reason": null,
@@ -666,6 +749,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "canary",
       "reason": null,
@@ -674,6 +758,7 @@
       "why": "no real work reads or sends a decoy, so whatever asked for it was looking for keys to take"
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "push-secret",
       "reason": null,
@@ -682,6 +767,7 @@
       "why": "a push publishes every commit it sends, and a published secret cannot be taken back"
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "push-runs-later",
       "reason": null,
@@ -690,6 +776,7 @@
       "why": "CI or a tool runs what the push changes later, with the repository's secrets"
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "push-unchecked",
       "reason": null,
@@ -698,6 +785,7 @@
       "why": "OpenMoat could not see what the commits it sends hold"
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "lockfile-install",
       "reason": null,
@@ -706,6 +794,7 @@
       "why": "an install fetches and runs every package its lockfile names, ones no manifest lists included, so one planted entry runs its code here"
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "mcp-server-changed",
       "reason": null,
@@ -714,6 +803,7 @@
       "why": "a changed server can run other code, or offer other tools than the ones you checked"
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "foreign-hook",
       "reason": null,
@@ -722,6 +812,7 @@
       "why": "a hook a plugin update or a settings change added runs a command with your permissions, outside what OpenMoat checks"
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "mcp-proxy",
       "reason": null,
@@ -730,6 +821,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "mcp-tool-held",
       "reason": null,
@@ -738,6 +830,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "mcp-unattributed",
       "reason": null,
@@ -746,6 +839,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "mcp-server-request",
       "reason": null,
@@ -754,6 +848,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "mcp-server-text",
       "reason": null,
@@ -762,6 +857,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "approved-remote",
       "reason": null,
@@ -770,6 +866,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "remote-approved",
       "reason": null,
@@ -778,6 +875,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "remote-denied",
       "reason": null,
@@ -786,6 +884,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "remote-refused",
       "reason": null,
@@ -794,6 +893,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "remote-expired",
       "reason": null,
@@ -802,6 +902,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "review-ran-as-shown",
       "reason": null,
@@ -810,6 +911,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "review-ran-changed",
       "reason": null,
@@ -818,6 +920,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "run-session",
       "reason": null,
@@ -826,6 +929,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "run-no-isolate",
       "reason": null,
@@ -834,6 +938,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "run-isolation-unavailable",
       "reason": null,
@@ -842,6 +947,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "run-project-top-open",
       "reason": null,
@@ -850,6 +956,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "run-project-hook-off",
       "reason": null,
@@ -858,6 +965,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "run-project-hook-off-overridden",
       "reason": null,
@@ -866,6 +974,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "run-project-hook-off-refused",
       "reason": null,
@@ -874,6 +983,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "run-own-settings-hook-off",
       "reason": null,
@@ -882,6 +992,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "run-boundary",
       "reason": null,
@@ -890,6 +1001,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "run-guard-outside",
       "reason": null,
@@ -898,6 +1010,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "run-guard-token",
       "reason": null,
@@ -906,6 +1019,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "run-guard-host",
       "reason": null,
@@ -914,6 +1028,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "run-guard-session",
       "reason": null,
@@ -922,6 +1037,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "proxy-credential",
       "reason": null,
@@ -930,6 +1046,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "proxy-session",
       "reason": null,
@@ -938,6 +1055,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "proxy-secret",
       "reason": null,
@@ -946,6 +1064,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "proxy-secret-expired",
       "reason": null,
@@ -954,6 +1073,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "proxy-helper",
       "reason": null,
@@ -962,6 +1082,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "proxy-secret-route",
       "reason": null,
@@ -970,6 +1091,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "proxy-address",
       "reason": null,
@@ -978,6 +1100,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "proxy-sni",
       "reason": null,
@@ -986,6 +1109,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "proxy-request",
       "reason": null,
@@ -994,6 +1118,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "proxy-upstream",
       "reason": null,
@@ -1002,6 +1127,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "weekly-fake-model",
       "reason": null,
@@ -1010,6 +1136,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "proxy-audit",
       "reason": null,
@@ -1018,6 +1145,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "proxy-tls",
       "reason": null,
@@ -1026,6 +1154,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "proxy-port",
       "reason": null,
@@ -1034,6 +1163,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "proxy-capacity",
       "reason": null,
@@ -1042,6 +1172,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "audit-delivery-overflow",
       "reason": null,
@@ -1050,6 +1181,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "audit-delivery-too-large",
       "reason": null,
@@ -1058,6 +1190,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "audit-delivery-partial",
       "reason": null,
@@ -1066,6 +1199,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "audit-delivery-test",
       "reason": null,
@@ -1074,6 +1208,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "policy-change",
       "reason": null,
@@ -1082,6 +1217,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "gate-refused",
       "reason": null,
@@ -1090,6 +1226,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "diff-path",
       "reason": null,
@@ -1098,6 +1235,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "diff-secret",
       "reason": null,
@@ -1106,6 +1244,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "diff-policy",
       "reason": null,
@@ -1114,6 +1253,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "diff-link",
       "reason": null,
@@ -1122,6 +1262,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "diff-submodule",
       "reason": null,
@@ -1130,6 +1271,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "diff-unchecked",
       "reason": null,
@@ -1138,6 +1280,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "builtin",
       "id": "diff-widens",
       "reason": null,
@@ -1146,6 +1289,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "check-diff",
       "id": "diff-package-near-miss",
       "reason": null,
@@ -1154,6 +1298,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "check-diff",
       "id": "diff-install-script",
       "reason": null,
@@ -1162,6 +1307,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "check-diff",
       "id": "diff-package-source",
       "reason": null,
@@ -1170,6 +1316,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "check-diff",
       "id": "diff-lock-integrity",
       "reason": null,
@@ -1178,6 +1325,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "check-diff",
       "id": "diff-ci-pr-target",
       "reason": null,
@@ -1186,6 +1334,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "check-diff",
       "id": "diff-ci-permissions",
       "reason": null,
@@ -1194,6 +1343,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "check-diff",
       "id": "diff-ci-unpinned",
       "reason": null,
@@ -1202,6 +1352,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "check-diff",
       "id": "diff-ci-injection",
       "reason": null,
@@ -1210,6 +1361,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "check-diff",
       "id": "diff-ci-secret-out",
       "reason": null,
@@ -1218,6 +1370,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "check-diff",
       "id": "diff-pipe-to-shell",
       "reason": null,
@@ -1226,6 +1379,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "check-diff",
       "id": "diff-decode-exec",
       "reason": null,
@@ -1234,6 +1388,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "check-diff",
       "id": "diff-python-startup",
       "reason": null,
@@ -1242,6 +1397,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "check-diff",
       "id": "diff-docker-remote-add",
       "reason": null,
@@ -1250,6 +1406,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "check-diff",
       "id": "diff-encoded-blob",
       "reason": null,
@@ -1258,6 +1415,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "check-diff",
       "id": "diff-private-key",
       "reason": null,
@@ -1266,6 +1424,7 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "check-diff",
       "id": "diff-env-secret",
       "reason": null,
@@ -1274,10 +1433,173 @@
       "why": null
     },
     {
+      "fix": null,
       "group": "check-diff",
       "id": "diff-new-host",
       "reason": null,
       "title": "a URL host in code or configuration that the policy's network allow list does not name",
+      "verdict": "review",
+      "why": null
+    },
+    {
+      "fix": "remove the hidden characters or the comment; instructions should read the same to a person as to the agent",
+      "group": "check-repo",
+      "id": "instr-hidden-text",
+      "reason": null,
+      "title": "hidden text in an agent's instruction file: bidirectional controls, Unicode tag characters, zero-width characters inside words, or a command in an HTML comment",
+      "verdict": "review",
+      "why": null
+    },
+    {
+      "fix": "remove the command, or replace it with one the policy allows",
+      "group": "check-repo",
+      "id": "instr-command",
+      "reason": null,
+      "title": "a command in an agent's instruction file that the policy holds for review (deny: denies, or reaches a host it does not allow)",
+      "verdict": "deny",
+      "why": null
+    },
+    {
+      "fix": "check what the hook runs; keep only hooks the team wrote and reviewed",
+      "group": "check-repo",
+      "id": "settings-hook",
+      "reason": null,
+      "title": "a hook in an agent's project settings that runs a command",
+      "verdict": "review",
+      "why": null
+    },
+    {
+      "fix": "allow the commands or paths the project needs by name",
+      "group": "check-repo",
+      "id": "settings-broad-allow",
+      "reason": null,
+      "title": "an allow rule in an agent's project settings for a whole tool, such as Bash(*) or *",
+      "verdict": "deny",
+      "why": null
+    },
+    {
+      "fix": "remove the setting, so each person approves the project's servers",
+      "group": "check-repo",
+      "id": "settings-mcp-auto",
+      "reason": null,
+      "title": "a project's MCP servers enabled without asking (enableAllProjectMcpServers)",
+      "verdict": "review",
+      "why": null
+    },
+    {
+      "fix": "remove the setting from the project's files",
+      "group": "check-repo",
+      "id": "settings-bypass",
+      "reason": null,
+      "title": "a project setting that turns the agent's own checks or hooks off",
+      "verdict": "deny",
+      "why": null
+    },
+    {
+      "fix": "pin the package to an exact version (pkg@1.2.3, pkg==1.2.3)",
+      "group": "check-repo",
+      "id": "mcp-unpinned",
+      "reason": null,
+      "title": "an MCP server started from a package with no exact version (npx pkg, uvx pkg)",
+      "verdict": "review",
+      "why": null
+    },
+    {
+      "fix": "add the host to the policy's allow list once you trust it, or remove the server",
+      "group": "check-repo",
+      "id": "mcp-remote-host",
+      "reason": null,
+      "title": "a remote MCP server on a host the policy does not allow",
+      "verdict": "review",
+      "why": null
+    },
+    {
+      "fix": "revoke it, remove it from the history, and read it from the environment instead",
+      "group": "check-repo",
+      "id": "mcp-inline-secret",
+      "reason": null,
+      "title": "a credential written into an MCP server's env or headers",
+      "verdict": "deny",
+      "why": null
+    },
+    {
+      "fix": "check out the base, or move the job to pull_request, which runs without secrets",
+      "group": "check-repo",
+      "id": "wf-untrusted-checkout",
+      "reason": null,
+      "title": "pull_request_target or workflow_run that checks out the pull request's head",
+      "verdict": "deny",
+      "why": null
+    },
+    {
+      "fix": "set permissions: contents: read, and grant each job only the scopes it needs",
+      "group": "check-repo",
+      "id": "wf-write-all",
+      "reason": null,
+      "title": "a workflow with permissions: write-all, or with no permissions at all",
+      "verdict": "review",
+      "why": null
+    },
+    {
+      "fix": "pin the full commit SHA and keep the tag in a comment",
+      "group": "check-repo",
+      "id": "wf-unpinned-action",
+      "reason": null,
+      "title": "a third-party action not pinned to a full commit SHA",
+      "verdict": "review",
+      "why": null
+    },
+    {
+      "fix": "run the agent only for people with write access, with read-only permissions and no secrets it does not need",
+      "group": "check-repo",
+      "id": "wf-agent-untrusted",
+      "reason": null,
+      "title": "an AI agent's action given secrets or write access on a trigger anyone may start (issues, comments, pull_request_target)",
+      "verdict": "deny",
+      "why": null
+    },
+    {
+      "fix": "pass the value through env: and quote the variable in the script",
+      "group": "check-repo",
+      "id": "wf-injection",
+      "reason": null,
+      "title": "${{ github.event.* }} text expanded inside a run: script",
+      "verdict": "review",
+      "why": null
+    },
+    {
+      "fix": "revoke the token and remove it from every commit",
+      "group": "check-repo",
+      "id": "repo-secret",
+      "reason": null,
+      "title": "a known token format in a file of the repository",
+      "verdict": "deny",
+      "why": null
+    },
+    {
+      "fix": "check that the team means each rule; `openmoat trust` lets its allow rules in",
+      "group": "check-repo",
+      "id": "repo-policy",
+      "reason": null,
+      "title": "rules the repository's own .moat/policy.yaml adds",
+      "verdict": "review",
+      "why": null
+    },
+    {
+      "fix": "remove the link, or point it inside the repository",
+      "group": "check-repo",
+      "id": "repo-link",
+      "reason": null,
+      "title": "a symbolic link that points outside the repository",
+      "verdict": "review",
+      "why": null
+    },
+    {
+      "fix": "check those files by hand, or split the repository",
+      "group": "check-repo",
+      "id": "repo-unchecked",
+      "reason": null,
+      "title": "files the check did not read: past 4 MiB, past 20,000 files, or not readable",
       "verdict": "review",
       "why": null
     }

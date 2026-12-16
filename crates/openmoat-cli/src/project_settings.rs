@@ -117,7 +117,7 @@ fn read_bytes(path: &Path) -> Result<Option<Vec<u8>>> {
 /// The settings object `bytes` (read from `path`) hold; an error for text that
 /// is not one JSON object. With `comments`, the host reads its files as JSON
 /// with comments and trailing commas (OpenCode), read here as JSON5.
-fn parse(path: &Path, bytes: &[u8], comments: bool) -> Result<Map<String, Value>> {
+pub(crate) fn parse(path: &Path, bytes: &[u8], comments: bool) -> Result<Map<String, Value>> {
     if comments {
         let text = std::str::from_utf8(bytes)
             .with_context(|| format!("{} is not UTF-8", path.display()))?;

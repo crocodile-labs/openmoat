@@ -9,19 +9,20 @@
 use std::fs;
 use std::path::Path;
 
-use openmoat_core::diffscan;
 use openmoat_core::rule_id::{BUILTIN_RULES, DEFAULT_NET, DEFAULT_PREFIX, POLICY_RULES};
+use openmoat_core::{diffscan, repo_posture};
 
 use crate::literals::literals;
 use crate::names::skipped_lines;
 use crate::{Found, SOURCE_ROOTS, relative_to, rust_files};
 
-/// The files that write rule ids: the registry, and the table of `policy
-/// check-diff`'s content checks it refers to.
+/// The files that write rule ids: the registry, and the tables of `policy
+/// check-diff`'s content checks and `policy check-repo`'s checks it refers to.
 const REGISTRIES: &[&str] = &[
     "openmoat-core/src/rule_id.rs",
     "openmoat-core/src/rule_id/",
     "openmoat-core/src/diffscan.rs",
+    "openmoat-core/src/repo_posture.rs",
 ];
 
 /// Every id the registry writes. `rule_id::DEFAULT` (`default`) is left out:
@@ -31,6 +32,7 @@ fn registered() -> Vec<&'static str> {
         .iter()
         .map(|r| r.id)
         .chain(diffscan::RULES.iter().map(|r| r.id))
+        .chain(repo_posture::RULES.iter().map(|r| r.id))
         .chain(POLICY_RULES.iter().copied())
         .chain([DEFAULT_NET, DEFAULT_PREFIX])
         .collect()

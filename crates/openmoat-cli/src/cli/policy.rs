@@ -20,6 +20,12 @@ pub enum PolicyCommand {
     /// own files, secrets), and added lines holding a known token. Exits 0 when nothing is
     /// found, 2 when the policy denies something, 3 when something needs a person's review.
     CheckDiff(CheckDiffArgs),
+    /// Check what a repository already holds that steers a coding agent: hidden text and
+    /// commands in instruction files, agents' hooks and wide permissions, MCP servers,
+    /// GitHub workflows, secrets and the repository's own policy. Reads the working tree
+    /// only: runs nothing, follows no link out of it. Exits 0 when nothing is found, 2 when
+    /// something is denied, 3 when something needs a person's review.
+    CheckRepo(CheckRepoArgs),
     /// Compare two policy files: the rules and settings that changed and, with --widen,
     /// every call, rule boundary and subject the new one decides less strictly than the
     /// old one (deny > review > defer > allow). With --widen, exits 0 when nothing
@@ -117,6 +123,22 @@ pub struct CheckArgs {
     /// Output format.
     #[arg(long, value_enum, default_value_t = Format::Text)]
     pub format: Format,
+}
+
+#[derive(Debug, Args)]
+pub struct CheckRepoArgs {
+    /// The working tree to check. Defaults to the current directory.
+    pub dir: Option<PathBuf>,
+
+    /// Policy to check against. Defaults to the shipped default policy, so every machine
+    /// gives the same answer. The tree's own `.moat/policy.yaml` adds its deny and review
+    /// rules.
+    #[arg(long, short)]
+    pub policy: Option<PathBuf>,
+
+    /// Output format. Defaults to `github` when GitHub Actions runs it, `text` otherwise.
+    #[arg(long, value_enum)]
+    pub format: Option<DiffFormat>,
 }
 
 #[derive(Debug, Args)]
