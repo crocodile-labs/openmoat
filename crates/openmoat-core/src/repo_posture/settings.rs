@@ -63,8 +63,10 @@ impl Posture<'_> {
                 Level::Deny,
                 SETTINGS_BROAD_ALLOW,
                 &format!(
-                    "allows {whole} whole tools (`*`, `Bash(*)`): the agent runs any command or \
-                     touches any file with them without asking"
+                    "allows {whole} whole {} (`*`, `Bash(*)`): the agent runs any command or \
+                     touches any file with {} without asking",
+                    if whole == 1 { "tool" } else { "tools" },
+                    if whole == 1 { "it" } else { "them" },
                 ),
             ));
         }
