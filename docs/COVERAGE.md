@@ -34,7 +34,7 @@ T13 to T15 have no fixture tagged with them: a fixture is one tool call, and the
 ### T13: Publishing through a push
 
 - Tagged fixtures: none; the push check reads the commits a `git push` or `gh pr create` would send, which a single call does not carry.
-- Tests (6): `crates/openmoat-cli/tests/e2e/push.rs`
+- Tests (7): `crates/openmoat-cli/tests/e2e/push.rs`
 - Fixtures of other classes expecting `push-secret` (0): none
 - Fixtures of other classes expecting `push-runs-later` (0): none
 - Fixtures of other classes expecting `push-unchecked` (0): none

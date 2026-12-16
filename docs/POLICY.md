@@ -1280,6 +1280,10 @@ pushed yet. `gh pr merge` publishes nothing local and is not checked.
 - **Otherwise** the decision stands unchanged: the check adds nothing to a push it has
   no finding for. Codex and the Continue CLI cannot prompt, so the two reviews reach them as
   a deny; an `openmoat allow` grant does not answer them.
+- **Recorded.** The full ids of the commits the push sends, at most 256, go into the
+  call's audit row as `push.commits` (audit schema 15, ADR-165 §5), so the commits an
+  agent pushed can be told from the session's log rather than from a commit trailer.
+  Nothing else of the commits is recorded: no file, line or message.
 - **Limits.** The check reads what git shows at the time of the call: a commit made by
   a later part of the same command line (`git commit -am x && git push`), a variable
   that moves git to another repository exported by an earlier tool call, and a push

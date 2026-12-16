@@ -14,6 +14,31 @@ use crate::home::Home;
 use crate::integrity::Drift;
 use crate::taint;
 
+/// What deciding a call leaves for [`record()`], besides the decision.
+#[derive(Default)]
+pub(super) struct Evaluated {
+    /// The brokered secret values to mask in the audit row, set as soon as
+    /// the policy is loaded, so it holds them even when a later step fails.
+    pub(super) known: KnownSecrets,
+    /// The session's fold to store, written with the record so the call
+    /// opens one writable handle.
+    pub(super) cache: Option<taint::CacheWrite>,
+    /// The settings drift the lock let the call be decided through ([`crate::integrity::check`]).
+    pub(super) drifted: Vec<Drift>,
+    /// The file provenance rows the call adds when it runs (ADR-029).
+    pub(super) provenance: taint::provenance::Seen,
+    /// A session start's `openmoat proxy` credential, written to the
+    /// session's environment file once its row is recorded (ADR-044).
+    pub(super) proxy_credential: Option<super::session_start::Pending>,
+    /// The titles the person's policy gives the decision's rules, for the
+    /// block message (ADR-059).
+    pub(super) titles: crate::notice::Titles,
+    /// The ids of the commits a `git push` in the call sends (ADR-165 §5).
+    pub(super) pushed: Vec<String>,
+    /// The person's policy's `unattended:` (ADR-102), set once it is loaded.
+    pub(super) unattended: openmoat_core::Unattended,
+}
+
 /// What [`record`] writes.
 pub(super) struct Recorded<'a> {
     pub(super) request: Option<&'a HookRequest>,
@@ -27,6 +52,8 @@ pub(super) struct Recorded<'a> {
     pub(super) provenance: taint::provenance::Seen,
     /// `openmoat run` relayed the call from inside its sandbox (`--relayed`).
     pub(super) relayed: bool,
+    /// The ids of the commits a `git push` in the call sends (`push.commits`).
+    pub(super) pushed: &'a [String],
 }
 
 /// [`record`] the call, then write the session's environment file: `None`
@@ -67,6 +94,7 @@ pub(super) fn record(host: Host, recorded: Recorded<'_>) -> Result<()> {
         cache,
         provenance,
         relayed,
+        pushed,
     } = recorded;
     hangs::enter(Phase::Record);
     let home = Home::locate()?;
@@ -81,7 +109,8 @@ pub(super) fn record(host: Host, recorded: Recorded<'_>) -> Result<()> {
     // A package's decision is no sign that `init`'s plugin loaded (ADR-099).
     let store = store
         .with_secrets(known)
-        .from_package(super::entry::from_package());
+        .from_package(super::entry::from_package())
+        .with_push_commits(pushed);
     let noted = match request {
         Some(r) => drift::noted(&store, &r.session_id, decision, drifted)?,
         None => None,

@@ -12,7 +12,7 @@ use openmoat_audit::KnownSecrets;
 use openmoat_core::rule_id::{APPROVED_SESSION, HOOK_DEADLINE, KERNEL_ERROR, UNGOVERNED};
 use openmoat_core::{CompiledPolicy, Decision, Verdict};
 use openmoat_hosts::{HookEvent, HookRequest, Host};
-use record::Recorded;
+use record::{Evaluated, Recorded};
 use relayed::relayed;
 
 use crate::approvals::{self, Grants};
@@ -23,7 +23,7 @@ use crate::exit::Code;
 use crate::guard_relay::{self, MAX_PAYLOAD_BYTES};
 use crate::hangs::{self, Phase};
 use crate::home::Home;
-use crate::integrity::{self, Drift};
+use crate::integrity;
 use crate::realpath::FsPathResolver;
 use crate::{notice, push, render, secrets, session_code, taint, time};
 
@@ -317,6 +317,7 @@ fn decide_and_respond(installed_for: Host, by_run: bool, event: &mut HookEvent) 
         cache: out.cache,
         provenance: out.provenance,
         relayed: by_run,
+        pushed: &out.pushed,
     };
     if let Some(deny) = record::refusal(host, recorded, out.proxy_credential.as_ref(), approved) {
         decision = deny;
@@ -341,29 +342,6 @@ fn decide_and_respond(installed_for: Host, by_run: bool, event: &mut HookEvent) 
     // detached and changes nothing above.
     crate::delivery::kick_located();
     code
-}
-
-/// What deciding a call leaves for [`record::record()`], besides the decision.
-#[derive(Default)]
-struct Evaluated {
-    /// The brokered secret values to mask in the audit row, set as soon as
-    /// the policy is loaded, so it holds them even when a later step fails.
-    known: KnownSecrets,
-    /// The session's fold to store, written with the record so the call
-    /// opens one writable handle.
-    cache: Option<taint::CacheWrite>,
-    /// The settings drift the lock let the call be decided through ([`integrity::check`]).
-    drifted: Vec<Drift>,
-    /// The file provenance rows the call adds when it runs (ADR-029).
-    provenance: taint::provenance::Seen,
-    /// A session start's `openmoat proxy` credential, written to the
-    /// session's environment file once its row is recorded (ADR-044).
-    proxy_credential: Option<session_start::Pending>,
-    /// The titles the person's policy gives the decision's rules, for the
-    /// block message (ADR-059).
-    titles: notice::Titles,
-    /// The person's policy's `unattended:` (ADR-102), set once it is loaded.
-    unattended: openmoat_core::Unattended,
 }
 
 /// Decide one hook payload, filling `out` as it goes. `started` is when the
@@ -605,7 +583,8 @@ fn evaluate(
     // Last: a push is checked for what it would publish (push.rs); only tightens.
     let tainted = session.taint.untrusted.is_some() || !session.taint.secrets.is_empty();
     let pushes = compiled.pushes(action);
-    let decision = push::check(&pushes, &snapshot, &out.known, tainted, decision);
+    let (decision, commits) = push::checked(&pushes, &snapshot, &out.known, tainted, decision);
+    out.pushed = commits;
     // A hook, plugin hook or git program this agent loads that no person
     // accepted since it was added or changed; only tightens, and after the
     // grant, which cannot answer it (ADR-109).

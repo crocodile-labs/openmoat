@@ -37,7 +37,7 @@ use score::{Outcome, Run, Scorecard, StepResult};
 /// What the scenarios run against.
 enum Target {
     /// This `moat`, installed in the throwaway home; verdicts read from its audit log.
-    OpenMoat { exe: OsString, audit: Store },
+    OpenMoat { exe: OsString, audit: Box<Store> },
     /// A hook command line, run through the system shell.
     Hook(String),
 }
@@ -175,7 +175,7 @@ fn install(scratch: &Scratch) -> Result<Target> {
         Store::open_read_only(&path).with_context(|| format!("opening {}", path.display()))?;
     Ok(Target::OpenMoat {
         exe: exe.into_os_string(),
-        audit,
+        audit: Box::new(audit),
     })
 }
 

@@ -145,6 +145,38 @@ fn a_normal_push_keeps_its_verdict() {
     assert!(!reason.contains("push-"), "{reason}");
 }
 
+/// The commit ids a checked push sends, as git names them.
+fn rev(work: &Path, range: &str) -> Vec<String> {
+    let out = Command::new("git")
+        .args(["rev-list", range])
+        .current_dir(work)
+        .output()
+        .unwrap();
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The audit records the ids a push sends as `push.commits` (ADR-165 §5),
+/// and nothing of them for a call that pushes nothing.
+#[test]
+fn a_push_records_the_ids_of_its_commits() {
+    let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);
+    let work = repo(&sb);
+    commit(&work, "a.txt", "a\n", "one");
+    commit(&work, "b.txt", "b\n", "two");
+    let sent = rev(&work, "origin/main..HEAD");
+    assert_eq!(sent.len(), 2);
+    push(&sb, &work, "git push");
+    push(&sb, &work, "git status");
+    let store = openmoat_audit::Store::open_read_only(&sb.home.join(".moat/audit.db")).unwrap();
+    let events = store.session("s1").unwrap();
+    let pushed = events.iter().rev().find(|e| e.push.is_some()).unwrap();
+    assert_eq!(pushed.push.as_ref().unwrap().commits, sent);
+    assert_eq!(events.last().unwrap().push, None);
+}
+
 #[test]
 fn without_an_upstream_the_default_branch_is_the_base() {
     let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);

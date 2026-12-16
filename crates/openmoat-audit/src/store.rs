@@ -25,10 +25,12 @@ mod mcp_tickets;
 mod package;
 mod phases;
 mod provenance;
+mod push_commits;
 mod rules;
 mod schema;
 mod seen;
 mod select;
+pub(crate) use select::row_to_event;
 mod session_cache;
 mod session_writes;
 mod shown;
@@ -46,6 +48,7 @@ pub use mcp_flow::{MAX_AGE_MS as MCP_FLOW_MAX_AGE_MS, MAX_SESSION_ROWS as MCP_FL
 pub use mcp_tickets::{MAX_AGE_MS as MCP_TICKET_MAX_AGE_MS, NewTicket, Ticket};
 pub use phases::PhaseTimes;
 pub use provenance::{Exposure, FileProvenance, NewProvenance, ProvenanceKind};
+pub use push_commits::{MAX_PUSH_COMMITS, Push};
 pub use rules::RuleSeen;
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) use schema::create_at;
@@ -267,6 +270,11 @@ pub struct Event {
     /// schema version 13 or from another writer. Not in the hash chain.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub phases_us: Option<PhaseTimes>,
+    /// What a `git push` the call ran sent (`push.commits`, `push_commits.rs`);
+    /// `None` for any other call and for a row from before schema version 15.
+    /// Not in the hash chain.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub push: Option<Push>,
     /// Hash of the event before it in the chain; `None` for an event written
     /// before the chain existed.
     #[serde(default)]
@@ -298,6 +306,9 @@ pub struct Store {
     upgraded_to_keyed: bool,
     /// The guard's step times, recorded with each event ([`Store::with_phase_times`]).
     phase_times: Option<Vec<(&'static str, u64)>>,
+    /// The commit ids a push sent, as the cell recorded with each event
+    /// ([`Store::with_push_commits`]).
+    push_commits: Option<Box<str>>,
 }
 
 impl Store {
@@ -344,6 +355,7 @@ impl Store {
             key: None,
             upgraded_to_keyed: false,
             phase_times: None,
+            push_commits: None,
         })
     }
 
@@ -366,6 +378,7 @@ impl Store {
             key: None,
             upgraded_to_keyed: added_mac,
             phase_times: None,
+            push_commits: None,
         })
     }
 
@@ -550,8 +563,8 @@ impl Store {
         };
         let hash = fields.hash();
         tx.execute(
-            "INSERT INTO events (id, ts_ms, host, session_id, call_id, cwd, tool, action, verdict, rules, reasons, latency_us, prev_hash, hash, mac, phases_us)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
+            "INSERT INTO events (id, ts_ms, host, session_id, call_id, cwd, tool, action, verdict, rules, reasons, latency_us, prev_hash, hash, mac, phases_us, push_commits)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
             params![
                 fields.id,
                 fields.ts_ms,
@@ -569,6 +582,7 @@ impl Store {
                 hash,
                 key.mac(&hash),
                 self.phases_cell(),
+                self.push_commits_cell(),
             ],
         )?;
         if self.from_package {
@@ -618,51 +632,6 @@ impl Store {
             .query_row("SELECT MAX(id) FROM events", [], |r| r.get(0))?;
         Ok(id.map(EventId))
     }
-}
-
-pub(crate) fn row_to_event(row: &rusqlite::Row<'_>) -> rusqlite::Result<Event> {
-    fn decode<T: serde::de::DeserializeOwned>(
-        row: &rusqlite::Row<'_>,
-        index: usize,
-    ) -> rusqlite::Result<T> {
-        let text: String = row.get(index)?;
-        serde_json::from_str(&text).map_err(|e| json_error(e, row))
-    }
-    // A row whose action cell cannot be decoded (corrupt or hand-edited) still
-    // reports its verdict, rules and reasons instead of failing the whole
-    // query, and says that its action is unreadable.
-    let decoded: Result<Option<Action>, _> = decode(row, 7);
-    let action_unreadable = decoded.is_err();
-    let verdict_text: String = row.get(8)?;
-    let verdict = verdict_text.parse::<Verdict>().map_err(|e| {
-        rusqlite::Error::FromSqlConversionFailure(8, rusqlite::types::Type::Text, Box::new(e))
-    })?;
-    Ok(Event {
-        id: EventId(row.get(0)?),
-        ts_ms: row.get(1)?,
-        host: row.get(2)?,
-        session_id: row.get(3)?,
-        call_id: row.get(4)?,
-        cwd: row.get(5)?,
-        tool: row.get(6)?,
-        action: decoded.unwrap_or(None),
-        action_unreadable,
-        verdict,
-        rules: decode(row, 9)?,
-        reasons: decode(row, 10)?,
-        latency_us: row.get(11)?,
-        prev_hash: row.get(12)?,
-        hash: row.get(13)?,
-        phases_us: phases::decode(row.get::<_, Option<String>>(14)?.as_deref()),
-    })
-}
-
-fn json_error(e: serde_json::Error, row: &rusqlite::Row<'_>) -> rusqlite::Error {
-    rusqlite::Error::FromSqlConversionFailure(
-        row.as_ref().column_count(),
-        rusqlite::types::Type::Text,
-        Box::new(e),
-    )
 }
 
 fn now_ms() -> i64 {

@@ -57,6 +57,8 @@ struct Findings {
     secret: Option<String>,
     runs_later: Vec<String>,
     unchecked: Vec<String>,
+    /// The ids of the commits the pushes send, for the audit (ADR-165 §5).
+    commits: Vec<String>,
 }
 
 /// `decision` for a call whose shell command holds `pushes`, after the push
@@ -65,6 +67,7 @@ struct Findings {
 /// deny is returned as it is, without reading the repository. git is the one
 /// `snapshot`, the search path `openmoat init` recorded, finds; without one
 /// the push needs review.
+#[cfg(test)]
 pub fn check(
     pushes: &[Push],
     snapshot: &Snapshot,
@@ -72,11 +75,25 @@ pub fn check(
     tainted: bool,
     decision: Decision,
 ) -> Decision {
+    checked(pushes, snapshot, known, tainted, decision).0
+}
+
+/// [`check`], and the ids of the commits the pushes send, which the audit
+/// records with the call (`push.commits`, ADR-165 §5): ids only, so Cloud can
+/// tell the commits an agent pushed from the signed session log rather than
+/// from a trailer anyone could type.
+pub fn checked(
+    pushes: &[Push],
+    snapshot: &Snapshot,
+    known: &KnownSecrets,
+    tainted: bool,
+    decision: Decision,
+) -> (Decision, Vec<String>) {
     if pushes.is_empty() || decision.verdict == Verdict::Deny {
-        return decision;
+        return (decision, Vec::new());
     }
     let Some(git) = snapshot.program("git") else {
-        return tighten(
+        let decision = tighten(
             decision,
             Verdict::Review,
             PUSH_UNCHECKED,
@@ -84,12 +101,13 @@ pub fn check(
              the search path `openmoat init` recorded"
                 .to_owned(),
         );
+        return (decision, Vec::new());
     };
     let budget = budget();
     let at = (Instant::now() + budget, budget);
     let findings = inspect(pushes, &git, known, tainted, at);
     if let Some(secret) = findings.secret {
-        return tighten(
+        let decision = tighten(
             decision,
             Verdict::Deny,
             PUSH_SECRET,
@@ -98,6 +116,7 @@ pub fn check(
                  commits first"
             ),
         );
+        return (decision, findings.commits);
     }
     let mut decision = decision;
     if tainted && !findings.runs_later.is_empty() {
@@ -120,7 +139,7 @@ pub fn check(
             format!("what the push would publish was not checked: {why}"),
         );
     }
-    decision
+    (decision, findings.commits)
 }
 
 fn inspect(
@@ -148,6 +167,11 @@ fn inspect(
             });
             match scanned {
                 Ok(Some(found)) => {
+                    for id in found.commits {
+                        if !findings.commits.contains(&id) {
+                            findings.commits.push(id);
+                        }
+                    }
                     if found.secret.is_some() {
                         findings.secret = found.secret;
                         return findings;

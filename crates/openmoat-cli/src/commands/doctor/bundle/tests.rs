@@ -30,6 +30,7 @@ fn event(home: &str, secret: &str) -> Event {
         reasons: vec![format!("reads {home}/.ssh/id_ed25519 with {secret}")],
         latency_us: 120,
         phases_us: None,
+        push: None,
         prev_hash: None,
         hash: None,
     }

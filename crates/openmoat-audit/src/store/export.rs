@@ -151,6 +151,8 @@ impl ExportedEvent {
             latency_us: self.latency_us,
             // Outside the chain, so not in an export (`phases.rs`).
             phases_us: None,
+            // Outside the chain too (`push_commits.rs`).
+            push: None,
             prev_hash: Some(self.prev_hash.clone()),
             hash: Some(self.hash.clone()),
         })

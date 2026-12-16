@@ -7,7 +7,7 @@
 //! remote. A merge commit's diff is taken against its first parent, so a
 //! value added while resolving a merge is seen. Binary files are not searched.
 
-use openmoat_audit::{KnownSecrets, token_shape};
+use openmoat_audit::{KnownSecrets, MAX_PUSH_COMMITS, token_shape};
 
 use super::git::{Git, Unchecked};
 use crate::sandbox::RUNS_LATER;
@@ -29,6 +29,9 @@ pub struct Found {
     /// Changed files that CI, a hook manager, the editor or the agent host
     /// runs later; listed only when `with_files` was asked for.
     pub runs_later: Vec<String>,
+    /// The full ids of the commits, newest first, at most
+    /// [`MAX_PUSH_COMMITS`]: what the audit records (ADR-165 §5).
+    pub commits: Vec<String>,
 }
 
 /// Search the commits `revs` lists. `with_files` also lists the `runs-later`
@@ -40,6 +43,9 @@ pub fn scan(
     with_files: bool,
 ) -> Result<Found, Unchecked> {
     let mut found = Found::default();
+    let max_count = format!("--max-count={MAX_PUSH_COMMITS}");
+    let ids = log(git, &["--format=%H", &max_count], revs, MAX_LIST_BYTES)?;
+    found.commits = ids.lines().map(str::to_owned).collect();
     let messages = log(git, &["--format=%x01%h%n%B"], revs, MAX_LIST_BYTES)?;
     found.secret = search(&messages, known, false);
     if found.secret.is_some() {
