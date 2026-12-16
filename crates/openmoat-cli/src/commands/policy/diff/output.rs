@@ -14,6 +14,8 @@ use super::gate::{Finding, Level};
 use crate::cli::DiffFormat;
 use crate::render;
 
+pub use openmoat_core::finding::worst;
+
 /// What one check found, with where its policy came from.
 #[derive(Debug, Serialize)]
 pub struct Report<'a> {
@@ -41,11 +43,6 @@ impl<'a> Report<'a> {
             findings,
         }
     }
-}
-
-/// The strictest level among `findings`.
-pub fn worst(findings: &[Finding]) -> Option<Level> {
-    findings.iter().map(|f| f.level).max()
 }
 
 pub fn write(format: DiffFormat, report: &Report<'_>) -> Result<()> {

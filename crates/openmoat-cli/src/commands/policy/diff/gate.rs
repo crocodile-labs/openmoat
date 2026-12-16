@@ -17,164 +17,34 @@
 //! checks, at the levels the policy's `check_diff.levels` sets.
 
 use anyhow::Result;
+use openmoat_core::change_path::{PathDecider, Placed, place};
 use openmoat_core::diffscan::Settings;
 use openmoat_core::rule_id::{
     DIFF_LINK, DIFF_PATH, DIFF_POLICY, DIFF_SECRET, DIFF_SUBMODULE, DIFF_UNCHECKED, DIFF_WIDENS,
-    SESSION_TAINT,
 };
-use openmoat_core::{
-    Action, CompiledPolicy, Decision, EvalContext, NoResolver, Policy, Taint, Verdict,
-};
-use serde::Serialize;
+use openmoat_core::{CompiledPolicy, Policy};
+
+pub use openmoat_core::finding::{Finding, Level};
 
 use super::parse::FileChange;
 
 mod content;
 
-/// Where the repository is placed for the engine. Not a real directory: no
-/// file is read, and it is outside any home so no `~/` rule meets it.
-const ROOT: &str = "/openmoat-diff/repo";
-const HOME: &str = "/openmoat-diff/home";
-
-/// What the untrusted content of every change is, in the engine's taint.
-const UNTRUSTED: &str = "the change under review";
-
 /// git's modes for a symbolic link and a submodule.
 const LINK_MODE: &str = "120000";
 const SUBMODULE_MODE: &str = "160000";
 
-/// How much a finding holds up a merge.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Level {
-    /// A person should look before it is merged: the policy holds it for review.
-    Review,
-    /// The policy denies it.
-    Deny,
-}
-
-impl Level {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Review => "review",
-            Self::Deny => "deny",
-        }
-    }
-
-    fn of(verdict: Verdict) -> Option<Self> {
-        match verdict {
-            Verdict::Deny => Some(Self::Deny),
-            Verdict::Review => Some(Self::Review),
-            _ => None,
-        }
-    }
-}
-
-/// One thing a change does that the policy protects.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Finding {
-    pub level: Level,
-    /// The path in the repository, `/`-separated, as the diff names it.
-    pub path: String,
-    /// The line in the new file, for an added line.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub line: Option<usize>,
-    pub rules: Vec<String>,
-    pub reasons: Vec<String>,
-}
-
-impl Finding {
-    fn new(level: Level, path: &str, rule: &str, reason: String) -> Self {
-        Self {
-            level,
-            path: path.to_owned(),
-            line: None,
-            rules: vec![rule.to_owned()],
-            reasons: vec![reason],
-        }
-    }
-
-    /// Add `other`, about the same path: the stricter level, every rule and reason.
-    fn absorb(&mut self, other: Self) {
-        self.level = self.level.max(other.level);
-        for rule in other.rules {
-            if !self.rules.contains(&rule) {
-                self.rules.push(rule);
-            }
-        }
-        for reason in other.reasons {
-            if !self.reasons.contains(&reason) {
-                self.reasons.push(reason);
-            }
-        }
-    }
-}
-
-/// Where a path of the diff lands.
-#[derive(Debug, PartialEq, Eq)]
-enum Placed {
-    /// Inside the repository, `/`-separated with `.` and `..` collapsed.
-    Inside(String),
-    /// Absolute, or above the repository root.
-    Outside,
-}
-
-/// `raw` taken from the directory `dir` of the repository (`""` for the
-/// root). `\` counts as a separator too, as on Windows.
-fn place(raw: &str, dir: &str) -> Placed {
-    let unified = raw.replace('\\', "/");
-    let drive = unified.as_bytes().get(1) == Some(&b':');
-    if unified.starts_with('/') || drive {
-        return Placed::Outside;
-    }
-    let mut segments: Vec<&str> = dir.split('/').filter(|s| !s.is_empty()).collect();
-    for segment in unified.split('/') {
-        match segment {
-            "" | "." => {}
-            ".." => {
-                if segments.pop().is_none() {
-                    return Placed::Outside;
-                }
-            }
-            name => segments.push(name),
-        }
-    }
-    Placed::Inside(segments.join("/"))
-}
-
-/// `path` as Windows opens it: each name without trailing dots and spaces,
-/// which NTFS drops (`.github./workflows` is `.github/workflows`).
-fn windows_spelling(path: &str) -> String {
-    path.split('/')
-        .map(|s| s.trim_end_matches(['.', ' ']))
-        .map(|s| if s.is_empty() { "_" } else { s })
-        .collect::<Vec<_>>()
-        .join("/")
-}
-
 /// The policy compiled for checking changes, and the repository paths of the
 /// policy files the check read, whose change it reports.
 pub struct Gate<'p> {
-    policy: CompiledPolicy<'p>,
+    paths: PathDecider<'p>,
     policy_files: Vec<String>,
     /// The policy's `check_diff:` section.
     settings: Option<&'p Settings>,
 }
 
 impl<'p> Gate<'p> {
-    /// File paths compare without letter case: a change merged here may be
-    /// checked out on macOS or Windows, where `.Claude/Settings.json` is
-    /// `.claude/settings.json`.
     pub fn new(policy: &'p Policy, policy_files: &[String]) -> Result<Self> {
-        let ctx = EvalContext {
-            home: HOME.to_owned(),
-            project: Some(ROOT.to_owned()),
-            real_home: None,
-            real_project: None,
-            moved_dirs: Vec::new(),
-            cwd: ROOT.to_owned(),
-            case_insensitive_paths: true,
-        };
         let policy_files = policy_files
             .iter()
             .filter_map(|p| match place(p, "") {
@@ -183,7 +53,7 @@ impl<'p> Gate<'p> {
             })
             .collect();
         Ok(Self {
-            policy: CompiledPolicy::compile(policy, &ctx)?,
+            paths: PathDecider::new(policy)?,
             policy_files,
             settings: policy.check_diff.as_ref(),
         })
@@ -193,13 +63,7 @@ impl<'p> Gate<'p> {
     /// finds something on, in the order of the diff; new hosts last.
     pub fn check(&self, files: &[FileChange]) -> Vec<Finding> {
         let mut findings: Vec<Finding> = Vec::new();
-        let mut add = |finding: Finding| match findings
-            .iter_mut()
-            .find(|f| f.path == finding.path && f.line == finding.line)
-        {
-            Some(found) => found.absorb(finding),
-            None => findings.push(finding),
-        };
+        let mut add = |finding: Finding| openmoat_core::finding::add(&mut findings, finding);
         for file in files {
             for path in file.paths() {
                 self.path_findings(path).into_iter().for_each(&mut add);
@@ -210,7 +74,7 @@ impl<'p> Gate<'p> {
                 .into_iter()
                 .for_each(&mut add);
         }
-        content::host_findings(&self.policy, self.settings, files)
+        content::host_findings(self.policy(), self.settings, files)
             .into_iter()
             .for_each(&mut add);
         findings
@@ -230,7 +94,7 @@ impl<'p> Gate<'p> {
             }
         };
         let mut findings = Vec::new();
-        if let Some(finding) = self.decided(raw, &path, None) {
+        if let Some(finding) = self.paths.decided(raw, &path, None) {
             findings.push(finding);
         }
         if self.policy_files.contains(&path.to_lowercase()) {
@@ -246,58 +110,8 @@ impl<'p> Gate<'p> {
         findings
     }
 
-    /// The engine's decision for writing `path` (and its Windows spelling), as
-    /// a finding on `shown`; `via` names the link it is reached through.
-    fn decided(&self, shown: &str, path: &str, via: Option<&str>) -> Option<Finding> {
-        let mut decision = self.write(path);
-        let windows = windows_spelling(path);
-        if windows != path {
-            let other = self.write(&windows);
-            if other.verdict > decision.verdict {
-                decision = other;
-            }
-        }
-        let level = Level::of(decision.verdict)?;
-        // Session taint's reason speaks of a session; for a change, say what it means.
-        let tainted = decision.rules.iter().any(|r| r == SESSION_TAINT);
-        let reasons = decision
-            .reasons
-            .iter()
-            .map(|reason| {
-                let reason = if tainted && reason.contains(UNTRUSTED) {
-                    "CI, a build or test tool, a commit hook or an AI agent runs or reads this \
-                     file later"
-                        .to_owned()
-                } else {
-                    reason.replace(&format!("{ROOT}/"), "")
-                };
-                match via {
-                    Some(target) => format!("through the link to {target}: {reason}"),
-                    None => reason,
-                }
-            })
-            .collect();
-        Some(Finding {
-            level,
-            path: shown.to_owned(),
-            line: None,
-            rules: decision.rules,
-            reasons,
-        })
-    }
-
-    fn write(&self, path: &str) -> Decision {
-        let action = Action::FsWrite {
-            path: format!("{ROOT}/{path}"),
-        };
-        let taint = Taint {
-            secrets: Vec::new(),
-            untrusted: Some(UNTRUSTED.to_owned()),
-            ..Taint::default()
-        };
-        let decision = self.policy.decide(&action);
-        self.policy
-            .with_taint(decision, &action, &NoResolver, &taint)
+    fn policy(&self) -> &CompiledPolicy<'p> {
+        self.paths.policy()
     }
 
     /// A symbolic link (and what it points to) or a submodule the change adds or changes.
@@ -335,7 +149,7 @@ impl<'p> Gate<'p> {
         let dir = new.rsplit_once('/').map_or("", |(dir, _)| dir);
         let reason = match place(target, dir) {
             Placed::Inside(inside) => {
-                findings.extend(self.decided(new, &inside, Some(target)));
+                findings.extend(self.paths.decided(new, &inside, Some(target)));
                 format!(
                     "makes a symbolic link to {target}: what later reads or writes {new} \
                      reaches that file instead"
