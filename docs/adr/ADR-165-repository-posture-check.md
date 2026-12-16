@@ -108,7 +108,11 @@ needs one engine to check every repository a workspace connects.
    - The push check already sees each `git push` a session makes. It now also records the
      pushed commit ids in the audit as `push.commits`, schema 15, at most 256 per push.
    - It records no file contents or messages.
-   - Cloud matches those ids, from the machine's signed audit, to a pull request's commits.
+   - `push.commits` is kept beside the event, outside the audit's hash chain and its
+     exports, as the step times are (schema 13). It is therefore not yet tamper-evident.
+   - Cloud may match those ids, received from an enrolled machine, to a pull request's
+     commits and label them *recorded by an enrolled machine*. *Verified* needs the ids
+     inside the chain, which is a later decision (a new chain encoding and export format).
    - Until audit events reach Cloud, a pull request shows only what GitHub shows. This
      includes the co-author lines and bot accounts of known agents, labelled *declared by
      the commit*, never *verified*.
