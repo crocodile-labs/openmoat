@@ -5,7 +5,7 @@ use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, 
 use super::StoreError;
 
 /// Schema version this build writes, kept in `PRAGMA user_version`.
-pub(super) const SCHEMA_VERSION: i64 = 16;
+pub(super) const SCHEMA_VERSION: i64 = 17;
 
 /// The first version with the hash chain ([`V2`]).
 pub(super) const CHAIN_VERSION: i64 = 2;
@@ -37,6 +37,8 @@ pub(super) const PUSH_COMMITS_VERSION: i64 = 15;
 /// The first version that marks the events of a session's start and end
 /// ([`V16`]).
 pub(super) const SESSION_MARKS_VERSION: i64 = 16;
+/// The first version with the answers to held calls ([`V17`]).
+pub(super) const HELD_ANSWERS_VERSION: i64 = 17;
 
 /// Version 1: the events table.
 const V1: &str = "
@@ -375,6 +377,22 @@ CREATE TABLE IF NOT EXISTS session_marks (
 );
 ";
 
+/// Version 17: how each held call was answered on the machine (ADR-169,
+/// `held_answers.rs`), one row beside the event `openmoat approvals listen`
+/// recorded for it, written in that event's own transaction. Outside the hash
+/// chain, as [`V11`]'s rows are: the event itself stays in the chain. `IF NOT
+/// EXISTS`, as for [`V4`].
+const V17: &str = "
+CREATE TABLE IF NOT EXISTS held_answers (
+    event_id    INTEGER PRIMARY KEY,
+    request_id  TEXT    NOT NULL,
+    channel     TEXT    NOT NULL,
+    outcome     TEXT    NOT NULL,
+    held_ms     INTEGER NOT NULL,
+    rules       TEXT    NOT NULL
+);
+";
+
 /// A `CHECK` of one table that a step widens: `from` becomes `to`, which
 /// accepts every value `from` accepts, and more.
 struct Widening {
@@ -554,6 +572,9 @@ fn climb(tx: &Transaction<'_>, found: i64, to: i64) -> Result<bool, StoreError> 
     }
     if step(SESSION_MARKS_VERSION) {
         tx.execute_batch(V16)?;
+    }
+    if step(HELD_ANSWERS_VERSION) {
+        tx.execute_batch(V17)?;
     }
     Ok(added_mac)
 }

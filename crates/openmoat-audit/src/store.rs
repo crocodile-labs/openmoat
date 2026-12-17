@@ -19,6 +19,7 @@ mod checkpoint;
 mod export;
 mod export_verify;
 mod file_labels;
+mod held_answers;
 mod injected_inputs;
 mod mcp_flow;
 mod mcp_tickets;
@@ -44,6 +45,7 @@ pub use export_verify::{
     AnchorCheck, ExportBreak, ExportReport, verify_export, verify_export_keyed,
 };
 pub use file_labels::{FileLabelKind, FileLabels, MAX_LABELLED_FILES, NewFileLabels};
+pub use held_answers::{HeldAnswer, HeldOutcome};
 pub use injected_inputs::{MAX_PER_SESSION as MAX_INJECTED_PER_SESSION, NewInjected};
 pub use mcp_flow::{MAX_AGE_MS as MCP_FLOW_MAX_AGE_MS, MAX_SESSION_ROWS as MCP_FLOW_SESSION_ROWS};
 pub use mcp_tickets::{MAX_AGE_MS as MCP_TICKET_MAX_AGE_MS, NewTicket, Ticket};
@@ -314,6 +316,9 @@ pub struct Store {
     /// The session edge each event this handle records is
     /// ([`Store::with_session_mark`]).
     session_mark: Option<SessionMark>,
+    /// A held call's answer, recorded beside each event
+    /// ([`Store::with_held_answer`]).
+    held: Option<Box<HeldAnswer>>,
 }
 
 impl Store {
@@ -362,6 +367,7 @@ impl Store {
             phase_times: None,
             push_commits: None,
             session_mark: None,
+            held: None,
         })
     }
 
@@ -386,6 +392,7 @@ impl Store {
             phase_times: None,
             push_commits: None,
             session_mark: None,
+            held: None,
         })
     }
 
@@ -597,6 +604,9 @@ impl Store {
         }
         if let Some(mark) = self.session_mark {
             session_marks::mark(&tx, id, mark)?;
+        }
+        if let Some(answer) = &self.held {
+            held_answers::mark(&tx, id, answer)?;
         }
         tx.commit()?;
         Ok(EventId(id))
