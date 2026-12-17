@@ -1,8 +1,9 @@
-//! `moat mcp accept | proxy | wrap | unwrap` (ADR-026).
+//! `moat mcp accept | proxy | serve | wrap | unwrap` (ADR-026).
 //!
 //! `accept`, `wrap` and `unwrap` are a person's commands, like `moat trust`: they
 //! need a terminal and an intact lock, and the default policy denies them to
-//! agents. `proxy` is what an agent host starts in place of a wrapped server.
+//! agents. `proxy` is what an agent host starts in place of a wrapped server;
+//! `serve` is OpenMoat's own server, which an agent host starts (ADR-166).
 
 use std::collections::BTreeSet;
 use std::io::Write as _;
@@ -27,6 +28,7 @@ mod login;
 mod proxy;
 mod remote;
 mod remote_wrap;
+pub mod serve;
 
 pub(super) use applied::Applied;
 pub use login::run as login;

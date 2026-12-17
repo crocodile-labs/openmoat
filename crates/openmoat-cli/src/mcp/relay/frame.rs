@@ -17,7 +17,7 @@ use super::{Relay, Routed};
 const MAX_LINE: u64 = 64 * 1024 * 1024;
 
 /// Read one line; `None` at the end of input.
-fn read_line(input: &mut impl BufRead) -> Result<Option<String>> {
+pub(crate) fn read_line(input: &mut impl BufRead) -> Result<Option<String>> {
     let mut bytes = Vec::new();
     let read = std::io::Read::take(&mut *input, MAX_LINE + 1)
         .read_until(b'\n', &mut bytes)

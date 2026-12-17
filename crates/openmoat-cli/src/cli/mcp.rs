@@ -29,6 +29,15 @@ pub enum McpCommand {
         openmoat mcp remote --server linear --url https://mcp.linear.app/mcp\n\
         Docs: docs/USAGE.md \"Remote MCP servers\"")]
     Remote(McpRemoteArgs),
+    /// Answer an agent's questions about the policy over MCP (stdio; added to the
+    /// agent's MCP configuration, not run by people): `check_call` decides a call
+    /// before the agent makes it, `list_rules` and `explain_rule` show the rules. It
+    /// reads only the policy, which agents may read anyway: never the audit log,
+    /// approvals, pins or decoys, and it changes nothing (ADR-166).
+    #[command(after_help = "Example, as an entry of the agent's MCP servers:\n  \
+        \"openmoat\": {\"command\": \"openmoat\", \"args\": [\"mcp\", \"serve\"]}\n\
+        Docs: docs/USAGE.md \"Ask OpenMoat from the agent\"")]
+    Serve,
     /// Name a remote MCP server for `openmoat mcp remote` (preview): pin its URL, sign in
     /// through its authorization server (OAuth with PKCE: you open the address OpenMoat
     /// prints) or type a token, and keep the token in OpenMoat's state directory, which

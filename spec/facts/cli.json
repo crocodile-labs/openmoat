@@ -1619,6 +1619,16 @@
     {
       "aliases": [],
       "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat mcp serve",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
         "--client-id",
         "--forget",
         "--help",
@@ -1687,6 +1697,13 @@
       "flags": [],
       "hidden": false,
       "path": "openmoat mcp help remote",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat mcp help serve",
       "positionals": []
     },
     {
@@ -2687,6 +2704,13 @@
       "flags": [],
       "hidden": false,
       "path": "openmoat help mcp remote",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help mcp serve",
       "positionals": []
     },
     {

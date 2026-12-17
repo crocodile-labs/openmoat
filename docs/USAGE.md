@@ -1836,6 +1836,30 @@ nor registration needs `--client-id`); no step-up sign-in for more scopes (run `
 mcp login … --scope`); no `Mcp-Param-*` headers; one connection per request
 ([LIMITS.md](LIMITS.md)).
 
+### Ask OpenMoat from the agent
+
+`openmoat mcp serve` is OpenMoat's own MCP server (ADR-166). Add it to the agent's MCP
+configuration and the agent can ask about the policy before it acts:
+
+```bash
+claude mcp add openmoat -- openmoat mcp serve
+```
+
+| Tool | Answers |
+|---|---|
+| `check_call {kind, action}` | What `openmoat policy check` decides for one call (`kind` is `shell`, `fs-read`, `fs-write`, `net`, `fetch` or `mcp`): the verdict, the rules and why |
+| `list_rules` | Every rule of the policy in force, with its list, title and kinds |
+| `explain_rule {id}` | One rule, as the policy writes it |
+
+It reads only the policy, which agents may read anyway, in the directory the agent host
+starts it in, the repository policy included. It never reads the audit log, approvals, pins
+or decoys, and it changes nothing. A `check_call` allow is not a promise: the session's
+taint, approvals and decoys are not consulted, and `openmoat guard` still decides the
+call. With the lock broken, every `check_call` answers the `kernel-integrity` deny.
+
+It is a server like any other: its results taint the session as any MCP result does, and
+`openmoat doctor` names it when it starts outside the gateway, as it names any server.
+
 ## If OpenMoat gets in your way
 
 OpenMoat leaves to your agent's own prompt what it has no rule for, and blocks only

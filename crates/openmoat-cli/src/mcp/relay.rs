@@ -69,7 +69,7 @@ use serde_json::{Value, json};
 
 use super::tools::ToolPins;
 
-mod frame;
+pub(crate) mod frame;
 mod host;
 mod input;
 mod modern;
@@ -77,6 +77,7 @@ mod server;
 mod surface;
 
 pub use frame::{pump_host, pump_server, refuse_all};
+pub(crate) use modern::PROTOCOL_VERSION;
 
 /// JSON-RPC "invalid params", which MCP uses for an unknown tool.
 const UNKNOWN_TOOL: i64 = -32602;
@@ -372,7 +373,7 @@ fn read(line: &str) -> Option<Value> {
 /// U+2028 and U+2029 escaped as well as the control characters JSON escapes,
 /// so no reader that splits lines on any of them (Python's `splitlines`)
 /// sees two messages where the relay checked one.
-pub(super) fn written(value: &Value) -> String {
+pub(crate) fn written(value: &Value) -> String {
     let mut out = Vec::new();
     let mut writer = serde_json::Serializer::with_formatter(&mut out, LineFormatter);
     match serde::Serialize::serialize(value, &mut writer) {

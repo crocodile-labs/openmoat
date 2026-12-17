@@ -1,0 +1,2 @@
+### Added
+- `openmoat mcp serve` is OpenMoat's own MCP server for agents (`claude mcp add openmoat -- openmoat mcp serve`): `check_call` answers what `openmoat policy check` decides for a call before the agent makes it, and `list_rules` and `explain_rule` show the policy in force. It reads only the policy, never the audit log, approvals, pins or decoys, and changes nothing; with the lock broken it answers the `kernel-integrity` deny. It speaks MCP 2025 and 2026-07-28 (ADR-166) ([#981](https://github.com/crocodile-labs/openmoat/pull/981)).

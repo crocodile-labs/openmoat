@@ -1,11 +1,13 @@
 //! `moat policy lint`, `moat policy check` and `moat policy compile`.
 
 use std::io::{self, Write as _};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::Result;
 use openmoat_core::ir::{self, Access, Enforcement};
-use openmoat_core::{Action, CompiledPolicy, Decision, NoResolver, Policy, ProgramResolver};
+use openmoat_core::{
+    Action, CompiledPolicy, Decision, EvalContext, NoResolver, Policy, ProgramResolver,
+};
 
 use crate::cli::{ActionKind, CheckArgs, CompileArgs, Format, LintArgs};
 use crate::context;
@@ -56,36 +58,78 @@ pub fn lint(args: &LintArgs) -> Result<Code> {
 }
 
 pub fn check(args: &CheckArgs) -> Result<Code> {
-    // The installed policy decides nothing while the lock is broken: report the
-    // `kernel-integrity` deny `guard` would answer instead of the policy's verdict.
+    let action = to_action(args.kind, &args.action);
+    let decision = match effective(
+        args.policy.as_deref(),
+        args.cwd.as_deref(),
+        args.project.as_deref(),
+    )? {
+        Effective::Broken(deny) => deny,
+        Effective::Policy(policy) => policy.decide(&action)?,
+    };
+    report(&decision, args.format)
+}
+
+/// The policy that decides calls in a directory, as `openmoat policy check` and
+/// `openmoat mcp serve` read it.
+pub(crate) enum Effective {
+    /// The installed policy decides nothing while the lock is broken: the
+    /// `kernel-integrity` deny `guard` would answer instead.
+    Broken(Decision),
+    Policy(Box<EffectivePolicy>),
+}
+
+pub(crate) struct EffectivePolicy {
+    pub policy: Policy,
+    ctx: EvalContext,
+    home: Home,
+}
+
+impl EffectivePolicy {
+    /// Decide `action` the way `guard` would: symlinks resolved on this
+    /// machine, and programs resolved through the installation snapshot when
+    /// one exists. Without the session, approvals or decoys `guard` adds.
+    pub fn decide(&self, action: &Action) -> Result<Decision> {
+        let snapshot = Snapshot::load_in(&self.home).ok();
+        let programs: &dyn ProgramResolver = match &snapshot {
+            Some(snapshot) => snapshot,
+            None => &NoResolver,
+        };
+        Ok(
+            CompiledPolicy::compile(&self.policy, &self.ctx)?.decide_with(
+                action,
+                programs,
+                &FsPathResolver,
+            ),
+        )
+    }
+}
+
+/// `explicit`, or the installed policy with the project's repository policy,
+/// as in `guard`, from the pinned files' bytes the lock check verified.
+pub(crate) fn effective(
+    explicit: Option<&Path>,
+    cwd: Option<&Path>,
+    project: Option<&Path>,
+) -> Result<Effective> {
     let mut home = Home::locate()?;
-    if args.policy.is_none() {
+    if explicit.is_none() {
         let verified = integrity::check(&home)?;
         if let Some(decision) = verified.checked.deny {
-            return report(&decision, args.format);
+            return Ok(Effective::Broken(decision));
         }
         home = verified.home;
     }
-    let ctx = context::eval_context(&home, args.cwd.as_deref(), args.project.as_deref())?;
-    // The installed policy decides with the project's repository policy, as in
-    // `guard`, and from the pinned files' bytes the lock check verified.
-    let policy = match &args.policy {
+    let ctx = context::eval_context(&home, cwd, project)?;
+    let policy = match explicit {
         Some(path) => context::load_policy(path)?,
         None => crate::repo::effective_policy(&home, &ctx)?,
     };
-    // Decide the way `guard` would: symlinks resolved on this machine, and
-    // programs resolved through the installation snapshot when one exists.
-    let snapshot = Snapshot::load_in(&home).ok();
-    let programs: &dyn ProgramResolver = match &snapshot {
-        Some(snapshot) => snapshot,
-        None => &NoResolver,
-    };
-    let decision = CompiledPolicy::compile(&policy, &ctx)?.decide_with(
-        &to_action(args.kind, &args.action),
-        programs,
-        &FsPathResolver,
-    );
-    report(&decision, args.format)
+    Ok(Effective::Policy(Box::new(EffectivePolicy {
+        policy,
+        ctx,
+        home,
+    })))
 }
 
 pub fn compile(args: &CompileArgs) -> Result<Code> {
@@ -198,7 +242,7 @@ fn load(explicit: Option<PathBuf>) -> Result<(Policy, PathBuf)> {
     Ok((home.load_policy()?, home.policy_path()))
 }
 
-fn to_action(kind: ActionKind, value: &str) -> Action {
+pub(crate) fn to_action(kind: ActionKind, value: &str) -> Action {
     let value = value.to_owned();
     match kind {
         ActionKind::Shell => Action::Shell { command: value },

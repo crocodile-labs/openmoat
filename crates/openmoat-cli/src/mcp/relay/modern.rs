@@ -16,7 +16,7 @@ use super::{Relay, State};
 use crate::mcp::tools::surface::{ANY_VERSION, SERVER_INFO, is_version_like};
 
 /// The `_meta` key that marks a 2026-07-28 request.
-const PROTOCOL_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
+pub(crate) const PROTOCOL_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
 
 impl Relay {
     /// Note the revision the host's `method` request speaks.

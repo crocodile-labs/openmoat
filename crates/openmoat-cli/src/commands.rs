@@ -157,6 +157,7 @@ pub fn run(cli: Cli) -> Result<Code> {
             McpCommand::Accept(args) => mcp::accept(&args),
             McpCommand::Proxy(args) => mcp::proxy(&args),
             McpCommand::Remote(args) => mcp::remote(&args),
+            McpCommand::Serve => mcp::serve::run(),
             McpCommand::Login(args) => mcp::login(&args),
             McpCommand::Wrap(args) => mcp::wrap(&args),
             McpCommand::Unwrap(args) => mcp::unwrap(&args),
