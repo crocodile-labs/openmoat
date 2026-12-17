@@ -371,7 +371,7 @@ export function buildFixtures(now: number, rnd: Random): Fixtures {
     sam('13:05:19', 'allow', 'Edit', '3e91d0', 'project-fs'),
     sam('12:58:03', 'review', 'Bash', '44be90', 'package-near-miss'),
     // Ran: only a rule in Watching matched it, and would have denied it.
-    { ...sam('12:50:14', 'allow', 'net', 'd2f0a7', 'default'), shadow: [{ rule: 'no-paste-sites', would: 'deny' }] },
+    { ...sam('12:50:14', 'allow', 'net', 'd2f0a7', 'default'), shadow: [{ rule: 'data-egress', would: 'deny' }] },
     sam('12:41:37', 'review', 'mcp', 'a1f7c3', 'mcp-tool-held'),
     sam('12:30:26', 'review', 'Bash', '0d5e18', 'destructive'),
     sam('12:22:08', 'allow', 'Edit', '7a02fe', 'project-fs'),

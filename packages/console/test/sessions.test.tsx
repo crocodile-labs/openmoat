@@ -254,11 +254,11 @@ describe('a session (boards 88 to 95)', () => {
     await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(1));
     const item = within(list).getByRole('listitem');
     expect(within(item).getByText('WOULD DENY')).toBeTruthy();
-    expect(within(item).getByText('no-paste-sites · Watching')).toBeTruthy();
+    expect(within(item).getByText('data-egress · Watching')).toBeTruthy();
     expect(within(item).getByText('Ran · recorded only')).toBeTruthy();
     expect(within(item).getByText('The rule is in Watching. It recorded this call and blocked nothing.')).toBeTruthy();
     await user.click(within(item).getByRole('button', { name: 'Inspect evidence' }));
-    expect((await screen.findByRole('dialog', { name: 'Evidence' })).textContent).toContain('no-paste-sites · Watching');
+    expect((await screen.findByRole('dialog', { name: 'Evidence' })).textContent).toContain('data-egress · Watching');
   });
 
   it('Approvals & policy: a host that does not report shadow rules shows no Watching tile or filter', async () => {
