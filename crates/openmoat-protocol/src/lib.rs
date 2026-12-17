@@ -19,6 +19,9 @@
 //!   names), [`report`] (`team-apply-report`, `check-diff-report`,
 //!   `machine-leave`), and [`share`], the groups a sink's `share:` turns on
 //!   and the limit that takes out the rest.
+//! - v1.2 (ADR-169): each event's check time, [`held`] (answers given on the
+//!   machine) and the tokens a session wrote to a cache, each behind a
+//!   group of `share:` too.
 //!
 //! Every JSON message carries `v`, the protocol version ([`version`]). The
 //! Rust types are the definition: the JSON Schemas under
@@ -46,6 +49,7 @@ pub mod approval;
 pub mod decision;
 pub mod enrol;
 pub mod formats;
+pub mod held;
 pub mod ids;
 pub mod inventory;
 pub mod keyed;
@@ -61,9 +65,9 @@ pub mod team;
 pub mod version;
 pub mod witness;
 
-pub use keyed::{CommandHash, McpServerHash, OrgKey, SessionHash};
+pub use keyed::{CommandHash, McpServerHash, OrgKey, RequestHash, SessionHash};
 pub use share::{Group, Limit, Message, Share};
-pub use version::{CURRENT, Refusal, V1_0, V1_1, Version};
+pub use version::{CURRENT, Refusal, V1_0, V1_1, V1_2, Version};
 
 /// Masks the secrets in a text before it may leave the machine: the audit
 /// log's redaction and the values the machine knows are secret. The CLI

@@ -20,6 +20,8 @@ const COMMAND_DOMAIN: &[u8] = b"openmoat-cloud-command-v1\n";
 const SESSION_DOMAIN: &[u8] = b"openmoat-cloud-session-v1\n";
 /// Put in front of every MCP server hash (ADR-153 decision 6).
 const MCP_SERVER_DOMAIN: &[u8] = b"openmoat-cloud-mcp-server-v1\n";
+/// Put in front of every held request's hash (ADR-169 decision 4).
+const REQUEST_DOMAIN: &[u8] = b"openmoat-cloud-request-v1\n";
 
 /// The organisation's HMAC key: 32 bytes made on the organisation's side and
 /// installed on each machine by a person at enrolment. Its bytes cannot be
@@ -131,9 +133,29 @@ impl McpServerHash {
     }
 }
 
+shaped!(
+    /// The keyed hash of a held call's request id (ADR-169 decision 4): the
+    /// answers to one request group together, and the id, which the machine
+    /// keeps in its own approval files, is not sent.
+    RequestHash,
+    "HMAC-SHA-256 of a held call's request id under the organisation's key: 64 lowercase hex digits",
+    "^[0-9a-f]{64}$",
+    |s| chars(s, 64, 64, lower_hex)
+);
+
+impl RequestHash {
+    /// The hash of the request id `id` under `key`.
+    pub fn of(key: &OrgKey, id: &str) -> Result<Self, ProtocolError> {
+        Self::checked(key.tag(REQUEST_DOMAIN, id.as_bytes()))
+    }
+}
+
 #[cfg(test)]
 pub(crate) fn checks() -> Vec<crate::shaped::Check> {
     vec![
+        ("RequestHash", RequestHash::PATTERN, |s| {
+            RequestHash::checked(s.to_owned()).is_ok()
+        }),
         ("McpServerHash", McpServerHash::PATTERN, |s| {
             McpServerHash::checked(s.to_owned()).is_ok()
         }),

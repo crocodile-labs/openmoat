@@ -9,6 +9,7 @@ mod samples;
 mod schemas;
 mod shapes;
 mod v1_1;
+mod v1_2;
 mod validator;
 mod version;
 mod witness;

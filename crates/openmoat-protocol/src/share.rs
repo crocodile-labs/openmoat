@@ -4,8 +4,9 @@
 //! cannot turn one on.
 //!
 //! [`Limit::limit`] takes out of a message everything a group that is off
-//! would add, and [`Message::written_for`] writes a message for a receiver
-//! at 1.0 by taking out everything 1.1 added: the sink calls both before
+//! would add, and [`Message::written_for`] writes a message for an older
+//! receiver by taking out everything later minors added (1.2's for a 1.1
+//! receiver, 1.1's and 1.2's for a 1.0 one): the sink calls both before
 //! anything is sent, so what leaves is never more than `share:` allows nor
 //! more than the receiver reads.
 
@@ -17,7 +18,7 @@ use crate::decision::{CallMetadata, DecisionBatch, Events, MetadataEvent};
 use crate::inventory::InventorySnapshot;
 use crate::names::ShareNames;
 use crate::report::Since;
-use crate::version::{CURRENT, Refusal, V1_1, Version};
+use crate::version::{CURRENT, Refusal, V1_1, V1_2, Version};
 
 /// A group of v1.1 additions one entry of `share:` turns on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -36,11 +37,16 @@ pub enum Group {
     LocalState,
     /// The merge check's result, from CI.
     CheckDiff,
+    /// v1.2: how long the guard took to decide each call.
+    CheckTime,
+    /// v1.2: how held calls were answered on the machine, and through which
+    /// channel.
+    Answers,
 }
 
 impl Group {
     /// Every group, in the order `delivery.yaml` documents them.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 9] = [
         Self::Sessions,
         Self::Taint,
         Self::Usage,
@@ -48,7 +54,14 @@ impl Group {
         Self::Team,
         Self::LocalState,
         Self::CheckDiff,
+        Self::CheckTime,
+        Self::Answers,
     ];
+
+    /// The groups `openmoat cloud enrol` offers with its one question
+    /// (ADR-169 decision 5): what a workspace's analytics show, each a
+    /// number, a closed list or a keyed hash, never text.
+    pub const ANALYTICS: [Self; 4] = [Self::Sessions, Self::Usage, Self::CheckTime, Self::Answers];
 
     /// The group's name in `share:`.
     #[must_use]
@@ -61,6 +74,8 @@ impl Group {
             Self::Team => "team",
             Self::LocalState => "local_state",
             Self::CheckDiff => "check_diff",
+            Self::CheckTime => "check_time",
+            Self::Answers => "answers",
         }
     }
 
@@ -75,6 +90,8 @@ impl Group {
             Self::Team => "whether this machine took the team's newest bundle",
             Self::LocalState => "how many local grants and brokered secrets this machine has",
             Self::CheckDiff => "the merge check's counts, from CI",
+            Self::CheckTime => "how long OpenMoat took to decide each call",
+            Self::Answers => "how held calls were answered, through which channel and how fast",
         }
     }
 
@@ -85,7 +102,8 @@ impl Group {
             .find(|g| g.name() == name)
             .ok_or(ProtocolError::Invalid {
                 what: "share group",
-                why: "one of sessions, taint, usage, identities, team, local_state, check_diff",
+                why: "one of sessions, taint, usage, identities, team, local_state, check_diff, \
+                      check_time, answers",
             })
     }
 }
@@ -162,6 +180,10 @@ impl Share {
 pub trait Limit {
     /// Take out everything a group `share` leaves off would add.
     fn limit(&mut self, share: &Share);
+
+    /// Take out everything v1.2 added (ADR-169), for a receiver at 1.0 or
+    /// 1.1. Nothing, for a part v1.2 did not change.
+    fn before_1_2(&mut self) {}
 }
 
 /// A whole message, with its version.
@@ -169,10 +191,14 @@ pub trait Message: Limit + Sized {
     /// Its `v`.
     fn version_mut(&mut self) -> &mut Version;
 
-    /// The message as written for a receiver at `receiver`: at 1.0, without
-    /// anything 1.1 added (a 1.0 receiver refuses fields it does not know).
+    /// The message as written for a receiver at `receiver`: at 1.1, without
+    /// anything 1.2 added; at 1.0, without anything 1.1 added either (a
+    /// receiver refuses fields it does not know).
     fn written_for(mut self, receiver: Version) -> Result<Self, Refusal> {
         let version = CURRENT.negotiate(receiver)?;
+        if version < V1_2 {
+            self.before_1_2();
+        }
         if version < V1_1 {
             self.limit(&Share::none());
         }
@@ -203,29 +229,46 @@ impl Limit for MetadataEvent {
         if !share.has(Group::Team) {
             self.shadow.clear();
         }
+        if !share.has(Group::CheckTime) {
+            self.check_us = None;
+        }
+    }
+
+    fn before_1_2(&mut self) {
+        self.check_us = None;
+    }
+}
+
+impl DecisionBatch {
+    /// Each event's metadata, whichever form the batch takes.
+    fn each_event(&mut self, mut apply: impl FnMut(&mut MetadataEvent)) {
+        match &mut self.events {
+            Events::MetadataOnly(events) => events.iter_mut().for_each(&mut apply),
+            Events::FullText(events) => events.iter_mut().for_each(|e| apply(&mut e.metadata)),
+        }
     }
 }
 
 impl Limit for DecisionBatch {
     fn limit(&mut self, share: &Share) {
-        match &mut self.events {
-            Events::MetadataOnly(events) => {
-                for event in events {
-                    event.limit(share);
-                }
-            }
-            Events::FullText(events) => {
-                for event in events {
-                    event.metadata.limit(share);
-                }
-            }
-        }
+        self.each_event(|event| event.limit(share));
         if !share.has(Group::Sessions) {
             self.sessions.clear();
         }
         if !share.has(Group::Usage) {
             self.usage.clear();
         }
+        if !share.has(Group::Answers) {
+            self.answers.clear();
+        }
+    }
+
+    fn before_1_2(&mut self) {
+        self.each_event(Limit::before_1_2);
+        for usage in &mut self.usage {
+            usage.cache_write = None;
+        }
+        self.answers.clear();
     }
 }
 

@@ -4,6 +4,13 @@
   "description": "What one request from `openmoat audit deliver` to Cloud carries.",
   "type": "object",
   "properties": {
+    "answers": {
+      "description": "v1.2, group `answers`: held calls answered or expired on the machine.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/HeldAnswer"
+      }
+    },
     "events": {
       "description": "The events, in the log's order.",
       "$ref": "#/$defs/Events"
@@ -55,6 +62,56 @@
       "description": "an agent id: a lowercase letter, then up to 39 lowercase letters, digits or `-`",
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]{0,39}$"
+    },
+    "AnswerChannel": {
+      "description": "Where a held call was answered: the channel's registered name mapped to\nthis closed list; a channel the list does not name is `other`, never\npassed through.",
+      "oneOf": [
+        {
+          "description": "At the machine's own terminal.",
+          "type": "string",
+          "const": "terminal"
+        },
+        {
+          "description": "Telegram, through `openmoat approvals listen`.",
+          "type": "string",
+          "const": "telegram"
+        },
+        {
+          "description": "Slack, through `openmoat approvals listen`.",
+          "type": "string",
+          "const": "slack"
+        },
+        {
+          "description": "The Cloud console, relayed to the machine (ADR-152 decision 7).",
+          "type": "string",
+          "const": "console"
+        },
+        {
+          "description": "A channel this list does not name.",
+          "type": "string",
+          "const": "other"
+        }
+      ]
+    },
+    "AnswerOutcome": {
+      "description": "What became of a held call.",
+      "oneOf": [
+        {
+          "description": "A person approved it.",
+          "type": "string",
+          "const": "approved"
+        },
+        {
+          "description": "A person denied it.",
+          "type": "string",
+          "const": "denied"
+        },
+        {
+          "description": "Nobody answered before the request expired.",
+          "type": "string",
+          "const": "expired"
+        }
+      ]
     },
     "CallMetadata": {
       "description": "What a console may know of one call: who made it and of what kind, keyed\nhashes of its session and its action, and nothing else.",
@@ -296,6 +353,60 @@
         }
       ]
     },
+    "HeldAnswer": {
+      "description": "One held call's answer (group `answers`).",
+      "type": "object",
+      "properties": {
+        "agent": {
+          "description": "The agent.",
+          "$ref": "#/$defs/AgentId"
+        },
+        "answered_ms": {
+          "description": "When it was answered or expired, in milliseconds since 1970.",
+          "type": "integer",
+          "format": "int64"
+        },
+        "channel": {
+          "description": "Where it was answered; for an expired request, where it was waiting.",
+          "$ref": "#/$defs/AnswerChannel"
+        },
+        "held_ms": {
+          "description": "When the call was held, in milliseconds since 1970.",
+          "type": "integer",
+          "format": "int64"
+        },
+        "outcome": {
+          "description": "Approved, denied or expired.",
+          "$ref": "#/$defs/AnswerOutcome"
+        },
+        "request": {
+          "description": "The keyed hash of the request's id.",
+          "$ref": "#/$defs/RequestHash"
+        },
+        "rules": {
+          "description": "The rules that held the call.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuleId"
+          }
+        },
+        "session": {
+          "description": "The session's keyed hash, as on its calls.",
+          "$ref": "#/$defs/SessionHash"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "session",
+        "agent",
+        "channel",
+        "outcome",
+        "held_ms",
+        "answered_ms",
+        "rules"
+      ]
+    },
     "MachineId": {
       "description": "a machine id: 1 to 64 letters, digits, `-` or `_`",
       "type": "string",
@@ -313,6 +424,15 @@
         "call": {
           "description": "The call.",
           "$ref": "#/$defs/CallMetadata"
+        },
+        "check_us": {
+          "description": "v1.2, group `check_time`: how long the guard took to decide the call,\nin microseconds, on a monotonic clock; absent when not measured.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
         },
         "id": {
           "description": "The event's id in the machine's audit log.",
@@ -394,6 +514,11 @@
     },
     "RepositoryHash": {
       "description": "HMAC-SHA-256 of the repository's remote host and path under the repository key: 64 lowercase hex digits",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "RequestHash": {
+      "description": "HMAC-SHA-256 of a held call's request id under the organisation's key: 64 lowercase hex digits",
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
     },
@@ -519,6 +644,15 @@
         "agent": {
           "description": "The agent.",
           "$ref": "#/$defs/AgentId"
+        },
+        "cache_write": {
+          "description": "v1.2: of `input`, the tokens written to a cache (Claude Code's cache\ncreation); `input` counts them too, as it does at 1.1.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
         },
         "cached": {
           "description": "Tokens read from a cache.",

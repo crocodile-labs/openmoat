@@ -16,6 +16,7 @@ use openmoat_core::{Action, Decision, Kind, Verdict};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::held::HeldAnswer;
 use crate::ids::{AgentId, EventId, MachineId, RuleId};
 use crate::keyed::{CommandHash, McpServerHash, OrgKey, SessionHash};
 use crate::names::Names;
@@ -147,6 +148,10 @@ pub struct MetadataEvent {
     /// v1.1, group `team`: the team bundle's shadow rules that matched.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub shadow: Vec<ShadowMatch>,
+    /// v1.2, group `check_time`: how long the guard took to decide the call,
+    /// in microseconds, on a monotonic clock; absent when not measured.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub check_us: Option<u64>,
 }
 
 impl MetadataEvent {
@@ -169,6 +174,7 @@ impl MetadataEvent {
                 .collect::<Result<_, _>>()?,
             taint: Vec::new(),
             shadow: Vec::new(),
+            check_us: None,
         })
     }
 }
@@ -334,6 +340,9 @@ pub struct DecisionBatch {
     /// v1.1, group `usage`: models and token counts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub usage: Vec<SessionUsage>,
+    /// v1.2, group `answers`: held calls answered or expired on the machine.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub answers: Vec<HeldAnswer>,
 }
 
 impl DecisionBatch {
@@ -348,6 +357,7 @@ impl DecisionBatch {
             gaps,
             sessions: Vec::new(),
             usage: Vec::new(),
+            answers: Vec::new(),
         }
     }
 }

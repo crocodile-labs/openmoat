@@ -2,11 +2,13 @@
 //! 3): `major.minor`, written as a string (`"1.0"`).
 //!
 //! Within a major version a change is additive: a new optional field or a new
-//! message, never a removed, renamed or retyped field. A receiver reads its
-//! own minor version and the one before it; a sender newer than its receiver
-//! by one minor writes the receiver's version (it leaves out what that version
-//! lacks). Anything further apart is refused, and the machine keeps enforcing
-//! locally: a machine more than one minor behind is told to upgrade.
+//! message, never a removed, renamed or retyped field. So within a major the
+//! newer side adapts (ADR-169 decision 1, amending ADR-152 decision 3): a
+//! receiver reads its own minor version and every one before it, since an
+//! older message is always a valid newer one, and a sender newer than its
+//! receiver writes the receiver's version (it leaves out what that version
+//! lacks). Another major, or a minor newer than the receiver's, is refused,
+//! and the machine keeps enforcing locally.
 
 use std::fmt;
 use std::str::FromStr;
@@ -29,8 +31,12 @@ pub const V1_0: Version = Version::new(1, 0);
 /// sink's `share:` turns it on.
 pub const V1_1: Version = Version::new(1, 1);
 
-/// The version this build writes and reads: v1.1, reading 1.0 too.
-pub const CURRENT: Version = V1_1;
+/// v1.2 (ADR-169): check time on each event, answers given on the machine,
+/// and the tokens written to a cache, each off until its group is on.
+pub const V1_2: Version = Version::new(1, 2);
+
+/// The version this build writes and reads: v1.2, reading 1.0 and 1.1 too.
+pub const CURRENT: Version = V1_2;
 
 /// Why a message's version is not read, or why two sides share none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -39,11 +45,13 @@ pub enum Refusal {
     /// Another major version: a different protocol.
     #[error("a major version this side does not read")]
     UnknownMajor,
-    /// The sender is more than one minor version behind: it must upgrade.
+    /// The sender is too far behind: it must upgrade. No minor of the same
+    /// major is refused this way since ADR-169; kept for a receiver's own
+    /// policy and for the error's wording.
     #[error("more than one minor version behind; upgrade OpenMoat")]
     TooOld,
-    /// The sender is more than one minor version ahead of the receiver.
-    #[error("more than one minor version ahead of the receiver")]
+    /// The sender writes a minor version newer than the receiver reads.
+    #[error("a minor version newer than the receiver reads")]
     TooNew,
 }
 
@@ -55,35 +63,30 @@ impl Version {
     }
 
     /// Whether a receiver at `self` reads a message at `sent`: its own minor
-    /// version and the one before it.
+    /// version and every one before it of the same major.
     pub fn accepts(self, sent: Self) -> Result<(), Refusal> {
         if sent.major != self.major {
             Err(Refusal::UnknownMajor)
         } else if sent.minor > self.minor {
             Err(Refusal::TooNew)
-        } else if self.minor - sent.minor > 1 {
-            Err(Refusal::TooOld)
         } else {
             Ok(())
         }
     }
 
     /// The version a sender whose newest is `self` writes to a receiver at
-    /// `receiver`: its own when the receiver reads it, else the receiver's
-    /// when that is one minor older. The result is always one the receiver
-    /// [`accepts`](Self::accepts).
+    /// `receiver`: its own when the receiver reads it, else the receiver's,
+    /// older, which the sender writes by leaving out what came after it. The
+    /// result is always one the receiver [`accepts`](Self::accepts).
     pub fn negotiate(self, receiver: Self) -> Result<Self, Refusal> {
         if self.major != receiver.major {
             return Err(Refusal::UnknownMajor);
         }
-        if self.minor > receiver.minor {
-            return if self.minor - receiver.minor > 1 {
-                Err(Refusal::TooNew)
-            } else {
-                Ok(receiver)
-            };
-        }
-        receiver.accepts(self).map(|()| self)
+        Ok(if self.minor > receiver.minor {
+            receiver
+        } else {
+            self
+        })
     }
 
     /// The `v` of a JSON message, read before anything else in it, so a

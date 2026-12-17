@@ -83,6 +83,10 @@ fn the_messages_the_client_builds_fit_their_schemas() {
             serde_json::to_value(samples::full_batch()),
         ),
         (
+            "decision-batch",
+            serde_json::to_value(super::v1_2::batch_1_2()),
+        ),
+        (
             "approval-request",
             serde_json::to_value(samples::approval_request(false)),
         ),

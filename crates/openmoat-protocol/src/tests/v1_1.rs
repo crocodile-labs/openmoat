@@ -79,6 +79,7 @@ fn full_batch() -> DecisionBatch {
         output: Some(340),
         cached: None,
         reasoning: None,
+        cache_write: None,
     }];
     batch
 }
@@ -136,8 +137,11 @@ fn a_1_1_sender_writes_a_1_0_receiver_none_of_the_additions() {
     let mut plain = samples::metadata_batch();
     plain.v = V1_0;
     assert_eq!(written, plain);
-    // A receiver at 1.1 gets everything.
-    assert_eq!(full_batch().written_for(V1_1).unwrap(), full_batch());
+    // A receiver at 1.1 gets everything 1.1 defines; at 1.2, the same.
+    let mut at_1_1 = full_batch();
+    at_1_1.v = V1_1;
+    assert_eq!(full_batch().written_for(V1_1).unwrap(), at_1_1);
+    assert_eq!(full_batch().written_for(CURRENT).unwrap(), full_batch());
     assert!(full_batch().written_for(crate::Version::new(2, 0)).is_err());
 }
 
