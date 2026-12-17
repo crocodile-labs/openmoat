@@ -161,7 +161,7 @@ export const Panel = Card;
 
 // ---- commands ----
 
-function useCopied(): [boolean, (text: string) => void] {
+export function useCopied(): [boolean, (text: string) => void] {
   const [done, setDone] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {

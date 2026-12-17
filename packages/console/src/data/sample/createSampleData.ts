@@ -529,10 +529,11 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
     const extra = fx.sessionExtra.get(s.id);
     const events = extra?.events ?? decisions.filter((d) => d.machine === s.machine && d.agent === s.agent).map((d) => ({ ...d, session: s.id }));
     const usageOn = s.model !== null;
+    const open = findings.filter((f) => f.status === 'open' && f.decision.machine === s.machine && f.decision.rules.some((r) => s.rules?.includes(r)));
     return {
       session: s,
-      agentVersion: inventory.find((a) => a.machine === s.machine && a.agent === s.agent)?.version ?? '',
-      protection: machine?.protection ?? 'none',
+      agentVersion: inventory.find((a) => a.machine === s.machine && a.agent === s.agent)?.version ?? null,
+      protection: machine?.protection ?? null,
       os: machine?.os ?? '',
       fullText: machine?.fullText ?? false,
       repository: extra?.repository ?? null,
@@ -541,6 +542,8 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
       // A machine without the taint group sends no steps: `null`, not an empty chain.
       taint: extra ? extra.taint : s.taint === 'clean' ? [] : null,
       files: extra?.files ?? { written: events.filter((e) => e.toolKind === 'fs.write').length, hashes: [] },
+      ...(extra?.mcpTools === undefined ? {} : { mcpTools: extra.mcpTools }),
+      findings: open.map((f) => ({ id: f.id, ruleId: f.decision.rules[0] ?? f.type, severity: f.severity })),
       usage: extra ? extra.usage : usageOn && s.agent === 'Claude Code' ? { input: s.calls * 2900, output: s.calls * 210, cached: s.calls * 8200, reasoning: null } : null,
     };
   }
@@ -776,7 +779,7 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
         'sessions',
         () => {
           const span = { '24h': 1, '7d': 7, '30d': 30, '90d': 90 }[q.range] * 86_400_000;
-          return { items: sessions.filter((s) => s.lastCallAt >= now() - span), myTeam: team ? MY_TEAM : null };
+          return { items: sessions.filter((s) => s.lastCallAt >= now() - span) };
         },
         o,
       ),
@@ -790,14 +793,18 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
         },
         o,
       ),
-    // The sample's chains are whole: every session checks out against its checkpoint.
-    verifySession: (id, o) =>
+    // A session's calls a page at a time: the cursor is the index of the next call.
+    sessionCalls: (id, q, o) =>
       answer(
-        'verifySession',
+        'sessionCalls',
         () => {
           const s = sessions.find((x) => x.id === id);
           if (!s) throw new ConsoleDataError('not-found', `session ${id}`);
-          return { intact: true as const, entries: s.calls, machine: s.machine };
+          const f = q.filter;
+          const all = sessionDetail(s).events.filter((e) => (f.verdicts === undefined || f.verdicts.includes(e.verdict)) && (f.kind === undefined || e.toolKind === f.kind) && (f.rule === undefined || e.rules.includes(f.rule)));
+          const from = q.cursor === null ? 0 : Number(q.cursor);
+          const end = from + q.limit;
+          return { items: all.slice(from, end), next: end < all.length ? String(end) : null };
         },
         o,
       ),

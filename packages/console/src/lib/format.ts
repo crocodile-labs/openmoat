@@ -30,9 +30,9 @@ export function formatCompact(n: number): string {
   return `${sign}${Math.round(a)}`;
 }
 
-/** A check time: 3.14 → "3.1 ms", 0.86 → "0.9 ms", 12.4 → "12 ms". */
-export function formatMillis(ms: number): string {
-  if (!Number.isFinite(ms) || ms < 0) return NONE;
+/** A check time: 3.14 → "3.1 ms", 0.86 → "0.9 ms", 12.4 → "12 ms"; none stored → "—". */
+export function formatMillis(ms: number | undefined): string {
+  if (ms === undefined || !Number.isFinite(ms) || ms < 0) return NONE;
   return ms < 10 ? `${ms.toFixed(1)} ms` : `${Math.round(ms)} ms`;
 }
 

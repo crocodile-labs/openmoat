@@ -1,5 +1,5 @@
 // A note a person dismissed ("Setup is complete."): kept in this browser, under the
-// workspace's cache scope and the person, as saved views are (savedViews.ts), so another
+// workspace's cache scope and the person, so another
 // workspace or another person on the same browser still sees it.
 
 import { useCallback, useState } from 'react';

@@ -155,10 +155,10 @@ section shows the whole embedding):
 - `onSessionExpired` shows the host's sign-in over the page when a change the
   person sent is refused as `unauthorised`; New rule keeps its form meanwhile and says
   "You were signed out. Sign in again; this form is kept."
-- Optional parts of `ConsoleData` a host may add later: `verifySession(id)` checks a
-  session's chain against its signed checkpoint, and Session detail shows "Chain intact"
-  or "Chain broken at entry …" (without it, Verify is drawn planned);
-  `subscribeDecisions`' third argument, `onStatus('reconnecting' | 'live')`, lets Live
+- Optional parts of `ConsoleData` a host may add later: `sessionCalls(id, { filter,
+  cursor, limit })` pages one session's calls, newest first, with the Calls tab's
+  verdict, tool kind and rule filters (without it, the tabs list `SessionDetail.events`
+  and filter them on the page); `subscribeDecisions`' third argument, `onStatus('reconnecting' | 'live')`, lets Live
   activity say "Reconnecting to the stream…"; `Machine.revoked` (`{ by, at }`) puts
   "Token revoked · by Lena W. · 14:32" on a revoked machine's row; an inbox four-eyes
   row's `changeId` opens that change through `links.pendingChange`.
@@ -208,16 +208,15 @@ section shows the whole embedding):
   Labs blue, Northwind ink).
 - The list pages keep their filters in the address (`/machines?kind=ci&os=macOS%2015`,
   `/cases?owner=Ravi%20S.`, `/activity?person=Maya%20R.&day=7d`,
-  `/sessions?rule=token-egress&risk=high`), so a filtered list can be shared and Back
+  `/sessions?view=deny&agent=Codex&risk=high`), so a filtered list can be shared and Back
   leaves the page. `ConsoleData.machines`, `cases` and `activity` take the filters as
   optional fields and may return `facets` (every OS, owner, rule, person, action) for the
   choices; an implementation that ignores a filter still shows the right rows, because the
-  page applies each filter again. `SessionRow.rules` (the rule ids that held or denied in
-  the session) and `SessionsPage.myTeam` (the viewer's group) turn on the Sessions page's
-  Rule filter and "My team" view.
-- "Save current filters" on Sessions keeps a person's views in this browser only, under
-  the workspace's `cacheScope` and the person (`user.email`, else `user.name`); the page
-  says so.
+  page applies each filter again. On Sessions, `SessionRow.kinds` (calls by tool kind)
+  draws the Activity bar and the Wrote files and Used MCP chips, `SessionRow.ci` the CI
+  runs view and `SessionRow.risk` the host's risk (else a deny is High, a review Medium);
+  a session's `files.names`, `mcpTools` and `findings` fill its tabs where the host sends
+  them, and each is left out otherwise.
 - The page title (`PageHeader`) takes focus when a navigation brings a screen in, never
   while a modal dialog is open or the person is using a control on the page.
 

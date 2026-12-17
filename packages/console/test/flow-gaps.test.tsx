@@ -9,7 +9,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { Avatar, ConsoleDataError, ICON, Icon, PlannedButton, PlannedTag, avatarFill, hostTemplateHref } from '../src';
-import type { ApprovalOutcome, ConsoleData, StreamStatus } from '../src';
+import type { ApprovalOutcome, StreamStatus } from '../src';
 import { ConnectedPanel } from '../src/screens';
 import { MAYA, renderConsole, sample } from './helpers';
 
@@ -19,18 +19,6 @@ const require = createRequire(import.meta.url);
 /** A link's address. */
 function hrefOf(name: string | RegExp): string | null {
   return screen.getByRole('link', { name }).getAttribute('href');
-}
-
-/** A sample without one optional ConsoleData method, as a host that does not offer it. */
-function without<K extends keyof ConsoleData>(data: ConsoleData, key: K): ConsoleData {
-  Reflect.deleteProperty(data, key);
-  return data;
-}
-
-async function aSession(data = sample()) {
-  const row = (await data.sessions({ range: '7d' })).items.find((s) => s.machine === 'sam-thinkpad') ?? (await data.sessions({ range: '7d' })).items[0];
-  if (!row) throw new Error('the sample has sessions');
-  return { data, row };
 }
 
 describe('inbox: each row opens the thing it is about', () => {
@@ -161,40 +149,6 @@ describe('sessions', () => {
     await user.click(screen.getByRole('button', { name: 'Show 7 days' }));
     await waitFor(() => expect(sessions).toHaveBeenCalledWith({ range: '7d' }, expect.anything()));
     expect(await screen.findByRole('table')).toBeTruthy();
-  });
-});
-
-describe('Verify', () => {
-  it('the host checks the chain; the page shows “Chain intact”', async () => {
-    const user = userEvent.setup();
-    const { data, row } = await aSession();
-    const verify = vi.spyOn(data as Required<ConsoleData>, 'verifySession');
-    renderConsole({ route: `/sessions/${row.id}`, data });
-    await user.click(await screen.findByRole('button', { name: 'Verify' }));
-    expect((await screen.findByText(/^Chain intact\./)).textContent).toBe(`Chain intact. ${row.calls.toLocaleString('en')} entries from ${row.machine} verified against its signed checkpoint.`);
-    expect(verify).toHaveBeenCalledWith(row.id);
-  });
-
-  it('a broken chain names the entry and the command for the machine’s person', async () => {
-    const user = userEvent.setup();
-    const { data, row } = await aSession();
-    vi.spyOn(data as Required<ConsoleData>, 'verifySession').mockResolvedValue({ intact: false, brokenAt: 1_204_902, machine: row.machine });
-    renderConsole({ route: `/sessions/${row.id}`, data });
-    await user.click(await screen.findByRole('button', { name: 'Verify' }));
-    expect((await screen.findByText(/Chain broken at entry/)).closest('.callout')?.textContent).toBe('Chain broken at entry 1,204,902. Ask the machine’s person to run openmoat audit verify.');
-  });
-
-  it('a host without the check shows Verify planned, and asks for nothing', async () => {
-    const user = userEvent.setup();
-    const onAction = vi.fn();
-    const { data, row } = await aSession();
-    renderConsole({ route: `/sessions/${row.id}`, data: without(data, 'verifySession'), onAction });
-    const button = await screen.findByRole('button', { name: 'Verify' });
-    expect(button.getAttribute('aria-disabled')).toBe('true');
-    expect(button.closest('[data-planned]')?.textContent).toContain('Planned');
-    await user.click(button);
-    expect(onAction).not.toHaveBeenCalled();
-    expect(screen.queryByText(/^Chain intact/)).toBeNull();
   });
 });
 

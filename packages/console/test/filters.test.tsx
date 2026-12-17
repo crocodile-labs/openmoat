@@ -1,14 +1,12 @@
 // The list pages' filters, end to end: each one in the
 // address, sent to the data, and applied again by the page for an implementation that
-// does not know it; the Sessions page's views, rules and saved filters; and the states of
+// does not know it; and the states of
 // a workspace before its first report.
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { filterActivity, filterCases, filterMachines, filterSessions } from '../src/data/filters';
 import type { SessionFilter } from '../src/data/filters';
-import { MY_TEAM } from '../src/data/sample/fixtures';
 import { renderConsole, sample } from './helpers';
 
 /** The rows of the page's one table, by the text of their first cell. */
@@ -22,12 +20,6 @@ function firstCells(): string[] {
       const cell = within(r).getAllByRole('cell')[0];
       return (cell?.querySelector('.cell-stack > :first-child') ?? cell)?.textContent ?? '';
     });
-}
-
-/** Shows the address's query, so a test can read what the filters wrote. */
-function Address() {
-  const { search } = useLocation();
-  return <output data-testid="address">{search}</output>;
 }
 
 afterEach(() => {
@@ -99,43 +91,6 @@ describe('Activity log: person, action and day', () => {
   });
 });
 
-describe('Sessions: views, filters and saved filters', () => {
-  it('Rule shows the sessions a rule held or denied in', async () => {
-    renderConsole({ route: '/sessions?rule=destructive' });
-    await screen.findByRole('table');
-    await waitFor(() => expect(firstCells().length).toBe(2));
-    expect(within(screen.getByRole('table')).getAllByRole('link').map((a) => a.textContent)).toEqual(['Claude Code', 'Codex']);
-  });
-
-  it('“My team” shows the viewer’s group only', async () => {
-    const user = userEvent.setup();
-    renderConsole({ route: '/sessions' });
-    await screen.findByRole('table');
-    await user.click(screen.getByRole('button', { name: 'My team' }));
-    const people = within(screen.getByRole('table')).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[1]?.textContent ?? '');
-    expect(people.length).toBeGreaterThan(0);
-    expect(people.every((p) => MY_TEAM.some((name) => p.endsWith(name)))).toBe(true);
-  });
-
-  it('saves the current filters for this person in this browser, and says so', async () => {
-    const user = userEvent.setup();
-    renderConsole({ route: '/sessions?risk=high', extraRoutes: [], topBarStart: <Address /> });
-    await screen.findByRole('table');
-    expect(screen.getByText('Saved in this browser, for you only.')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Save current filters' }));
-    const saved = await screen.findByRole('button', { name: 'Risk: High' });
-    expect(saved.getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByRole('button', { name: 'Save current filters' }).hasAttribute('disabled')).toBe(true);
-    // Another view, then the saved one again: its filters come back.
-    await user.click(screen.getByRole('button', { name: 'All sessions' }));
-    await waitFor(() => expect(screen.getByTestId('address').textContent).toBe(''));
-    await user.click(screen.getByRole('button', { name: 'Risk: High' }));
-    await waitFor(() => expect(screen.getByTestId('address').textContent).toBe('?risk=high'));
-    const key = Object.keys(window.localStorage).find((k) => k.includes('saved-views'));
-    expect(key).toContain('Maya R.');
-  });
-});
-
 describe('the filters’ meaning', () => {
   it('match what each filter names, and `all` filters nothing', async () => {
     const data = sample();
@@ -148,10 +103,11 @@ describe('the filters’ meaning', () => {
     expect(filterActivity(log, { search: '', day: 'today' }, data.now()).length).toBe(log.length);
     expect(filterActivity(log, { search: 'sso' }, data.now()).map((e) => e.action)).toEqual(['sso.setting.changed']);
     const sessions = (await data.sessions({ range: '7d' })).items;
-    const none: SessionFilter = { view: 'all', search: '', person: 'all', machine: 'all', agent: 'all', model: 'all', verdict: 'all', rule: 'all', risk: 'all' };
-    expect(filterSessions(sessions, none, null)).toHaveLength(sessions.length);
-    expect(filterSessions(sessions, { ...none, model: 'none' }, null).every((s) => s.model === null)).toBe(true);
-    expect(filterSessions(sessions, { ...none, view: 'team' }, null)).toEqual([]);
+    const none: SessionFilter = { view: 'all', chip: 'all', search: '', person: 'all', machine: 'all', agent: 'all', model: 'all', risk: 'all' };
+    expect(filterSessions(sessions, none)).toHaveLength(sessions.length);
+    expect(filterSessions(sessions, { ...none, model: 'none' }).every((s) => s.model === null)).toBe(true);
+    expect(filterSessions(sessions, { ...none, view: 'ci' }).map((s) => s.machine)).toEqual(['ci-runner-02', 'ci-runner-05']);
+    expect(filterSessions(sessions, { ...none, chip: 'stopped' }).every((s) => s.verdicts.review + s.verdicts.deny > 0)).toBe(true);
   });
 });
 

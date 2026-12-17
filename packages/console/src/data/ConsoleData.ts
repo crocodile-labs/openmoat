@@ -66,7 +66,7 @@ import type {
   SearchHit,
   SecretsPage,
   SessionDetail,
-  SessionVerification,
+  SessionCallFilter,
   SessionsPage,
   ShellInfo,
   UsageReport,
@@ -134,11 +134,10 @@ export interface ConsoleData {
   sessions(q: { readonly range: Range }, opts?: RequestOptions): Promise<SessionsPage>;
   session(id: string, opts?: RequestOptions): Promise<SessionDetail>;
   /**
-   * Checks a session's hash chain in place against its machine's signed checkpoint
-   * (Verify). Optional: a host without it leaves it out, and the page shows
-   * Verify disabled and tagged Planned. Report a broken chain as a result, not an error.
+   * A page of one session's calls, newest first, from `cursor` (`null`: the first page),
+   * those `filter` picks. Optional: a host without it lists `SessionDetail.events` alone.
    */
-  verifySession?(id: string, opts?: RequestOptions): Promise<SessionVerification>;
+  sessionCalls?(id: string, q: { readonly filter: SessionCallFilter; readonly cursor: string | null; readonly limit: number }, opts?: RequestOptions): Promise<DecisionsPage>;
   /** A page of decisions, newest first. */
   decisions(q: { readonly filter: DecisionFilter; readonly cursor: string | null; readonly limit: number }, opts?: RequestOptions): Promise<DecisionsPage>;
   /**

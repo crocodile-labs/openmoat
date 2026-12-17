@@ -15,9 +15,12 @@ import type {
   InventoryRow,
   Machine,
   McpServer,
+  NamedUse,
   Policies,
   PolicyRule,
+  SessionDetail,
   SessionRow,
+  Taint,
   TaintLink,
   TokenCounts,
   ToolKind,
@@ -60,7 +63,8 @@ export function dayAt(now: number, days: number, hms: string): number {
 export interface SessionExtra {
   readonly events: Decision[];
   readonly taint: TaintLink[] | null;
-  readonly files: { readonly written: number; readonly hashes: string[] };
+  readonly files: SessionDetail['files'];
+  readonly mcpTools?: readonly NamedUse[];
   readonly usage: TokenCounts | null;
   readonly repository: { readonly hash: string; readonly name: string | null } | null;
 }
@@ -295,48 +299,60 @@ export function buildFixtures(now: number, rnd: Random): Fixtures {
 
   // ---- sessions (Sessions-List, Session-Detail) ----
   const v = (allow: number, defer: number, review: number, deny: number): Record<Verdict, number> => ({ allow, defer, review, deny });
+  /** A session's calls spread over the tool kinds in fixed shares (percent); the rest are shell. */
+  const kindsOf = (calls: number, read: number, write: number, fetch: number, mcp: number): Partial<Record<ToolKind, number>> => {
+    const part = (pct: number): number => Math.floor((calls * pct) / 100);
+    const shares = { 'fs.read': part(read), 'fs.write': part(write), fetch: part(fetch), mcp: part(mcp) };
+    return { shell: calls - shares['fs.read'] - shares['fs.write'] - shares.fetch - shares.mcp, ...shares };
+  };
   const row = (
     prefix: string,
     agent: string,
     model: string | null,
     machine: string,
-    person: string,
+    person: string | null,
     startedAt: number,
     length: number,
     live: boolean,
     verdicts: Record<Verdict, number>,
-    taint: SessionRow['taint'],
+    taint: Taint,
     rules: string[],
-  ): SessionRow => ({
-    id: hash(prefix),
-    agent,
-    model,
-    machine,
-    person,
-    startedAt,
-    lastCallAt: startedAt + length,
-    live,
-    calls: verdicts.allow + verdicts.defer + verdicts.review + verdicts.deny,
-    verdicts,
-    taint,
-    rules,
-  });
+    shares: readonly [read: number, write: number, fetch: number, mcp: number],
+  ): SessionRow => {
+    const calls = verdicts.allow + verdicts.defer + verdicts.review + verdicts.deny;
+    return {
+      id: hash(prefix),
+      agent,
+      model,
+      machine,
+      person,
+      ...(person === null ? { ci: true } : {}),
+      startedAt,
+      lastCallAt: startedAt + length,
+      live,
+      calls,
+      verdicts,
+      taint,
+      rules,
+      kinds: kindsOf(calls, ...shares),
+    };
+  };
   // The Sessions page's rows, with their calls, denies and lengths. The two live ones
   // start before the sample's "now"; a Low row's
   // small grey share is left to the agent (defer), which keeps it Low.
-  const samRow = row('c7d2', 'Claude Code', 'sonnet-4-5', 'sam-thinkpad', 'Sam O.', today('11:50'), 139 * MIN, true, v(398, 0, 12, 2), 'private', ['token-egress', 'destructive', 'package-near-miss', 'mcp-tool-held', 'canary']);
+  const samRow = row('c7d2', 'Claude Code', 'sonnet-4-5', 'sam-thinkpad', 'Sam O.', today('11:50'), 139 * MIN, true, v(398, 0, 12, 2), 'private', ['token-egress', 'destructive', 'package-near-miss', 'mcp-tool-held', 'canary'], [30, 12, 6, 8]);
   // Maya's live session, the one the local console's session page opens.
-  const mayaRow = row('4f2a', 'Claude Code', 'opus-4-5', 'maya-mbp', 'Maya R.', today('13:50'), 19 * MIN, true, v(250, 1, 2, 1), 'untrusted', ['secrets-paths', 'injected-input', 'session-taint']);
+  const mayaRow = row('4f2a', 'Claude Code', 'opus-4-5', 'maya-mbp', 'Maya R.', today('13:50'), 19 * MIN, true, v(250, 1, 2, 1), 'untrusted', ['secrets-paths', 'injected-input', 'session-taint'], [31, 5, 7, 10]);
   const sessionRows: SessionRow[] = [
     samRow,
-    row('9e10', 'Codex', 'gpt-5-codex', 'ci-runner-02', 'CI', today('13:51'), 18 * MIN, true, v(90, 0, 5, 1), 'clean', ['destructive']),
+    row('9e10', 'Codex', 'gpt-5-codex', 'ci-runner-02', null, today('13:51'), 18 * MIN, true, v(90, 0, 5, 1), 'clean', ['destructive'], [22, 10, 0, 0]),
     mayaRow,
-    row('b81d', 'Cursor', null, 'lena-air', 'Lena W.', today('13:05'), 52 * MIN, false, v(179, 0, 9, 0), 'untrusted', ['injected-input']),
-    row('5e3c', 'Claude Code', 'opus-4-5', 'maya-mbp', 'Maya R.', today('11:30'), 64 * MIN, false, v(251, 3, 0, 0), 'clean', []),
-    row('7aa1', 'Gemini CLI', 'gemini-2.5-pro', 'ravi-linux', 'Ravi S.', today('10:47'), 36 * MIN, false, v(68, 0, 3, 0), 'clean', ['package-near-miss']),
-    row('c3e7', 'Codex', 'gpt-5-codex', 'ci-runner-05', 'CI', today('09:58'), 11 * MIN, false, v(44, 0, 0, 0), 'clean', []),
-    row('d4b8', 'Claude Code', 'sonnet-4-5', 'lena-air', 'Lena W.', dayAt(now, 1, '17:20'), 182 * MIN, false, v(597, 0, 12, 1), 'untrusted', ['runs-later', 'token-egress']),
-    row('0e9f', 'Cursor', null, 'dev-linux-04', 'Arjun K.', dayAt(now, 1, '15:41'), 27 * MIN, false, v(81, 2, 0, 0), 'clean', []),
+    row('b81d', 'Cursor', null, 'lena-air', 'Lena W.', today('13:05'), 52 * MIN, false, v(179, 0, 9, 0), 'untrusted', ['injected-input'], [47, 12, 3, 6]),
+    row('5e3c', 'Claude Code', 'opus-4-5', 'maya-mbp', 'Maya R.', today('11:30'), 64 * MIN, false, v(251, 3, 0, 0), 'clean', [], [36, 15, 5, 4]),
+    row('7aa1', 'Gemini CLI', 'gemini-2.5-pro', 'ravi-linux', 'Ravi S.', today('10:47'), 36 * MIN, false, v(68, 0, 3, 0), 'clean', ['package-near-miss'], [52, 10, 6, 0]),
+    row('c3e7', 'Codex', 'gpt-5-codex', 'ci-runner-05', null, today('09:58'), 11 * MIN, false, v(44, 0, 0, 0), 'clean', [], [20, 8, 0, 0]),
+    row('d4b8', 'Claude Code', 'sonnet-4-5', 'lena-air', 'Lena W.', dayAt(now, 1, '17:20'), 182 * MIN, false, v(597, 0, 12, 1), 'untrusted', ['runs-later', 'token-egress'], [37, 14, 5, 5]),
+    row('0e9f', 'Cursor', null, 'dev-linux-04', 'Arjun K.', dayAt(now, 1, '15:41'), 27 * MIN, false, v(81, 2, 0, 0), 'clean', [], [40, 9, 2, 0]),
   ];
 
   // Sam's session (Session-Detail): sam-thinkpad sends hashes only, with taint, usage and identities on.
@@ -403,7 +419,19 @@ export function buildFixtures(now: number, rnd: Random): Fixtures {
       {
         events: mayaEvents,
         taint: mayaTaint,
-        files: { written: 2, hashes: [hash('c0ffee'), hash('51ab0c')] },
+        files: {
+          written: 2,
+          hashes: [hash('c0ffee'), hash('51ab0c')],
+          names: [
+            { name: 'CLAUDE.md', calls: 1, lastAt: today('14:07') },
+            { name: 'src/checkout/cart.rs', calls: 1, lastAt: today('14:05') },
+          ],
+        },
+        mcpTools: [
+          { name: 'mcp__github__list_issues', calls: 12, lastAt: today('14:04') },
+          { name: 'mcp__github__get_file_contents', calls: 8, lastAt: today('14:03') },
+          { name: 'mcp__linear__search_issues', calls: 5, lastAt: today('13:59') },
+        ],
         usage: { input: 212_000, output: 18_400, cached: 640_000, reasoning: null },
         repository: { hash: hash('e8039d'), name: 'acme/shop-api' },
       },

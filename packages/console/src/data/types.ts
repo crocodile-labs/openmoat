@@ -59,8 +59,8 @@ export interface Decision {
   readonly rules: readonly string[];
   /** The keyed hash of the agent's session id. */
   readonly session: string;
-  /** How long the machine took to decide, in milliseconds. */
-  readonly checkMs: number;
+  /** How long the machine took to decide, in milliseconds; absent where the host does not keep it (Cloud). */
+  readonly checkMs?: number;
   /**
    * Why, in a few words: the title of the deciding rule, from the policy the host holds
    * (the team bundle, the machine's own policy). Never text from the call itself.
@@ -495,20 +495,34 @@ export interface InventoryPage {
 /** What a session has read, which makes its later calls stricter. */
 export type Taint = 'clean' | 'untrusted' | 'private' | 'private-untrusted';
 
+/** A session's risk: High, Medium or Low. */
+export type SessionRisk = 'high' | 'medium' | 'low';
+
 export interface SessionRow {
-  /** The session's keyed hash. */
+  /** The session's id: its keyed hash (Cloud's also names its machine). Opaque to the console. */
   readonly id: string;
   readonly agent: string;
   /** The model, only from a machine that reports usage (group `usage`); `null` otherwise. */
   readonly model: string | null;
   readonly machine: string;
-  readonly person: string;
+  /** The machine's person; `null` for a machine with none (a CI runner, an owner who left). */
+  readonly person: string | null;
+  /** A CI runner's session (the "CI runs" view). Absent: not a CI runner's. */
+  readonly ci?: boolean;
   readonly startedAt: Millis;
   readonly lastCallAt: Millis;
   readonly live: boolean;
   readonly calls: number;
   readonly verdicts: Readonly<Record<Verdict, number>>;
-  readonly taint: Taint;
+  /** What the session read, from taint steps; absent where the machine does not send them. */
+  readonly taint?: Taint;
+  /** The host's risk; absent, the console derives it from the verdicts (`riskOf`). */
+  readonly risk?: SessionRisk;
+  /**
+   * The session's calls by tool kind (the list's Activity bar, Wrote files, Used MCP).
+   * Absent where the host does not count them: the bar shows "—".
+   */
+  readonly kinds?: Readonly<Partial<Record<ToolKind, number>>>;
   /**
    * The rule ids that held or denied a call in the session, for the Rule filter (rule
    * ids only, never a call's text). Optional: absent, the Rule filter is not offered.
@@ -518,12 +532,28 @@ export interface SessionRow {
 
 export interface SessionsPage {
   readonly items: readonly SessionRow[];
-  /**
-   * The people in the viewer's own groups, for the "My team" view. Absent or
-   * `null` where the workspace has no groups or the host does not say: the view is not
-   * offered.
-   */
-  readonly myTeam?: readonly string[] | null;
+}
+
+/** An open finding this session's held or denied calls count in (Cloud's findings). */
+export interface SessionFinding {
+  /** The finding's id: its page is `findings/<id>`. */
+  readonly id: string;
+  readonly ruleId: string;
+  readonly severity: 'medium' | 'high' | 'critical';
+}
+
+/** A name (a file written, an MCP tool called) with how often and when last: from full text only. */
+export interface NamedUse {
+  readonly name: string;
+  readonly calls: number;
+  readonly lastAt: Millis;
+}
+
+/** Which of a session's calls the Calls and Approvals tabs ask for; every field optional. */
+export interface SessionCallFilter {
+  readonly verdicts?: readonly Verdict[];
+  readonly kind?: ToolKind;
+  readonly rule?: string;
 }
 
 /** How a call tainted its session (ADR-153 §3): a closed list, never a path or a URL. */
@@ -549,8 +579,10 @@ export type TaintLink =
 
 export interface SessionDetail {
   readonly session: SessionRow;
-  readonly agentVersion: string;
-  readonly protection: Protection;
+  /** The agent's version, from the machine's inventory; `null` when the host does not have it. */
+  readonly agentVersion: string | null;
+  /** How the agent is protected; `null` when the host does not have it. */
+  readonly protection: Protection | null;
   readonly os: string;
   /** Whether the machine sends full text; otherwise every call is a keyed hash. */
   readonly fullText: boolean;
@@ -560,22 +592,25 @@ export interface SessionDetail {
   readonly timeline: readonly { readonly start: Millis; readonly allow: number; readonly review: number; readonly deny: number }[];
   /** The calls listed (every stopped one, and the allowed ones the host keeps), newest first. */
   readonly events: readonly Decision[];
+  /**
+   * The cursor of the calls after `events`, for `ConsoleData.sessionCalls`; absent or
+   * `null`, `events` are all the host lists.
+   */
+  readonly next?: string | null;
   /** `null` when the machine does not send taint steps (group `taint` off). */
   readonly taint: readonly TaintLink[] | null;
-  /** Files the agent wrote: a count and the writes' keyed hashes; names only as call text from a full-text machine. */
-  readonly files: { readonly written: number; readonly hashes: readonly string[] };
+  /**
+   * Files the agent wrote: a count and the writes' keyed hashes; `names` (each file's
+   * writes) only from a full-text machine, to a viewer allowed to see its text.
+   */
+  readonly files: { readonly written: number; readonly hashes: readonly string[]; readonly names?: readonly NamedUse[] };
+  /** MCP tools called, by name: only from a full-text machine, to a viewer allowed to see its text. */
+  readonly mcpTools?: readonly NamedUse[];
+  /** Open findings this session's calls count in; absent where the host keeps no findings. */
+  readonly findings?: readonly SessionFinding[];
   /** `null`: the agent does not report usage, or the machine does not send it (group `usage` off). */
   readonly usage: TokenCounts | null;
 }
-
-/**
- * A session's chain checked against its machine's signed checkpoint (Verify):
- * intact, with how many entries were checked, or broken, with the first entry that does
- * not link to the one before.
- */
-export type SessionVerification =
-  | { readonly intact: true; readonly entries: number; readonly machine: string }
-  | { readonly intact: false; readonly brokenAt: number; readonly machine: string };
 
 // ---- Live activity ----
 

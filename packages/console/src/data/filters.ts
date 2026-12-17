@@ -2,7 +2,7 @@
 // page applies them again to whatever an implementation returns, so a `ConsoleData`
 // that does not know a newer, optional filter still shows the right rows.
 
-import type { ActivityDay, ActivityEntry, ActivityFilter, CaseFilter, CaseRow, Machine, MachineFilter, Millis, SessionRow, Verdict } from './types';
+import type { ActivityDay, ActivityEntry, ActivityFilter, CaseFilter, CaseRow, Machine, MachineFilter, Millis, SessionRisk, SessionRow, ToolKind } from './types';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -65,47 +65,112 @@ export function filterActivity(items: readonly ActivityEntry[], q: ActivityFilte
 
 // ---- sessions: the list is one range's sessions, filtered on the page ----
 
-export type SessionRisk = 'high' | 'medium' | 'low';
-
-/** A deny makes a session High, a review Medium, everything allowed Low. */
+/**
+ * A deny makes a session High, a review Medium, everything allowed Low: the host's own
+ * risk when it sends one (Cloud's comes from the same verdicts until machines send what a
+ * session read).
+ */
 export function riskOf(s: SessionRow): SessionRisk {
-  return s.verdicts.deny > 0 ? 'high' : s.verdicts.review > 0 ? 'medium' : 'low';
+  return s.risk ?? (s.verdicts.deny > 0 ? 'high' : s.verdicts.review > 0 ? 'medium' : 'low');
 }
 
-/** A saved view of the Sessions page: a built-in one or the filters a person saved. */
-export type SessionView = 'all' | 'deny' | 'ci' | 'team' | 'long';
+/** The Sessions page's views (its tabs, each with its count). */
+export type SessionView = 'all' | 'deny' | 'ci' | 'long';
+export const SESSION_VIEWS: readonly SessionView[] = ['all', 'deny', 'ci', 'long'];
+
+/** The Sessions page's quick filters (the chips over the table). */
+export type SessionChip = 'all' | 'stopped' | 'live' | 'files' | 'mcp';
+export const SESSION_CHIPS: readonly SessionChip[] = ['all', 'stopped', 'live', 'files', 'mcp'];
+
+/** The Activity bar's groups of tool kinds, in the board's order. */
+export type ActivityGroup = 'shell' | 'read' | 'write' | 'fetch' | 'mcp' | 'other';
+export const ACTIVITY_GROUPS: readonly ActivityGroup[] = ['shell', 'read', 'write', 'fetch', 'mcp', 'other'];
+
+const GROUP_OF: Readonly<Record<ToolKind, ActivityGroup>> = {
+  shell: 'shell',
+  'fs.read': 'read',
+  'fs.write': 'write',
+  fetch: 'fetch',
+  net: 'fetch',
+  'web.search': 'fetch',
+  mcp: 'mcp',
+  'tool.unknown': 'other',
+  'env.read': 'other',
+  'env.set': 'other',
+};
+
+/**
+ * A session's calls by Activity group; `null` where the host does not count kinds. Calls
+ * with no tool kind (a tool OpenMoat does not govern) are Other.
+ */
+export function activityOf(s: SessionRow): Readonly<Record<ActivityGroup, number>> | null {
+  if (s.kinds === undefined) return null;
+  const out: Record<ActivityGroup, number> = { shell: 0, read: 0, write: 0, fetch: 0, mcp: 0, other: 0 };
+  let counted = 0;
+  for (const [kind, n] of Object.entries(s.kinds) as [ToolKind, number][]) {
+    const group = Object.hasOwn(GROUP_OF, kind) ? GROUP_OF[kind] : 'other';
+    out[group] += n;
+    counted += n;
+  }
+  out.other += Math.max(0, s.calls - counted);
+  return out;
+}
 
 export interface SessionFilter {
   readonly view: SessionView;
+  readonly chip: SessionChip;
   readonly search: string;
   readonly person: string;
   readonly machine: string;
   readonly agent: string;
   /** A model id, or `none` for sessions whose machine does not report one. */
   readonly model: string;
-  /** Sessions with at least one call of this verdict. */
-  readonly verdict: Verdict | 'all';
-  readonly rule: string;
   readonly risk: SessionRisk | 'all';
 }
 
-const TWO_HOURS = 2 * 60 * 60 * 1000;
+/** A long session runs over two hours. */
+export const LONG_SESSION_MS = 2 * 60 * 60 * 1000;
 
-export function filterSessions(items: readonly SessionRow[], q: SessionFilter, myTeam: readonly string[] | null | undefined): SessionRow[] {
+/** Whether `s` is in `view` (each view's count on its tab). */
+export function inView(s: SessionRow, view: SessionView): boolean {
+  switch (view) {
+    case 'all':
+      return true;
+    case 'deny':
+      return s.verdicts.deny > 0;
+    case 'ci':
+      return s.ci === true;
+    case 'long':
+      return s.lastCallAt - s.startedAt > LONG_SESSION_MS;
+  }
+}
+
+function inChip(s: SessionRow, chip: SessionChip): boolean {
+  switch (chip) {
+    case 'all':
+      return true;
+    case 'stopped':
+      return s.verdicts.review + s.verdicts.deny > 0;
+    case 'live':
+      return s.live;
+    case 'files':
+      return (s.kinds?.['fs.write'] ?? 0) > 0;
+    case 'mcp':
+      return (s.kinds?.mcp ?? 0) > 0;
+  }
+}
+
+export function filterSessions(items: readonly SessionRow[], q: SessionFilter): SessionRow[] {
   const all = (v: string): boolean => v === 'all';
   return items.filter(
     (s) =>
-      (q.view !== 'deny' || s.verdicts.deny > 0) &&
-      (q.view !== 'ci' || s.person === 'CI') &&
-      (q.view !== 'long' || s.lastCallAt - s.startedAt > TWO_HOURS) &&
-      (q.view !== 'team' || (myTeam ?? []).includes(s.person)) &&
-      matches(q.search, [s.agent, s.person, s.machine, s.model ?? '', ...(s.rules ?? [])]) &&
+      inView(s, q.view) &&
+      inChip(s, q.chip) &&
+      matches(q.search, [s.agent, s.person ?? '', s.machine, s.model ?? '', ...(s.rules ?? [])]) &&
       (all(q.person) || s.person === q.person) &&
       (all(q.machine) || s.machine === q.machine) &&
       (all(q.agent) || s.agent === q.agent) &&
       (all(q.model) || (q.model === 'none' ? s.model === null : s.model === q.model)) &&
-      (q.verdict === 'all' || s.verdicts[q.verdict] > 0) &&
-      (all(q.rule) || (s.rules ?? []).includes(q.rule)) &&
       (q.risk === 'all' || riskOf(s) === q.risk),
   );
 }

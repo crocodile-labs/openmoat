@@ -8,7 +8,7 @@
 // other. `test/cache-scope.test.tsx` reads the sources and fails on any call that
 // bypasses the factory.
 
-import { hashKey, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { hashKey, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ConsoleData, StreamStatus } from './ConsoleData';
 import type {
@@ -20,6 +20,7 @@ import type {
   ResolveCaseInput,
   Decision,
   DecisionFilter,
+  DecisionsPage,
   DraftRuleInput,
   FindingMark,
   FindingType,
@@ -27,6 +28,7 @@ import type {
   McpDecisionInput,
   OverviewSetup,
   Range,
+  SessionCallFilter,
 } from './types';
 
 /** The Machines list with no filter: the local console's one machine reads this entry too. */
@@ -62,8 +64,7 @@ export type ConsoleMutation =
   | 'set-machine-approval'
   | 'decide-machine'
   | 'add-case-note'
-  | 'resolve-case'
-  | 'verify-session';
+  | 'resolve-case';
 
 /** The console's query and mutation keys under one cache scope. */
 export function consoleKeys(scope: CacheScope = []) {
@@ -85,6 +86,7 @@ export function consoleKeys(scope: CacheScope = []) {
     inventory: () => [...all, 'inventory'] as const,
     sessions: (range: Range) => [...all, 'sessions', range] as const,
     session: (id: string) => [...all, 'session', id] as const,
+    sessionCalls: (id: string, filter: SessionCallFilter) => [...all, 'session', id, 'calls', filter] as const,
     decisions: (filter: DecisionFilter, limit: number) => [...all, 'decisions', filter, limit] as const,
     liveSummary: () => [...all, 'live-summary'] as const,
     approvals: () => [...all, 'approvals'] as const,
@@ -275,25 +277,6 @@ export function useRevokeMachine() {
   });
 }
 
-/**
- * Checks a session's chain against its machine's signed checkpoint, where the
- * host can (`ConsoleData.verifySession`); `null` when it cannot, so the page keeps Verify
- * planned. A check reads; it changes nothing, so nothing is invalidated.
- */
-export function useVerifySession() {
-  const data = useConsoleData();
-  const keys = useConsoleKeys();
-  const verify = data.verifySession?.bind(data);
-  const mutation = useMutation({
-    mutationKey: keys.mutation('verify-session'),
-    mutationFn: (id: string) => {
-      if (verify === undefined) return Promise.reject(new Error('verifySession is not offered by this host'));
-      return verify(id);
-    },
-  });
-  return verify === undefined ? null : mutation;
-}
-
 export function useSessions(range: Range) {
   const data = useConsoleData();
   const keys = useConsoleKeys();
@@ -304,6 +287,31 @@ export function useSession(id: string) {
   const data = useConsoleData();
   const keys = useConsoleKeys();
   return useQuery({ queryKey: keys.session(id), queryFn: ({ signal }) => data.session(id, { signal }) });
+}
+
+/** How many of a session's calls one page asks for. */
+export const SESSION_CALLS_PAGE = 50;
+
+/**
+ * One session's calls that `filter` picks, a page at a time, newest first, where the host
+ * pages them (`ConsoleData.sessionCalls`); `null` where it does not, and the page lists
+ * `SessionDetail.events` itself.
+ */
+export function useSessionCalls(id: string, filter: SessionCallFilter) {
+  const data = useConsoleData();
+  const keys = useConsoleKeys();
+  const page = data.sessionCalls?.bind(data);
+  const query = useInfiniteQuery({
+    queryKey: keys.sessionCalls(id, filter),
+    enabled: page !== undefined,
+    initialPageParam: null as string | null,
+    getNextPageParam: (last: DecisionsPage) => last.next,
+    queryFn: ({ pageParam, signal }) => {
+      if (page === undefined) return Promise.reject(new Error('sessionCalls is not offered by this host'));
+      return page(id, { filter, cursor: pageParam, limit: SESSION_CALLS_PAGE }, { signal });
+    },
+  });
+  return page === undefined ? null : query;
 }
 
 export function useLiveSummary() {

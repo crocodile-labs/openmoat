@@ -131,7 +131,7 @@ export const CLOUD_CAPABILITIES: ConsoleCapabilities = {
  * of its own). The console shows the button only when the matching capability is on.
  */
 export type ConsoleAction =
-  | { readonly type: 'export'; readonly screen: 'analytics' | 'findings' | 'inventory' }
+  | { readonly type: 'export'; readonly screen: 'analytics' | 'findings' | 'inventory' | 'sessions' }
   /** Export the decisions, checkpoints or the activity log for a range. */
   | { readonly type: 'export-audit'; readonly what: 'decisions' | 'checkpoints' | 'activity'; readonly format: 'jsonl' | 'csv'; readonly days: 30 | 90 | 365 }
   /** Connect a SIEM stream (Business+). */
@@ -157,8 +157,6 @@ export type ConsoleAction =
    * rule's verdict. Offered only where the host reports prompt checks `available`.
    */
   | { readonly type: 'prompt-checks-draft'; readonly serial: number; readonly stage: PromptCheckStage; readonly verdicts: Readonly<Record<PromptCheckRule, 'review' | 'deny'>> }
-  /** Told when Verify runs the session's chain check; the result comes from `ConsoleData.verifySession`. */
-  | { readonly type: 'verify-session'; readonly session: string }
   | { readonly type: 'policy-view-diff'; readonly serial: number }
   | { readonly type: 'policy-download'; readonly serial: number }
   /** E-mail each affected machine's person their machines and the one fix (Cloud). */
