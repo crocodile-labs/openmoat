@@ -295,15 +295,15 @@ export const SESSION_CALLS_PAGE = 50;
 /**
  * One session's calls that `filter` picks, a page at a time, newest first, where the host
  * pages them (`ConsoleData.sessionCalls`); `null` where it does not, and the page lists
- * `SessionDetail.events` itself.
+ * `SessionDetail.events` itself. While `on` is false nothing is asked.
  */
-export function useSessionCalls(id: string, filter: SessionCallFilter) {
+export function useSessionCalls(id: string, filter: SessionCallFilter, on = true) {
   const data = useConsoleData();
   const keys = useConsoleKeys();
   const page = data.sessionCalls?.bind(data);
   const query = useInfiniteQuery({
     queryKey: keys.sessionCalls(id, filter),
-    enabled: page !== undefined,
+    enabled: page !== undefined && on,
     initialPageParam: null as string | null,
     getNextPageParam: (last: DecisionsPage) => last.next,
     queryFn: ({ pageParam, signal }) => {

@@ -1,4 +1,6 @@
-// A session's calls (board 89) and its held and denied calls (boards 90, 91). Where the
+// A session's calls (board 89) and its held, denied and watched calls (boards 90, 91): a
+// watched call ran, and a rule in Watching (a shadow rule) recorded that it would have
+// held or denied it. Where the
 // host pages a session's calls (`ConsoleData.sessionCalls`) the filters go to it and "Show
 // more" asks for the next page; otherwise the calls the session's detail listed are
 // filtered here. A call shows its text only from a full-text machine, otherwise its keyed
@@ -9,8 +11,9 @@ import { Button } from '../../components/Button';
 import { SearchBox } from '../../components/Filters';
 import { Drawer, LoadingRows } from '../../components/Parts';
 import { ErrorState } from '../../components/States';
+import { matchesCall, watchedBy } from '../../data/filters';
 import { useSessionCalls } from '../../data/hooks';
-import type { Decision, SessionCallFilter, SessionDetail, ToolKind, Verdict } from '../../data/types';
+import type { Decision, SessionCallFilter, SessionDetail, ShadowMatch, ToolKind, Verdict } from '../../data/types';
 import { callLabel } from '../../lib/calls';
 import { formatClock, formatCount, formatDayTime } from '../../lib/format';
 import { isRuleId } from '../../lib/ids';
@@ -27,14 +30,13 @@ const KINDS = Object.keys(d.kinds) as ToolKind[];
 /** The verdicts the Approvals & policy tab lists: a person was asked, or a rule said no. */
 const STOPPED: readonly Verdict[] = ['review', 'deny'];
 type Stopped = 'review' | 'deny';
+const WATCHING: SessionCallFilter = { watching: true };
 
-/** The calls `filter` picks: the host's pages, or the detail's own calls filtered here. */
-function useCallList(s: SessionDetail, filter: SessionCallFilter) {
-  const paged = useSessionCalls(s.session.id, filter);
-  if (paged === null) {
-    const items = s.events.filter(
-      (e) => (filter.verdicts === undefined || filter.verdicts.includes(e.verdict)) && (filter.kind === undefined || e.toolKind === filter.kind) && (filter.rule === undefined || e.rules.includes(filter.rule)),
-    );
+/** The calls `filter` picks: the host's pages, or the detail's own calls filtered here. While `on` is false, none. */
+function useCallList(s: SessionDetail, filter: SessionCallFilter, on = true) {
+  const paged = useSessionCalls(s.session.id, filter, on);
+  if (!on || paged === null) {
+    const items = on ? s.events.filter((e) => matchesCall(e, filter)) : [];
     return { items, loading: false, error: null, retry: null, more: null, fetchingMore: false } as const;
   }
   return {
@@ -58,6 +60,16 @@ function whyOf(e: Decision): string | null {
   if (e.verdict !== 'review' && e.verdict !== 'deny') return null;
   const rule = e.rules[0];
   return e.why ?? (rule === undefined ? null : ruleWhy(rule));
+}
+
+/** The shadow match a call that ran was watched by; `null` for a held or denied call, or one no shadow rule would have stopped. */
+function watchOf(e: Decision): ShadowMatch | null {
+  return STOPPED.includes(e.verdict) ? null : watchedBy(e);
+}
+
+/** A shadow match's rule id, or the hidden-rule words when it is not one. */
+function shadowRule(w: ShadowMatch): string {
+  return isRuleId(w.rule) ? w.rule : common.ruleHidden;
 }
 
 function VerdictMark({ verdict }: { readonly verdict: Verdict }) {
@@ -168,6 +180,7 @@ function Evidence({ e, s, onClose }: { readonly e: Decision; readonly s: Session
   const v = d.evidence;
   const call = callLabel(e.call, e.toolKind);
   const verdict = e.verdict === 'deny' ? 'deny' : 'review';
+  const watched = watchOf(e);
   const r = s.session;
   const rows = (title: string, items: readonly (readonly [string, string])[]) => (
     <section className="ss-ev">
@@ -201,7 +214,7 @@ function Evidence({ e, s, onClose }: { readonly e: Decision; readonly s: Session
     >
       {rows(v.decision, [
         [v.result, c.verdicts[e.verdict]],
-        [v.rule, `${ruleOf(e)} · ${d.approvals.ruleVerdict[verdict]}`],
+        [v.rule, watched === null ? `${ruleOf(e)} · ${d.approvals.ruleVerdict[verdict]}` : `${shadowRule(watched)} · ${d.approvals.ruleVerdict.watching}`],
       ])}
       {rows(v.call, [
         [v.command, call],
@@ -215,16 +228,40 @@ function Evidence({ e, s, onClose }: { readonly e: Decision; readonly s: Session
   );
 }
 
+type Show = Stopped | 'watching' | 'all';
+
+/** The rows a filter lists: held and denied calls, watched ones, or both ("All"), newest first. */
+function useApprovalList(s: SessionDetail, show: Show) {
+  const watching = typeof s.watching === 'number';
+  const main = useCallList(s, show === 'watching' ? WATCHING : { verdicts: show === 'all' ? STOPPED : [show] });
+  const watched = useCallList(s, WATCHING, show === 'all' && watching);
+  const seen = new Set(main.items.map((e) => e.id));
+  const items = [...main.items, ...watched.items.filter((e) => !seen.has(e.id))].sort((a, b) => b.at - a.at);
+  const lists = [main, watched];
+  const more = lists.flatMap((l) => (l.more === null ? [] : [l.more]));
+  const retry = lists.flatMap((l) => (l.error !== null && l.retry !== null ? [l.retry] : []));
+  return {
+    items,
+    loading: main.loading || watched.loading,
+    error: main.error ?? watched.error,
+    retry: () => retry.forEach((r) => r()),
+    more: more.length === 0 ? null : () => more.forEach((m) => m()),
+    fetchingMore: main.fetchingMore || watched.fetchingMore,
+  } as const;
+}
+
 export function SessionApprovals({ s }: { readonly s: SessionDetail }) {
   const a = d.approvals;
-  const [show, setShow] = useState<Stopped | 'all'>('all');
+  const [show, setShow] = useState<Show>('all');
   const [open, setOpen] = useState<Decision | null>(null);
-  const list = useCallList(s, { verdicts: show === 'all' ? STOPPED : [show] });
+  const list = useApprovalList(s, show);
   const v = s.session.verdicts;
-  const count: Readonly<Record<Stopped | 'all', number>> = { all: v.review + v.deny, deny: v.deny, review: v.review };
+  const watching = s.watching;
+  const count: Readonly<Record<Show, number>> = { all: v.review + v.deny + (watching ?? 0), deny: v.deny, review: v.review, watching: watching ?? 0 };
+  const filters: readonly Show[] = watching === undefined ? ['all', 'deny', 'review'] : ['all', 'deny', 'review', 'watching'];
   return (
     <>
-      <dl className="ss-kp ss-kp-4">
+      <dl className={`ss-kp ${watching === undefined ? 'ss-kp-4' : 'ss-kp-5'}`}>
         <div>
           <dt>{a.total}</dt>
           <dd>{formatCount(s.session.calls)}</dd>
@@ -242,10 +279,17 @@ export function SessionApprovals({ s }: { readonly s: SessionDetail }) {
           <dt>{a.held}</dt>
           <dd>{formatCount(v.review)}</dd>
         </div>
+        {watching !== undefined && (
+          <div>
+            <dt>{a.watching}</dt>
+            <dd>{formatCount(watching)}</dd>
+            <dd className="ss-kpem">{a.wouldStop}</dd>
+          </div>
+        )}
       </dl>
       <div className="ss-seg">
         <div role="group" aria-label={a.filterLabel}>
-          {(['all', 'deny', 'review'] as const).map((k) => (
+          {filters.map((k) => (
             <button key={k} type="button" aria-pressed={show === k} onClick={() => setShow(k)}>
               {a.filter[k]}
               <em>{formatCount(count[k])}</em>
@@ -255,7 +299,7 @@ export function SessionApprovals({ s }: { readonly s: SessionDetail }) {
         <span className="ss-meta">{a.plainAllows}</span>
       </div>
       {list.error !== null ? (
-        <ErrorState error={list.error} onRetry={list.retry ?? undefined} />
+        <ErrorState error={list.error} onRetry={list.retry} />
       ) : list.loading ? (
         <LoadingRows rows={4} />
       ) : list.items.length === 0 ? (
@@ -264,31 +308,31 @@ export function SessionApprovals({ s }: { readonly s: SessionDetail }) {
         <ol className="ss-tlx" aria-label={a.list}>
           {list.items.map((e) => {
             const verdict: Stopped = e.verdict === 'deny' ? 'deny' : 'review';
-            const why = whyOf(e);
+            const watched = watchOf(e);
+            const why = watched === null ? whyOf(e) : a.watchedWhy;
+            const status = watched !== null ? a.recordedOnly : verdict === 'deny' ? a.blocked : null;
             return (
-              <li key={e.id} className={verdict}>
+              <li key={e.id} className={watched === null ? verdict : 'watch'}>
                 <span className="ss-tlx-dot" aria-hidden="true" />
                 <div className="ss-tlx-c">
                   <div className="ss-tlx-h">
-                    <span className="ss-tag">{a.tag[verdict]}</span>
+                    <span className="ss-tag">{watched === null ? a.tag[verdict] : a.wouldTag[watched.would === 'deny' ? 'deny' : 'review']}</span>
                     <code>{callLabel(e.call, e.toolKind)}</code>
                     <time dateTime={new Date(e.at).toISOString()}>{formatClock(e.at)}</time>
                   </div>
                   <dl className="ss-tlx-f">
                     <div>
                       <dt>{a.rule}</dt>
-                      <dd>
-                        {ruleOf(e)} · {a.ruleVerdict[verdict]}
-                      </dd>
+                      <dd>{watched === null ? `${ruleOf(e)} · ${a.ruleVerdict[verdict]}` : `${shadowRule(watched)} · ${a.ruleVerdict.watching}`}</dd>
                     </div>
                     <div>
                       <dt>{a.target}</dt>
                       <dd>{d.target[e.toolKind]}</dd>
                     </div>
-                    {verdict === 'deny' && (
+                    {status !== null && (
                       <div>
                         <dt>{a.status}</dt>
-                        <dd>{a.blocked}</dd>
+                        <dd>{status}</dd>
                       </div>
                     )}
                   </dl>

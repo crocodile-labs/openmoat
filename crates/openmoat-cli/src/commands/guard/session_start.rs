@@ -21,9 +21,11 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 use anyhow::Result;
+use openmoat_audit::SessionMark;
 use openmoat_core::rule_id::{PROXY_CREDENTIAL, SESSION_START};
 use openmoat_core::{Decision, Verdict};
-use openmoat_hosts::{HookRequest, ProxySessions};
+use openmoat_hosts::{HookEvent, HookRequest, ProxySessions};
+use openmoat_protocol::session::{SessionCause, SessionEdge};
 use zeroize::Zeroizing;
 
 use crate::home::Home;
@@ -49,11 +51,62 @@ pub(super) struct Pending {
     lines: Zeroizing<String>,
 }
 
+/// A session's start or end: no call to decide. The start issues the
+/// session's proxy credential (ADR-044), the end ends it (ADR-150), and both
+/// mark the edge they record (ADR-167).
+pub(super) fn edge(
+    home: &Home,
+    request: &HookRequest,
+    out: &mut super::Evaluated,
+    within_run: bool,
+) -> Result<Decision> {
+    if let HookEvent::SessionEnd { .. } = &request.event {
+        out.session_mark = Some(super::session_end::mark(home, request, within_run));
+        return Ok(super::session_end::decision(request, within_run));
+    }
+    let env = |name: &str| std::env::var_os(name);
+    let (decision, pending) = decision(home, request, &env, within_run)?;
+    out.proxy_credential = pending;
+    out.session_mark = Some(mark(home, request, within_run));
+    Ok(decision)
+}
+
 impl Pending {
     /// Append the lines; the file is left readable by its owner only.
     pub(super) fn write(&self) -> Result<()> {
         crate::home::append_owner_only(&self.path, self.lines.as_bytes())
     }
+}
+
+/// The edge a session start records (ADR-167): Claude Code's `source`
+/// mapped to the protocol's closed list, an unknown one to `other`, never
+/// passed through.
+pub(super) fn mark(home: &Home, request: &HookRequest, within_run: bool) -> SessionMark {
+    let source = match &request.event {
+        HookEvent::SessionStart { source } => source.as_str(),
+        _ => "",
+    };
+    let cause = match source {
+        "startup" => SessionCause::Startup,
+        "resume" => SessionCause::Resume,
+        "clear" => SessionCause::Clear,
+        "compact" => SessionCause::Compact,
+        _ => SessionCause::Other,
+    };
+    SessionMark {
+        edge: SessionEdge::Start,
+        cause,
+        under_run: within_run,
+        strict: strict_in_force(home),
+    }
+}
+
+/// Whether the person's policy sets `sandbox.strict`, as a session's edge
+/// reports it. Only a report: a policy that does not load reads as not
+/// strict here, and the guard's own decision fails closed on it.
+pub(super) fn strict_in_force(home: &Home) -> bool {
+    home.load_policy()
+        .is_ok_and(|p| p.sandbox.is_some_and(|s| s.strict))
 }
 
 fn nothing(reason: &str) -> Decision {

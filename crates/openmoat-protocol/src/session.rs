@@ -4,7 +4,7 @@
 //! - [`TaintStep`] (group `taint`): a call that made its session stricter;
 //! - [`ShadowMatch`] (group `team`): a team bundle's shadow rule that matched;
 //! - [`SessionEvent`] (group `sessions`): a session's start or end;
-//! - [`SessionUsage`] (group `usage`): the model and token counts.
+//! - [`SessionUsage`] (group `usage`): a model's token totals so far.
 //!
 //! None holds text: kinds and causes are closed lists, rules are rule ids,
 //! the model is a shaped [`ModelName`], the rest numbers and booleans.
@@ -112,8 +112,11 @@ pub struct SessionEvent {
     pub strict: bool,
 }
 
-/// The model and the tokens a session used since its last report (group
-/// `usage`). A count the host does not report is absent, never zero.
+/// The tokens a session used with one model so far, as running totals
+/// (group `usage`, ADR-167): a machine sends one per model the session used,
+/// each time with the totals to date, so a batch sent twice counts nothing
+/// twice and a lost one loses nothing. A count the host does not report is
+/// absent, never zero.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(any(test, feature = "schema"), derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -124,7 +127,8 @@ pub struct SessionUsage {
     pub agent: AgentId,
     /// When, in milliseconds since 1970.
     pub ts_ms: i64,
-    /// The model, when the host names one that fits the shape.
+    /// The model these totals are for, when the host names one that fits
+    /// the shape.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<ModelName>,
     /// Input tokens.

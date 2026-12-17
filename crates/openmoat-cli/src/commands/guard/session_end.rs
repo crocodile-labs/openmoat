@@ -15,9 +15,34 @@
 //! changed since it started. Nothing is decided and nothing is shown: Claude
 //! Code cannot block a session from ending.
 
+use openmoat_audit::SessionMark;
 use openmoat_core::rule_id::SESSION_END;
 use openmoat_core::{Decision, Verdict};
 use openmoat_hosts::{HookEvent, HookRequest};
+use openmoat_protocol::session::{SessionCause, SessionEdge};
+
+use crate::home::Home;
+
+/// The edge a session end records (ADR-167): Claude Code's `reason` mapped
+/// to the protocol's closed list (`prompt_input_exit` is the person leaving
+/// the prompt), anything else to `other`, never passed through.
+pub(super) fn mark(home: &Home, request: &HookRequest, within_run: bool) -> SessionMark {
+    let cause = match &request.event {
+        HookEvent::SessionEnd { reason } => match reason.as_str() {
+            "clear" => SessionCause::Clear,
+            "logout" => SessionCause::Logout,
+            "prompt_input_exit" => SessionCause::Exit,
+            _ => SessionCause::Other,
+        },
+        _ => SessionCause::Other,
+    };
+    SessionMark {
+        edge: SessionEdge::End,
+        cause,
+        under_run: within_run,
+        strict: super::session_start::strict_in_force(home),
+    }
+}
 
 /// The row a session end records.
 pub(super) fn decision(request: &HookRequest, within_run: bool) -> Decision {
@@ -73,5 +98,24 @@ mod tests {
         let inside = super::decision(&request(""), true);
         assert!(inside.reasons[0].contains("no reason given"), "{inside:?}");
         assert!(inside.reasons[0].contains("openmoat run"), "{inside:?}");
+    }
+
+    #[test]
+    fn an_end_records_its_reason_as_the_closed_list_says_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = Home::at(dir.path().join("state"));
+        for (reason, cause) in [
+            ("logout", SessionCause::Logout),
+            ("prompt_input_exit", SessionCause::Exit),
+            ("clear", SessionCause::Clear),
+            ("/Users/someone/secret", SessionCause::Other),
+        ] {
+            let mark = mark(&home, &request(reason), true);
+            assert_eq!(
+                (mark.edge, mark.cause, mark.under_run, mark.strict),
+                (SessionEdge::End, cause, true, false),
+                "{reason}"
+            );
+        }
     }
 }

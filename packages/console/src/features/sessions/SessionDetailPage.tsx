@@ -36,13 +36,23 @@ function Header({ s }: { readonly s: SessionDetail }) {
   const [copied, copy] = useCopied();
   const r = s.session;
   const risk = riskOf(r);
-  const end = r.live ? now : r.lastCallAt;
+  // An ended session is over, whatever the row says; its span ends where the host saw it end.
+  const ended = s.ended ?? null;
+  const live = r.live && ended === null;
+  const start = s.started?.at ?? r.startedAt;
+  const end = ended?.at ?? (live ? now : r.lastCallAt);
+  const cause = s.started?.cause ?? null;
+  const span = [
+    d.span(formatDay(start), formatHm(start), live ? d.now : formatHm(end), formatHoursMinutes(end - start)),
+    ...(cause === null ? [] : [d.started[cause]]),
+    ...(ended === null ? [] : [d.ended[ended.cause]]),
+  ].join(' · ');
   return (
     <div className="ss-dhead">
       <div className="ss-dtitle">
         <h1 className="ss-h1">
           {d.heading(r.ci === true ? null : r.person, r.agent, r.machine)}
-          {r.live && (
+          {live && (
             <span className="ss-live">
               <i aria-hidden="true" />
               {m.live}
@@ -51,7 +61,7 @@ function Header({ s }: { readonly s: SessionDetail }) {
         </h1>
         <span className="ss-dsub">
           <span className={`ss-rk ${risk}`}>{d.riskPill(m.risk[risk])}</span>
-          {d.span(formatDay(r.startedAt), formatHm(r.startedAt), r.live ? d.now : formatHm(r.lastCallAt), formatHoursMinutes(end - r.startedAt))}
+          {span}
           <span aria-hidden="true">·</span>
           <span className="mono">{keyed('sess', r.id, 4)}</span>
           <button type="button" className="link-button" aria-label={d.copyIdLabel} aria-live="polite" onClick={() => copy(r.id)}>
@@ -70,6 +80,19 @@ function Header({ s }: { readonly s: SessionDetail }) {
   );
 }
 
+/** Every model the session used (the usage's split, else the row's model), shapes checked; `null` when none. */
+function modelsOf(s: SessionDetail): string | null {
+  const split = s.usage?.byModel ?? [];
+  const names = (split.length > 0 ? split.map((u) => u.model) : [s.session.model]).filter((n): n is string => n !== null && isModelName(n));
+  return names.length === 0 ? null : names.join(', ');
+}
+
+/** The protection's label, and strict mode when the session started under it; `null` when neither is known. */
+function protectionOf(s: SessionDetail): string | null {
+  const parts = [s.protection === null ? null : common.protection[s.protection], s.strict === true ? d.strict : null].filter((p) => p !== null);
+  return parts.length === 0 ? null : parts.join(' · ');
+}
+
 function Facts({ s }: { readonly s: SessionDetail }) {
   const r = s.session;
   const none = common.none;
@@ -77,8 +100,8 @@ function Facts({ s }: { readonly s: SessionDetail }) {
     [d.person, r.ci === true ? m.ci : (r.person ?? none)],
     [d.machine, s.os === '' ? r.machine : `${r.machine} · ${s.os}`],
     [d.agent, s.agentVersion === null || s.agentVersion === '' ? r.agent : `${r.agent} ${s.agentVersion}`],
-    [d.protection, s.protection === null ? none : common.protection[s.protection]],
-    [d.models, r.model !== null && isModelName(r.model) ? r.model : none],
+    [d.protection, protectionOf(s) ?? none],
+    [d.models, modelsOf(s) ?? none],
     [d.repository, s.repository === null ? none : (s.repository.name ?? keyed('repo', s.repository.hash))],
   ];
   return (
@@ -121,7 +144,7 @@ function Session({ s }: { readonly s: SessionDetail }) {
   const count: Readonly<Record<Tab, number | undefined>> = {
     overview: undefined,
     calls: s.session.calls,
-    approvals: v.review + v.deny,
+    approvals: v.review + v.deny + (s.watching ?? 0),
     mcp: mcpCallsOf(s),
     files: filesOf(s),
     tokens: undefined,

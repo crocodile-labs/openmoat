@@ -22,7 +22,6 @@ import type {
   SessionRow,
   Taint,
   TaintLink,
-  TokenCounts,
   ToolKind,
   Verdict,
 } from '../types';
@@ -65,8 +64,10 @@ export interface SessionExtra {
   readonly taint: TaintLink[] | null;
   readonly files: SessionDetail['files'];
   readonly mcpTools?: readonly NamedUse[];
-  readonly usage: TokenCounts | null;
+  readonly usage: SessionDetail['usage'];
   readonly repository: { readonly hash: string; readonly name: string | null } | null;
+  /** Protocol v1.1's session facts, where the sample's machine sends them. */
+  readonly v11?: Pick<SessionDetail, 'strict' | 'started' | 'ended' | 'watching'>;
 }
 
 export interface Fixtures {
@@ -369,13 +370,15 @@ export function buildFixtures(now: number, rnd: Random): Fixtures {
     sam('13:12:51', 'allow', 'Bash', '20b6f1', 'dev-shell'),
     sam('13:05:19', 'allow', 'Edit', '3e91d0', 'project-fs'),
     sam('12:58:03', 'review', 'Bash', '44be90', 'package-near-miss'),
+    // Ran: only a rule in Watching matched it, and would have denied it.
+    { ...sam('12:50:14', 'allow', 'net', 'd2f0a7', 'default'), shadow: [{ rule: 'no-paste-sites', would: 'deny' }] },
     sam('12:41:37', 'review', 'mcp', 'a1f7c3', 'mcp-tool-held'),
     sam('12:30:26', 'review', 'Bash', '0d5e18', 'destructive'),
     sam('12:22:08', 'allow', 'Edit', '7a02fe', 'project-fs'),
     sam('12:10:54', 'review', 'Bash', 'e4c2b7', 'package-near-miss'),
     sam('12:02:11', 'deny', 'Read', '9b33f0', 'canary'),
     sam('11:51:30', 'allow', 'Bash', 'c01d77', 'dev-shell'),
-  ].map((d) => (d.rules[0] === 'destructive' && d.at === today('13:30:13') ? { ...d, shadow: [{ rule: 'team:acme:policy:no-rm-home', would: 'deny' as const }] } : d));
+  ];
   const samTaint: TaintLink[] = [
     { link: 'source', at: today('13:42:44'), taint: 'secret_read', rule: 'secrets-paths', toolKind: 'fs.read' },
     { link: 'stricter', at: today('13:45:10'), verdict: 'review', rule: 'token-egress', toolKind: 'net', answer: { outcome: 'declined', by: 'Lena W.', afterMs: 41_000 } },
@@ -410,8 +413,18 @@ export function buildFixtures(now: number, rnd: Random): Fixtures {
         events: samEvents,
         taint: samTaint,
         files: { written: 23, hashes: [hash('3e91d0'), hash('7a02fe'), hash('b81c44'), hash('04d9a7')] },
-        usage: { input: 1_210_000, output: 84_000, cached: 3_400_000, reasoning: null },
+        usage: {
+          input: 1_210_000,
+          output: 84_000,
+          cached: 3_400_000,
+          reasoning: null,
+          byModel: [
+            { model: 'sonnet-4-5', input: 1_160_000, output: 78_000, cached: 3_300_000, reasoning: null },
+            { model: 'haiku-4-5', input: 50_000, output: 6_000, cached: 100_000, reasoning: null },
+          ],
+        },
         repository: { hash: hash('a41c9e'), name: null },
+        v11: { strict: true, started: { at: samRow.startedAt, cause: 'startup' }, ended: null, watching: 1 },
       },
     ],
     [

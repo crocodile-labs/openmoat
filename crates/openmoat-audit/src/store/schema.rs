@@ -5,7 +5,7 @@ use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, 
 use super::StoreError;
 
 /// Schema version this build writes, kept in `PRAGMA user_version`.
-pub(super) const SCHEMA_VERSION: i64 = 15;
+pub(super) const SCHEMA_VERSION: i64 = 16;
 
 /// The first version with the hash chain ([`V2`]).
 pub(super) const CHAIN_VERSION: i64 = 2;
@@ -34,6 +34,9 @@ pub(super) const PHASES_VERSION: i64 = 13;
 pub(super) const FILE_LABELS_VERSION: i64 = 14;
 /// The first version whose events carry the commit ids a push sent ([`V15`]).
 pub(super) const PUSH_COMMITS_VERSION: i64 = 15;
+/// The first version that marks the events of a session's start and end
+/// ([`V16`]).
+pub(super) const SESSION_MARKS_VERSION: i64 = 16;
 
 /// Version 1: the events table.
 const V1: &str = "
@@ -361,6 +364,17 @@ const V15: &str = "
 ALTER TABLE events ADD COLUMN push_commits TEXT;
 ";
 
+/// Version 16: what the event a session's start or end hook recorded says of
+/// that edge (ADR-167, `session_marks.rs`): one row each, written in the
+/// event's own transaction, as [`V11`]'s are. Outside the hash chain: the
+/// event itself stays in it. `IF NOT EXISTS`, as for [`V4`].
+const V16: &str = "
+CREATE TABLE IF NOT EXISTS session_marks (
+    event_id    INTEGER PRIMARY KEY,
+    mark        TEXT    NOT NULL
+);
+";
+
 /// A `CHECK` of one table that a step widens: `from` becomes `to`, which
 /// accepts every value `from` accepts, and more.
 struct Widening {
@@ -537,6 +551,9 @@ fn climb(tx: &Transaction<'_>, found: i64, to: i64) -> Result<bool, StoreError> 
     }
     if step(PUSH_COMMITS_VERSION) && !has_column(tx, "events", "push_commits")? {
         tx.execute_batch(V15)?;
+    }
+    if step(SESSION_MARKS_VERSION) {
+        tx.execute_batch(V16)?;
     }
     Ok(added_mac)
 }

@@ -554,6 +554,8 @@ export interface SessionCallFilter {
   readonly verdicts?: readonly Verdict[];
   readonly kind?: ToolKind;
   readonly rule?: string;
+  /** Only calls a shadow rule matched that would have held or denied them (`Decision.shadow`). */
+  readonly watching?: boolean;
 }
 
 /** How a call tainted its session (ADR-153 §3): a closed list, never a path or a URL. */
@@ -608,9 +610,29 @@ export interface SessionDetail {
   readonly mcpTools?: readonly NamedUse[];
   /** Open findings this session's calls count in; absent where the host keeps no findings. */
   readonly findings?: readonly SessionFinding[];
-  /** `null`: the agent does not report usage, or the machine does not send it (group `usage` off). */
-  readonly usage: TokenCounts | null;
+  /**
+   * `null`: the agent does not report usage, or the machine does not send it (group `usage` off).
+   * `byModel`: the same counts per model, largest first; absent where the host does not split them.
+   */
+  readonly usage: (TokenCounts & { readonly byModel?: readonly ModelTokens[] }) | null;
+  /** Strict mode (ADR-149) was on when the session started; absent or `null`: not reported. */
+  readonly strict?: boolean | null;
+  /** When and why the session started, from the agent's start hook; absent or `null`: not reported. */
+  readonly started?: { readonly at: Millis; readonly cause: StartCause | null } | null;
+  /** When and why the session ended; absent or `null`: not ended, or not reported. */
+  readonly ended?: { readonly at: Millis; readonly cause: EndCause } | null;
+  /** Calls a shadow rule matched that would have held or denied them; absent: the host does not report shadow rules. */
+  readonly watching?: number;
 }
+
+/** One model's token counts in a session. */
+export type ModelTokens = TokenCounts & { readonly model: string };
+
+/** Why a session started (protocol v1.1): the agent's start hook, or its first call when it has none. */
+export type StartCause = 'startup' | 'resume' | 'clear' | 'compact' | 'first_call';
+
+/** Why a session ended (protocol v1.1). */
+export type EndCause = 'clear' | 'logout' | 'exit' | 'other';
 
 // ---- Live activity ----
 

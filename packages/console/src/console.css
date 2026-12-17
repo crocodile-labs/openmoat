@@ -1768,6 +1768,9 @@ td.ss-nt {
 .ss-kp-4 {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
+.ss-kp-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
 .ss-kp > div {
   display: flex;
   flex-direction: column;
@@ -1990,6 +1993,10 @@ td.ss-nt {
 .ss-tlx > li.deny .ss-tlx-dot {
   border-color: var(--seg-deny);
 }
+/* a watched call ran: grey, as a rule in Watching blocked nothing */
+.ss-tlx > li.watch .ss-tlx-dot {
+  border-color: var(--seg-defer);
+}
 .ss-tlx-c {
   overflow: hidden;
   background: var(--surface);
@@ -2027,6 +2034,10 @@ td.ss-nt {
 .ss-tlx > li.deny .ss-tag {
   background: var(--deny-bg);
   color: var(--deny);
+}
+.ss-tlx > li.watch .ss-tag {
+  background: var(--surface-2);
+  color: var(--ink-2);
 }
 .ss-tlx-f {
   display: grid;

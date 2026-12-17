@@ -176,6 +176,11 @@ pub struct HostSpec {
     /// How the person resumes an agent session after `moat allow` granted it
     /// something, which `moat allow` adds after "a new session needs review again".
     pub resume_hint: Option<&'static str>,
+    /// The folder under the host's configuration directory where it writes
+    /// each session's transcript, with the model and token counts of every
+    /// answer, which delivery's `usage` group reads (ADR-167); `None` for a
+    /// host whose transcripts carry none OpenMoat reads (ADR-153 decision 5).
+    pub transcripts: Option<&'static str>,
     /// The host's own files the default policy's `kernel-self` and
     /// `agent-credentials` rules and the taint list protect, in their
     /// generated blocks (`tests/protect.rs`).

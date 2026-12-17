@@ -318,6 +318,7 @@ fn decide_and_respond(installed_for: Host, by_run: bool, event: &mut HookEvent) 
         provenance: out.provenance,
         relayed: by_run,
         pushed: &out.pushed,
+        session_mark: out.session_mark,
     };
     if let Some(deny) = record::refusal(host, recorded, out.proxy_credential.as_ref(), approved) {
         decision = deny;
@@ -360,14 +361,8 @@ fn evaluate(
     fault_point("evaluate");
     let home = Home::locate()?;
 
-    if let HookEvent::SessionStart { .. } = &request.event {
-        let env = |name: &str| std::env::var_os(name);
-        let (decision, pending) = session_start::decision(&home, &request, &env, within_run)?;
-        out.proxy_credential = pending;
-        return Ok((Some(request), decision));
-    }
-    if let HookEvent::SessionEnd { .. } = &request.event {
-        let decision = session_end::decision(&request, within_run);
+    if let HookEvent::SessionStart { .. } | HookEvent::SessionEnd { .. } = &request.event {
+        let decision = session_start::edge(&home, &request, out, within_run)?;
         return Ok((Some(request), decision));
     }
     if let HookEvent::ConfigChange {

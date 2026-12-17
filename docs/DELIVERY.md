@@ -300,10 +300,24 @@ Cloud delivery: metadata + sessions · full text off → api.openmoat.dev (acme-
 ✔ lock re-pinned for 9 files
 ```
 
-Cloud cannot turn a group on. The groups are defined today,
-and the sink limits every batch to them; the readers that fill them (session events,
-usage, taint steps, repository remotes) are still to be built, so no group adds anything
-yet.
+Cloud cannot turn a group on. Each group's part is worked out only when the group is on
+(ADR-167):
+
+- `sessions`: the start and end of each Claude Code session (and Cursor running its
+  hooks), with the cause from a closed list, `under_run` and `strict`, as the guard
+  marked them in the audit log;
+- `taint`: for each call that ran and read a secret (`secret_read`, rule
+  `secrets-paths`) or untrusted content (`untrusted_content`, the rule that decided it),
+  classified as the guard's session taint is;
+- `identities`: with `repository_salt` set, each call's repository hash, made from its
+  `origin` remote, which is read as text from the repository's git configuration;
+- `usage`: each Claude Code session's token totals per model, read from its transcript.
+  The sink takes only each answer's model and numbers and keeps how far it read in
+  `~/.moat/delivery/usage.json`. Totals are running totals, so a resent batch counts
+  nothing twice. No other agent's tokens are sent.
+
+Not sent yet: `injected_input` taint steps, MCP server hashes, display names
+(`share_names`), shadow rule matches and a model for Codex or Cursor.
 
 Each batch is a `DecisionBatch` sent to `<cloud>/v1/decisions` with `Authorization:
 Bearer <machine token>`, through the same client, retries and gap handling as every

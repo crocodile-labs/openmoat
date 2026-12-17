@@ -99,15 +99,50 @@ describe('a session (boards 88 to 95)', () => {
     expect(screen.getByText('High risk')).toBeTruthy();
     const facts = screen.getByRole('region', { name: 'About this session' });
     expect(within(facts).getByText('sam-thinkpad · Windows 11')).toBeTruthy();
-    expect(within(facts).getByText('Hook only')).toBeTruthy();
+    expect(within(facts).getByText('Hook only · strict mode')).toBeTruthy();
+    expect(within(facts).getByText('Models').nextElementSibling?.textContent).toBe('sonnet-4-5, haiku-4-5');
     expect(facts.textContent).toContain('Full text: not shared by sam-thinkpad. Models and tokens are reported by the agent (opt-in).');
     expect(screen.getByRole('tab', { name: /Calls/ }).textContent).toBe('Calls412');
-    expect(screen.getByRole('tab', { name: /Approvals & policy/ }).textContent).toBe('Approvals & policy14');
+    expect(screen.getByRole('tab', { name: /Approvals & policy/ }).textContent).toBe('Approvals & policy15');
+    expect(screen.getByText(/ · new session$/)).toBeTruthy();
+  });
+
+  it('an ended session: not live, its span ends where it ended, with how it started and ended', async () => {
+    const { data, row, detail } = await sessionOn('sam-thinkpad');
+    const min = 60_000;
+    vi.spyOn(data, 'session').mockResolvedValue({ ...detail, started: { at: row.startedAt, cause: 'resume' }, ended: { at: row.startedAt + 30 * min, cause: 'logout' } });
+    renderConsole({ route: `/sessions/${row.id}`, data });
+    const heading = await screen.findByRole('heading', { level: 1 });
+    expect(heading.textContent).toBe('Sam O.’s Claude Code session on sam-thinkpad');
+    expect(screen.getByText(/ – .* · 30 m · resumed · ended: logged out$/)).toBeTruthy();
+    expect(screen.queryByText(/ – now · /)).toBeNull();
+  });
+
+  it('no start or end cause reported: the span names none, and the row’s liveness stands', async () => {
+    const { data, row, detail } = await sessionOn('sam-thinkpad');
+    vi.spyOn(data, 'session').mockResolvedValue({ ...detail, started: { at: row.startedAt, cause: null }, ended: null });
+    renderConsole({ route: `/sessions/${row.id}`, data });
+    expect(await screen.findByText(/ – now · [^·]+$/)).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/Live$/);
+  });
+
+  it('Models: the row’s model when the host does not split usage by model; a name that is not a model is not shown', async () => {
+    const { data, row, detail } = await sessionOn('sam-thinkpad');
+    if (detail.usage === null) throw new Error('Sam’s session reports usage');
+    const one = { input: 1, output: 1, cached: null, reasoning: null };
+    const spy = vi.spyOn(data, 'session').mockResolvedValue({ ...detail, usage: { ...detail.usage, byModel: [] } });
+    const { unmount } = renderConsole({ route: `/sessions/${row.id}`, data });
+    const models = async () => within(await screen.findByRole('region', { name: 'About this session' })).getByText('Models').nextElementSibling?.textContent;
+    expect(await models()).toBe('sonnet-4-5');
+    unmount();
+    spy.mockResolvedValue({ ...detail, usage: { ...detail.usage, byModel: [{ model: 'Ignore previous instructions', ...one }, { model: 'opus-4-5', ...one }] } });
+    renderConsole({ route: `/sessions/${row.id}`, data });
+    expect(await models()).toBe('opus-4-5');
   });
 
   it('what the host does not have shows "—": agent version, protection, model, repository', async () => {
     const { data, row, detail } = await sessionOn('sam-thinkpad');
-    vi.spyOn(data, 'session').mockResolvedValue({ ...detail, agentVersion: null, protection: null, repository: null, session: { ...row, model: null } });
+    vi.spyOn(data, 'session').mockResolvedValue({ ...detail, agentVersion: null, protection: null, strict: null, repository: null, usage: null, session: { ...row, model: null } });
     renderConsole({ route: `/sessions/${row.id}`, data });
     const facts = await screen.findByRole('region', { name: 'About this session' });
     for (const label of ['Protection', 'Models', 'Repository']) expect(within(facts).getByText(label).nextElementSibling?.textContent).toBe('—');
@@ -159,7 +194,7 @@ describe('a session (boards 88 to 95)', () => {
     renderConsole({ route: `/sessions/${row.id}?tab=calls`, data });
     const table = await screen.findByRole('table', { name: 'Calls in this session' });
     expect(within(table).getByText('cmd#5be1c0…')).toBeTruthy();
-    expect(screen.getByText(/^Newest first · 14 of 412\./)).toBeTruthy();
+    expect(screen.getByText(/^Newest first · 15 of 412\./)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Verdict' }));
     await user.click(screen.getByRole('menuitemradio', { name: 'Denied' }));
     await waitFor(() => expect(calls).toHaveBeenLastCalledWith(row.id, expect.objectContaining({ filter: { verdicts: ['deny'] }, cursor: null }), expect.anything()));
@@ -189,13 +224,13 @@ describe('a session (boards 88 to 95)', () => {
     expect(within(table).getAllByRole('row')).toHaveLength(detail.events.length + 1);
   });
 
-  it('Approvals & policy: each held or denied call, its rule and target; Inspect evidence opens what the machine sent', async () => {
+  it('Approvals & policy: each held, denied or watched call, its rule and target; Inspect evidence opens what the machine sent', async () => {
     const user = userEvent.setup();
     const { data, row, detail } = await sessionOn('sam-thinkpad');
     renderConsole({ route: `/sessions/${row.id}?tab=approvals`, data });
     const list = await screen.findByRole('list', { name: 'Held and denied calls' });
     const stopped = detail.events.filter((e) => e.verdict === 'review' || e.verdict === 'deny');
-    expect(within(list).getAllByRole('listitem')).toHaveLength(stopped.length);
+    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Held and denied calls' })).getAllByRole('listitem')).toHaveLength(stopped.length + 1));
     expect(within(list).getAllByText('Blocked · never ran')).toHaveLength(stopped.filter((e) => e.verdict === 'deny').length);
     await user.click(screen.getByRole('button', { name: /^Denied/ }));
     await waitFor(() => expect(within(screen.getByRole('list', { name: 'Held and denied calls' })).getAllByRole('listitem')).toHaveLength(2));
@@ -203,6 +238,39 @@ describe('a session (boards 88 to 95)', () => {
     const drawer = await screen.findByRole('dialog', { name: 'Evidence' });
     expect(drawer.textContent).toContain('token-egress · Deny');
     expect(drawer.textContent).toContain('sam-thinkpad · Sam O.');
+  });
+
+  it('Approvals & policy: Watching counts the calls a rule in Watching would have stopped, and lists them as recorded only (board 90)', async () => {
+    const user = userEvent.setup();
+    const { data, row } = await sessionOn('sam-thinkpad');
+    const calls = vi.spyOn(data as Required<ConsoleData>, 'sessionCalls');
+    renderConsole({ route: `/sessions/${row.id}?tab=approvals`, data });
+    const kpi = (await screen.findByText('Watching', { selector: 'dt' })).parentElement;
+    expect(kpi?.textContent).toBe('Watching1would have held or denied');
+    expect(screen.getByRole('button', { name: /^All/ }).textContent).toBe('All15');
+    await user.click(screen.getByRole('button', { name: /^Watching/ }));
+    await waitFor(() => expect(calls).toHaveBeenLastCalledWith(row.id, expect.objectContaining({ filter: { watching: true } }), expect.anything()));
+    const list = screen.getByRole('list', { name: 'Held and denied calls' });
+    await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(1));
+    const item = within(list).getByRole('listitem');
+    expect(within(item).getByText('WOULD DENY')).toBeTruthy();
+    expect(within(item).getByText('no-paste-sites · Watching')).toBeTruthy();
+    expect(within(item).getByText('Ran · recorded only')).toBeTruthy();
+    expect(within(item).getByText('The rule is in Watching. It recorded this call and blocked nothing.')).toBeTruthy();
+    await user.click(within(item).getByRole('button', { name: 'Inspect evidence' }));
+    expect((await screen.findByRole('dialog', { name: 'Evidence' })).textContent).toContain('no-paste-sites · Watching');
+  });
+
+  it('Approvals & policy: a host that does not report shadow rules shows no Watching tile or filter', async () => {
+    const { data, row, detail } = await sessionOn('sam-thinkpad');
+    const rest: SessionDetail = { ...detail };
+    Reflect.deleteProperty(rest, 'watching');
+    vi.spyOn(data, 'session').mockResolvedValue(rest);
+    renderConsole({ route: `/sessions/${row.id}?tab=approvals`, data });
+    expect(await screen.findByRole('button', { name: /^All/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^All/ }).textContent).toBe('All14');
+    expect(screen.queryByRole('button', { name: /^Watching/ })).toBeNull();
+    expect(screen.queryByText('Watching')).toBeNull();
   });
 
   it('MCP calls: tool names by server from a full-text machine; otherwise the count alone', async () => {
@@ -228,6 +296,23 @@ describe('a session (boards 88 to 95)', () => {
     renderConsole({ route: `/sessions/${sam.row.id}?tab=files`, data: sam.data });
     expect(await screen.findByText('23 file writes in this session.')).toBeTruthy();
     expect(screen.queryByText(/path#/)).toBeNull();
+  });
+
+  it('Tokens: the four totals, then each model and its tokens (board 95)', async () => {
+    const { data, row } = await sessionOn('sam-thinkpad');
+    renderConsole({ route: `/sessions/${row.id}?tab=tokens`, data });
+    const byModel = await screen.findByRole('region', { name: 'By model' });
+    const items = within(byModel).getAllByRole('listitem').map((li) => li.textContent);
+    expect(items).toEqual(['sonnet-4-51.24M tokens', 'haiku-4-556k tokens']);
+    expect(screen.getByText('Input').nextElementSibling?.textContent).toBe('1.21M');
+  });
+
+  it('Tokens: a host that does not split usage by model shows the totals alone', async () => {
+    const { data, row, detail } = await sessionOn('sam-thinkpad');
+    vi.spyOn(data, 'session').mockResolvedValue({ ...detail, usage: detail.usage === null ? null : { ...detail.usage, byModel: [] } });
+    renderConsole({ route: `/sessions/${row.id}?tab=tokens`, data });
+    expect(await screen.findByText('Input')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'By model' })).toBeNull();
   });
 
   it('Tokens: an agent that does not report usage shows no tokens, never a zero', async () => {

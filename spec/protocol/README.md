@@ -313,9 +313,10 @@ These are known gaps and planned changes; each is done in its own change.
 - **A rename message.** A renamed computer's new name reaches Cloud only with the next
   enrolment for now.
 - **The commands.** Built: `openmoat cloud enrol`, `cloud leave` and `cloud status`
-  (enrolment and `machine-leave`). Still to be built: the Cloud sink's sending in
-  `openmoat audit deliver`, the readers that fill each v1.1 group (session events,
-  transcript usage, taint steps, repository remotes), the Cloud approval channel, and
+  (enrolment and `machine-leave`) and the Cloud sink of `openmoat audit deliver`, with
+  the readers of the `sessions`, `taint`, `identities` (repository hashes) and `usage`
+  groups (ADR-167). Still to be built: `injected_input` taint steps, MCP server hashes,
+  display names, shadow matches, the Cloud approval channel, and
   `openmoat team update --from <url>`, whose decision is
   [ADR-155](../../docs/adr/ADR-155-team-bundles-from-cloud.md).
 
@@ -329,7 +330,7 @@ machine's accepted `delivery.yaml` lists its group:
 |---|---|
 | `taint` | `MetadataEvent.taint`: `{kind, rule}` for a call that made its session stricter; `kind` is `secret_read`, `untrusted_content` or `injected_input` |
 | `sessions` | `DecisionBatch.sessions`: a session's start or end, its cause from a closed list, `under_run` and `strict` |
-| `usage` | `DecisionBatch.usage`: a session's model (`ModelName`) and token counts; a count the host does not report is absent, never zero |
+| `usage` | `DecisionBatch.usage`: one per model a session used, with that model's (`ModelName`) token totals so far, so a resent batch counts nothing twice (ADR-167); a count the host does not report is absent, never zero |
 | `identities` | `CallMetadata.repository` and `.repository_previous` (`RepositoryHash`), `.mcp_server` (`McpServerHash`), `InventorySnapshot.mcp.servers_hashed` |
 | `team` | `MetadataEvent.shadow`, `InventorySnapshot.policy.team.pending_serial`, and the `team-apply-report` message |
 | `local_state` | `InventorySnapshot.grants` and `.broker`: counts and booleans only |

@@ -34,6 +34,6 @@ pub use store::{
     MAX_LABELLED_FILES, MAX_PUSH_COMMITS, MCP_FLOW_MAX_AGE_MS, MCP_FLOW_SESSION_ROWS,
     MCP_TICKET_MAX_AGE_MS, NewEvent, NewFileLabels, NewInjected, NewProvenance, NewTicket,
     PhaseTimes, ProvenanceKind, Push, RAN_AFTER_REVIEW_TOOL, RecordedWrite, RuleSeen, SHOWN_PREFIX,
-    SessionWrite, StartedSession, Store, StoreError, Ticket, Written, verify_export,
+    SessionMark, SessionWrite, StartedSession, Store, StoreError, Ticket, Written, verify_export,
     verify_export_keyed,
 };

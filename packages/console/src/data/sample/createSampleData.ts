@@ -40,7 +40,7 @@ import type {
   UsageRow,
   Verdict,
 } from '../types';
-import { distinct, filterMachines } from '../filters';
+import { distinct, filterMachines, matchesCall } from '../filters';
 import { rankInbox } from '../../lib/priority';
 import { LATEST, MY_TEAM, RULE_TITLES, STREAM_TEMPLATES, TOOL_KINDS, buildFixtures, dayAt } from './fixtures';
 import { createCloudSample } from './cloudSample';
@@ -545,6 +545,9 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
       ...(extra?.mcpTools === undefined ? {} : { mcpTools: extra.mcpTools }),
       findings: open.map((f) => ({ id: f.id, ruleId: f.decision.rules[0] ?? f.type, severity: f.severity })),
       usage: extra ? extra.usage : usageOn && s.agent === 'Claude Code' ? { input: s.calls * 2900, output: s.calls * 210, cached: s.calls * 8200, reasoning: null } : null,
+      // Claude Code reports a session's end; the sample's ended ones exited after their last call.
+      ...(s.live || s.agent !== 'Claude Code' ? {} : { ended: { at: s.lastCallAt, cause: 'exit' as const } }),
+      ...extra?.v11,
     };
   }
 
@@ -800,8 +803,7 @@ export function createSampleData(options: SampleOptions = {}): SampleData {
         () => {
           const s = sessions.find((x) => x.id === id);
           if (!s) throw new ConsoleDataError('not-found', `session ${id}`);
-          const f = q.filter;
-          const all = sessionDetail(s).events.filter((e) => (f.verdicts === undefined || f.verdicts.includes(e.verdict)) && (f.kind === undefined || e.toolKind === f.kind) && (f.rule === undefined || e.rules.includes(f.rule)));
+          const all = sessionDetail(s).events.filter((e) => matchesCall(e, q.filter));
           const from = q.cursor === null ? 0 : Number(q.cursor);
           const end = from + q.limit;
           return { items: all.slice(from, end), next: end < all.length ? String(end) : null };

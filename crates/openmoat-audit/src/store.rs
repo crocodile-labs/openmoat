@@ -32,6 +32,7 @@ mod seen;
 mod select;
 pub(crate) use select::row_to_event;
 mod session_cache;
+mod session_marks;
 mod session_writes;
 mod shown;
 
@@ -54,6 +55,7 @@ pub use rules::RuleSeen;
 pub(crate) use schema::create_at;
 pub use seen::StartedSession;
 pub use session_cache::Cached;
+pub use session_marks::SessionMark;
 pub use session_writes::{RecordedWrite, SessionWrite, Written};
 pub use shown::{HeldForReview, RAN_AFTER_REVIEW_TOOL, SHOWN_PREFIX};
 
@@ -309,6 +311,9 @@ pub struct Store {
     /// The commit ids a push sent, as the cell recorded with each event
     /// ([`Store::with_push_commits`]).
     push_commits: Option<Box<str>>,
+    /// The session edge each event this handle records is
+    /// ([`Store::with_session_mark`]).
+    session_mark: Option<SessionMark>,
 }
 
 impl Store {
@@ -356,6 +361,7 @@ impl Store {
             upgraded_to_keyed: false,
             phase_times: None,
             push_commits: None,
+            session_mark: None,
         })
     }
 
@@ -379,6 +385,7 @@ impl Store {
             upgraded_to_keyed: added_mac,
             phase_times: None,
             push_commits: None,
+            session_mark: None,
         })
     }
 
@@ -587,6 +594,9 @@ impl Store {
         )?;
         if self.from_package {
             package::mark(&tx, id)?;
+        }
+        if let Some(mark) = self.session_mark {
+            session_marks::mark(&tx, id, mark)?;
         }
         tx.commit()?;
         Ok(EventId(id))

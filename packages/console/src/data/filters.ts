@@ -2,7 +2,7 @@
 // page applies them again to whatever an implementation returns, so a `ConsoleData`
 // that does not know a newer, optional filter still shows the right rows.
 
-import type { ActivityDay, ActivityEntry, ActivityFilter, CaseFilter, CaseRow, Machine, MachineFilter, Millis, SessionRisk, SessionRow, ToolKind } from './types';
+import type { ActivityDay, ActivityEntry, ActivityFilter, CaseFilter, CaseRow, Decision, Machine, MachineFilter, Millis, SessionCallFilter, SessionRisk, SessionRow, ShadowMatch, ToolKind } from './types';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -172,5 +172,24 @@ export function filterSessions(items: readonly SessionRow[], q: SessionFilter): 
       (all(q.agent) || s.agent === q.agent) &&
       (all(q.model) || (q.model === 'none' ? s.model === null : s.model === q.model)) &&
       (q.risk === 'all' || riskOf(s) === q.risk),
+  );
+}
+
+/**
+ * The strongest shadow match on a call that would have held or denied it (a deny before a
+ * hold); `null` when no shadow rule would have stopped it.
+ */
+export function watchedBy(e: Decision): ShadowMatch | null {
+  const stopping = (e.shadow ?? []).filter((m) => m.would === 'deny' || m.would === 'review');
+  return stopping.find((m) => m.would === 'deny') ?? stopping[0] ?? null;
+}
+
+/** Whether a session's call is one `f` picks (`ConsoleData.sessionCalls`). */
+export function matchesCall(e: Decision, f: SessionCallFilter): boolean {
+  return (
+    (f.verdicts === undefined || f.verdicts.includes(e.verdict)) &&
+    (f.kind === undefined || e.toolKind === f.kind) &&
+    (f.rule === undefined || e.rules.includes(f.rule)) &&
+    (f.watching !== true || watchedBy(e) !== null)
   );
 }

@@ -35,6 +35,8 @@ pub(super) struct Evaluated {
     pub(super) titles: crate::notice::Titles,
     /// The ids of the commits a `git push` in the call sends (ADR-165 §5).
     pub(super) pushed: Vec<String>,
+    /// A session start's or end's edge, recorded with its row (ADR-167).
+    pub(super) session_mark: Option<openmoat_audit::SessionMark>,
     /// The person's policy's `unattended:` (ADR-102), set once it is loaded.
     pub(super) unattended: openmoat_core::Unattended,
 }
@@ -54,6 +56,7 @@ pub(super) struct Recorded<'a> {
     pub(super) relayed: bool,
     /// The ids of the commits a `git push` in the call sends (`push.commits`).
     pub(super) pushed: &'a [String],
+    pub(super) session_mark: Option<openmoat_audit::SessionMark>,
 }
 
 /// [`record`] the call, then write the session's environment file: `None`
@@ -95,6 +98,7 @@ pub(super) fn record(host: Host, recorded: Recorded<'_>) -> Result<()> {
         provenance,
         relayed,
         pushed,
+        session_mark,
     } = recorded;
     hangs::enter(Phase::Record);
     let home = Home::locate()?;
@@ -110,7 +114,8 @@ pub(super) fn record(host: Host, recorded: Recorded<'_>) -> Result<()> {
     let store = store
         .with_secrets(known)
         .from_package(super::entry::from_package())
-        .with_push_commits(pushed);
+        .with_push_commits(pushed)
+        .with_session_mark(session_mark);
     let noted = match request {
         Some(r) => drift::noted(&store, &r.session_id, decision, drifted)?,
         None => None,

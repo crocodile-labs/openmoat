@@ -25,6 +25,7 @@ impl HostSpec {
         project_settings: None,
         detect: None,
         resume_hint: None,
+        transcripts: None,
         protect: Protect::BASE,
         conventions: &[],
         process: ProcessSpec::BASE,

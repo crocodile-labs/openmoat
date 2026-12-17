@@ -917,7 +917,9 @@ unless a person runs `openmoat audit export` or accepts a live delivery configur
 **Live delivery** (ADR-081, `crates/openmoat-cli/src/delivery.rs` with
 `delivery/{config,state,flush,send,sign,detach}.rs`, bodies in
 `crates/openmoat-audit/src/delivery.rs` and `delivery/otlp.rs`, a Cloud sink's
-`DecisionBatch` in `delivery/to_cloud.rs` (ADR-152, ADR-153), the request in
+`DecisionBatch` in `delivery/to_cloud.rs` with its v1.1 groups' readers
+`to_cloud/{taint,usage}.rs` and the session marks of `openmoat-audit`'s
+`store/session_marks.rs` (ADR-152, ADR-153, ADR-167), the request in
 `crates/openmoat-proxy/src/post.rs`). The log is the queue: each sink of
 `~/.moat/delivery.yaml` keeps a cursor in `~/.moat/delivery/<sink>.json`, and a run
 sends the chained events after it (`Store::export_after`), each text masked again

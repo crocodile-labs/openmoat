@@ -1,6 +1,6 @@
 use std::fs;
 
-use super::{program_keys, warnings};
+use super::{origin_url, program_keys, warnings};
 
 /// The configuration `git clone` writes runs nothing.
 #[test]
@@ -111,4 +111,42 @@ fn the_repository_files_are_found() {
     fs::write(project.join(".git/config"), padded).unwrap();
     let found = warnings(&project, &user_home);
     assert!(found[0].contains("not read"), "{found:?}");
+}
+
+/// A repository's `origin` is read from its own file, or from the main
+/// repository's for a linked worktree; a folder outside one has none.
+#[test]
+fn the_origin_remote_is_read_without_running_git() {
+    let dir = tempfile::tempdir().unwrap();
+    let user_home = dir.path().join("home");
+    let project = user_home.join("proj");
+    fs::create_dir_all(project.join(".git")).unwrap();
+    fs::create_dir_all(project.join("src")).unwrap();
+    fs::write(
+        project.join(".git/config"),
+        "[core]\n\tfsmonitor = ./x.sh\n[remote \"upstream\"]\n\turl = https://a/b\n\
+         [remote \"origin\"]\n\turl = git@github.com:Acme/API.git\n",
+    )
+    .unwrap();
+    assert_eq!(
+        origin_url(&project.join("src"), &user_home).as_deref(),
+        Some("git@github.com:Acme/API.git")
+    );
+    let worktree = user_home.join("wt");
+    let gitdir = project.join(".git/worktrees/wt");
+    fs::create_dir_all(&gitdir).unwrap();
+    fs::create_dir_all(&worktree).unwrap();
+    fs::write(
+        worktree.join(".git"),
+        format!("gitdir: {}\n", gitdir.display()),
+    )
+    .unwrap();
+    fs::write(gitdir.join("commondir"), "../..\n").unwrap();
+    assert_eq!(
+        origin_url(&worktree, &user_home).as_deref(),
+        Some("git@github.com:Acme/API.git")
+    );
+    let elsewhere = user_home.join("notes");
+    fs::create_dir_all(&elsewhere).unwrap();
+    assert_eq!(origin_url(&elsewhere, &user_home), None);
 }

@@ -119,6 +119,7 @@ impl Ready {
                 key: crate::cloud::read_key(state)?,
                 machine: stored.record.machine,
                 receiver: stored.record.protocol,
+                home: crate::home::Home::locate()?,
             });
         }
         Ok(Self {

@@ -200,7 +200,7 @@ impl Issued {
 
 /// Characters a session id may hold: none needs escaping in a URL's userinfo,
 /// in a `Basic` credential or in a shell word.
-fn plain_session(session: &str) -> bool {
+pub(crate) fn plain_session(session: &str) -> bool {
     !session.is_empty()
         && session.len() <= MAX_SESSION_LEN
         && session

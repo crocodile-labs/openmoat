@@ -1,6 +1,6 @@
 // Sessions (boards 86 to 96) and a session. `p` is the product's name.
 import type { ActivityGroup, SessionChip, SessionView } from '../../data/filters';
-import type { Range, SessionRisk, ToolKind, Verdict } from '../../data/types';
+import type { EndCause, Range, SessionRisk, StartCause, ToolKind, Verdict } from '../../data/types';
 
 /** The periods the list offers. */
 type ListRange = Extract<Range, '24h' | '7d' | '30d'>;
@@ -56,6 +56,19 @@ export const m = {
     riskPill: (risk: string) => `${risk} risk`,
     span: (day: string, from: string, to: string, d: string) => `${day} · ${from} – ${to} · ${d}`,
     now: 'now',
+    started: {
+      startup: 'new session',
+      resume: 'resumed',
+      clear: 'started after /clear',
+      compact: 'continued after compaction',
+      first_call: 'from its first call',
+    } satisfies Record<StartCause, string>,
+    ended: {
+      clear: 'ended: cleared',
+      logout: 'ended: logged out',
+      exit: 'ended: exited',
+      other: 'ended',
+    } satisfies Record<EndCause, string>,
     copyId: 'Copy',
     copyIdLabel: 'Copy the session id',
     export: 'Export evidence',
@@ -65,6 +78,7 @@ export const m = {
     agent: 'Agent',
     protection: 'Protection',
     models: 'Models',
+    strict: 'strict mode',
     repository: 'Repository',
     fullTextOn: (machine: string) => `Full text: shared by ${machine}.`,
     fullTextOff: (machine: string) => `Full text: not shared by ${machine}.`,
@@ -113,15 +127,20 @@ export const m = {
       denied: 'Denied by a rule',
       neverRan: 'never ran',
       held: 'Held for a person',
+      watching: 'Watching',
+      wouldStop: 'would have held or denied',
       filterLabel: 'Show',
-      filter: { all: 'All', deny: 'Denied', review: 'Held' },
+      filter: { all: 'All', deny: 'Denied', review: 'Held', watching: 'Watching' },
       plainAllows: 'Plain allows are in Calls',
       tag: { deny: 'DENIED', review: 'HELD' },
+      wouldTag: { deny: 'WOULD DENY', review: 'WOULD HOLD' },
       rule: 'RULE',
-      ruleVerdict: { deny: 'Deny', review: 'Review' },
+      ruleVerdict: { deny: 'Deny', review: 'Review', watching: 'Watching' },
       target: 'TARGET TYPE',
       status: 'STATUS',
       blocked: 'Blocked · never ran',
+      recordedOnly: 'Ran · recorded only',
+      watchedWhy: 'The rule is in Watching. It recorded this call and blocked nothing.',
       reason: 'REASON',
       inspect: 'Inspect evidence',
       none: 'No call in this session was held or denied.',
@@ -192,6 +211,8 @@ export const m = {
       cached: 'Cached',
       reasoning: 'Reasoning',
       label: 'Tokens in this session',
+      byModel: 'By model',
+      modelTotal: (n: string) => `${n} tokens`,
       foot: 'Reported by the agent (opt-in). Machines that don’t send usage show no tokens.',
     },
   },

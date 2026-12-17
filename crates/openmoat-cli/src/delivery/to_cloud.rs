@@ -8,21 +8,38 @@
 //! - Only what `share:` allows: the batch is limited to the sink's groups,
 //!   then written for the protocol version Cloud wrote at enrolment, so a
 //!   Cloud at 1.0 gets none of 1.1's fields.
+//! - The v1.1 groups `share:` turns on, each worked out only when it is on
+//!   and Cloud reads 1.1 (ADR-167): taint steps (`taint.rs`), each call's
+//!   repository hash (`identities`, with the sink's `repository_salt`), the
+//!   session starts and ends the guard marked (`sessions`), and Claude
+//!   Code's token totals (`usage.rs`, which alone opens a transcript).
 //! - An event no agent's hook recorded (OpenMoat's own delivery records) is
 //!   not sent: it has no agent id. An action cut to fit a request no longer
 //!   reads as an action, so it goes without its kind and hash.
 
+use std::collections::{BTreeSet, HashMap};
+use std::path::Path;
+
 use anyhow::{Context as _, Result};
 use openmoat_audit::delivery::{Delivered, Gap};
+use openmoat_audit::{EventId as AuditId, Store};
 use openmoat_core::{Action, Verdict};
 use openmoat_hosts::Host;
 use openmoat_protocol::decision::{
     CallMetadata, DecisionBatch, Events, FullEvent, FullText, Gap as CloudGap, MetadataEvent,
 };
 use openmoat_protocol::ids::{AgentId, EventId, MachineId, RuleId};
-use openmoat_protocol::{Limit as _, Mask, Message as _, OrgKey, Version};
+use openmoat_protocol::repository::{RepositoryHash, RepositoryKey};
+use openmoat_protocol::session::{SessionEvent, SessionUsage, TaintStep};
+use openmoat_protocol::{
+    CURRENT, Group, Limit as _, Mask, Message as _, OrgKey, SessionHash, V1_1, Version,
+};
 
 use super::config::CloudSink;
+use crate::home::Home;
+
+mod taint;
+mod usage;
 
 /// The machine's masking for full text: the audit log's patterns, on records
 /// `pack` masked with the policy's and the sink's own values already.
@@ -47,15 +64,32 @@ pub struct CloudBody {
     pub key: OrgKey,
     pub machine: MachineId,
     pub receiver: Version,
+    /// The state directory: the policy the taint steps are classified with,
+    /// the audit log's session marks, where Claude Code's files are.
+    pub home: Home,
+}
+
+/// What the groups add to one batch's events, by event.
+#[derive(Default)]
+struct Added {
+    taint: HashMap<AuditId, Vec<TaintStep>>,
+    repositories: HashMap<String, Option<RepositoryHash>>,
 }
 
 impl CloudBody {
     /// The batch of `records` and `gaps`, as JSON.
     pub fn body(&self, records: &[Delivered], gaps: &[Gap], now_ms: i64) -> Result<Vec<u8>> {
+        let mut added = Added::default();
+        if self.on(Group::Taint) {
+            added.taint = taint::steps(&self.home, records);
+        }
+        if self.on(Group::Identities) {
+            added.repositories = self.repositories(records)?;
+        }
         let mut metadata = Vec::new();
         let mut full = Vec::new();
         for record in records {
-            let Some((event, action)) = self.event(record)? else {
+            let Some((event, action)) = self.event(record, &mut added)? else {
                 continue;
             };
             if self.settings.full_text {
@@ -93,6 +127,12 @@ impl CloudBody {
             .collect::<Result<Vec<_>, openmoat_protocol::ProtocolError>>()
             .map_err(anyhow::Error::msg)?;
         let mut batch = DecisionBatch::new(self.machine.clone(), now_ms, events, gaps);
+        if self.on(Group::Sessions) {
+            batch.sessions = self.sessions(records)?;
+        }
+        if self.on(Group::Usage) {
+            batch.usage = self.usage(records, now_ms)?;
+        }
         batch.limit(&self.settings.share);
         let batch = batch.written_for(self.receiver).map_err(|e| {
             anyhow::Error::msg(format!("OpenMoat Cloud's protocol {}: {e}", self.receiver))
@@ -102,14 +142,22 @@ impl CloudBody {
 
     /// `record` as a metadata event, and its action when it reads as one;
     /// `None` for a record no agent's hook made.
-    fn event(&self, record: &Delivered) -> Result<Option<(MetadataEvent, Option<Action>)>> {
+    fn event(
+        &self,
+        record: &Delivered,
+        added: &mut Added,
+    ) -> Result<Option<(MetadataEvent, Option<Action>)>> {
         let Some(host) = Host::ALL.iter().find(|h| h.id() == record.host) else {
             return Ok(None);
         };
         let agent = AgentId::known(host.id()).map_err(anyhow::Error::msg)?;
         let action: Option<Action> = serde_json::from_value(record.action.clone()).ok();
-        let call = CallMetadata::of(&self.key, agent, &record.session_id, action.as_ref())
+        let mut call = CallMetadata::of(&self.key, agent, &record.session_id, action.as_ref())
             .map_err(anyhow::Error::msg)?;
+        call.repository = record
+            .cwd
+            .as_ref()
+            .and_then(|cwd| added.repositories.get(cwd).cloned().flatten());
         let verdict: Verdict =
             serde_json::from_value(serde_json::Value::String(record.verdict.clone()))
                 .context("reading a recorded verdict")?;
@@ -124,9 +172,121 @@ impl CloudBody {
                 .iter()
                 .filter_map(|r| RuleId::new(r).ok())
                 .collect(),
-            taint: Vec::new(),
+            taint: added.taint.remove(&record.id).unwrap_or_default(),
+            // Team bundles have no shadow rules yet (ADR-155 decision 6): none matched.
             shadow: Vec::new(),
         };
         Ok(Some((event, action)))
     }
+
+    /// Whether `group` is on and Cloud reads what it adds: off, nothing of
+    /// it is worked out, so a transcript is never opened for `usage` off.
+    fn on(&self, group: Group) -> bool {
+        self.settings.share.has(group) && CURRENT.negotiate(self.receiver).is_ok_and(|v| v >= V1_1)
+    }
+
+    /// The repository hash of each working directory of `records`, from its
+    /// `origin` remote; none without the sink's `repository_salt`.
+    fn repositories(
+        &self,
+        records: &[Delivered],
+    ) -> Result<HashMap<String, Option<RepositoryHash>>> {
+        let Some(salt) = &self.settings.repository_salt else {
+            return Ok(HashMap::new());
+        };
+        let key = RepositoryKey::derive(&self.key, salt).map_err(anyhow::Error::msg)?;
+        let user_home = crate::home::user_home()?;
+        let cwds: BTreeSet<&String> = records.iter().filter_map(|r| r.cwd.as_ref()).collect();
+        Ok(cwds
+            .into_iter()
+            .map(|cwd| {
+                let hash =
+                    crate::project_settings::git_config::origin_url(Path::new(cwd), &user_home)
+                        .and_then(|remote| RepositoryHash::of_remote(&key, &remote).ok());
+                (cwd.clone(), hash)
+            })
+            .collect())
+    }
+
+    /// The session starts and ends among `records`, as the guard marked them.
+    fn sessions(&self, records: &[Delivered]) -> Result<Vec<SessionEvent>> {
+        let (Some(first), Some(last)) = (records.first(), records.last()) else {
+            return Ok(Vec::new());
+        };
+        let store = Store::open_read_only(&self.home.audit_path())?;
+        let marks = store.session_marks(AuditId(first.id.0.saturating_sub(1)), last.id)?;
+        let mut out = Vec::new();
+        for record in records {
+            let (Some(mark), Some(host)) = (
+                marks.get(&record.id),
+                Host::ALL.iter().find(|h| h.id() == record.host),
+            ) else {
+                continue;
+            };
+            out.push(SessionEvent {
+                session: SessionHash::of(&self.key, &record.session_id)
+                    .map_err(anyhow::Error::msg)?,
+                agent: AgentId::known(host.id()).map_err(anyhow::Error::msg)?,
+                ts_ms: record.ts_ms,
+                edge: mark.edge,
+                cause: mark.cause,
+                under_run: mark.under_run,
+                strict: mark.strict,
+            });
+        }
+        Ok(out)
+    }
+
+    /// The token totals per model of the sessions of `records` whose host
+    /// writes transcripts that carry them ([`HostSpec::transcripts`]; Claude
+    /// Code alone, ADR-153 decision 5). A host's transcripts are read only
+    /// when one of its sessions is in `records`.
+    ///
+    /// [`HostSpec::transcripts`]: openmoat_hosts::HostSpec::transcripts
+    fn usage(&self, records: &[Delivered], now_ms: i64) -> Result<Vec<SessionUsage>> {
+        let sessions: BTreeSet<(&str, &str)> = records
+            .iter()
+            .map(|r| (r.host.as_str(), r.session_id.as_str()))
+            .collect();
+        let mut transcripts = usage::Transcripts::open(&self.settings.delivery_dir);
+        let mut out = Vec::new();
+        for host in Host::ALL {
+            let Some(folder) = host.spec().transcripts else {
+                continue;
+            };
+            let mine: Vec<&str> = sessions
+                .iter()
+                .filter(|(id, _)| *id == host.id())
+                .map(|(_, session)| *session)
+                .collect();
+            if mine.is_empty() {
+                continue;
+            }
+            let dir = crate::install::HostConfig::for_host(&self.home, host)?
+                .dir
+                .join(folder);
+            let agent = AgentId::known(host.id()).map_err(anyhow::Error::msg)?;
+            for session in mine {
+                let hash = SessionHash::of(&self.key, session).map_err(anyhow::Error::msg)?;
+                for (model, t) in transcripts.totals(&dir, session, now_ms) {
+                    out.push(SessionUsage {
+                        session: hash.clone(),
+                        agent: agent.clone(),
+                        ts_ms: now_ms,
+                        model: Some(model),
+                        input: Some(t.input),
+                        output: Some(t.output),
+                        cached: Some(t.cached),
+                        // A transcript has no reasoning count: not reported.
+                        reasoning: None,
+                    });
+                }
+            }
+        }
+        transcripts.save()?;
+        Ok(out)
+    }
 }
+
+#[cfg(test)]
+mod tests;

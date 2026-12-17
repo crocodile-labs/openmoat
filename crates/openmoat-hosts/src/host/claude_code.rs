@@ -111,6 +111,7 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         ..Reviews::BASE
     },
     resume_hint: Some("`claude --continue` resumes this one"),
+    transcripts: Some("projects"),
     on_hook_failure: "before 2.1.295 runs the call when the hook is missing, cannot start, \
          exits non-zero other than 2, or times out (default 600 s); from 2.1.295 blocks it \
          (`openmoat init` sets `onFailure: \"block\"`); on Windows without Git for Windows \

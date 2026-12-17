@@ -187,9 +187,32 @@ fn program_keys(text: &str) -> Vec<String> {
 /// with the value it has there (a key set twice is listed twice), in file
 /// order.
 fn program_values(text: &str) -> Vec<(String, String)> {
+    entries(text)
+        .into_iter()
+        .filter(|e| runs_program(&e.section, e.subsection.as_deref(), &e.name, &e.value))
+        .map(|e| {
+            let key = match &e.subsection {
+                Some(sub) => format!("{}.{sub}.{}", e.section, e.name),
+                None => format!("{}.{}", e.section, e.name),
+            };
+            (key, e.value)
+        })
+        .collect()
+}
+
+/// One `name = value` of git configuration text, with its section.
+struct Entry {
+    section: String,
+    subsection: Option<String>,
+    name: String,
+    value: String,
+}
+
+/// Every key of git configuration `text`, in file order.
+fn entries(text: &str) -> Vec<Entry> {
     let mut section = String::new();
     let mut subsection: Option<String> = None;
-    let mut keys: Vec<(String, String)> = Vec::new();
+    let mut out = Vec::new();
     for line in text.lines() {
         let mut rest = line.trim();
         if let Some(header) = rest.strip_prefix('[') {
@@ -204,17 +227,37 @@ fn program_values(text: &str) -> Vec<(String, String)> {
         }
         // A key without `=` is a boolean set to true.
         let (name, value) = rest.split_once('=').unwrap_or((rest, "true"));
-        let name = name.trim().to_ascii_lowercase();
-        let value = value_of(value);
-        if runs_program(&section, subsection.as_deref(), &name, &value) {
-            let key = match &subsection {
-                Some(sub) => format!("{section}.{sub}.{name}"),
-                None => format!("{section}.{name}"),
-            };
-            keys.push((key, value));
-        }
+        out.push(Entry {
+            section: section.clone(),
+            subsection: subsection.clone(),
+            name: name.trim().to_ascii_lowercase(),
+            value: value_of(value),
+        });
     }
-    keys
+    out
+}
+
+/// The `url` of the `origin` remote of the repository `cwd` is in, read as
+/// text from its nearest configuration (ADR-153 decision 6): what a
+/// repository's keyed hash is made of. `None` outside a repository or for one
+/// without an `origin`.
+pub fn origin_url(cwd: &Path, user_home: &Path) -> Option<String> {
+    let root = super::project_dirs(cwd, user_home)
+        .into_iter()
+        .find(|root| !config_files(root).is_empty())?;
+    config_files(&root)
+        .iter()
+        .find_map(|file| match read(file) {
+            Read::Text(text) => entries(&text)
+                .into_iter()
+                .find(|e| {
+                    e.section == "remote"
+                        && e.subsection.as_deref() == Some("origin")
+                        && e.name == "url"
+                })
+                .map(|e| e.value),
+            Read::Missing | Read::TooLarge => None,
+        })
 }
 
 /// `section "subsection"`, or the older `section.subsection`; the section is

@@ -513,7 +513,7 @@
       "pattern": "^[0-9a-f]{64}$"
     },
     "SessionUsage": {
-      "description": "The model and the tokens a session used since its last report (group\n`usage`). A count the host does not report is absent, never zero.",
+      "description": "The tokens a session used with one model so far, as running totals\n(group `usage`, ADR-167): a machine sends one per model the session used,\neach time with the totals to date, so a batch sent twice counts nothing\ntwice and a lost one loses nothing. A count the host does not report is\nabsent, never zero.",
       "type": "object",
       "properties": {
         "agent": {
@@ -539,7 +539,7 @@
           "minimum": 0
         },
         "model": {
-          "description": "The model, when the host names one that fits the shape.",
+          "description": "The model these totals are for, when the host names one that fits\nthe shape.",
           "anyOf": [
             {
               "$ref": "#/$defs/ModelName"

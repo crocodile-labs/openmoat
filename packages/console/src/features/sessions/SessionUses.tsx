@@ -4,8 +4,9 @@
 
 import { useState } from 'react';
 import { useProduct } from '../../brand';
-import type { NamedUse, SessionDetail, TokenCounts } from '../../data/types';
+import type { ModelTokens, NamedUse, SessionDetail, TokenCounts } from '../../data/types';
 import { formatCount, formatHm, formatTokens } from '../../lib/format';
+import { isModelName } from '../../lib/ids';
 import { common } from '../../messages';
 import { m } from './messages';
 import { byServer, filesOf, mcpCallsOf } from './uses';
@@ -14,6 +15,14 @@ const d = m.detail;
 /** How many files the list shows before "+N more". */
 const FILES_SHOWN = 5;
 const TOKEN_KINDS = ['input', 'output', 'cached', 'reasoning'] as const satisfies readonly (keyof TokenCounts)[];
+
+/**
+ * A model's tokens as the board totals them: input and output (cached input is part of
+ * input, reasoning part of output); `null` when the agent reported neither.
+ */
+function modelTotal(u: ModelTokens): number | null {
+  return u.input === null && u.output === null ? null : (u.input ?? 0) + (u.output ?? 0);
+}
 
 function Use({ u, line }: { readonly u: NamedUse; readonly line: (n: string, at: string) => string }) {
   return (
@@ -93,6 +102,7 @@ export function SessionFiles({ s }: { readonly s: SessionDetail }) {
 export function SessionTokens({ s }: { readonly s: SessionDetail }) {
   const x = d.tokens;
   const usage = s.usage;
+  const models = (usage?.byModel ?? []).filter((u) => isModelName(u.model));
   return (
     <>
       {usage !== null && (
@@ -104,6 +114,24 @@ export function SessionTokens({ s }: { readonly s: SessionDetail }) {
             </div>
           ))}
         </dl>
+      )}
+      {models.length > 0 && (
+        <section className="ss-cd" aria-labelledby="ss-bymodel">
+          <h2 id="ss-bymodel" className="ss-cdh">
+            {x.byModel}
+          </h2>
+          <ul className="plain-list">
+            {models.map((u) => {
+              const total = modelTotal(u);
+              return (
+                <li key={u.model} className="ss-fl">
+                  <code className="ss-code">{u.model}</code>
+                  <span className="ss-end">{total === null ? common.none : x.modelTotal(formatTokens(total))}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
       <p className="ss-foot">{x.foot}</p>
     </>
