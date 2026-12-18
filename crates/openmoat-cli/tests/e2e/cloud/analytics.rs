@@ -79,7 +79,16 @@ fn a_yes_to_analytics_sends_check_time_sessions_and_token_totals() {
     )
     .unwrap();
 
+    // Only the session's own start hook marks its start; a call alone marks none.
     let project = sb.project();
+    let start = json!({
+        "session_id": "s-analytics", "cwd": project.to_string_lossy(),
+        "hook_event_name": "SessionStart", "source": "startup",
+        "transcript_path": "/dev/null"
+    })
+    .to_string();
+    let out = sb.guard(Host::ClaudeCode.id(), &start);
+    assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
     sb.guard(
         Host::ClaudeCode.id(),
         &bash_payload("s-analytics", &project, "git status"),
@@ -90,10 +99,19 @@ fn a_yes_to_analytics_sends_check_time_sessions_and_token_totals() {
         .unwrap_or_else(|| panic!("no batch with sessions: {:?}", batches(&cloud)));
     assert_eq!(first["v"], "1.2");
     assert_eq!(first["sessions"][0]["edge"], "start", "{first}");
-    let event = &first["events"]["metadata_only"][0];
+    let timed = |b: &Value| {
+        b["events"]["metadata_only"]
+            .as_array()
+            .is_some_and(|events| {
+                events
+                    .iter()
+                    .any(|e| e["check_us"].as_u64().is_some_and(|us| us > 0))
+            })
+    };
     assert!(
-        event["check_us"].as_u64().is_some_and(|us| us > 0),
-        "{event}"
+        wait_for(&cloud, timed).is_some(),
+        "no event with its check time: {:?}",
+        batches(&cloud)
     );
 
     let with_usage = wait_for(&cloud, |b| has(b, "usage"))
