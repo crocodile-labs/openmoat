@@ -20,6 +20,7 @@ use serde_json::{Value, json};
 use crate::common::{OK, Sandbox, bash_payload, output, stdout, text};
 use crate::hosts::dir_of;
 use openmoat_hosts::Host;
+use openmoat_protocol::CURRENT;
 
 /// A made-up machine token, built at run time.
 fn machine_token() -> String {
@@ -83,9 +84,11 @@ impl FakeCloud {
                     authorization,
                     body,
                 });
+                // Cloud reads this build's protocol, so the sink sends every group.
+                let v = CURRENT.to_string();
                 let answer = match path.as_str() {
                     "/v1/enrol/start" => json!({
-                        "v": "1.1", "device_code": "d".repeat(24), "user_code": "KQ7M-4TXD",
+                        "v": v, "device_code": "d".repeat(24), "user_code": "KQ7M-4TXD",
                         "verification_uri": "https://app.openmoat.example/device",
                         "expires_in": 30, "interval": 1
                     }),
@@ -95,7 +98,7 @@ impl FakeCloud {
                             .unwrap()
                             .pop_front()
                             .unwrap_or(json!("expired"));
-                        json!({ "v": "1.1", "status": status })
+                        json!({ "v": v, "status": status })
                     }
                     _ => json!({}),
                 };
