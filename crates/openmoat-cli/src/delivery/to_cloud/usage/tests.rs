@@ -56,7 +56,8 @@ fn each_answer_counts_once_per_model_and_the_totals_only_grow() {
         Some(&Totals {
             input: 13,
             output: 2,
-            cached: 7
+            cached: 7,
+            cache_write: 3
         })
     );
     assert_eq!(
@@ -135,4 +136,32 @@ fn a_session_id_that_is_not_plain_reads_no_file() {
     let mut t = Transcripts::open(&dir.path().join("delivery"));
     assert!(t.totals(&claude, "../../etc/passwd", 1).is_empty());
     assert!(t.totals(&claude, "", 1).is_empty());
+}
+
+#[test]
+fn a_cache_saved_before_cache_writes_were_counted_reads_the_transcript_again() {
+    let (dir, claude, transcript) = setup();
+    let delivery = dir.path().join("delivery");
+    append(&transcript, &[answer("msg_1", "claude-sonnet-4-5", 10, 2)]);
+    let mut t = Transcripts::open(&delivery);
+    t.totals(&claude, SESSION, 1);
+    t.save().unwrap();
+    // The cache as a build without `cache_write` saved it.
+    let path = delivery.join(CACHE_FILE);
+    let saved = fs::read_to_string(&path).unwrap();
+    let old = saved.replace(",\"cache_write\":3", "");
+    assert_ne!(old, saved, "the field was saved: {saved}");
+    fs::write(&path, old).unwrap();
+    append(&transcript, &[answer("msg_2", "claude-sonnet-4-5", 5, 1)]);
+    let totals = Transcripts::open(&delivery).totals(&claude, SESSION, 2);
+    assert_eq!(
+        totals.get(&model("claude-sonnet-4-5")),
+        Some(&Totals {
+            input: 21,
+            output: 3,
+            cached: 14,
+            cache_write: 6
+        }),
+        "both answers, each once"
+    );
 }

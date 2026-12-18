@@ -8,6 +8,7 @@ pub mod run;
 use std::collections::HashSet;
 
 use anyhow::Result;
+use openmoat_audit::{HeldAnswer, HeldOutcome};
 use openmoat_core::Verdict;
 
 use super::answer::{self, Answer};
@@ -27,6 +28,9 @@ pub struct Row {
     pub rule: &'static str,
     pub verdict: Verdict,
     pub reason: String,
+    /// How the held call was answered, recorded beside the row (ADR-169):
+    /// on an approval, a denial or an expiry; `None` on a refused answer.
+    pub held: Option<HeldAnswer>,
 }
 
 /// Where the listener's rows go: the audit log, or a test's list.
@@ -56,6 +60,19 @@ fn row(request: &Request, rule: &'static str, verdict: Verdict, reason: String) 
         rule,
         verdict,
         reason,
+        held: None,
+    }
+}
+
+/// `request`'s answer as recorded beside its row: the channel's registered
+/// name, never who answered.
+fn held(request: &Request, channel: &str, outcome: HeldOutcome) -> HeldAnswer {
+    HeldAnswer {
+        request_id: request.id.clone(),
+        channel: channel.to_owned(),
+        outcome,
+        held_ms: request.created_ms,
+        rules: request.rules.clone(),
     }
 }
 
@@ -263,15 +280,19 @@ impl<'a> Listener<'a> {
         request: &Request,
     ) -> Result<()> {
         if self.store.answer(&request.id).is_none() {
-            records.record(row(
-                request,
-                EXPIRED_RULE,
-                Verdict::Deny,
-                format!(
-                    "request {} got no answer before it expired; the call stays held for review",
-                    request.code()
-                ),
-            ))?;
+            records.record(Row {
+                held: Some(held(request, self.spec.name, HeldOutcome::Expired)),
+                ..row(
+                    request,
+                    EXPIRED_RULE,
+                    Verdict::Deny,
+                    format!(
+                        "request {} got no answer before it expired; the call stays held for \
+                         review",
+                        request.code()
+                    ),
+                )
+            })?;
             if self.sent.contains(&request.id) {
                 for approver in self.locals() {
                     let _ = channel.notify(
@@ -365,25 +386,28 @@ impl<'a> Listener<'a> {
             return Ok(());
         }
         let answer = Answer::signed(self.key, &request, (verdict, &who, self.spec.name), now_ms)?;
-        let (rule, core) = match verdict {
-            answer::Verdict::Approve => (APPROVED_ROW_RULE, Verdict::Allow),
-            answer::Verdict::Deny => (DENIED_RULE, Verdict::Deny),
+        let (rule, core, outcome) = match verdict {
+            answer::Verdict::Approve => (APPROVED_ROW_RULE, Verdict::Allow, HeldOutcome::Approved),
+            answer::Verdict::Deny => (DENIED_RULE, Verdict::Deny, HeldOutcome::Denied),
         };
         // An answer that cannot be recorded does not stand, and no guard
         // sees it before its row is written: a guard waiting for it would
         // otherwise run the call while the row may still fail.
         let recorded = self.store.put_answer_once_recorded(&answer, || {
-            records.record(row(
-                &request,
-                rule,
-                core,
-                format!(
-                    "request {} {} by {from} on {}",
-                    request.code(),
-                    verdict.word(),
-                    self.spec.name
-                ),
-            ))
+            records.record(Row {
+                held: Some(held(&request, self.spec.name, outcome)),
+                ..row(
+                    &request,
+                    rule,
+                    core,
+                    format!(
+                        "request {} {} by {from} on {}",
+                        request.code(),
+                        verdict.word(),
+                        self.spec.name
+                    ),
+                )
+            })
         });
         match recorded {
             Ok(Placing::Placed) => {}

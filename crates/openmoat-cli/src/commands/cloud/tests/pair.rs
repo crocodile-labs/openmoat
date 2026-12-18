@@ -1,5 +1,5 @@
 //! `openmoat cloud enrol <org> --pair <code>` against the fake Cloud: the
-//! code is sent, no browser opens, nothing is asked, and once the person
+//! code is sent, no browser opens, only analytics is asked, and once the person
 //! approved on the onboarding page the sink enrol wrote is accepted and
 //! nothing else; refused and expired codes keep nothing.
 
@@ -24,9 +24,13 @@ fn paired(home: &Home) -> Plan<'_> {
     }
 }
 
-/// The paired way asks nothing.
-fn never_asked(_: &mut Deferred, question: &str) -> anyhow::Result<String> {
-    panic!("asked {question:?}")
+/// The paired way asks only whether to share analytics (ADR-169); Enter,
+/// which is no.
+fn never_asked(out: &mut Deferred, question: &str) -> anyhow::Result<String> {
+    use std::io::Write as _;
+    assert_eq!(question, "Share analytics? [y/N] ", "asked {question:?}");
+    write!(out, "{question}")?;
+    Ok(String::new())
 }
 
 /// A lock as `openmoat init` leaves it: the policy pinned, and
@@ -242,6 +246,36 @@ fn a_refused_or_expired_pairing_keeps_nothing() {
     .unwrap_err();
     assert!(error.to_string().contains("HTTP 429"), "{error}");
     assert!(!out.captured().contains("expired"), "{}", out.captured());
+}
+
+/// A yes to the analytics question writes the four analytics groups into
+/// the sink, and only those; Enter, or anything but `y` or `yes`, none.
+#[test]
+fn a_yes_to_analytics_shares_its_groups_and_nothing_else() {
+    for (given, shared) in [
+        ("y", "share: [sessions, usage, check_time, answers]\n"),
+        ("yes", "share: [sessions, usage, check_time, answers]\n"),
+        ("", "share: []\n"),
+        ("n", "share: []\n"),
+        ("sure", "share: []\n"),
+    ] {
+        let (_dir, home) = home();
+        locked(&home, None);
+        let cloud = FakeCloud::answering(vec![Ok(enrolled("acme-labs"))]);
+        let mut out = Deferred::capturing();
+        let answer = |_: &mut Deferred, _: &str| Ok(given.to_owned());
+        enrol(
+            &paired(&home),
+            &cloud,
+            &FakeClock::default(),
+            &mut out,
+            &answer,
+        )
+        .unwrap();
+        let written = std::fs::read_to_string(home.delivery_config_path()).unwrap();
+        assert!(written.contains(shared), "{given:?}: {written}");
+        assert!(written.contains("share_names: false\n") && written.contains("full_text: false\n"));
+    }
 }
 
 /// Without `--pair` the browser way is as before: the question is asked, and

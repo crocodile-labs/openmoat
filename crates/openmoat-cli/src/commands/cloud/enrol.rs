@@ -5,14 +5,16 @@
 //!    code and this computer's name, which the page shows too, so a code
 //!    someone else started (phishing) shows another machine;
 //! 2. what Cloud receives, asked before anything is kept: metadata only,
-//!    full text off, every v1.1 group off;
+//!    full text off, every group of `share:` off; then one question, no by
+//!    default, whether to share analytics too (ADR-169);
 //! 3. the summary, and `openmoat doctor --accept`, which starts sending.
 //!
 //! With `--pair <code>`, the command the onboarding page shows (ADR-163), no
-//! browser opens and nothing is asked: the person approves on that page,
-//! which shows what Cloud receives, and the command then keeps the same files
-//! and accepts the sink it wrote itself (`enrol/accept.rs`), so sending starts
-//! at once (`enrol/pair.rs` has its screens).
+//! browser opens: the person approves on that page, which shows what Cloud
+//! receives, and the command asks only the analytics question (no without a
+//! terminal), then keeps the same files and accepts the sink it wrote itself
+//! (`enrol/accept.rs`), so sending starts at once (`enrol/pair.rs` has its
+//! screens).
 //!
 //! Before any request it checks that `delivery.yaml` can take the sink and
 //! reads `--org-key` when given. The organisation key comes from that file,
@@ -105,13 +107,15 @@ pub fn enrol(args: &CloudEnrolArgs) -> Result<Code> {
         live: std::io::stdout().is_terminal(),
     };
     let mut out = Deferred::default();
-    let code = run(
-        &plan,
-        &endpoint,
-        &SystemClock::start(),
-        &mut out,
-        &super::super::edit::answer,
-    )?;
+    // With `--pair` the one question is analytics (ADR-169); a run with no
+    // terminal to answer on takes its default, no, rather than wait.
+    let unasked = |_: &mut Deferred, _: &str| Ok(String::new());
+    let ask: &Ask = if plan.pair.is_some() && !std::io::stdin().is_terminal() {
+        &unasked
+    } else {
+        &super::super::edit::answer
+    };
+    let code = run(&plan, &endpoint, &SystemClock::start(), &mut out, ask)?;
     out.finish()?;
     if code == Code::Ok {
         send_now(&home);
@@ -214,7 +218,8 @@ pub(super) fn run(
         }
     };
     if paired {
-        return connect(plan, endpoint, &enrolled, &key, protocol, out);
+        let share = analytics(out, ask)?;
+        return connect(plan, endpoint, (&enrolled, &key, protocol), &share, out);
     }
     if !privacy(&enrolled, &key, out, ask)? {
         revoke(endpoint, &enrolled, protocol);
@@ -224,9 +229,30 @@ pub(super) fn run(
         )?;
         return Ok(Code::Ok);
     }
-    keep(plan, &enrolled, &key, protocol)?;
-    ready(plan, &enrolled, out)?;
+    let share = analytics(out, ask)?;
+    keep(plan, &enrolled, &key, protocol, &share)?;
+    ready(plan, &enrolled, &share, out)?;
     Ok(Code::Ok)
+}
+
+/// The one question about analytics (ADR-169): sessions, tokens, check time
+/// and answers to held calls, each a number, a closed list or a keyed hash.
+/// No is the default, as for every group of `share:` (ADR-153): only `y` or
+/// `yes` turns them on.
+fn analytics(out: &mut Deferred, ask: &Ask) -> Result<Share> {
+    let style = Style::detect();
+    writeln!(out, "\n  Analytics")?;
+    writeln!(
+        out,
+        "{}\n",
+        style.dim("    sessions, tokens per model, check time, answers to held calls; never text")
+    )?;
+    let answer = ask(out, "Share analytics? [y/N] ")?;
+    if !matches!(answer.as_str(), "y" | "yes") {
+        return Ok(Share::none());
+    }
+    let groups = openmoat_protocol::Group::ANALYTICS.map(openmoat_protocol::Group::name);
+    Share::parse(groups, false).map_err(anyhow::Error::msg)
 }
 
 /// Why the sign-in could not start, with the fix for a workspace Cloud does
@@ -254,9 +280,8 @@ fn start_failed(plan: &Plan<'_>, failure: &Failure) -> anyhow::Error {
 fn connect(
     plan: &Plan<'_>,
     endpoint: &dyn CloudEndpoint,
-    enrolled: &Enrolled,
-    key: &Found,
-    protocol: Version,
+    (enrolled, key, protocol): (&Enrolled, &Found, Version),
+    share: &Share,
     out: &mut Deferred,
 ) -> Result<Code> {
     let pass = if accept::was_accepted(plan.home, plan.current.as_deref()) {
@@ -270,10 +295,10 @@ fn connect(
     } else {
         None
     };
-    let written = keep(plan, enrolled, key, protocol)?;
+    let written = keep(plan, enrolled, key, protocol, share)?;
     let sending = match pass {
         Some(pass) => {
-            let sends = cloud::sends(&Share::none(), false);
+            let sends = cloud::sends(share, false);
             let others = accept::accept(plan.home, pass, &written, &sends).context(
                 "this machine is enrolled, but its Cloud sink was not accepted; run `openmoat \
                  doctor` to review delivery.yaml",
@@ -340,8 +365,8 @@ fn privacy(enrolled: &Enrolled, key: &Found, out: &mut Deferred, ask: &Ask) -> R
         ),
         ("Full text: off", "turn on per machine in delivery.yaml"),
         (
-            "Protocol v1.1 extras: off",
-            "model and tokens, taint steps as rule id + kind, session times; opt in per machine",
+            "Other protocol extras: off",
+            "taint steps, repository and MCP server hashes; opt in per machine",
         ),
     ];
     for (what, detail) in shares {
@@ -362,13 +387,20 @@ fn privacy(enrolled: &Enrolled, key: &Found, out: &mut Deferred, ask: &Ask) -> R
 
 /// Keep the token, the key and the record, and write the sink; the
 /// `delivery.yaml` written.
-fn keep(plan: &Plan<'_>, enrolled: &Enrolled, key: &Found, protocol: Version) -> Result<String> {
-    let text = cloud::add_sink(
+fn keep(
+    plan: &Plan<'_>,
+    enrolled: &Enrolled,
+    key: &Found,
+    protocol: Version,
+    share: &Share,
+) -> Result<String> {
+    let text = cloud::add_sink_sharing(
         plan.home,
         plan.current.as_deref(),
         &plan.api,
         &plan.org,
         enrolled.machine.as_str(),
+        share,
     )?;
     let stored = Stored {
         record: Record {
@@ -388,7 +420,7 @@ fn keep(plan: &Plan<'_>, enrolled: &Enrolled, key: &Found, protocol: Version) ->
 }
 
 /// Screen 3: what was set up, and how to start.
-fn ready(plan: &Plan<'_>, enrolled: &Enrolled, out: &mut Deferred) -> Result<()> {
+fn ready(plan: &Plan<'_>, enrolled: &Enrolled, share: &Share, out: &mut Deferred) -> Result<()> {
     let who = plan
         .name
         .as_ref()
@@ -402,11 +434,7 @@ fn ready(plan: &Plan<'_>, enrolled: &Enrolled, out: &mut Deferred) -> Result<()>
     } else {
         writeln!(out, "  Organisation    {name}")?;
     }
-    writeln!(
-        out,
-        "  Sends           {}",
-        cloud::sends(&Share::none(), false)
-    )?;
+    writeln!(out, "  Sends           {}", cloud::sends(share, false))?;
     writeln!(out, "  Approvals       answered on this machine, as before")?;
     writeln!(out, "  Stop any time   openmoat cloud leave\n")?;
     writeln!(

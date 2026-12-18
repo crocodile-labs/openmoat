@@ -208,6 +208,14 @@ fn a_review_is_sent_approved_and_runs_once() {
     assert_eq!(rows.0.len(), 1);
     assert_eq!(rows.0[0].rule, APPROVED_ROW_RULE);
     assert_eq!(rows.0[0].session, "s1");
+    // The answer beside the row names the channel and the request, never
+    // the approver (ADR-169).
+    let held = rows.0[0].held.clone().unwrap();
+    assert_eq!(held.outcome, openmoat_audit::HeldOutcome::Approved);
+    assert_eq!(held.request_id, request.id);
+    assert_eq!(held.held_ms, request.created_ms);
+    assert_eq!(held.rules, request.rules);
+    assert!(!format!("{held:?}").contains(APPROVER));
 
     let allowed = gated(&s, &req, review(), NOW + 3);
     assert_eq!(allowed.verdict, Verdict::Allow, "{allowed:?}");
@@ -332,6 +340,7 @@ fn an_answer_from_someone_not_allowed_is_refused() {
     );
     assert_eq!(rows.0.len(), 1);
     assert_eq!(rows.0[0].rule, REFUSED_RULE);
+    assert_eq!(rows.0[0].held, None, "a refused answer is no answer");
     assert!(fake.settled[0].1.contains("not an approver"));
     assert!(s.store.answer(&request.id).is_none());
     assert_eq!(gated(&s, &req, review(), NOW + 2).verdict, Verdict::Review);
@@ -431,7 +440,8 @@ fn an_expired_request_is_not_approved() {
         .step(&mut fake, &mut rows, Duration::ZERO, &|| late)
         .unwrap();
     assert!(
-        rows.0.iter().any(|r| r.rule == EXPIRED_RULE),
+        rows.0.iter().any(|r| r.rule == EXPIRED_RULE
+            && r.held.as_ref().map(|h| h.outcome) == Some(openmoat_audit::HeldOutcome::Expired)),
         "{:?}",
         rows.0
     );

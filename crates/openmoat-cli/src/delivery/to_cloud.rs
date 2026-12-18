@@ -7,12 +7,17 @@
 //!   organisation key, the verdict, the rule ids, the event's id and time.
 //! - Only what `share:` allows: the batch is limited to the sink's groups,
 //!   then written for the protocol version Cloud wrote at enrolment, so a
-//!   Cloud at 1.0 gets none of 1.1's fields.
+//!   Cloud at 1.0 gets none of 1.1's fields, and one at 1.1 none of 1.2's.
 //! - The v1.1 groups `share:` turns on, each worked out only when it is on
 //!   and Cloud reads 1.1 (ADR-167): taint steps (`taint.rs`), each call's
 //!   repository hash (`identities`, with the sink's `repository_salt`), the
 //!   session starts and ends the guard marked (`sessions`), and Claude
 //!   Code's token totals (`usage.rs`, which alone opens a transcript).
+//! - The v1.2 groups (ADR-169), only when Cloud reads 1.2: each call's check
+//!   time, the guard's monotonic decision time the audit log keeps
+//!   (`check_time`); the answers to held calls the approvals listener
+//!   recorded beside its rows (`answers`); and of each model's input, the
+//!   tokens written to a cache (with `usage`).
 //! - An event no agent's hook recorded (OpenMoat's own delivery records) is
 //!   not sent: it has no agent id. An action cut to fit a request no longer
 //!   reads as an action, so it goes without its kind and hash.
@@ -22,17 +27,19 @@ use std::path::Path;
 
 use anyhow::{Context as _, Result};
 use openmoat_audit::delivery::{Delivered, Gap};
-use openmoat_audit::{EventId as AuditId, Store};
+use openmoat_audit::{EventId as AuditId, HeldOutcome, Store};
 use openmoat_core::{Action, Verdict};
 use openmoat_hosts::Host;
 use openmoat_protocol::decision::{
     CallMetadata, DecisionBatch, Events, FullEvent, FullText, Gap as CloudGap, MetadataEvent,
 };
+use openmoat_protocol::held::{AnswerChannel, AnswerOutcome, HeldAnswer};
 use openmoat_protocol::ids::{AgentId, EventId, MachineId, RuleId};
 use openmoat_protocol::repository::{RepositoryHash, RepositoryKey};
 use openmoat_protocol::session::{SessionEvent, SessionUsage, TaintStep};
 use openmoat_protocol::{
-    CURRENT, Group, Limit as _, Mask, Message as _, OrgKey, SessionHash, V1_1, Version,
+    CURRENT, Group, Limit as _, Mask, Message as _, OrgKey, RequestHash, SessionHash, V1_1, V1_2,
+    Version,
 };
 
 use super::config::CloudSink;
@@ -133,6 +140,9 @@ impl CloudBody {
         if self.on(Group::Usage) {
             batch.usage = self.usage(records, now_ms)?;
         }
+        if self.on(Group::Answers) {
+            batch.answers = self.answers(records)?;
+        }
         batch.limit(&self.settings.share);
         let batch = batch.written_for(self.receiver).map_err(|e| {
             anyhow::Error::msg(format!("OpenMoat Cloud's protocol {}: {e}", self.receiver))
@@ -175,6 +185,9 @@ impl CloudBody {
             taint: added.taint.remove(&record.id).unwrap_or_default(),
             // Team bundles have no shadow rules yet (ADR-155 decision 6): none matched.
             shadow: Vec::new(),
+            // 0 from a writer that decides no call (the approvals listener,
+            // delivery's own rows); `limit` drops it unless `check_time` is on.
+            check_us: u64::try_from(record.latency_us).ok().filter(|us| *us > 0),
         };
         Ok(Some((event, action)))
     }
@@ -182,7 +195,11 @@ impl CloudBody {
     /// Whether `group` is on and Cloud reads what it adds: off, nothing of
     /// it is worked out, so a transcript is never opened for `usage` off.
     fn on(&self, group: Group) -> bool {
-        self.settings.share.has(group) && CURRENT.negotiate(self.receiver).is_ok_and(|v| v >= V1_1)
+        let since = match group {
+            Group::CheckTime | Group::Answers => V1_2,
+            _ => V1_1,
+        };
+        self.settings.share.has(group) && CURRENT.negotiate(self.receiver).is_ok_and(|v| v >= since)
     }
 
     /// The repository hash of each working directory of `records`, from its
@@ -277,6 +294,7 @@ impl CloudBody {
                         input: Some(t.input),
                         output: Some(t.output),
                         cached: Some(t.cached),
+                        cache_write: Some(t.cache_write),
                         // A transcript has no reasoning count: not reported.
                         reasoning: None,
                     });
@@ -284,6 +302,54 @@ impl CloudBody {
             }
         }
         transcripts.save()?;
+        Ok(out)
+    }
+
+    /// The answers the approvals listener recorded beside `records`' rows:
+    /// the channel's registered name and the outcome, never who answered.
+    fn answers(&self, records: &[Delivered]) -> Result<Vec<HeldAnswer>> {
+        let (Some(first), Some(last)) = (records.first(), records.last()) else {
+            return Ok(Vec::new());
+        };
+        // A log from before the answers table has none: the lookup reads empty.
+        let store = Store::open_read_only(&self.home.audit_path())?;
+        let by_id: HashMap<AuditId, &Delivered> = records.iter().map(|r| (r.id, r)).collect();
+        let mut out = Vec::new();
+        for (id, answered_ms, held) in
+            store.held_answers_between(AuditId(first.id.0.saturating_sub(1)), last.id)?
+        {
+            let Some(record) = by_id.get(&id) else {
+                continue;
+            };
+            let Some(host) = Host::ALL.iter().find(|h| h.id() == record.host) else {
+                continue;
+            };
+            let (Ok(request), Ok(session), Ok(agent)) = (
+                RequestHash::of(&self.key, &held.request_id),
+                SessionHash::of(&self.key, &record.session_id),
+                AgentId::known(host.id()),
+            ) else {
+                continue;
+            };
+            out.push(HeldAnswer {
+                request,
+                session,
+                agent,
+                channel: AnswerChannel::named(&held.channel),
+                outcome: match held.outcome {
+                    HeldOutcome::Approved => AnswerOutcome::Approved,
+                    HeldOutcome::Denied => AnswerOutcome::Denied,
+                    HeldOutcome::Expired => AnswerOutcome::Expired,
+                },
+                held_ms: held.held_ms,
+                answered_ms,
+                rules: held
+                    .rules
+                    .iter()
+                    .filter_map(|r| RuleId::new(r).ok())
+                    .collect(),
+            });
+        }
         Ok(out)
     }
 }

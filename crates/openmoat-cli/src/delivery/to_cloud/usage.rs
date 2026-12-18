@@ -46,6 +46,10 @@ pub struct Totals {
     pub output: u64,
     /// Input tokens read from the prompt cache.
     pub cached: u64,
+    /// Of `input`, the tokens written to the prompt cache (v1.2, ADR-169).
+    /// No serde default: a cache saved before it does not read, so its
+    /// transcripts are read again from the start and this counts them all.
+    pub cache_write: u64,
 }
 
 /// What is kept of one transcript line; serde skips every other field.
@@ -227,6 +231,9 @@ fn count(read: &mut Read, line: Line) {
         .saturating_add(n(usage.cache_creation_input_tokens));
     t.output = t.output.saturating_add(n(usage.output_tokens));
     t.cached = t.cached.saturating_add(n(usage.cache_read_input_tokens));
+    t.cache_write = t
+        .cache_write
+        .saturating_add(n(usage.cache_creation_input_tokens));
 }
 
 #[cfg(test)]

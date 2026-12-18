@@ -21,7 +21,7 @@ mod store;
 pub use browser::open as open_browser;
 pub use endpoint::{CloudEndpoint, Failure, HttpEndpoint};
 pub use flow::{Clock, Outcome, SystemClock, poll, poll_showing};
-pub use sink_file::{Removed, add_sink, remove_sink};
+pub use sink_file::{Removed, add_sink, add_sink_sharing, remove_sink};
 #[cfg(test)]
 pub use store::key_path as store_key_path;
 pub use store::{Record, Stored, read_key};

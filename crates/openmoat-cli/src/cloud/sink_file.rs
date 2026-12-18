@@ -6,6 +6,7 @@
 //! what to change by hand.
 
 use anyhow::{Result, bail, ensure};
+use openmoat_protocol::Share;
 use openmoat_protocol::ids::OrgSlug;
 
 use super::SINK_ID;
@@ -18,7 +19,7 @@ fn ids(config: &Config) -> Vec<&str> {
 }
 
 /// `current` (the file's text, `None` when there is none) with the Cloud sink
-/// for `org` at `api` added. A new file names `machine`.
+/// for `org` at `api` added, sharing no group. A new file names `machine`.
 pub fn add_sink(
     home: &Home,
     current: Option<&str>,
@@ -26,7 +27,19 @@ pub fn add_sink(
     org: &OrgSlug,
     machine: &str,
 ) -> Result<String> {
-    let block = sink_yaml(SINK_ID, api, org);
+    add_sink_sharing(home, current, api, org, machine, &Share::none())
+}
+
+/// [`add_sink`], the sink sharing the groups of `share`.
+pub fn add_sink_sharing(
+    home: &Home,
+    current: Option<&str>,
+    api: &str,
+    org: &OrgSlug,
+    machine: &str,
+    share: &Share,
+) -> Result<String> {
+    let block = sink_yaml(SINK_ID, api, org, share);
     let Some(current) = current else {
         let text = format!("version: 1\nmachine: {machine}\nsinks:\n{block}");
         config_parse(&text, home)?;

@@ -10,9 +10,10 @@
 //!     share_names: false
 //! ```
 //!
-//! `openmoat cloud enrol` writes it with metadata only and `share: []`;
-//! anything more is a person's edit, accepted with `openmoat doctor
-//! --accept`. Its token and the organisation key are files `cloud enrol`
+//! `openmoat cloud enrol` writes it with metadata only and `share: []`, or
+//! with the analytics groups when the person says yes to its one question
+//! (ADR-169); anything more is a person's edit, accepted with `openmoat
+//! doctor --accept`. Its token and the organisation key are files `cloud enrol`
 //! wrote in the state directory's `delivery/`, never settings here.
 
 use std::path::PathBuf;
@@ -100,11 +101,15 @@ pub fn check(
     }))
 }
 
-/// The sink `openmoat cloud enrol` adds: metadata only, no group shared.
+/// The sink `openmoat cloud enrol` adds: metadata only, and the groups of
+/// `share` (none, unless the person said yes to sharing analytics, ADR-169);
+/// never names, never full text.
 #[must_use]
-pub fn sink_yaml(id: &str, api: &str, org: &OrgSlug) -> String {
+pub fn sink_yaml(id: &str, api: &str, org: &OrgSlug, share: &Share) -> String {
+    let groups: Vec<&str> = share.groups().map(openmoat_protocol::Group::name).collect();
     format!(
         "  - id: {id}\n    cloud: {api}\n    org: {org}\n    full_text: false\n    \
-         share: []\n    share_names: false\n"
+         share: [{}]\n    share_names: false\n",
+        groups.join(", ")
     )
 }

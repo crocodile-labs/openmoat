@@ -3,8 +3,9 @@
 //! every ending, what is kept and where, what the sink sends once a person
 //! accepted it, and leaving. Like the delivery tests, these need a sandbox
 //! that lets them bind a port. `cloud/pair.rs` has the onboarding page's way
-//! (`--pair`, ADR-163).
+//! (`--pair`, ADR-163); `cloud/analytics.rs` the analytics groups (ADR-169).
 
+mod analytics;
 mod pair;
 
 use std::collections::VecDeque;
@@ -219,7 +220,8 @@ fn check_screens(out: &std::process::Output) {
         "What Cloud receives",
         "Metadata only (default)",
         "Full text: off",
-        "Protocol v1.1 extras: off",
+        "Other protocol extras: off",
+        "Share analytics? [y/N] ",
         "✓ Signed in as maya@acme.example · organisation Acme Labs",
         "(held by OpenMoat Cloud, encrypted, never used)",
         "is enrolled in Acme Labs",
@@ -383,7 +385,7 @@ fn enrol_accept_send_and_leave() {
     // The start names the organisation, at this build's protocol version.
     let start = &cloud.got("/v1/enrol/start")[0].body;
     assert_eq!(start["org"], "acme-labs");
-    assert_eq!(start["v"], "1.1");
+    assert_eq!(start["v"], "1.2");
     check_kept(&sb);
     accept(&sb);
     send(&sb, &cloud);

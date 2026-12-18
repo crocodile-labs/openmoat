@@ -114,7 +114,11 @@ pub struct AuditRecords<'a> {
 
 impl Records for AuditRecords<'_> {
     fn record(&mut self, row: Row) -> Result<()> {
-        let store = crate::audit_key::open_existing(self.home)?;
+        let mut store = crate::audit_key::open_existing(self.home)?;
+        // Beside the row, in its transaction (ADR-169).
+        if let Some(held) = row.held {
+            store = store.with_held_answer(held);
+        }
         let decision = Decision::single(row.verdict, row.rule, openmoat_audit::redact(&row.reason));
         store.record(&NewEvent {
             host: &row.host,
