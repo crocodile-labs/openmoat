@@ -419,9 +419,11 @@ fn a_webhook_gets_signed_bodies_and_the_batch_again_after_a_failure() {
 }
 
 /// A refusal (`401`) pauses the sink for an hour; a background run within it
-/// sends nothing, and `status` says when it tries again.
+/// sends nothing, and `status` says when it tries again. The callers record
+/// their calls before delivery is configured: recorded after, the guard's own
+/// background run could take the collector's one refusal before the person's
+/// flush.
 fn refused_then_paused(sb: &Sandbox, received: &Receiver<Received>) {
-    calls(sb);
     let out = sb.moat_as_person(&["audit", "deliver", "flush"]);
     assert_eq!(out.status.code(), Some(USAGE), "{}", text(&out));
     received.recv_timeout(WAIT).unwrap();
@@ -441,6 +443,7 @@ fn refused_then_paused(sb: &Sandbox, received: &Receiver<Received>) {
 #[test]
 fn a_person_s_flush_resumes_a_paused_sink_at_once() {
     let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);
+    calls(&sb);
     let (port, received) = collector(&[401, 200], None);
     configure(&sb, &otlp_config(port, ""));
     refused_then_paused(&sb, &received);
@@ -455,6 +458,7 @@ fn a_person_s_flush_resumes_a_paused_sink_at_once() {
 #[test]
 fn a_paused_sink_tries_again_by_itself_after_an_hour() {
     let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);
+    calls(&sb);
     let (port, received) = collector(&[401, 200], None);
     configure(&sb, &otlp_config(port, ""));
     refused_then_paused(&sb, &received);
