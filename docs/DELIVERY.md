@@ -174,15 +174,23 @@ $ openmoat cloud enrol acme-labs --pair 7KQM-4TXD
 ⠋ Waiting for approval on your onboarding page… 9:41
   ctrl+c cancel
 
+  Analytics
+    sessions, tokens per model, check time, answers to held calls; never text
+
+Share analytics? [y/N]
+
 ✓ maya-mbp is connected to Acme Labs
   Sending decision metadata now. Never your code, prompts or file contents.
   Stop any time with openmoat cloud leave.
 ```
 
-No browser opens and nothing is asked: the page shows this computer's name and what
-Cloud receives, and you approve there. The machine then keeps the same files as below
-and starts sending at once, metadata only: the command starts the first delivery run
-itself, without waiting for an agent's call. There is no `openmoat doctor --accept` for
+No browser opens: the page shows this computer's name and what Cloud receives, and you
+approve there. The one question is whether to share analytics too (ADR-169); Enter is no,
+and only `y` or `yes` turns on the four groups `sessions`, `usage`, `check_time` and
+`answers` (see [The Cloud sink](#the-cloud-sink)). The machine then keeps the same files as
+below and starts sending at once, metadata only unless you said yes: the command starts the
+first delivery run itself, without waiting for an agent's call. There is no
+`openmoat doctor --accept` for
 this change: the command accepts the Cloud sink it wrote, and nothing else. If
 `delivery.yaml` held other changes you had not accepted, it accepts nothing and says so;
 if other files changed (the policy, a hook file), they stay for `openmoat doctor
@@ -208,7 +216,8 @@ openmoat cloud enrol acme-labs
    sent you would show their machine, not yours. Use the browser where you are signed in
    to OpenMoat; if a different browser opened, copy the address there.
 2. After you confirm, the terminal shows what Cloud receives and asks `Continue? [Y/n]`.
-   `n` keeps nothing and revokes the token Cloud just issued.
+   `n` keeps nothing and revokes the token Cloud just issued. Then it asks `Share
+   analytics? [y/N]`: Enter is no; `y` or `yes` lists the four analytics groups in the sink.
 3. The machine token goes to `~/.moat/delivery/cloud.token` and the organisation key to
    `~/.moat/delivery/cloud-org.key`, both readable by you only; agents can read neither.
    A Cloud sink is added to `delivery.yaml`.
@@ -283,7 +292,7 @@ sinks:
     cloud: https://api.openmoat.dev
     org: acme-labs
     full_text: false          # true: each event's masked text too (ADR-152)
-    share: []                 # the v1.1 groups this machine also sends
+    share: []                 # the groups this machine also sends
     share_names: false        # display names of repositories and MCP servers
     repository_salt: …        # optional: 64 hex digits your console gives, for repository hashes
 ```
@@ -291,8 +300,10 @@ sinks:
 `share:` lists groups by name: `sessions` (session start and end), `taint` (which calls
 made a session stricter, as rule id and kind), `usage` (model name and token counts),
 `identities` (keyed hashes of each call's repository and MCP server), `team` (team bundle
-results), `local_state` (counts of local grants and brokered secrets) and `check_diff`
-(sent from CI only). `share_names: true` needs `identities`. An unknown or repeated
+results), `local_state` (counts of local grants and brokered secrets), `check_diff`
+(sent from CI only), and, from protocol 1.2, `check_time` (how long OpenMoat took to decide
+each call) and `answers` (how held calls were answered on this machine). `share_names: true`
+needs `identities`. An unknown or repeated
 group is refused, and the file then sends nothing. Each change is accepted with
 `openmoat doctor --accept`, which names each group turned on or off (and `share_names`
 and `full_text`) before it re-pins:
@@ -319,7 +330,15 @@ Cloud cannot turn a group on. Each group's part is worked out only when the grou
 - `usage`: each Claude Code session's token totals per model, read from its transcript.
   The sink takes only each answer's model and numbers and keeps how far it read in
   `~/.moat/delivery/usage.json`. Totals are running totals, so a resent batch counts
-  nothing twice. No other agent's tokens are sent.
+  nothing twice. No other agent's tokens are sent. At protocol 1.2 each total also
+  says how many of its input tokens were written to the prompt cache (`cache_write`,
+  ADR-169); `input` counts them too, as it does at 1.1.
+- `check_time` (protocol 1.2, ADR-169): each call's decision time in microseconds,
+  measured by the guard on a monotonic clock; none for rows no guard decided;
+- `answers` (protocol 1.2, ADR-169): each answer `openmoat approvals listen` recorded
+  beside its row: a keyed hash of the request, the channel (`terminal`, `telegram`,
+  `slack`, `console` or `other`), approved, denied or expired, when it was held and
+  answered, and the rule ids; never who answered.
 
 Not sent yet: `injected_input` taint steps, MCP server hashes, display names
 (`share_names`), shadow rule matches and a model for Codex or Cursor.
@@ -327,7 +346,7 @@ Not sent yet: `injected_input` taint steps, MCP server hashes, display names
 Each batch is a `DecisionBatch` sent to `<cloud>/v1/decisions` with `Authorization:
 Bearer <machine token>`, through the same client, retries and gap handling as every
 sink. An event OpenMoat itself recorded (no agent's call) is not sent. A Cloud that reads
-protocol 1.0 is sent none of 1.1's fields.
+protocol 1.0 is sent none of 1.1's or 1.2's fields, and one at 1.1 none of 1.2's.
 
 ### See it, leave it
 

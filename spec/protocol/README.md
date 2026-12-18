@@ -5,7 +5,7 @@ read from it. The decision behind it is
 [ADR-152](../../docs/adr/ADR-152-cloud-protocol-v1.md); the code is the
 `openmoat-protocol` crate (`crates/openmoat-protocol`).
 
-**Status:** the messages of v1.0 and v1.1, their schemas and their tests exist.
+**Status:** the messages of v1.0, v1.1 and v1.2, their schemas and their tests exist.
 `openmoat cloud enrol`, `cloud leave` and `cloud status` use the enrolment messages and
 `machine-leave`; the Cloud approval channel and `openmoat team update --from <url>` are
 still to be built ([Open items](#open-items) says what each command sends today).
@@ -64,17 +64,17 @@ OPENMOAT_TEST_UPDATE_SCHEMAS=1 cargo test -p openmoat-protocol
 
 ## Versions
 
-Every JSON message has a `v` field, `"major.minor"`; this version is `"1.1"`, and a
-receiver at 1.1 reads `"1.0"` too.
+Every JSON message has a `v` field, `"major.minor"`; this version is `"1.2"`, and a
+receiver at 1.2 reads `"1.1"` and `"1.0"` too.
 
 - Within a major version, a change only adds things: a new optional field or a new
   message. Nothing is removed, renamed or retyped. A change lands in this repository
   first, with an ADR, and is released before Cloud uses it.
-- A receiver reads its own minor version and the one before it. A machine more than one
-  minor version behind is told to upgrade, and it keeps enforcing its policy locally
-  meanwhile.
-- A sender one minor version newer than its receiver writes the receiver's version: it
-  leaves out what that version lacks (`Version::negotiate`).
+- A receiver reads its own minor version and every older one of the same major: an older
+  message is always a valid newer one (ADR-169, amending ADR-152's "the one before it").
+  A minor newer than the receiver's is refused.
+- A sender newer than its receiver writes the receiver's version: it leaves out what that
+  version lacks (`Version::negotiate`, `Message::written_for`).
 - A message of another major version is refused. Its `v` is read before anything else
   in it (`Version::check_message`).
 - Every object refuses fields it does not define. A receiver therefore never reads a
@@ -315,7 +315,7 @@ These are known gaps and planned changes; each is done in its own change.
 - **The commands.** Built: `openmoat cloud enrol`, `cloud leave` and `cloud status`
   (enrolment and `machine-leave`) and the Cloud sink of `openmoat audit deliver`, with
   the readers of the `sessions`, `taint`, `identities` (repository hashes) and `usage`
-  groups (ADR-167). Still to be built: `injected_input` taint steps, MCP server hashes,
+  groups (ADR-167), and at 1.2 `check_time` and `answers` (ADR-169). Still to be built: `injected_input` taint steps, MCP server hashes,
   display names, shadow matches, the Cloud approval channel, and
   `openmoat team update --from <url>`, whose decision is
   [ADR-155](../../docs/adr/ADR-155-team-bundles-from-cloud.md).
@@ -365,3 +365,20 @@ A remote without a host (a local path, `file://`) gets no hash; the working dire
 path is never hashed. MCP server hashes are HMAC-SHA-256 under the organisation key with
 the prefix `openmoat-cloud-mcp-server-v1\n`. The crate's tests hold the derivation to
 RFC 5869's first test vector and to a vector computed outside the crate.
+
+## Version 1.2
+
+[ADR-169](../../docs/adr/ADR-169-cloud-batch-v1-2.md) adds, each optional and each
+off until its group is listed:
+
+| Group | What it adds |
+|---|---|
+| `check_time` | `MetadataEvent.check_us`: how long the guard took to decide the call, in microseconds on a monotonic clock; absent for a row no guard decided |
+| `answers` | `DecisionBatch.answers`: one `HeldAnswer` per held call answered or expired on the machine: `request` (`RequestHash`, HMAC-SHA-256 of the request id under the organisation key with the prefix `openmoat-cloud-request-v1\n`), `session`, `agent`, `channel` (`terminal`, `telegram`, `slack`, `console` or `other`), `outcome` (`approved`, `denied` or `expired`), `held_ms`, `answered_ms` and `rules`. No field names who answered. |
+| `usage` | `SessionUsage.cache_write`: tokens written to a cache |
+
+**Writing for an older receiver.** A 1.2 sender writing for 1.1 leaves out the three
+fields above; writing for 1.0 it leaves out 1.1's too. `openmoat cloud enrol` asks once,
+no by default, whether to list `sessions`, `usage`, `check_time` and `answers`.
+[`v1/examples/decision-batch.v1-2.json`](v1/examples/decision-batch.v1-2.json) shows a
+batch with every 1.2 field.
