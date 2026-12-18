@@ -84,7 +84,7 @@ struct SinkStatus {
     last_error: Option<String>,
     paused: Option<String>,
     /// While paused: when a run tries the sink again by itself (ms), once an
-    /// hour (ADR-166).
+    /// hour (ADR-168).
     #[serde(skip_serializing_if = "Option::is_none")]
     next_try_ms: Option<i64>,
     /// Cloud refused the machine token (`HTTP 401`): it was revoked in the

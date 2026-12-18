@@ -1,4 +1,4 @@
-# ADR-166: Paused delivery sinks try again hourly, and pairing sends at once
+# ADR-168: Paused delivery sinks try again hourly, and pairing sends at once
 
 Status: accepted · Date: 2026-12-16 · Amends ADR-081 Decision 3 ("a person runs
 `openmoat audit deliver flush` to deliver now, which also resumes a paused sink") and its

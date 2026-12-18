@@ -20,7 +20,7 @@ pub const MAX_WAIT: Duration = Duration::from_mins(15);
 /// The longest `Retry-After` honoured.
 const MAX_RETRY_AFTER: Duration = Duration::from_hours(1);
 /// How long a sink waits after a refusal (a `401`, a `404`) before a run no
-/// person asked for tries it once more (ADR-166).
+/// person asked for tries it once more (ADR-168).
 pub const PAUSE_WAIT: Duration = Duration::from_hours(1);
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

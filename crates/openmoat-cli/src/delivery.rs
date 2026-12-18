@@ -217,7 +217,7 @@ fn behind(home: &Home, config: &Config) -> Result<bool> {
 /// After a run: the earliest time a sink is due, for [`held`], and never
 /// sooner than [`MIN_SPACING`] from `now_ms`, so a burst of calls starts one
 /// run, not one per call (what the burst records, the next call after it
-/// sends); a paused sink is due once its hour is over (ADR-166). The run
+/// sends); a paused sink is due once its hour is over (ADR-168). The run
 /// failures [`error_hold`] counted start again from none.
 fn write_hold(home: &Home, config: &Config, dir: &Path, now_ms: i64) -> Result<()> {
     let mut until = i64::MAX;

@@ -166,7 +166,7 @@ fn status_text(home: &Home, status: &Status) -> Result<()> {
 }
 
 /// A paused sink's refusal, and when a run tries it again by itself
-/// (ADR-166); with no time ahead, the next hook call tries it.
+/// (ADR-168); with no time ahead, the next hook call tries it.
 pub fn paused_until(why: &str, next_attempt_ms: Option<i64>) -> String {
     match next_attempt_ms {
         Some(ms) => format!("{why} · tries again at {}", time::timestamp(ms)),
