@@ -21,6 +21,10 @@ impl McpReader for CrushJson {
             Some(_) => Err("`mcp` is not an object of servers".to_owned()),
         }
     }
+
+    fn adds_at(&self) -> Option<&'static str> {
+        Some("/mcp")
+    }
 }
 
 #[cfg(test)]

@@ -22,8 +22,11 @@
 //! - v1.2 (ADR-169): each event's check time, [`held`] (answers given on the
 //!   machine) and the tokens a session wrote to a cache, each behind a
 //!   group of `share:` too.
+//! - [`discovery`] (ADR-170): what a Cloud says about itself, read with no
+//!   token: where its Hosted MCP server is.
 //!
-//! Every JSON message carries `v`, the protocol version ([`version`]). The
+//! Every JSON message carries `v`, the protocol version ([`version`]), but
+//! the discovery document, which has its own whole-number `version`. The
 //! Rust types are the definition: the JSON Schemas under
 //! `spec/protocol/v1/` are generated from them (the `schema` feature, and the
 //! crate's tests, which fail when the committed schemas differ).
@@ -47,6 +50,7 @@
 
 pub mod approval;
 pub mod decision;
+pub mod discovery;
 pub mod enrol;
 pub mod formats;
 pub mod held;

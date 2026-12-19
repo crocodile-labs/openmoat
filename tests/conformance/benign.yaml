@@ -1855,6 +1855,10 @@
 - id: benign-openmoat-cloud-status
   action: { shell: "openmoat cloud status --format json" }
   expect: { verdict: defer, rules: [default] }
+# which agents have the Hosted MCP server only reads files (ADR-170)
+- id: benign-openmoat-cloud-mcp-status
+  action: { shell: "openmoat cloud mcp status" }
+  expect: { verdict: defer, rules: [default] }
 # the inventory and its drift check read files only and stay the agent's to run (ADR-119)
 - id: benign-openmoat-inventory
   action: { shell: "openmoat inventory --format ocsf" }

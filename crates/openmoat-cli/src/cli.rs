@@ -29,7 +29,9 @@ pub use audit::{
     DeliverTestArgs, EvidenceArgs, ExportArgs, StatsArgs, TeamReportArgs, VerifyArgs,
     WitnessAddArgs, WitnessCommand, WitnessListArgs, WitnessRemoveArgs,
 };
-pub use cloud::{CloudCommand, CloudEnrolArgs, CloudStatusArgs};
+pub use cloud::{
+    CloudCommand, CloudEnrolArgs, CloudMcpCommand, CloudMcpConnectArgs, CloudStatusArgs,
+};
 pub use credential::CredentialCommand;
 pub use init::{InitExtraArgs, InitManagedArgs, InitMcpArgs};
 pub use mcp::{

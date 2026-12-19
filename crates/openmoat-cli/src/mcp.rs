@@ -25,6 +25,7 @@ use crate::home::Home;
 use crate::install::HostConfig;
 use crate::integrity::Lock;
 
+pub mod add;
 pub mod flow;
 pub mod outside;
 pub mod pins;

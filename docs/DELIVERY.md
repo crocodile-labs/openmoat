@@ -397,6 +397,50 @@ Cloud cannot be reached, everything is still removed here and the token stays va
 someone revokes it in the console. Agents may run `cloud status`; `cloud enrol` and `cloud
 leave` are yours only, at a terminal (the default policy denies them to agents).
 
+### Hosted MCP in your agents
+
+OpenMoat Cloud's Hosted MCP server is an MCP server, reached over HTTP, whose tools read
+what your machines sent. One command adds it to every agent on this machine (ADR-170):
+
+```bash
+openmoat cloud mcp connect            # every agent on this machine
+openmoat cloud mcp connect codex      # only the agents named
+openmoat cloud mcp status             # connected, not set up, or can't tell
+```
+
+```console
+$ openmoat cloud mcp connect
+Hosted MCP  https://mcp.openmoat.dev  (your Cloud)
+
+✔ Claude Code      added `openmoat` to /Users/maya/.claude.json
+✔ Codex            added `openmoat` to /Users/maya/.codex/config.toml
+! Hermes Agent     set up by hand:
+/Users/maya/.hermes/config.yaml is YAML, which OpenMoat does not rewrite; add these lines by hand:
+  mcp_servers:
+    openmoat:
+      url: https://mcp.openmoat.dev
+
+Next: open each agent; it asks you to sign in to the Hosted MCP server in your browser.
+`openmoat cloud mcp status` shows which agents are connected.
+```
+
+- **No token is written.** Each agent signs you in through your browser the first time it
+  uses the server.
+- **The address** is `OPENMOAT_CLOUD_MCP` when you set it (https only); else the one the
+  Cloud this machine is enrolled with names (it is asked, with no token); else
+  `https://mcp.openmoat.dev`. A self-hosted Cloud that cannot be asked, or that runs no
+  Hosted MCP server, is an error and nothing is written: set `OPENMOAT_CLOUD_MCP` to its
+  address (your Cloud's admin has it).
+- **What changes.** One entry named `openmoat` in each agent's own MCP file, in that
+  agent's form. The file is backed up first (`<file>.moat-mcp-backup`), and `openmoat
+  uninstall` takes the entry out. A second run says `already connected` and writes
+  nothing. An `openmoat` entry of your own (`openmoat mcp serve`, or another address) is
+  left as it is, and the command says so. YAML files and JSON5 files with comments are
+  never rewritten: you get the lines to add.
+- **Who may run it.** `connect` is yours only, at a terminal, and asks for your
+  authenticator code when the gate is on; the default policy denies it to agents. Agents
+  may run `status`.
+
 ## Check it
 
 ```console

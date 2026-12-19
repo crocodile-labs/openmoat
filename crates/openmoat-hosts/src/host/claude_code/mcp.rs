@@ -26,6 +26,11 @@ impl McpReader for ClaudeJson {
         }
         Ok(out)
     }
+
+    /// The user's own servers, which every project sees.
+    fn adds_at(&self) -> Option<&'static str> {
+        McpServersJson.adds_at()
+    }
 }
 
 /// Claude Code asks before it starts a server a project's `.mcp.json`

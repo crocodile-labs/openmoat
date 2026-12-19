@@ -58,6 +58,11 @@ pub fn run(args: &UninstallArgs) -> Result<Code> {
             format!("mcp servers      {e:#}; `openmoat mcp unwrap` restores the wrapped ones");
         writeln!(out, "{}", row(Mark::Attention, &text))?;
     }
+    // The Hosted MCP entries `openmoat cloud mcp connect` added (ADR-170).
+    if let Err(e) = super::cloud::mcp::disconnect(&home, &hosts, &mut out) {
+        let text = format!("hosted mcp       {e:#}; remove the `openmoat` server by hand");
+        writeln!(out, "{}", row(Mark::Attention, &text))?;
+    }
     let mut undone = Vec::new();
     let mut recorded = Recorded::load(&home)?;
     for host in hosts.iter().copied() {

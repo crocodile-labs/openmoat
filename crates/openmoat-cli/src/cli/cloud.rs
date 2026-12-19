@@ -26,6 +26,40 @@ pub enum CloudCommand {
     /// accepts this machine's token.
     #[command(after_help = CLOUD_HELP)]
     Status(CloudStatusArgs),
+    /// Your organisation's Hosted MCP server in your agents: add it, or see which have it.
+    Mcp {
+        #[command(subcommand)]
+        command: CloudMcpCommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum CloudMcpCommand {
+    /// Add the Hosted MCP server to each agent on this machine (or those named), with no
+    /// token: each agent asks you to sign in through your browser. Refused unless run by a
+    /// person from an interactive terminal.
+    #[command(after_help = MCP_HELP)]
+    Connect(CloudMcpConnectArgs),
+    /// Which agents have the Hosted MCP server, and its address. Changes nothing.
+    #[command(after_help = MCP_HELP)]
+    Status,
+}
+
+/// What `openmoat cloud mcp … --help` ends with.
+const MCP_HELP: &str = "\
+Try it:
+  openmoat cloud mcp connect            every agent on this machine
+  openmoat cloud mcp connect <agent>    only that agent (its id)
+  openmoat cloud mcp status             connected, not set up, or can't tell
+The address is the one the Cloud this machine is enrolled with names, else
+https://mcp.openmoat.dev; OPENMOAT_CLOUD_MCP=https://… names another.
+Guide: docs/DELIVERY.md, \"Hosted MCP in your agents\"";
+
+#[derive(Debug, Args)]
+pub struct CloudMcpConnectArgs {
+    /// The agents, by id (`claude-code`, `codex`, …); every agent present when none is named.
+    #[arg(value_parser = super::parse_host())]
+    pub agents: Vec<openmoat_hosts::Host>,
 }
 
 /// What `openmoat cloud … --help` ends with.

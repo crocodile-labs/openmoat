@@ -12,6 +12,7 @@
 //! sends.
 
 mod browser;
+pub mod discovery;
 mod endpoint;
 mod flow;
 pub mod org_key;

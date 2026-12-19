@@ -13,6 +13,7 @@ use super::schemas::schema;
 use super::validator::Validator;
 use crate::approval::{ApprovalAnswer, ApprovalRequest};
 use crate::decision::DecisionBatch;
+use crate::discovery::Discovery;
 use crate::enrol::{EnrolPoll, EnrolPollResult, EnrolStart, EnrolStarted};
 use crate::inventory::InventorySnapshot;
 use crate::report::{CheckDiffReport, MachineLeave, TeamApplyReport};
@@ -41,6 +42,7 @@ pub(super) fn through_type(name: &str, value: &Value) -> Result<Value, String> {
         "team-apply-report" => round_trip::<TeamApplyReport>(value),
         "check-diff-report" => round_trip::<CheckDiffReport>(value),
         "machine-leave" => round_trip::<MachineLeave>(value),
+        "discovery" => round_trip::<Discovery>(value),
         other => Err(format!("no message is named `{other}`")),
     }
 }
@@ -59,7 +61,13 @@ fn every_example_fits_its_schema_and_round_trips() {
         let name = file.split('.').next().unwrap().to_owned();
         let bytes = fs::read(&path).unwrap();
         let value: Value = serde_json::from_slice(&bytes).unwrap();
-        if let Err(e) = Version::check_message(&bytes) {
+        // The discovery document has its own whole-number version instead of `v`.
+        let version = if name == "discovery" {
+            Discovery::read(&bytes).map(|_| ())
+        } else {
+            Version::check_message(&bytes).map(|_| ())
+        };
+        if let Err(e) = version {
             failures.push(format!("{file}: {e}"));
         }
         let schema = schema(&name);

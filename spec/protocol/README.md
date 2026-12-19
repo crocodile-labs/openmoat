@@ -39,6 +39,7 @@ from those types and committed:
 | [`v1/approval-request.schema.json`](v1/approval-request.schema.json), [`approval-answer`](v1/approval-answer.schema.json) | approvals of held calls |
 | [`v1/team-bundle-descriptor.schema.json`](v1/team-bundle-descriptor.schema.json) | a team bundle's files, for `openmoat team update --from <url>` |
 | [`v1/team-apply-report.schema.json`](v1/team-apply-report.schema.json), [`check-diff-report`](v1/check-diff-report.schema.json), [`machine-leave`](v1/machine-leave.schema.json) | v1.1: a team bundle's apply result, the merge check's result, a machine leaving |
+| [`v1/discovery.schema.json`](v1/discovery.schema.json) | what a Cloud answers to `GET <api>/v1/discovery`, asked with no token: where its Hosted MCP server is, or `null` (ADR-170). It carries its own whole-number `version` (1) instead of `v`, and a machine ignores fields it does not know |
 
 The witness request and answer are C2SP text, not JSON, so they have no schema (see
 [Checkpoints and witnesses](#checkpoints-and-witnesses)).

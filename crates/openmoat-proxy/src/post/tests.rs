@@ -56,11 +56,18 @@ fn urls_that_could_leak_or_mislead_are_refused() {
 #[test]
 fn headers_cannot_change_the_framing() {
     let e = Endpoint::parse("https://siem.example/hook").unwrap();
-    let head = request_head(&e, &[("X-Sig", "sha256=ab")], 12).unwrap();
+    let head = request_head(&e, &[("X-Sig", "sha256=ab")], Some(12)).unwrap();
     assert_eq!(
         String::from_utf8(head).unwrap(),
         "POST /hook HTTP/1.1\r\nHost: siem.example\r\nContent-Length: 12\r\n\
          Connection: close\r\nX-Sig: sha256=ab\r\n\r\n"
+    );
+    // A `GET` sends no body, so it names no length.
+    let get = request_head(&e, &[("Accept", "application/json")], None).unwrap();
+    assert_eq!(
+        String::from_utf8(get).unwrap(),
+        "GET /hook HTTP/1.1\r\nHost: siem.example\r\nConnection: close\r\n\
+         Accept: application/json\r\n\r\n"
     );
     for (name, value) in [
         ("X-A", "v\r\nX-Injected: 1"),
@@ -71,7 +78,10 @@ fn headers_cannot_change_the_framing() {
         ("transfer-encoding", "chunked"),
         ("Host", "other.example"),
     ] {
-        assert!(request_head(&e, &[(name, value)], 1).is_err(), "{name}");
+        assert!(
+            request_head(&e, &[(name, value)], Some(1)).is_err(),
+            "{name}"
+        );
     }
 }
 

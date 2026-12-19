@@ -120,6 +120,36 @@ impl McpRemoteForm {
         }
         Value::Object(out)
     }
+
+    /// A new entry reaching `url` over Streamable HTTP, for `openmoat cloud
+    /// mcp connect` (ADR-170): the kind that means it, when the form has one,
+    /// with the first URL key; else the first URL key that means it alone.
+    /// `None` when this form cannot say Streamable HTTP. No header, no token.
+    #[must_use]
+    pub fn streamable(&self, url: &str) -> Option<Value> {
+        let streams =
+            |t: &McpTransport| matches!(t, McpTransport::StreamableHttp | McpTransport::Either);
+        let kind = self.kinds.iter().find(|(_, t)| streams(t)).map(|(k, _)| *k);
+        let key = match kind {
+            Some(_) => self.url_keys.first().map(|(k, _)| *k),
+            None if self.kind_required => None,
+            None => self
+                .url_keys
+                .iter()
+                .find(|(_, t)| streams(t))
+                .map(|(k, _)| *k),
+        }?;
+        let mut out = serde_json::Map::new();
+        out.insert(key.to_owned(), Value::String(url.to_owned()));
+        if let Some(kind) = kind {
+            out.insert(self.kind_key.to_owned(), Value::String(kind.to_owned()));
+        }
+        let entry = Value::Object(out);
+        // What the host reads back must be what was meant.
+        self.read(&entry)
+            .filter(|read| read.url == url && streams(&read.transport))
+            .map(|_| entry)
+    }
 }
 
 #[cfg(test)]
@@ -201,5 +231,32 @@ mod tests {
             json!({"url": "https://x", "type": "http"})
         );
         assert_eq!(BY_KEY.minimal("https://x"), json!({"httpUrl": "https://x"}));
+    }
+
+    #[test]
+    fn a_streamable_entry_names_the_kind_or_the_key_that_means_it() {
+        assert_eq!(
+            TYPED.streamable("https://m"),
+            Some(json!({"url": "https://m", "type": "http"}))
+        );
+        assert_eq!(
+            BY_KEY.streamable("https://m"),
+            Some(json!({"httpUrl": "https://m"}))
+        );
+        let sse_only = McpRemoteForm {
+            kinds: &[("sse", McpTransport::Sse)],
+            url_keys: &[("url", McpTransport::Sse)],
+            ..BY_KEY
+        };
+        assert_eq!(sse_only.streamable("https://m"), None);
+        // Every host's form that can say it, says it so the host reads it back.
+        for host in crate::Host::EVERY {
+            let Some(form) = host.spec().mcp.as_ref().and_then(|m| m.remote) else {
+                continue;
+            };
+            if let Some(entry) = form.streamable("https://m") {
+                assert_eq!(form.read(&entry).unwrap().url, "https://m", "{host}");
+            }
+        }
     }
 }

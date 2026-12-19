@@ -8,6 +8,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator};
 
 use crate::approval::{ApprovalAnswer, ApprovalRequest};
 use crate::decision::DecisionBatch;
+use crate::discovery::Discovery;
 use crate::enrol::{EnrolPoll, EnrolPollResult, EnrolStart, EnrolStarted};
 use crate::inventory::InventorySnapshot;
 use crate::report::{CheckDiffReport, MachineLeave, TeamApplyReport};
@@ -30,6 +31,7 @@ pub fn messages() -> Vec<(&'static str, Schema)> {
         ("team-apply-report", of::<TeamApplyReport>()),
         ("check-diff-report", of::<CheckDiffReport>()),
         ("machine-leave", of::<MachineLeave>()),
+        ("discovery", of::<Discovery>()),
     ]
 }
 

@@ -1922,6 +1922,66 @@
     },
     {
       "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat cloud mcp",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat cloud mcp connect",
+      "positionals": [
+        "agents"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat cloud mcp status",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat cloud mcp help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat cloud mcp help connect",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat cloud mcp help status",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat cloud mcp help help",
+      "positionals": []
+    },
+    {
+      "aliases": [],
       "flags": [],
       "hidden": false,
       "path": "openmoat cloud help",
@@ -1946,6 +2006,27 @@
       "flags": [],
       "hidden": false,
       "path": "openmoat cloud help status",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat cloud help mcp",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat cloud help mcp connect",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat cloud help mcp status",
       "positionals": []
     },
     {
@@ -2809,6 +2890,27 @@
       "flags": [],
       "hidden": false,
       "path": "openmoat help cloud status",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help cloud mcp",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help cloud mcp connect",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help cloud mcp status",
       "positionals": []
     },
     {

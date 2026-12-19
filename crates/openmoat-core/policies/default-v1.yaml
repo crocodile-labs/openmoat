@@ -652,6 +652,10 @@ deny:
       # goes (ADR-152, ADR-153); `cloud status` only reads
       - "{moat,openmoat} cloud {enrol,leave}*"
       - "*/{moat,openmoat} cloud {enrol,leave}*"
+      # a Hosted MCP server added to the agents gives them its tools (ADR-170);
+      # `cloud mcp status` only reads
+      - "{moat,openmoat} cloud mcp connect*"
+      - "*/{moat,openmoat} cloud mcp connect*"
       # the read-only browser view: its link opens the audit log to whoever holds it,
       # and it listens until stopped (ADR-066)
       - "{moat,openmoat} serve*"

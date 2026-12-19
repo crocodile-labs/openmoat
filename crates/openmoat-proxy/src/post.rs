@@ -1,5 +1,6 @@
 //! One outbound HTTP `POST` for live audit delivery (ADR-081) and for a
-//! witness's cosignature on an audit checkpoint (ADR-142).
+//! witness's cosignature on an audit checkpoint (ADR-142), and one `GET` for
+//! OpenMoat Cloud's discovery document (ADR-170).
 //!
 //! The person names the endpoint in their delivery configuration, which the
 //! agent cannot write; the request still keeps the proxy's own rules where
@@ -270,19 +271,41 @@ impl Poster {
         body: &[u8],
         timeout: Duration,
     ) -> Result<Answer, PostError> {
-        let request = request_head(endpoint, headers, body.len())?;
+        let request = request_head(endpoint, headers, Some(body.len()))?;
+        self.send(endpoint, &request, body, timeout)
+    }
+
+    /// `GET` `endpoint` with `headers`, under the same rules as
+    /// [`Poster::post`]: OpenMoat Cloud's discovery document (ADR-170).
+    pub fn get(
+        &self,
+        endpoint: &Endpoint,
+        headers: &[(&str, &str)],
+        timeout: Duration,
+    ) -> Result<Answer, PostError> {
+        let request = request_head(endpoint, headers, None)?;
+        self.send(endpoint, &request, &[], timeout)
+    }
+
+    fn send(
+        &self,
+        endpoint: &Endpoint,
+        request: &[u8],
+        body: &[u8],
+        timeout: Duration,
+    ) -> Result<Answer, PostError> {
         let tcp = self.connect(endpoint, timeout)?;
         tcp.set_read_timeout(Some(timeout))?;
         tcp.set_write_timeout(Some(timeout))?;
         match endpoint.scheme {
-            Scheme::Http => exchange(tcp, &request, body),
+            Scheme::Http => exchange(tcp, request, body),
             Scheme::Https => {
                 let name = ServerName::try_from(endpoint.host.clone()).map_err(|_| {
                     PostError::Url(format!("{} is not a server name", endpoint.host))
                 })?;
                 let conn = ClientConnection::new(self.tls.clone(), name)
                     .map_err(|e| PostError::Tls(e.to_string()))?;
-                exchange(StreamOwned::new(conn, tcp), &request, body)
+                exchange(StreamOwned::new(conn, tcp), request, body)
             }
         }
     }
@@ -340,14 +363,19 @@ fn check_address(endpoint: &Endpoint, ip: IpAddr) -> Result<(), PostError> {
     Ok(())
 }
 
-/// The request line and headers, refusing a header that would change framing.
+/// The request line and headers, refusing a header that would change framing:
+/// a `POST` of `length` bytes, or a `GET` (no body) when `length` is `None`.
 fn request_head(
     endpoint: &Endpoint,
     headers: &[(&str, &str)],
-    length: usize,
+    length: Option<usize>,
 ) -> Result<Vec<u8>, PostError> {
+    let (method, length) = match length {
+        Some(n) => ("POST", format!("Content-Length: {n}\r\n")),
+        None => ("GET", String::new()),
+    };
     let mut head = format!(
-        "POST {} HTTP/1.1\r\nHost: {}\r\nContent-Length: {length}\r\nConnection: close\r\n",
+        "{method} {} HTTP/1.1\r\nHost: {}\r\n{length}Connection: close\r\n",
         endpoint.path,
         endpoint.authority()
     );

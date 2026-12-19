@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Discovery",
+  "description": "A Cloud's discovery document.",
+  "type": "object",
+  "properties": {
+    "mcp": {
+      "description": "The origin of the Cloud's Hosted MCP server\n(`https://mcp.openmoat.dev`); `null` when that Cloud runs none. The\nmachine checks it is an https origin before writing it anywhere.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "version": {
+      "description": "The document's version: 1.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "version"
+  ]
+}

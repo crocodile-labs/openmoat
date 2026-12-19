@@ -21,6 +21,10 @@ impl McpReader for OpenClawJson {
             .map(|mcp| servers_at(mcp, "servers", "/mcp/servers"))
             .unwrap_or_default())
     }
+
+    fn adds_at(&self) -> Option<&'static str> {
+        Some("/mcp/servers")
+    }
 }
 
 /// OpenClaw merges in the files an `$include` key names; one where MCP

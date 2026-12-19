@@ -22,6 +22,10 @@ impl McpReader for McpServersYaml {
             Some(_) => Err("`mcp_servers` is not a mapping of servers".to_owned()),
         }
     }
+
+    fn adds_at(&self) -> Option<&'static str> {
+        Some("/mcp_servers")
+    }
 }
 
 /// Longest tool name Hermes registers (`_MCP_TOOL_NAME_MAX_LENGTH`).

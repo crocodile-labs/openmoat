@@ -38,6 +38,10 @@ pub struct Recorded {
     /// `moat uninstall` restores those and no other.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mcp_wrapped: Vec<crate::mcp::wrap::Wrapped>,
+    /// The Hosted MCP entries `openmoat cloud mcp connect` added, so `moat
+    /// uninstall` takes those out and no other (ADR-170).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mcp_connected: Vec<crate::mcp::add::Connected>,
     /// The MCP server definitions (`<file>#<pointer>`) a person said no to
     /// wrapping when `moat init` asked, so it does not ask about them again.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

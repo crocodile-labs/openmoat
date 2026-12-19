@@ -509,7 +509,7 @@ fn skipped(out: &mut Deferred, name: &str) -> Result<()> {
 
 /// Ids of definitions with a change nobody accepted: rewriting one and
 /// re-pinning it would accept that change unseen.
-fn pending_ids(home: &Home, hosts: &[Host]) -> Result<BTreeSet<String>> {
+pub(super) fn pending_ids(home: &Home, hosts: &[Host]) -> Result<BTreeSet<String>> {
     let path = home.lock_path();
     if !path.is_file() {
         return Ok(BTreeSet::new());

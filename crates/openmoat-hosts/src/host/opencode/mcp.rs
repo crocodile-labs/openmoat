@@ -38,6 +38,11 @@ impl McpReader for OpenCodeJson {
         }
         Ok(servers)
     }
+
+    /// `mcp.<name>`, the layout OpenCode documents.
+    fn adds_at(&self) -> Option<&'static str> {
+        Some("/mcp")
+    }
 }
 
 /// `<server>_<tool>`, each with every character but letters, digits, `_` and

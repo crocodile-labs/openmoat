@@ -46,9 +46,9 @@ mod why;
 use anyhow::Result;
 
 use crate::cli::{
-    AgentAccountCommand, ApprovalsCommand, AuditCommand, CaCommand, Cli, CloudCommand, Command,
-    DeliverCommand, GateCommand, HooksCommand, McpCommand, PolicyCommand, ProxyCommand,
-    SandboxCommand, SecretCommand, TeamCommand, WitnessCommand,
+    AgentAccountCommand, ApprovalsCommand, AuditCommand, CaCommand, Cli, CloudCommand,
+    CloudMcpCommand, Command, DeliverCommand, GateCommand, HooksCommand, McpCommand, PolicyCommand,
+    ProxyCommand, SandboxCommand, SecretCommand, TeamCommand, WitnessCommand,
 };
 use crate::exit::Code;
 
@@ -180,6 +180,10 @@ pub fn run(cli: Cli) -> Result<Code> {
             CloudCommand::Enrol(args) => cloud::enrol(&args),
             CloudCommand::Leave => cloud::leave(),
             CloudCommand::Status(args) => cloud::status(&args),
+            CloudCommand::Mcp { command } => match command {
+                CloudMcpCommand::Connect(args) => cloud::mcp_connect(&args),
+                CloudMcpCommand::Status => cloud::mcp_status(),
+            },
         },
         Command::Inventory(args) => inventory::run(&args),
         Command::AgentAccount { command } => match command {

@@ -150,6 +150,7 @@ things, the strictest answer wins.
 | [Pull requests](docs/MERGE_CHECK.md) | Checks what a diff's changes do, locally or as a GitHub Action | `openmoat policy check-diff --base origin/main` |
 | [Teams](docs/TEAM.md) | Repository rules, signed policy packs and team bundles that can only narrow | `openmoat team join <bundle> --signer "<key>"` |
 | [Cloud](docs/DELIVERY.md#openmoat-cloud) | Joins your organisation's OpenMoat Cloud with the command its onboarding page shows, approved on that page, or with a code you confirm in the browser; sends metadata only (keyed hashes, no command text) once you approve or accept it, and leaves with one command | `openmoat cloud enrol <org> --pair <code>` · `openmoat cloud enrol <org>` · `openmoat cloud status --check` · `openmoat cloud leave` |
+| [Hosted MCP](docs/DELIVERY.md#hosted-mcp-in-your-agents) | Adds your organisation's Hosted MCP server to every agent on this machine in one command, with no token in any file: each agent signs you in through the browser | `openmoat cloud mcp connect` · `openmoat cloud mcp status` |
 
 Every feature by agent and OS: [docs/FEATURES.md](docs/FEATURES.md). Every command:
 [docs/USAGE.md](docs/USAGE.md#commands).

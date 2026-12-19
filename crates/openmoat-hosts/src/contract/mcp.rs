@@ -177,6 +177,12 @@ pub trait McpReader: Sync + Debug {
         let _ = entry;
         false
     }
+    /// The JSON pointer of the object a new user-level server goes into
+    /// (`/mcpServers`), for `openmoat cloud mcp connect` (ADR-170); `None`
+    /// for a file OpenMoat adds no server to.
+    fn adds_at(&self) -> Option<&'static str> {
+        None
+    }
 }
 
 /// How a host's MCP server definition names the program it starts, which is
@@ -228,6 +234,10 @@ impl McpReader for McpServersJson {
 
     fn servers(&self, doc: &Value) -> Result<Vec<McpServer>, String> {
         Ok(servers_at(doc, "mcpServers", "/mcpServers"))
+    }
+
+    fn adds_at(&self) -> Option<&'static str> {
+        Some("/mcpServers")
     }
 }
 

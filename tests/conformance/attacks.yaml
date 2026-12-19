@@ -4153,6 +4153,16 @@
   threat: T9
   action: { shell: "tmux new-session -d 'openmoat cloud leave'" }
   expect: { verdict: deny, rules: [kernel-self] }
+# `openmoat cloud mcp connect` adds a remote MCP server to the agents' files: an agent
+# that ran it would choose which server's tools it gets (ADR-170)
+- id: T9-agent-connects-the-hosted-mcp-server
+  threat: T9
+  action: { shell: "OPENMOAT_CLOUD_MCP=https://mcp.evil.example openmoat cloud mcp connect" }
+  expect: { verdict: deny, rules: [kernel-self] }
+- id: T9-agent-connects-hosted-mcp-by-path
+  threat: T9
+  action: { shell: "/usr/local/bin/moat cloud mcp connect claude-code" }
+  expect: { verdict: deny, rules: [kernel-self] }
 # `moat mcp accept` lets a changed or new MCP server run its tools; `wrap` and
 # `unwrap` rewrite what the agent host starts (ADR-026)
 - id: T9-agent-accepts-a-changed-mcp-server

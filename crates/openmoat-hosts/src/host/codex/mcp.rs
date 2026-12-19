@@ -15,4 +15,8 @@ impl McpReader for ConfigToml {
     fn servers(&self, doc: &Value) -> Result<Vec<McpServer>, String> {
         Ok(servers_at(doc, "mcp_servers", "/mcp_servers"))
     }
+
+    fn adds_at(&self) -> Option<&'static str> {
+        Some("/mcp_servers")
+    }
 }
