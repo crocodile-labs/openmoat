@@ -339,7 +339,9 @@ for changes.
 | `repo-unchecked` | review | a file past 4 MiB, files past 20,000, or a settings, MCP or workflow file that does not parse |
 
 The settings and MCP files are the ones each agent's spec names in a project, read with
-that agent's own reader, at any depth. Each rule's `fix` is in `spec/facts/rules.json`.
+that agent's own reader, at any depth. Each rule's `fix` is in `spec/facts/rules.json`,
+with its `severity` (`info` to `critical`, by the harm it could do) and its `category`
+(the kind of threat), which `check-diff`'s rules carry too (ADR-171).
 Limits: the settings keys are Claude Code's (and the `hooks` layout several agents share);
 another agent's own switches are not read yet. Workflows are GitHub's only.
 

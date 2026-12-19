@@ -14,11 +14,15 @@
 //! page each block message links to (`https://openmoat.dev/r/<id>`). Every id
 //! here is written once, as its constant; the tests (`rule_id/tests.rs`, and
 //! `openmoat-hosts`' `tests/architecture/rule_ids.rs` over every crate's
-//! source) keep it that way.
+//! source) keep it that way. Each shipped rule's severity and threat category
+//! are in one table beside them ([`META`], [`meta`], ADR-171).
 
 use crate::Verdict;
 
+mod meta;
 mod words;
+
+pub use meta::{Category, Meta, Severity, TABLE as META, fallback, meta, meta_or_fallback};
 
 /// The policy's default when it gives one verdict for every kind, and the
 /// rule of a word that only looks like a host (ADR-025).

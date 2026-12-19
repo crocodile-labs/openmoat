@@ -199,7 +199,7 @@ imports or is tested against (ADR-160). Never copy a value by hand.
 | File | Source | After changing the source |
 |---|---|---|
 | `hosts.json` | the host specs | `OPENMOAT_WRITE_FACTS=1 cargo test -p openmoat-hosts --test facts` |
-| `rules.json` | the default policy, the built-in rules, `policy check-diff`'s checks | `OPENMOAT_WRITE_FACTS=1 cargo test -p openmoat-core --test facts` |
+| `rules.json` | the default policy, the built-in rules, `policy check-diff`'s and `policy check-repo`'s checks; each rule's severity and category from `openmoat-core`'s `rule_id/meta.rs` (ADR-171) | `OPENMOAT_WRITE_FACTS=1 cargo test -p openmoat-core --test facts` |
 | `cli.json`, `release.json` | the clap grammar; the version and its CHANGELOG date | `OPENMOAT_WRITE_FACTS=1 cargo test -p openmoat --bin openmoat facts` |
 | `brand.json`, `errors.json` | themselves (edit by hand) | change `cloud::DEFAULT_API`, `openmoat-api`'s `ApiError` or the console's error kinds with them; their tests fail otherwise |
 

@@ -96,6 +96,15 @@ fn document() -> Value {
             "fix": rule.fix,
         }));
     }
+    // Every listed rule carries its reviewed severity and category (ADR-171);
+    // a rule with no entry in the table stops the facts from being written.
+    for rule in &mut rules {
+        let id = rule["id"].as_str().unwrap().to_owned();
+        let meta =
+            rule_id::meta(&id).unwrap_or_else(|| panic!("`{id}` has no entry in rule_id/meta.rs"));
+        rule["severity"] = json!(meta.severity);
+        rule["category"] = json!(meta.category);
+    }
     json!({
         "$comment": "Generated from the default policy (loaded through openmoat-core), the \
                      built-in rule ids, policy check-diff's and policy check-repo's checks by \
@@ -103,7 +112,11 @@ fn document() -> Value {
                      edit (ADR-160). group: policy (default-v1.yaml; verdict is its list), \
                      default (no rule matched: `defaults:` per kind), builtin (decided by \
                      OpenMoat's own code), check-diff (the merge check), check-repo (a repository's \
-                     posture; `fix` says how to fix what a rule finds).",
+                     posture; `fix` says how to fix what a rule finds). severity (info, low, \
+                     medium, high, critical) and category are each rule's reviewed entry in \
+                     openmoat-core's rule_id/meta.rs (ADR-171); a rule not listed here (a \
+                     person's own) is medium for a deny, low for a review, info otherwise, \
+                     category policy.",
         "rules": rules,
     })
 }
@@ -122,6 +135,25 @@ fn the_committed_rules_facts_are_generated_from_the_policy() {
         "spec/facts/rules.json differs from the policy; regenerate it with \
          OPENMOAT_WRITE_FACTS=1 cargo test -p openmoat-core --test facts"
     );
+}
+
+#[test]
+fn every_listed_rule_has_a_severity_and_a_category_from_the_closed_sets() {
+    let doc = document();
+    let severities: Vec<&str> = rule_id::Severity::ALL
+        .into_iter()
+        .map(rule_id::Severity::as_str)
+        .collect();
+    let categories: Vec<&str> = rule_id::Category::ALL
+        .into_iter()
+        .map(rule_id::Category::as_str)
+        .collect();
+    for rule in doc["rules"].as_array().unwrap() {
+        let severity = rule["severity"].as_str().unwrap_or_default();
+        let category = rule["category"].as_str().unwrap_or_default();
+        assert!(severities.contains(&severity), "{rule}");
+        assert!(categories.contains(&category), "{rule}");
+    }
 }
 
 #[test]
