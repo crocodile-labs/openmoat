@@ -7,6 +7,13 @@ use std::io::IsTerminal as _;
 
 use super::Mark;
 
+/// A test captures what a command prints, but the process's own standard output may
+/// still be the terminal that ran `cargo test`: a test always gets plain text, as CI
+/// (no terminal) does.
+fn on_terminal(is_terminal: bool) -> bool {
+    !cfg!(test) && is_terminal
+}
+
 /// Whether to colour, decided once per command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Style {
@@ -17,7 +24,7 @@ impl Style {
     /// For this process: its standard output and its `NO_COLOR`.
     pub fn detect() -> Self {
         Self::new(
-            std::io::stdout().is_terminal(),
+            on_terminal(std::io::stdout().is_terminal()),
             std::env::var_os("NO_COLOR"),
         )
     }
@@ -25,7 +32,7 @@ impl Style {
     /// For what this process writes to standard error: an error line.
     pub fn stderr() -> Self {
         Self::new(
-            std::io::stderr().is_terminal(),
+            on_terminal(std::io::stderr().is_terminal()),
             std::env::var_os("NO_COLOR"),
         )
     }
