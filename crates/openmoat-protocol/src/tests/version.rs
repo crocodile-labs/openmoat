@@ -48,8 +48,8 @@ fn negotiation_picks_a_version_the_receiver_reads() {
 
 #[test]
 fn versions_are_written_major_dot_minor() {
-    assert_eq!(CURRENT.to_string(), "1.2");
-    assert_eq!(serde_json::to_string(&CURRENT).unwrap(), "\"1.2\"");
+    assert_eq!(CURRENT.to_string(), "1.3");
+    assert_eq!(serde_json::to_string(&CURRENT).unwrap(), "\"1.3\"");
     assert_eq!("12.34".parse::<Version>(), Ok(Version::new(12, 34)));
     for bad in [
         "1", "1.", ".1", "1.0.0", "01.0", "1.01", "+1.0", "1.-1", "a.b", "", "70000.0",
@@ -67,14 +67,15 @@ fn a_message_of_another_major_is_refused_before_its_body_is_read() {
         (&br#"{"v": "1.0"}"#[..], 0),
         (br#"{"v": "1.1"}"#, 1),
         (br#"{"v": "1.2"}"#, 2),
+        (br#"{"v": "1.3"}"#, 3),
     ] {
         assert_eq!(
             Version::check_message(text),
             Ok(Version::new(1, minor)),
-            "a 1.2 receiver reads 1.0, 1.1 and 1.2"
+            "a 1.3 receiver reads 1.0 to 1.3"
         );
     }
-    assert!(Version::check_message(br#"{"v": "1.3"}"#).is_err());
+    assert!(Version::check_message(br#"{"v": "1.4"}"#).is_err());
     for bad in [
         &br#"{"version": "1.0"}"#[..],
         b"[]",

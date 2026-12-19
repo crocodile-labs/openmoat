@@ -10,6 +10,7 @@ mod schemas;
 mod shapes;
 mod v1_1;
 mod v1_2;
+mod v1_3;
 mod validator;
 mod version;
 mod witness;

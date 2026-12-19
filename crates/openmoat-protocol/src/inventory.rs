@@ -5,12 +5,31 @@
 //! host or a person left out: no MCP server's name, file or package, no
 //! policy error text, no machine name (the machine is its [`MachineId`]).
 //! Counts, states, versions and digests remain.
+//!
+//! v1.3 (ADR-172) adds, per agent, the hook's state, trust and liveness, the
+//! Hosted MCP entry, and each config file its host spec names ([`ConfigFile`]),
+//! by base name only. A snapshot has at most [`MAX_AGENTS`] agents of at
+//! most [`MAX_CONFIGS_PER_AGENT`] files each, and a machine sends at most
+//! [`MAX_BYTES`] ([`InventorySnapshot::encode`]).
+
+mod files;
+mod hook;
 
 use serde::{Deserialize, Serialize};
 
+pub use self::files::{ConfigFile, ConfigKind, ConfigScope, ManagedBy, ParseState, PinState};
+pub use self::hook::{HookInstall, HookTrust, HostedMcp, Liveness};
+use crate::ProtocolError;
 use crate::ids::{AgentId, MachineId, PackName, Platform, ReleaseVersion, Sha256Hex};
 use crate::keyed::McpServerHash;
 use crate::version::Version;
+
+/// The most agents one snapshot lists (v1.3).
+pub const MAX_AGENTS: usize = 64;
+/// The most config files one agent lists (v1.3).
+pub const MAX_CONFIGS_PER_AGENT: usize = 16;
+/// The largest snapshot a machine sends, in bytes of JSON (v1.3).
+pub const MAX_BYTES: usize = 64 * 1024;
 
 /// How an agent is protected on the machine (ADR-108): the tier its calls
 /// pass through.
@@ -48,6 +67,30 @@ pub struct AgentState {
     /// Whether it meets the level the policy requires (ADR-064), when the
     /// policy requires one.
     pub required_met: Option<bool>,
+    /// v1.3: the state of OpenMoat's hook in the agent's hook file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hook: Option<HookInstall>,
+    /// v1.3: whether the agent trusts the hook enough to run it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hook_trust: Option<HookTrust>,
+    /// v1.3: whether the hook ran since its file last changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub liveness: Option<Liveness>,
+    /// v1.3: the Hosted MCP entry; absent when the Cloud runs no Hosted MCP
+    /// server or the agent reads no MCP file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hosted_mcp: Option<HostedMcp>,
+    /// v1.3: the agent's MCP server definitions the lock pins.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mcp_pinned: Option<u32>,
+    /// v1.3: other programs' hooks in the agent's files, when the
+    /// foreign-hook ledger can tell them apart per agent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub foreign_hooks: Option<u32>,
+    /// v1.3: the config files its host spec names, at most
+    /// [`MAX_CONFIGS_PER_AGENT`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub configs: Vec<ConfigFile>,
 }
 
 /// Where the policy comes from.
@@ -239,4 +282,57 @@ pub struct InventorySnapshot {
     /// v1.1, group `local_state`: the secret broker, as counts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub broker: Option<Broker>,
+}
+
+impl InventorySnapshot {
+    /// Refused: more than [`MAX_AGENTS`] agents, more than
+    /// [`MAX_CONFIGS_PER_AGENT`] files for one agent, or an edit time not on
+    /// the minute. The sender checks before it sends and the receiver after
+    /// it reads.
+    pub fn validate(&self) -> Result<(), ProtocolError> {
+        if self.agents.len() > MAX_AGENTS {
+            return Err(ProtocolError::Invalid {
+                what: "InventorySnapshot",
+                why: "at most 64 agents",
+            });
+        }
+        if self
+            .agents
+            .iter()
+            .any(|a| a.configs.len() > MAX_CONFIGS_PER_AGENT)
+        {
+            return Err(ProtocolError::Invalid {
+                what: "InventorySnapshot",
+                why: "at most 16 config files per agent",
+            });
+        }
+        let mut times = self
+            .agents
+            .iter()
+            .flat_map(|a| &a.configs)
+            .filter_map(|f| f.modified_ms);
+        if times.any(|ms| ms != ConfigFile::minute(ms)) {
+            return Err(ProtocolError::Invalid {
+                what: "InventorySnapshot",
+                why: "edit times rounded down to the minute",
+            });
+        }
+        Ok(())
+    }
+
+    /// The snapshot as the JSON a machine sends, after [`validate`]; refused
+    /// when it is larger than [`MAX_BYTES`].
+    ///
+    /// [`validate`]: Self::validate
+    pub fn encode(&self) -> Result<Vec<u8>, ProtocolError> {
+        self.validate()?;
+        let json = serde_json::to_vec(self).map_err(|_| ProtocolError::Encode("the inventory"))?;
+        if json.len() > MAX_BYTES {
+            return Err(ProtocolError::Invalid {
+                what: "InventorySnapshot",
+                why: "at most 64 KiB of JSON",
+            });
+        }
+        Ok(json)
+    }
 }

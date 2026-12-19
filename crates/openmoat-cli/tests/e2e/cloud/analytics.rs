@@ -97,7 +97,7 @@ fn a_yes_to_analytics_sends_check_time_sessions_and_token_totals() {
     assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
     let first = wait_for(&cloud, |b| has(b, "sessions"))
         .unwrap_or_else(|| panic!("no batch with sessions: {:?}", batches(&cloud)));
-    assert_eq!(first["v"], "1.2");
+    assert_eq!(first["v"], "1.3");
     assert_eq!(first["sessions"][0]["edge"], "start", "{first}");
     let timed = |b: &Value| {
         b["events"]["metadata_only"]

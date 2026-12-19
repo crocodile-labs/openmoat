@@ -84,7 +84,7 @@ fn every_frozen_file_is_in_the_manifest_unchanged() {
         }
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
-    for version in ["v1.0", "v1.1"] {
+    for version in ["v1.0", "v1.1", "v1.2"] {
         assert!(
             present
                 .iter()

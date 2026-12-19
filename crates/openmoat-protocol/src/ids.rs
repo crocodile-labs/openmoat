@@ -254,6 +254,35 @@ impl ModelName {
     }
 }
 
+fn file_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-')
+}
+
+shaped!(
+    /// The base name of a file a host spec names for an agent
+    /// (`settings.json`, `.claude.json`, `config.toml`), v1.3 (ADR-172).
+    ///
+    /// Built only from a `&'static str` ([`SpecFileName::known`]): the file
+    /// names written in the host specs when OpenMoat is built. A path read at
+    /// run time is never `'static`, so no directory, user name or client name
+    /// can become one; and the shape has no `/` or `\`, and is never `.` or
+    /// `..`, so a receiver refuses a path too.
+    SpecFileName,
+    "a file's base name: an optional `.`, then a letter, digit, `_` or `-`, then up to 62 letters, digits, `.`, `_` or `-`",
+    "^\\.?[A-Za-z0-9_-][A-Za-z0-9._-]{0,62}$",
+    |s| {
+        let rest = s.strip_prefix('.').unwrap_or(s);
+        rest.starts_with(|c: char| c != '.') && chars(rest, 1, 63, file_char)
+    }
+);
+
+impl SpecFileName {
+    /// The file name `name`, a host spec's constant.
+    pub fn known(name: &'static str) -> Result<Self, ProtocolError> {
+        Self::checked(name.to_owned())
+    }
+}
+
 /// Every shaped type's check, for the tests that hold each to its pattern.
 #[cfg(test)]
 pub(crate) fn checks() -> Vec<crate::shaped::Check> {
@@ -280,7 +309,8 @@ pub(crate) fn checks() -> Vec<crate::shaped::Check> {
         ReleaseVersion,
         Platform,
         PackName,
-        ModelName
+        ModelName,
+        SpecFileName
     );
     all.extend(crate::enrol::checks());
     all.extend(crate::keyed::checks());
