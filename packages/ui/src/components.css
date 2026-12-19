@@ -3365,11 +3365,12 @@ button.radio {
   position: relative;
   display: inline-flex;
 }
+/* floats over the page as the picker's list does (Menu places it from its button), so a
+   table that scrolls sideways or a card that clips never cuts it off */
 .menu-list {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  z-index: 40;
+  --menu-gap: 4px;
+  position: fixed;
+  z-index: 70;
   display: flex;
   flex-direction: column;
   min-width: 220px;
@@ -3377,10 +3378,6 @@ button.radio {
   border-radius: var(--radius-menu);
   background: var(--surface);
   box-shadow: var(--shadow-popover);
-}
-.menu-list.menu-end {
-  left: auto;
-  right: 0;
 }
 .menu-item {
   display: flex;
@@ -3966,7 +3963,8 @@ input.dot:focus-visible {
   transform-origin: top;
   animation: om-pop-in var(--dur-pop) var(--ease-out);
 }
-.picker-list[data-side='top'] {
+.picker-list[data-side='top'],
+.menu-list[data-side='top'] {
   transform-origin: bottom;
   animation-name: om-pop-in-up;
 }

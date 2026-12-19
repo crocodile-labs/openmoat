@@ -42,14 +42,25 @@ export interface PickerProps<T extends string> {
 const EDGE = 8;
 const GAP = 4;
 
-/** Where the list goes: below its button when it fits or there is more room below, else above. */
-export function placeList(button: DOMRect, list: { readonly width: number; readonly height: number }, view: { readonly width: number; readonly height: number }): { top: number; left: number; maxHeight: number; side: 'bottom' | 'top' } {
-  const below = view.height - button.bottom - GAP - EDGE;
-  const above = button.top - GAP - EDGE;
+/**
+ * Where the list goes: below its button when it fits or there is more room below, else
+ * above; its left edge on the button's (`start`), or its right edge on the button's
+ * (`end`, a row's menu at the table's right), kept inside the window either way.
+ */
+export function placeList(
+  button: DOMRect,
+  list: { readonly width: number; readonly height: number },
+  view: { readonly width: number; readonly height: number },
+  align: 'start' | 'end' = 'start',
+  gap: number = GAP,
+): { top: number; left: number; maxHeight: number; side: 'bottom' | 'top' } {
+  const below = view.height - button.bottom - gap - EDGE;
+  const above = button.top - gap - EDGE;
   const down = list.height <= below || below >= above;
   const maxHeight = Math.max(0, Math.min(list.height, down ? below : above));
-  const top = down ? button.bottom + GAP : button.top - GAP - maxHeight;
-  const left = Math.max(EDGE, Math.min(button.left, view.width - list.width - EDGE));
+  const top = down ? button.bottom + gap : button.top - gap - maxHeight;
+  const wanted = align === 'end' ? button.right - list.width : button.left;
+  const left = Math.max(EDGE, Math.min(wanted, view.width - list.width - EDGE));
   return { top, left, maxHeight, side: down ? 'bottom' : 'top' };
 }
 

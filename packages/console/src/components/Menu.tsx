@@ -3,11 +3,17 @@
 // chooses; Escape closes and gives focus back to the button; Tab or a click outside closes
 // it. An item with `items` opens a sub-menu beside it (SubMenu: ArrowRight or Enter opens,
 // ArrowLeft or Escape closes it). The list opens with a short drop and closes with a fade.
+//
+// The list floats over the page (position: fixed), as the Picker's does, so a table that
+// scrolls sideways or a card that clips its contents never cuts it off: below the button,
+// or above it near the window's bottom, its edge on the button's (`align`), `--menu-gap`
+// away (4px unless a page sets it). A scroll or resize outside it closes it.
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { cx } from '../lib/cx';
 import { usePresence } from '../lib/presence';
+import { placeList } from './Picker';
 import { SubMenu } from './SubMenu';
 import type { SubMenuItem } from './SubMenu';
 
@@ -77,14 +83,46 @@ export function Menu({ button, label, items, buttonClassName, align = 'start' }:
     if (open) itemRefs.current[active]?.focus();
   }, [open, active]);
 
+  // Placed from the button before the first paint; written on the node itself, as the
+  // Picker does: the console writes no inline style in its markup.
+  useLayoutEffect(() => {
+    const b = buttonRef.current;
+    const l = listRef.current;
+    if (!open || b === null || l === null) return;
+    const box = l.getBoundingClientRect();
+    const gap = Number.parseFloat(getComputedStyle(l).getPropertyValue('--menu-gap'));
+    const at = placeList(
+      b.getBoundingClientRect(),
+      { width: box.width, height: l.scrollHeight || box.height },
+      { width: window.innerWidth, height: window.innerHeight },
+      align,
+      Number.isFinite(gap) ? gap : undefined,
+    );
+    // No height cap: a sub-menu opens outside the list's box, and a cap would clip it.
+    l.style.top = `${String(at.top)}px`;
+    l.style.left = `${String(at.left)}px`;
+    l.dataset['side'] = at.side;
+  }, [open, align]);
+
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent): void => {
       const t = e.target as Node;
       if (!listRef.current?.contains(t) && !buttonRef.current?.contains(t)) setOpen(false);
     };
+    // A fixed list would stay behind while the page scrolls under it: close instead.
+    const onMove = (e: Event): void => {
+      if (e.target instanceof Node && listRef.current?.contains(e.target) === true) return;
+      setOpen(false);
+    };
     document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
+    window.addEventListener('scroll', onMove, true);
+    window.addEventListener('resize', onMove);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('scroll', onMove, true);
+      window.removeEventListener('resize', onMove);
+    };
   }, [open]);
 
   const onButtonKey = (e: KeyboardEvent): void => {
@@ -135,7 +173,7 @@ export function Menu({ button, label, items, buttonClassName, align = 'start' }:
         {button}
       </button>
       {presence.mounted && (
-        <div ref={listRef} id={id} role="menu" tabIndex={-1} aria-label={label} className={cx('menu-list', align === 'end' && 'menu-end')} onKeyDown={onListKey} {...presence.props}>
+        <div ref={listRef} id={id} role="menu" tabIndex={-1} aria-label={label} className="menu-list" onKeyDown={onListKey} {...presence.props}>
           {items.map((item, i) => {
             if (isSeparator(item)) return <div key={item.key} className="menu-sep" role="separator" />;
             if (isSubmenu(item)) {

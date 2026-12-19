@@ -27,6 +27,44 @@ describe('placeList', () => {
     expect(tall.side).toBe('bottom');
     expect(tall.maxHeight).toBe(800 - 332 - 4 - 8);
   });
+  it('a row’s menu (`end`) lines its right edge up with the button’s, inside the window', () => {
+    // A 32px button at the table's right: the list's right edge on the button's.
+    expect(placeList(rect(400, 1200, 32, 32), { width: 170, height: 150 }, view, 'end').left).toBe(1232 - 170);
+    // Near the left edge it is kept 8px inside the window.
+    expect(placeList(rect(400, 20, 32, 32), { width: 170, height: 150 }, view, 'end').left).toBe(8);
+  });
+  it('takes a page’s own gap between the button and the list', () => {
+    expect(placeList(rect(100, 40, 160, 32), { width: 240, height: 200 }, view, 'start', 6).top).toBe(138);
+  });
+});
+
+describe('Menu in a table that clips', () => {
+  const rows = [
+    { key: 'open', label: 'Open', onSelect: () => undefined },
+    { key: 'protection', label: 'Protection', onSelect: () => undefined },
+    { key: 'sessions', label: 'Sessions', onSelect: () => undefined },
+    { key: 'revoke', label: 'Revoke token', onSelect: () => undefined },
+  ];
+  it('floats over the page from its button, every item shown, and closes on a scroll outside it', async () => {
+    const user = userEvent.setup();
+    render(
+      <div className="tbl-frame">
+        <Menu label="Actions for laptop" align="end" button={<span aria-label="Actions for laptop">⋯</span>} items={rows} />
+      </div>,
+    );
+    const button = screen.getByRole('button', { name: 'Actions for laptop' });
+    vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(rect(300, 900, 32, 32));
+    await user.click(button);
+    const menu = screen.getByRole('menu', { name: 'Actions for laptop' });
+    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Open', 'Protection', 'Sessions', 'Revoke token']);
+    // Placed from the button (fixed in the page), not inside the clipping frame.
+    expect(menu.style.top).toBe('336px');
+    expect(menu.dataset['side']).toBe('bottom');
+    act(() => {
+      window.dispatchEvent(new Event('scroll'));
+    });
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+  });
 });
 
 describe('Picker', () => {
