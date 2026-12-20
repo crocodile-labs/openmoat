@@ -21,12 +21,24 @@ const OFF_NAV: readonly { readonly path: string; readonly label: string }[] = [{
 const NAMED: readonly { readonly path: string; readonly label: string }[] = [...NAV.flatMap(sectionEntries), ...PAGES, ...OFF_NAV];
 
 /**
+ * `path` without its leading and trailing slashes. A loop, not `/^\/+|\/+$/`: the address
+ * bar is untrusted, and that pattern backtracks quadratically on a long run of slashes.
+ */
+export function trimSlashes(path: string): string {
+  let start = 0;
+  let end = path.length;
+  while (start < end && path[start] === '/') start += 1;
+  while (end > start && path[end - 1] === '/') end -= 1;
+  return path.slice(start, end);
+}
+
+/**
  * The sidebar label of the page `path` (under the console's mount, no leading slash:
  * `''`, `machines/m-1`) is in: the entry with the longest path that `path` is, or is
  * under. Null when it is in none (a host's own page names itself through its trail).
  */
 export function pageLabel(path: string): string | null {
-  const clean = path.replace(/^\/+|\/+$/g, '');
+  const clean = trimSlashes(path);
   let best: { readonly path: string; readonly label: string } | null = null;
   for (const entry of NAMED) {
     const inside = entry.path === '' ? clean === '' : clean === entry.path || clean.startsWith(`${entry.path}/`);

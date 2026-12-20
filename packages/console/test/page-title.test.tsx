@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { documentTitle, pageLabel, titleNames, titleProduct } from '../src';
+import { trimSlashes } from '../src/shell/title';
 import { renderConsole, sample } from './helpers';
 
 const require = createRequire(import.meta.url);
@@ -16,6 +17,18 @@ function consoleRoutes(): string[] {
 }
 
 describe('the tab title', () => {
+  it('reads a path without its outer slashes, in linear time on a long run of them', () => {
+    expect(trimSlashes('/machines/m-1/')).toBe('machines/m-1');
+    expect(trimSlashes('//')).toBe('');
+    expect(trimSlashes('')).toBe('');
+    expect(trimSlashes('a//b')).toBe('a//b');
+    const hostile = `${'/'.repeat(100_000)}x${'/'.repeat(100_000)}y`;
+    const started = performance.now();
+    expect(trimSlashes(hostile)).toBe(hostile.slice(100_000));
+    expect(pageLabel(hostile)).toBeNull();
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+
   it('joins the page, the workspace and the product', () => {
     expect(documentTitle({ names: ['Machines'], workspace: 'Acme Labs', product: titleProduct('cloud') })).toBe('Machines · Acme Labs · OpenMoat Cloud');
     expect(documentTitle({ names: ['maya-macbook', 'Machines'], workspace: 'Acme Labs', product: titleProduct('cloud') })).toBe('maya-macbook · Machines · Acme Labs · OpenMoat Cloud');
