@@ -8,6 +8,7 @@
 
 import { useState } from 'react';
 import { Button } from '../../components/Button';
+import { FilterMenu } from '../../components/FilterMenu';
 import { SearchBox } from '../../components/Filters';
 import { Drawer, LoadingRows } from '../../components/Parts';
 import { ErrorState } from '../../components/States';
@@ -20,7 +21,6 @@ import { isRuleId } from '../../lib/ids';
 import { ruleWhy } from '../../lib/rules';
 import { useUrlFilters } from '../../lib/urlState';
 import { common } from '../../messages';
-import { FilterMenu } from './FilterMenu';
 import { m } from './messages';
 
 const d = m.detail;

@@ -70,11 +70,19 @@ describe('the type scale', () => {
     expect(token(name)).toBe(value);
   });
 
-  it('has no size outside the scale: every text-size token is 12, 13, 14, 16, 18, 20 or 24px', () => {
+  it('has no size outside the scale: every text-size token is 12, 13, 14, 16, 18, 20 or 24px, or one of the boards’ three in-between sizes', () => {
     const shared = /:root\s*\{([^}]*)\}/.exec(tokens.replace(/\/\*[\s\S]*?\*\//g, ''))?.[1] ?? '';
     const sizes = [...shared.matchAll(/--(?:text-[\w-]+|h1-app|h-record|h2-app|h1-setup)\s*:\s*([^;]+);/g)].map((m) => m[1]?.trim());
     expect(sizes.length).toBeGreaterThan(10);
-    for (const s of sizes) expect(['12px', '13px', '14px', '16px', '18px', '20px', '24px']).toContain(s);
+    for (const s of sizes) expect(['11.5px', '12.5px', '13.5px', '12px', '13px', '14px', '16px', '18px', '20px', '24px']).toContain(s);
+  });
+
+  it.each([
+    ['--text-2xs', '11.5px'],
+    ['--text-note', '12.5px'],
+    ['--text-cell', '13.5px'],
+  ])('the boards’ in-between size %s is %s', (name, value) => {
+    expect(token(name)).toBe(value);
   });
 
   it.each([

@@ -10,7 +10,6 @@ import { Link } from 'react-router';
 import { Banner } from '../../components/Banner';
 import { Button } from '../../components/Button';
 import { ConflictNotice } from '../../components/ConflictNotice';
-import { DataTable } from '../../components/DataTable';
 import { CmdBox, CmdText, IconTile, LoadingRows, Seg, StateBlock } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
 import type { Tone } from '../../components/Pill';
@@ -19,12 +18,14 @@ import { conflictOf } from '../../data/ConsoleData';
 import { newIdempotencyKey, useDecideMcp, useMcpServers, useReloadMcp } from '../../data/hooks';
 import type { McpDecisionInput, McpServer } from '../../data/types';
 import { useCan, useConsoleConfig, useNow, usePath } from '../../lib/config';
+import { cx } from '../../lib/cx';
 import { MCP_ACCEPT, digestLabel, hexPrefix, keyed, serverLabel } from '../../lib/ids';
 import { formatAgo, formatCount, formatHm } from '../../lib/format';
 import { useUrlFilters } from '../../lib/urlState';
 import type { UrlFilter } from '../../lib/urlState';
 import { common } from '../../messages';
 import { m } from './messages';
+import './mcp.css';
 
 type Tab = 'pending' | 'allowed' | 'blocked' | 'changes';
 
@@ -234,38 +235,65 @@ function ChangeCard({ s, onAsk, busy }: { readonly s: McpServer; readonly onAsk:
   );
 }
 
+/**
+ * The servers and their pins, as a machine's MCP servers card draws them: a 48px head with
+ * its line, then 40px rows on a grid (Server, Pin, Tools, State; Cloud adds Machines). A
+ * state that needs a person reads amber, the rest in the row's ink.
+ */
 function ServerTable({ items }: { readonly items: readonly McpServer[] }) {
   const { mode } = useConsoleConfig();
   const t = m.table;
+  const cloud = mode === 'cloud';
   return (
-    <section className="card flush" aria-labelledby="om-allowlist">
-      <div className="card-head">
-        <h2 className="st" id="om-allowlist">
-          {mode === 'cloud' ? t.titleCloud : t.titleLocal}
-        </h2>
-        <span className="meta push">{mode === 'cloud' ? t.sub : t.subLocal}</span>
+    <section className="mcp-cd" aria-labelledby="om-allowlist">
+      <h2 className="mcp-cd-h" id="om-allowlist">
+        {cloud ? t.titleCloud : t.titleLocal}
+        <span>{cloud ? t.sub : t.subLocal}</span>
+      </h2>
+      <div role="table" aria-label={t.caption} className={cx('mcp-tb-wrap', cloud && 'cloud')}>
+        <div role="row" className="mcp-tb h">
+          <span role="columnheader">{t.server}</span>
+          <span role="columnheader">{t.pin}</span>
+          <span role="columnheader" className="n">
+            {t.tools}
+          </span>
+          {cloud && (
+            <span role="columnheader" className="n">
+              {t.machines}
+            </span>
+          )}
+          <span role="columnheader">{t.state}</span>
+        </div>
+        {items.length === 0 && (
+          <div role="row" className="mcp-tb none">
+            <span role="cell">{m.empty}</span>
+          </div>
+        )}
+        {items.map((s) => {
+          const st = stateOf(s);
+          return (
+            <div key={s.server.id} role="row" className="mcp-tb">
+              <span role="cell" className={cx('mcp-name', s.server.name === null && 'hs')}>
+                {serverLabel(s.server)}
+              </span>
+              <span role="cell" className="mcp-pin">
+                {s.pin ? digestLabel(s.pin.definition) : common.none}
+              </span>
+              <span role="cell" className="n">
+                {s.pin ? t.toolsValue(s.pin.tools) : common.none}
+              </span>
+              {cloud && (
+                <span role="cell" className="n">
+                  {formatCount(s.machines)}
+                </span>
+              )}
+              <span role="cell" className={cx('mcp-state', st.tone)}>
+                {st.text}
+              </span>
+            </div>
+          );
+        })}
       </div>
-      <DataTable<McpServer>
-        className="dense"
-        caption={t.caption}
-        rows={items}
-        rowKey={(s) => s.server.id}
-        empty={m.empty}
-        columns={[
-          { key: 'server', header: t.server, className: 'mono', cell: (s) => serverLabel(s.server) },
-          { key: 'pin', header: t.pin, className: 'mono', cell: (s) => (s.pin ? digestLabel(s.pin.definition) : common.none) },
-          { key: 'tools', header: t.tools, cell: (s) => (s.pin ? t.toolsValue(s.pin.tools) : common.none) },
-          { key: 'machines', header: t.machines, className: 'mono', cell: (s) => formatCount(s.machines) },
-          {
-            key: 'state',
-            header: t.state,
-            cell: (s) => {
-              const st = stateOf(s);
-              return <Pill tone={st.tone}>{st.text}</Pill>;
-            },
-          },
-        ]}
-      />
     </section>
   );
 }
@@ -347,12 +375,11 @@ export default function McpPage() {
     body = <ServerTable items={tab === 'allowed' ? allowed : blocked} />;
   }
   return (
-    <div className="page">
-      <div className="page-top">
-        <div className="col grow">
-          <h1 className="h1">{team ? m.title : m.titleLocal}</h1>
-          <p className="sub">{team ? m.sub : m.subLocal}</p>
-        </div>
+    <div className="page mcp-page">
+      <div className="mcp-head">
+        <h1 className="h1">{team ? m.title : m.titleLocal}</h1>
+        <span className="mcp-sub">{team ? m.sub : m.subLocal}</span>
+        <span className="grow" />
         {team && (
           <Link className="btn2" to={to('agents')}>
             {m.importFromMachines}

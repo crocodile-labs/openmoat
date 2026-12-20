@@ -24,6 +24,8 @@ export const shell = {
     profile: 'Profile',
     settings: 'Settings',
   },
+  /** The tab's name for a console page with no sidebar row (the setup page's own heading). */
+  offNav: { connect: 'Connect your first machine' },
   nav: {
     overview: 'Overview',
     inbox: 'Inbox',

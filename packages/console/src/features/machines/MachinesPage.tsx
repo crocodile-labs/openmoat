@@ -6,14 +6,15 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useProduct } from '../../brand';
 import { Button } from '../../components/Button';
-import { FilterSelect, SearchBox, plainOptions } from '../../components/Filters';
+import { FilterMenu } from '../../components/FilterMenu';
+import { SearchBox, plainOptions } from '../../components/Filters';
 import { Menu } from '../../components/Menu';
-import { Callout, CmdInline, CmdText, Dialog, Ident, KpiStrip, LoadingRows, Person, QuietAction, StateBlock, TopBarActions, identProps } from '../../components/Parts';
+import { Callout, CmdText, Dialog, Ident, KpiStrip, LoadingRows, Person, StateBlock, identProps } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
 import type { Tone } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
 import { distinct, filterMachines } from '../../data/filters';
-import { useMachines, useRevokeMachine, useShellInfo } from '../../data/hooks';
+import { useDecideMachine, useMachineApprovals, useMachines, useRevokeMachine, useShellInfo } from '../../data/hooks';
 import type { Machine, MachineKind, MachineStatus, Protection } from '../../data/types';
 import { hostHref, useCan, useConsoleConfig, useNow, usePath } from '../../lib/config';
 import { useUrlFilters } from '../../lib/urlState';
@@ -28,9 +29,14 @@ const PROTECTIONS: readonly Protection[] = ['hook-and-os-sandbox', 'openmoat-run
 const STATUSES: readonly MachineStatus[] = ['reporting', 'silent', 'lock-drift', 'waiting', 'enrolled', 'revoked'];
 const KINDS: readonly MachineKind[] = ['workstation', 'ci', 'server'];
 
-/** The page's filters in the address (`?status=silent&kind=ci&os=macOS%2015`). */
+/**
+ * The page's filters in the address (`?person=Maya%20R.&status=silent`). The toolbar
+ * offers person, status and protection; a kind or an OS from a link still filters, and
+ * its button shows so it can be taken off.
+ */
 const FILTERS = {
   search: { key: 'q', fallback: '' as string },
+  person: { key: 'person', fallback: 'all' as string },
   status: { key: 'status', fallback: 'all' as MachineStatus | 'all', allowed: ['all', ...STATUSES] },
   kind: { key: 'kind', fallback: 'all' as MachineKind | 'all', allowed: ['all', ...KINDS] },
   os: { key: 'os', fallback: 'all' as string },
@@ -161,6 +167,47 @@ function Enrolling({ machines, now }: { readonly machines: readonly Machine[]; r
   );
 }
 
+/**
+ * The machines waiting for an admin, over the list: how many, the first one (its OS, its
+ * person, why it waits, protected now), Reject and Approve. Hidden when none waits.
+ */
+function WaitingStrip() {
+  const q = useMachineApprovals();
+  const decide = useDecideMachine();
+  const [failed, setFailed] = useState<{ name: string; decision: 'approve' | 'reject' } | null>(null);
+  const w = q.data?.waiting[0];
+  const a = m.approvals;
+  const alert = failed !== null && (
+    <Callout tone="deny" role="alert">
+      {a.failed(failed.name, failed.decision)}
+    </Callout>
+  );
+  if (w === undefined) return alert;
+  const busy = (decision: 'approve' | 'reject') => decide.isPending && decide.variables?.id === w.id && decide.variables.decision === decision;
+  const send = (decision: 'approve' | 'reject'): void => {
+    setFailed(null);
+    decide.mutate({ id: w.id, decision }, { onError: () => setFailed({ name: w.name, decision }) });
+  };
+  return (
+    <>
+    <section className="mc-wait" aria-label={a.title}>
+      <span className="mc-wait-n">{m.waitingCount(q.data?.waiting.length ?? 0)}</span>
+      <span className="mc-wait-text">
+        <b>{w.name}</b> <span>{m.waitingLine(w.os, w.person, a.why[w.reason], a.protectedNow)}</span>
+      </span>
+      <span className="grow" />
+      <Button variant="secondary" pending={busy('reject')} onClick={() => send('reject')} aria-label={m.decideOne(a.reject, w.name)}>
+        {a.reject}
+      </Button>
+      <Button pending={busy('approve')} onClick={() => send('approve')} aria-label={m.decideOne(a.approve, w.name)}>
+        {a.approve}
+      </Button>
+    </section>
+    {alert}
+    </>
+  );
+}
+
 export default function MachinesPage() {
   const { mode, capabilities, links } = useConsoleConfig();
   const can = useCan();
@@ -173,37 +220,39 @@ export default function MachinesPage() {
   const filter = { search: f.search, protection: f.protection, status: f.status, kind: f.kind, os: f.os };
   const q = useMachines(filter);
   const page = q.data;
-  // The page applies every filter again, for an implementation that does not know one.
-  const rows = page ? filterMachines(page.items, filter) : undefined;
+  // The page applies every filter again, for an implementation that does not know one;
+  // the person filter is the page's own.
+  const rows = page ? filterMachines(page.items, filter).filter((x) => f.person === 'all' || x.person === f.person) : undefined;
   const osChoices = page?.facets?.os ?? distinct((page?.items ?? []).map((x) => x.os));
+  const people = distinct((page?.items ?? []).map((x) => x.person));
   const cloud = mode === 'cloud';
   const tokens = hostHref(links.machineTokens);
   const canRevoke = cloud && capabilities.revokeMachines && can('machines.manage');
+  const approvals = capabilities.machineApprovals && can('machines.manage');
   const c = page?.counts;
   const waiting = page?.items.filter((x) => x.status === 'waiting').length ?? 0;
-  const unfiltered = f.search === '' && f.status === 'all' && f.kind === 'all' && f.os === 'all' && f.protection === 'all';
+  const unfiltered = f.search === '' && f.person === 'all' && f.status === 'all' && f.kind === 'all' && f.os === 'all' && f.protection === 'all';
   // Machines enrolled, none reporting yet: each row says what happens next.
   const enrolling = cloud && unfiltered && page !== undefined && page.items.length > 0 && page.items.every((x) => x.status === 'enrolled' || x.status === 'waiting');
 
   return (
     <div className="page">
-      {cloud && tokens !== null && (
-        <TopBarActions>
-          <QuietAction icon="lock" to={tokens}>
-            {m.tokens}
-          </QuietAction>
-        </TopBarActions>
-      )}
       <div className="page-top">
         <div className="col grow">
           <h1 className="h1">{m.title}</h1>
           <p className="sub">{enrolling ? m.enrolling.sub(page.items.length) : cloud ? m.sub : m.subLocal}</p>
         </div>
         {cloud && (
-          <Link className="btn" to={to('connect')}>
-            <Icon name="shield" size={16} />
-            {m.protect}
-          </Link>
+          <div className="row">
+            {tokens !== null && (
+              <Link className="btn2" to={tokens}>
+                {m.tokens}
+              </Link>
+            )}
+            <Link className="btn" to={to('connect')}>
+              {m.protect}
+            </Link>
+          </div>
         )}
       </div>
       {c && cloud && !enrolling && (
@@ -218,17 +267,17 @@ export default function MachinesPage() {
           ]}
         />
       )}
+      {cloud && !enrolling && approvals && <WaitingStrip />}
+      {/* the toolbar 12px over the table */}
+      <div className="list-stack">
       {cloud && !enrolling && (
-        <div className="bar-tools">
+        <div className="filter-bar">
           <SearchBox label={m.search} placeholder={m.search} value={f.search} onChange={(v) => setF({ search: v })} />
-          <FilterSelect label={m.filters.status} allLabel={m.filters.statusAll} value={f.status} onChange={(v) => setF({ status: v })} options={STATUSES.map((s) => ({ value: s, label: m.status[s] }))} />
-          <FilterSelect label={m.filters.kind} allLabel={m.filters.kindAll} value={f.kind} onChange={(v) => setF({ kind: v })} options={KINDS.map((k) => ({ value: k, label: m.kindFilter[k] }))} />
-          <FilterSelect label={m.filters.os} allLabel={m.filters.osAll} value={f.os} onChange={(v) => setF({ os: v })} options={plainOptions(osChoices)} />
-          <FilterSelect label={m.filters.protection} allLabel={m.filters.protectionAll} value={f.protection} onChange={(v) => setF({ protection: v })} options={PROTECTIONS.map((x) => ({ value: x, label: common.protection[x] }))} />
-          <span className="grow" />
-          <span className="meta row g6">
-            {m.offPolicy} <CmdInline command={m.inventoryCheck} />
-          </span>
+          <FilterMenu name={m.filters.person} icon="person" value={f.person} onChange={(v) => setF({ person: v })} options={plainOptions(people)} />
+          <FilterMenu name={m.filters.status} icon="status" value={f.status} onChange={(v) => setF({ status: v as MachineStatus | 'all' })} options={STATUSES.map((s) => ({ value: s, label: m.status[s] }))} />
+          <FilterMenu name={m.filters.protection} icon="protection" value={f.protection} onChange={(v) => setF({ protection: v as Protection | 'all' })} options={PROTECTIONS.map((x) => ({ value: x, label: common.protection[x] }))} />
+          {f.kind !== 'all' && <FilterMenu name={m.filters.kind} value={f.kind} onChange={(v) => setF({ kind: v as MachineKind | 'all' })} options={KINDS.map((k) => ({ value: k, label: m.kindFilter[k] }))} />}
+          {f.os !== 'all' && <FilterMenu name={m.filters.os} value={f.os} onChange={(v) => setF({ os: v })} options={plainOptions(osChoices)} />}
         </div>
       )}
       {q.isError ? (
@@ -318,6 +367,7 @@ export default function MachinesPage() {
           </table>
         </div>
       )}
+      </div>
       {revoking !== null && <RevokeDialog machine={revoking} onClose={() => setRevoking(null)} />}
     </div>
   );

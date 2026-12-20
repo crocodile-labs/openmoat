@@ -50,6 +50,12 @@ export interface MenuProps {
   readonly items: readonly MenuEntry[];
   readonly buttonClassName?: string;
   readonly align?: 'start' | 'end';
+  /** Another look for the list (a toolbar filter's: `filter-list`). */
+  readonly listClassName?: string;
+  /** A small heading over the items (a filter's name). */
+  readonly heading?: string;
+  /** How a chosen item shows: a tick (the default) or a filled box. */
+  readonly check?: 'tick' | 'box';
 }
 
 function isSeparator(e: MenuEntry): e is MenuSeparator {
@@ -59,7 +65,7 @@ function isSubmenu(e: MenuEntry): e is MenuSubmenu {
   return 'items' in e;
 }
 
-export function Menu({ button, label, items, buttonClassName, align = 'start' }: MenuProps) {
+export function Menu({ button, label, items, buttonClassName, align = 'start', listClassName, heading, check = 'tick' }: MenuProps) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -173,7 +179,12 @@ export function Menu({ button, label, items, buttonClassName, align = 'start' }:
         {button}
       </button>
       {presence.mounted && (
-        <div ref={listRef} id={id} role="menu" tabIndex={-1} aria-label={label} className="menu-list" onKeyDown={onListKey} {...presence.props}>
+        <div ref={listRef} id={id} role="menu" tabIndex={-1} aria-label={label} className={cx('menu-list', listClassName)} onKeyDown={onListKey} {...presence.props}>
+          {heading !== undefined && (
+            <div className="menu-head" aria-hidden="true">
+              {heading}
+            </div>
+          )}
           {items.map((item, i) => {
             if (isSeparator(item)) return <div key={item.key} className="menu-sep" role="separator" />;
             if (isSubmenu(item)) {
@@ -209,9 +220,13 @@ export function Menu({ button, label, items, buttonClassName, align = 'start' }:
                 onClick={() => choose(item)}
                 onMouseEnter={() => setActive(i)}
               >
-                <span className="menu-check" aria-hidden="true">
-                  {item.checked ? '✓' : ''}
-                </span>
+                {check === 'box' ? (
+                  <span className={cx('menu-box', item.checked === true && 'on')} aria-hidden="true" />
+                ) : (
+                  <span className="menu-check" aria-hidden="true">
+                    {item.checked ? '✓' : ''}
+                  </span>
+                )}
                 <span className="col">
                   <span>{item.label}</span>
                   {item.detail !== undefined && <span className="sm">{item.detail}</span>}

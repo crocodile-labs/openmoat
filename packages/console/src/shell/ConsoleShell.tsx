@@ -39,6 +39,7 @@ import { shell } from './messages';
 import { activeEntry, navFor, sectionEntries } from './nav';
 import type { NavEntry, NavFolder, NavSection } from './nav';
 import { ShellPalette } from './ShellPalette';
+import { documentTitle, titleNames, titleProduct } from './title';
 import type { ConsoleShellProps, NavBadge, ThemeChoice } from './types';
 import { useMenu } from './useMenu';
 import { WorkspaceMenuContext } from './menuControl';
@@ -390,6 +391,10 @@ export function ConsoleShell(props: ConsoleShellProps) {
   if (trail.crumbs !== null) for (const c of trail.crumbs) crumbs.push({ text: c.text, to: c.to ?? null });
   else if (local && active) crumbs.push({ text: active.entry.label, to: null });
   const showSwitcher = hasSwitcher && startsAtWorkspace && workspace !== undefined;
+  const tabTitle = documentTitle({ names: titleNames(path, trail.crumbs), workspace: local ? null : (workspace?.name ?? null), product: titleProduct(mode, brand.productName) });
+  useEffect(() => {
+    if (tabTitle !== null) document.title = tabTitle;
+  }, [tabTitle]);
 
   return (
     <PageChromeContext.Provider value={chrome}>

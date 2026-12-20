@@ -139,6 +139,7 @@ export const parts = {
   filterAdd: (name: string) => `+ ${name}`,
   filterSet: (name: string, value: string) => `${name}: ${value}`,
   filterClear: (name: string) => `Clear ${name}`,
+  filterMenu: (name: string) => `Filter by ${name.toLowerCase()}`,
   /** Findings' tabs when a host adds its own kinds of finding (FindingsTabs). */
   findingsTabs: { label: 'Findings from', machines: 'Machines' },
   verdictShare: (allowed: number, held: number, denied: number) => `${allowed} allowed, ${held} held, ${denied} denied`,

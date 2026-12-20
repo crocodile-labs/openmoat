@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useProduct } from '../../brand';
 import { Button } from '../../components/Button';
+import { FilterMenu } from '../../components/FilterMenu';
 import { SearchBox } from '../../components/Filters';
 import { Ident, LoadingRows, Seg, StateBlock, TabsFilter } from '../../components/Parts';
 import { PlannedButton } from '../../components/Planned';
@@ -23,7 +24,6 @@ import { formatAgo, formatCount, formatHoursMinutes, formatWhen, percent } from 
 import { isModelName } from '../../lib/ids';
 import { useUrlFilters } from '../../lib/urlState';
 import { common } from '../../messages';
-import { FilterMenu } from './FilterMenu';
 import { m } from './messages';
 
 const RANGES = ['24h', '7d', '30d'] as const;
@@ -33,8 +33,6 @@ const WIDER: Readonly<Record<ListRange, ListRange | null>> = { '24h': '7d', '7d'
 const RISKS: readonly SessionRisk[] = ['high', 'medium', 'low'];
 /** How often the list's relative times ("1 min ago") are redrawn. */
 const TICK_MS = 30_000;
-/** The board's filter icons that the shell's icon set does not have: a model's chip. */
-const MODEL_ICON = 'M6 6h12v12H6zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4';
 
 /** The page's view, period, filters and chip in the address (`?view=deny&agent=Codex&risk=high`). */
 const FILTERS = {
@@ -151,7 +149,6 @@ export default function SessionsPage() {
     body = (
       <section className="ss-tbl ss-empty" aria-label={m.caption}>
         <StateBlock
-          icon="session"
           title={m.empty.title(f.range)}
           body={m.empty.body}
           action={
@@ -235,19 +232,19 @@ export default function SessionsPage() {
       <div className="ss-tools">
         <SearchBox label={m.searchLabel} placeholder={m.search} value={f.search} onChange={(v) => setF({ search: v })} />
         <Seg label={m.range} value={f.range} onChange={(v) => setF({ range: v })} choices={RANGES.map((r) => ({ value: r, label: m.ranges[r] }))} />
-        <FilterMenu name={m.filters.machine} icon="M3 4h18v12H3zM2 20h20" value={f.machine} onChange={(v) => setF({ machine: v })} options={counts(list.map((s) => s.machine)).map(option)} />
-        <FilterMenu name={m.filters.agent} icon="M4 17l6-6-6-6M12 19h8" value={f.agent} onChange={(v) => setF({ agent: v })} options={counts(list.map((s) => s.agent)).map(option)} />
+        <FilterMenu name={m.filters.machine} icon="machine" value={f.machine} onChange={(v) => setF({ machine: v })} options={counts(list.map((s) => s.machine)).map(option)} />
+        <FilterMenu name={m.filters.agent} icon="agent" value={f.agent} onChange={(v) => setF({ agent: v })} options={counts(list.map((s) => s.agent)).map(option)} />
         <FilterMenu
           name={m.filters.model}
-          icon={MODEL_ICON}
+          icon="model"
           value={f.model}
           onChange={(v) => setF({ model: v })}
           options={[...models.map(option), { value: 'none', label: m.filters.noModel, n: list.filter((s) => s.model === null).length }].filter((o) => o.n > 0)}
         />
-        <FilterMenu name={m.filters.person} icon="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6.5 18.5a6 6 0 0 1 11 0" value={f.person} onChange={(v) => setF({ person: v })} options={people.map(option)} />
+        <FilterMenu name={m.filters.person} icon="person" value={f.person} onChange={(v) => setF({ person: v })} options={people.map(option)} />
         <FilterMenu
           name={m.filters.risk}
-          icon="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"
+          icon="risk"
           value={f.risk}
           onChange={(v) => setF({ risk: v as SessionRisk | 'all' })}
           options={RISKS.map((r) => ({ value: r, label: m.risk[r], n: list.filter((s) => riskOf(s) === r).length })).filter((o) => o.n > 0)}

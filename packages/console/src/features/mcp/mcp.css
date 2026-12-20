@@ -1,0 +1,108 @@
+/* ---- MCP: the page's head and the servers card, at the boards' sizes on @openmoat/ui's
+   tokens (a machine's MCP servers card: a 48px head, 40px rows on a faint line) ---- */
+:root,
+:root[data-theme='light'] {
+  --mcp-row-line: #f2f4f7;
+  --mcp-deny-ink: #b42318;
+}
+:root[data-theme='dark'] {
+  --mcp-row-line: #1e222a;
+  --mcp-deny-ink: #fda29b;
+}
+
+.main:has(> .page.mcp-page) {
+  padding: var(--space-5) var(--space-6) var(--space-6);
+}
+.mcp-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mcp-head .h1 {
+  letter-spacing: var(--track-title);
+}
+.mcp-sub {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.mcp-cd {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.mcp-cd-h {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 48px;
+  margin: 0;
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.mcp-cd-h > span {
+  color: var(--muted);
+  font-size: var(--text-secondary);
+  font-weight: 400;
+}
+.mcp-tb-wrap {
+  overflow-x: auto;
+}
+.mcp-tb {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px 72px 200px;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--mcp-row-line);
+  color: var(--ink-2);
+  font-size: var(--text-secondary);
+}
+.mcp-tb-wrap.cloud .mcp-tb {
+  grid-template-columns: minmax(0, 1fr) 120px 72px 88px 200px;
+}
+.mcp-tb:last-child {
+  border-bottom: 0;
+}
+.mcp-tb.h {
+  min-height: 34px;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--strip);
+  color: var(--muted);
+  font-size: var(--text-th);
+  font-weight: var(--weight-th);
+}
+.mcp-tb.none {
+  display: block;
+  padding: var(--space-3) var(--space-4);
+  color: var(--muted);
+}
+.mcp-tb .n {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.mcp-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mcp-name.hs {
+  color: var(--muted);
+  font: var(--text-meta) var(--mono-app);
+}
+.mcp-pin {
+  font: var(--text-meta) var(--mono-app);
+}
+.mcp-state.warn {
+  color: var(--ink-warn);
+}
+.mcp-state.bad {
+  color: var(--mcp-deny-ink);
+}

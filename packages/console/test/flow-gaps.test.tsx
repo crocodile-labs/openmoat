@@ -4,12 +4,12 @@
 // host has turned off drawn disabled with the "Planned" tag, never a claim.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { Avatar, ConsoleDataError, ICON, Icon, PlannedButton, PlannedTag, avatarFill, hostTemplateHref } from '../src';
-import type { ApprovalOutcome, StreamStatus } from '../src';
+import type { ApprovalOutcome, Decision, StreamStatus } from '../src';
 import { ConnectedPanel } from '../src/screens';
 import { MAYA, renderConsole, sample } from './helpers';
 
@@ -90,7 +90,6 @@ describe('a control the host turned off: disabled, tagged Planned, and it does n
   for (const [route, label] of [
     ['/findings', 'Export CSV'],
     ['/analytics', 'Export CSV'],
-    ['/agents', 'Export'],
   ] as const) {
     it(`${route}: ${label}`, async () => {
       const user = userEvent.setup();
@@ -212,7 +211,7 @@ describe('live activity', () => {
       return () => undefined;
     });
     renderConsole({ route: '/live', data });
-    await screen.findByRole('heading', { level: 1, name: 'Live activity' });
+    await screen.findByRole('heading', { level: 1, name: 'Live' });
     await waitFor(() => expect(report).toBeDefined());
     report?.('reconnecting');
     expect(await screen.findByText('Reconnecting to the stream…')).toBeTruthy();
@@ -222,13 +221,69 @@ describe('live activity', () => {
     await waitFor(() => expect(screen.queryByText('Reconnecting to the stream…')).toBeNull());
   });
 
-  it('Pause says when, and how many arrived since', async () => {
+  it('Freeze list says when, and how many arrived since', async () => {
     const user = userEvent.setup();
     renderConsole({ route: '/live' });
-    await user.click(await screen.findByRole('button', { name: 'Pause' }));
-    expect(screen.getByText('Paused at 14:09:20. 0 new calls since. Resume to catch up.')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Resume' }));
-    expect(screen.queryByText(/^Paused at/)).toBeNull();
+    await user.click(await screen.findByRole('button', { name: 'Freeze list' }));
+    const banner = document.querySelector('.lv-pban');
+    expect(banner?.textContent).toBe('List frozen at 14:09:20. 0 new calls since. Agents and checks kept running.Resume');
+    expect(screen.getByText('List frozen · 0 new')).toBeTruthy();
+    await user.click(screen.getAllByRole('button', { name: 'Resume' })[0] as HTMLElement);
+    expect(document.querySelector('.lv-pban')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Freeze list' })).toBeTruthy();
+  });
+
+  it('a frozen list counts what arrives, and how many of those were held', async () => {
+    const user = userEvent.setup();
+    const data = sample();
+    const [first] = (await data.decisions({ filter: {}, cursor: null, limit: 1 })).items;
+    if (first === undefined) throw new Error('the sample has decisions');
+    let push: ((d: Decision) => void) | undefined;
+    vi.spyOn(data, 'subscribeDecisions').mockImplementation((_f, on) => {
+      push = on;
+      return () => undefined;
+    });
+    renderConsole({ route: '/live', data });
+    await user.click(await screen.findByRole('button', { name: 'Freeze list' }));
+    act(() => {
+      push?.({ ...first, id: 'n1', verdict: 'allow' });
+      push?.({ ...first, id: 'n2', verdict: 'review' });
+      push?.({ ...first, id: 'n3', verdict: 'deny' });
+    });
+    expect(document.querySelector('.lv-pban')?.textContent).toBe('List frozen at 14:09:20. 3 new calls since, 1 held. Agents and checks kept running.Resume');
+    expect(screen.getByText('List frozen · 3 new')).toBeTruthy();
+  });
+
+  it('the Verdict and Tool filters carry their icons', async () => {
+    renderConsole({ route: '/live' });
+    await screen.findAllByRole('button', { name: /^Open / });
+    const buttons = [...document.querySelectorAll('.filter-btn')];
+    const verdict = buttons.find((b) => b.textContent?.startsWith('Verdict'));
+    const tool = buttons.find((b) => b.textContent?.startsWith('Tool'));
+    if (verdict === undefined || tool === undefined) throw new Error('Live has Verdict and Tool filters');
+    expect(verdict.querySelector('svg path')?.getAttribute('d')).toContain('M8.5 12.5l2.5 2.5 4.5-5');
+    expect(tool.querySelector('svg path')?.getAttribute('d')).toContain('M14.7 6.3a4 4 0 0 0-5.4 5.4');
+  });
+
+  it('a row opens the call’s details beside the stream; Close shuts them', async () => {
+    const user = userEvent.setup();
+    renderConsole({ route: '/live' });
+    const open = (await screen.findAllByRole('button', { name: /^Open / }))[0];
+    if (open === undefined) throw new Error('the sample has decisions');
+    await user.click(open);
+    const drawer = screen.getByRole('complementary', { name: 'Call details' });
+    expect(drawer.textContent).toContain('Explain this call in a terminal:');
+    expect(drawer.textContent).toContain('openmoat why --last');
+    expect(document.querySelector('.lv-row.sel')).not.toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('complementary', { name: 'Call details' })).toBeNull();
+  });
+
+  it('quiet: no calls in the last minute, still streaming', async () => {
+    renderConsole({ route: '/live', data: sample({ scenario: 'empty' }) });
+    expect(await screen.findByText('Quiet right now')).toBeTruthy();
+    expect(screen.getByText('No calls in the last minute. Calls show here within a second of each decision.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Freeze list' })).toBeNull();
   });
 });
 

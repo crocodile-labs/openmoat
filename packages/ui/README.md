@@ -222,9 +222,9 @@ tiles and state icons use the set. The classes call them `ok`, `warn`, `bad`, `i
 |---|---|---|---|
 | `--allow` / `--allow-bg` / `--allow-line` | `#067647` / `#ecfdf3` / `#abefc6` | `#86efac` / `#0f2e1f` / `#22553b` | ok, allowed, healthy |
 | `--allow-dot` | `#17b26a` | `#86efac` | the dot of an ok pill (`.pill.ok .dot`) |
-| `--review` / `--review-bg` / `--review-line` | `#a94e08` / `#fdf3e1` / `#f6d8a8` | `#fcd34d` / `#33270d` / `#5c4415` | warn, held for review, a hold's countdown (not `#b45309`, see Deviations) |
+| `--review` / `--review-bg` / `--review-line` | `#a94e08` / `#fffaeb` / `#f6d8a8` | `#fcd34d` / `#33270d` / `#5c4415` | warn, held for review, a hold's countdown (not `#b45309`, see Deviations) |
 | `--review-ink` | `#92400e` | `#fcd34d` | text on `--review-bg` in the shell: the "waiting" badge, the elevation line |
-| `--deny` / `--deny-bg` / `--deny-line` | `#be123c` / `#fde8ec` / `#f3c6cf` | `#fda4af` / `#3b1220` / `#6b2236` | bad, denied, an error |
+| `--deny` / `--deny-bg` / `--deny-line` | `#b42318` / `#fef3f2` / `#f3c6cf` | `#fda4af` / `#3b1220` / `#6b2236` | bad, denied, an error |
 | `--deny-strong` / `--on-deny` | `#9f1239` / `#ffffff` | `#fecdd3` / `#1a0a0f` | the danger button on hover / its text |
 | `--defer` / `--defer-bg` | `#4b5563` / `#f1f2f4` | `#d1d5db` / `#23272e` | grey, left to the agent, neutral |
 | `--draft-line` | `#cbd5e1` | `#4b5563` | a dashed draft border for a host's own parts (`.tb` draws `--line-2` on `--bg-2`) |
@@ -246,9 +246,10 @@ The avatar fills one by one: `--avatar-1` red, `--avatar-2` violet, `--avatar-3`
 | `--chart-2` | `#5aa7c2` | `#2b7f99` | the second series |
 | `--chart-3` | `#b9dbe7` | `#1d4552` | the third series, or the track behind a bar |
 | `--seg-deny` | `#e11d48` | `#fb7185` | a bar segment of denied calls |
-| `--seg-review` | `#f59e0b` | `#fbbf24` | held for review |
+| `--seg-review` | `#f79009` | `#fbbf24` | held for review; MCP calls in a session's Activity bar |
 | `--seg-sandbox` | `#0f6e8c` | `#4cb8d8` | ran in a sandbox |
 | `--seg-defer` | `#9ca3af` | `#6b7280` | left to the agent |
+| `--seg-read` / `--seg-write` / `--seg-fetch` | `#2e90fa` / `#7a5af8` / `#0ba5ec` | `#53b1fd` / `#9b8afb` / `#36bffa` | a session's file reads, file writes and fetches (the Activity bar and its legend) |
 | `--skeleton` / `--skeleton-hi` | `#eef0f3` / `#f7f8fa` | `#23272e` / `#2c313a` | a loading placeholder and its shimmer |
 
 A chart segment's colour is never the only signal: always put its label and number
@@ -327,6 +328,9 @@ follows the scale; new CSS uses `--text-body`, `--text-meta` and the title token
 | `--text-button` | `13px` | a button's label (`.btn`, `.btn2`, `.btnd`, `.btnd2`; 500) |
 | `--text-sm` | `14px` | the same as `--text-body` (was 13px) |
 | `--text-body` | `14px` | the app's body: buttons, tables, menu items, inputs, banners (14/20 with `--lh-body`) |
+| `--text-2xs` | `11.5px` | the boards' small-capitals heading of a toolbar filter's list |
+| `--text-note` | `12.5px` | the boards' note under a set-up step, a list's footnote, a small switch's choice |
+| `--text-cell` | `13.5px` | the boards' dense table cells (Agents) |
 | `--text-md` | `14px` | the same as `--text-body` |
 | `--text-lg` | `16px` | lead text |
 | `--text-auth-title` | `20px` | the sign-in card's title, digit boxes |
