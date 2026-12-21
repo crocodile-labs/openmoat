@@ -45,12 +45,6 @@ use openmoat_protocol::{
 use super::config::CloudSink;
 use crate::home::Home;
 
-// The Cloud sink sends the snapshot from the next change on (ADR-172
-// decision 7); until then only its tests build one.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the Cloud sink's inventory send uses it next")
-)]
 pub(crate) mod inventory;
 mod taint;
 mod usage;

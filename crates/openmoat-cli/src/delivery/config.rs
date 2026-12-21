@@ -150,7 +150,8 @@ pub struct Sink {
     /// A CA to verify the endpoint with instead of the system's roots.
     pub ca_file: Option<PathBuf>,
     /// Whether `openmoat inventory --deliver` sends this sink the machine's
-    /// inventory too (ADR-119); off unless the file says `inventory: true`.
+    /// inventory too (ADR-119), and a Cloud sink its snapshot from each
+    /// delivery run (ADR-172); off unless the file says `inventory: true`.
     pub inventory: bool,
     /// A Cloud sink's organisation and what it shares; `None` for the others.
     pub cloud: Option<CloudSink>,
@@ -262,6 +263,7 @@ fn check_sink(sink: SinkFile, home: &Home) -> Result<Sink> {
         share_names: sink.share_names,
         full_text: sink.full_text,
         repository_salt: sink.repository_salt.clone(),
+        inventory: sink.inventory,
     };
     let cloud = cloud::check(&settings, kind, &endpoint, home)?;
     if kind == Kind::Cloud {
@@ -269,10 +271,6 @@ fn check_sink(sink: SinkFile, home: &Home) -> Result<Sink> {
             sink.secret.is_none() && sink.headers.is_empty() && sink.ca_file.is_none(),
             "a Cloud sink authenticates with the machine token `openmoat cloud enrol` stored; \
              it takes no `secret:`, `headers:` or `ca_file:`"
-        );
-        ensure!(
-            !sink.inventory,
-            "`inventory: true` is not built for a Cloud sink yet"
         );
     } else if kind == Kind::Webhook {
         ensure!(

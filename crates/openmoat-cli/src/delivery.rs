@@ -14,6 +14,7 @@
 //! masks them again, and sends them; it never writes to the hook's streams
 //! and its failures change no decision.
 
+mod cloud_inventory;
 mod config;
 mod detach;
 mod flush;
@@ -29,6 +30,7 @@ use std::time::Duration;
 
 use anyhow::{Context as _, Result};
 
+pub use cloud_inventory::{Outcome as InventoryOutcome, send_now as send_inventory_now};
 pub use config::{CloudSink, Config, Sink, load_pinned, parse as config_parse, sink_yaml};
 pub use flush::{DELIVERY_HOST, SinkRun};
 pub use send::{Ready, Sent, UNAUTHORIZED, http_error};
@@ -217,13 +219,18 @@ fn behind(home: &Home, config: &Config) -> Result<bool> {
 /// After a run: the earliest time a sink is due, for [`held`], and never
 /// sooner than [`MIN_SPACING`] from `now_ms`, so a burst of calls starts one
 /// run, not one per call (what the burst records, the next call after it
-/// sends); a paused sink is due once its hour is over (ADR-168). The run
-/// failures [`error_hold`] counted start again from none.
+/// sends); a paused sink is due once its hour is over (ADR-168). A Cloud
+/// sink's inventory is due once it may be collected again, and never before
+/// the sink itself is ([`cloud_inventory`]). The run failures [`error_hold`]
+/// counted start again from none.
 fn write_hold(home: &Home, config: &Config, dir: &Path, now_ms: i64) -> Result<()> {
     let mut until = i64::MAX;
     for sink in &config.sinks {
         let state = State::load(&State::path(home, &sink.id))?;
         until = until.min(state.next_attempt_ms);
+        if cloud_inventory::sends(sink) {
+            until = until.min(state.inventory.due_ms().max(state.next_attempt_ms));
+        }
     }
     let spaced = now_ms.saturating_add(i64::try_from(MIN_SPACING.as_millis()).unwrap_or(0));
     home::write_private(

@@ -109,6 +109,7 @@ fn body(w: &World, groups: &[&str], salt: bool) -> Value {
         share: Share::parse(groups.iter().copied(), false).unwrap(),
         full_text: false,
         repository_salt: salt.then(|| RepositorySalt::new(&"ab".repeat(32)).unwrap()),
+        inventory: false,
         delivery_dir: w.home.root().join("delivery"),
     };
     let cloud = CloudBody {

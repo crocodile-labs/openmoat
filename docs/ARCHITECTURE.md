@@ -919,8 +919,9 @@ unless a person runs `openmoat audit export` or accepts a live delivery configur
 `crates/openmoat-audit/src/delivery.rs` and `delivery/otlp.rs`, a Cloud sink's
 `DecisionBatch` in `delivery/to_cloud.rs` with its v1.1 groups' readers
 `to_cloud/{taint,usage}.rs` and the session marks of `openmoat-audit`'s
-`store/session_marks.rs` (ADR-152, ADR-153, ADR-167), the inventory as a Cloud
-sink will send it in `to_cloud/inventory.rs` (ADR-172), the request in
+`store/session_marks.rs` (ADR-152, ADR-153, ADR-167), the inventory snapshot a Cloud
+sink sends in `to_cloud/inventory.rs` and its schedule and answers in
+`delivery/cloud_inventory.rs` (ADR-172), the request in
 `crates/openmoat-proxy/src/post.rs`). The log is the queue: each sink of
 `~/.moat/delivery.yaml` keeps a cursor in `~/.moat/delivery/<sink>.json`, and a run
 sends the chained events after it (`Store::export_after`), each text masked again

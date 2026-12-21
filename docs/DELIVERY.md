@@ -90,6 +90,8 @@ sinks:
 - `ca_file:` must be inside the state directory too.
 - `inventory: true` (optional, off by default) also lets `openmoat inventory --deliver` send
   this sink the machine's inventory as OCSF events ([TEAM.md](TEAM.md#send-it-to-your-collector)).
+  A Cloud sink is sent a snapshot instead, by each delivery run
+  ([The inventory](#the-inventory)).
 - Addresses that are link-local, cloud metadata or not unicast are refused whatever the
   name; private and loopback addresses are allowed. No redirect is followed and no
   `HTTPS_PROXY` is read.
@@ -294,6 +296,7 @@ sinks:
     full_text: false          # true: each event's masked text too (ADR-152)
     share: []                 # the groups this machine also sends
     share_names: false        # display names of repositories and MCP servers
+    inventory: true           # which agents are installed and how they are protected
     repository_salt: …        # optional: 64 hex digits your console gives, for repository hashes
 ```
 
@@ -347,6 +350,39 @@ Each batch is a `DecisionBatch` sent to `<cloud>/v1/decisions` with `Authorizati
 Bearer <machine token>`, through the same client, retries and gap handling as every
 sink. An event OpenMoat itself recorded (no agent's call) is not sent. A Cloud that reads
 protocol 1.0 is sent none of 1.1's or 1.2's fields, and one at 1.1 none of 1.2's.
+
+### The inventory
+
+With `inventory: true`, which `openmoat cloud enrol` writes, the sink also sends Cloud
+which agents this machine has and how each is protected (ADR-172): for each agent,
+whether it is installed, its version, whether OpenMoat's hook is in place and ran, its
+protection tier, and its config files by name (`settings.json`), with counts and edit
+times. No path, no file content, no MCP server name, no machine name. With `identities`
+on, a config file also carries a keyed hash of its pinned content and MCP servers are
+sent as keyed hashes.
+
+It is an `InventorySnapshot` sent to `<cloud>/v1/inventory` with the machine token:
+
+- A delivery run reads the inventory at most every 10 minutes and sends it when it
+  changed, or once a day when it did not. `openmoat audit deliver flush` and `openmoat
+  inventory --deliver` send it at once; so does `openmoat cloud enrol --pair`, at its end.
+- `408`, `429` and `5xx` answers back off as decisions do. A `413` sends it again without
+  the config files; when that is too large too, it waits until the inventory changes. Any
+  other refusal waits a day. Only a `401`, the token refused, pauses the sink, as it does
+  for decisions. Nothing else about the inventory stops or delays decisions.
+- The Hosted MCP entry of each agent is checked for the address `openmoat cloud mcp
+  connect` recorded; before it runs, none is sent.
+
+A sink enrolled before the inventory existed sends none. To turn it on, add
+`inventory: true` to the sink and run `openmoat doctor --accept`, which names it:
+
+```console
+$ openmoat doctor --accept
+…
+Cloud delivery: metadata only · full text off → api.openmoat.dev (acme-labs)
+  + inventory: which agents are installed and how they are protected; config file names, counts, times; no path, no content
+✔ lock re-pinned for 9 files
+```
 
 ### See it, leave it
 

@@ -26,10 +26,42 @@ use openmoat_protocol::inventory::{
 };
 use openmoat_protocol::{CURRENT, Limit as _, McpServerHash, Message as _, OrgKey, Share, Version};
 
+use super::CloudBody;
 use crate::commands::inventory::collect::{self, Inventory};
 use crate::heartbeat::Loaded;
 use crate::home::Home;
 use crate::mcp::hosted::{self, Hosted};
+
+/// What the Cloud sink of `cloud` sends now: the inventory collected under
+/// its organisation key, each agent's Hosted MCP entry for the address
+/// `openmoat cloud mcp connect` recorded (no network call; none when it never
+/// ran), limited to the sink's groups and written for the version Cloud read
+/// at enrolment.
+pub fn collected(cloud: &CloudBody, now_ms: i64) -> Result<InventorySnapshot> {
+    let binary = crate::install::hook_binary()?;
+    let inventory = collect::collect(&cloud.home, &binary, now_ms, Some(&cloud.key))?;
+    let url = recorded_mcp(&cloud.home);
+    let hosted = hosted(&cloud.home, &inventory, url.as_deref());
+    snapshot(
+        &inventory,
+        &cloud.machine,
+        Some(&cloud.key),
+        &cloud.settings.share,
+        cloud.receiver,
+        &hosted,
+    )
+}
+
+/// The Hosted MCP address `openmoat cloud mcp connect` recorded in
+/// `hosts.json` with the entries it added.
+fn recorded_mcp(home: &Home) -> Option<String> {
+    crate::install::Recorded::load(home)
+        .ok()?
+        .mcp_connected
+        .into_iter()
+        .next()
+        .map(|entry| entry.url)
+}
 
 /// Each present agent's Hosted MCP entry for the server at `url`, read from
 /// its own MCP files; empty when the Cloud runs no Hosted MCP server (`url`

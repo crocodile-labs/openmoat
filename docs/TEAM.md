@@ -243,10 +243,10 @@ It reads files only and prints. What it holds:
 
 It never holds a file's contents, a command line, an MCP server's arguments or a secret.
 Paths are written with your home as `~`, and every text passes the audit log's
-redaction. What OpenMoat Cloud will receive of it (protocol v1.3, ADR-172) leaves out
-every path, name and text: a config file there is only its `file`, `moved` flag and
-the facts above, with a digest keyed under your organisation's key when `identities`
-is shared.
+redaction. What an OpenMoat Cloud sink with `inventory: true` sends of it (protocol
+v1.3, ADR-172, [DELIVERY.md](DELIVERY.md#the-inventory)) leaves out every path, name and
+text: a config file there is only its `file`, `moved` flag and the facts above, with a
+digest keyed under your organisation's key when `identities` is shared.
 
 ### OCSF
 

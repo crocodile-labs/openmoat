@@ -62,6 +62,63 @@ pub struct State {
     /// request, whatever it carries.
     #[serde(default)]
     pub gaps: Vec<Gap>,
+    /// A Cloud sink's inventory, kept apart from the decisions: its failures
+    /// never move the fields above, except a `401`, which pauses the sink
+    /// as it does for decisions. Left out of the file while unused.
+    #[serde(default, skip_serializing_if = "InventoryState::unused")]
+    pub inventory: InventoryState,
+}
+
+/// How often a Cloud sink collects the inventory at most.
+pub const COLLECT_EVERY: Duration = Duration::from_mins(10);
+/// How long an unchanged inventory goes unsent at most.
+pub const RESEND_EVERY: Duration = Duration::from_hours(24);
+/// How long a Cloud sink waits after Cloud refused its inventory (any `4xx`
+/// but `401`, `408`, `413` and `429`) before it tries again.
+pub const INVENTORY_REFUSED_WAIT: Duration = Duration::from_hours(24);
+
+/// A Cloud sink's inventory (ADR-172): when it was last collected and sent,
+/// what was sent, and its own failures and wait.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct InventoryState {
+    /// When the inventory was last collected (ms).
+    #[serde(default)]
+    pub checked_ms: Option<i64>,
+    /// When Cloud last accepted it (ms).
+    #[serde(default)]
+    pub sent_ms: Option<i64>,
+    /// SHA-256 of the snapshot Cloud last accepted, as written but with its
+    /// `generated_ms` at 0: what tells a changed inventory from the same.
+    #[serde(default)]
+    pub sent_digest: Option<String>,
+    /// The digest of a snapshot Cloud refused as too large even without its
+    /// config files: not sent again until the inventory changes.
+    #[serde(default)]
+    pub too_large_digest: Option<String>,
+    /// Failed tries since the last accepted one.
+    #[serde(default)]
+    pub failures: u32,
+    /// Not before this time (ms) unless a person asks.
+    #[serde(default)]
+    pub next_attempt_ms: i64,
+    /// The last failure; cleared when Cloud accepts the inventory.
+    #[serde(default)]
+    pub last_error: Option<String>,
+}
+
+impl InventoryState {
+    fn unused(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// The earliest time (ms) a run no person asked for collects again.
+    pub fn due_ms(&self) -> i64 {
+        let spaced = self.checked_ms.map_or(0, |checked| {
+            checked.saturating_add(i64::try_from(COLLECT_EVERY.as_millis()).unwrap_or(i64::MAX))
+        });
+        self.next_attempt_ms.max(spaced)
+    }
 }
 
 impl State {

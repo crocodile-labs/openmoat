@@ -5,8 +5,9 @@
 //!    code and this computer's name, which the page shows too, so a code
 //!    someone else started (phishing) shows another machine;
 //! 2. what Cloud receives, asked before anything is kept: metadata only,
-//!    full text off, every group of `share:` off; then one question, no by
-//!    default, whether to share analytics too (ADR-169);
+//!    full text off, which agents the machine has and how each is protected
+//!    (the inventory, ADR-172), every group of `share:` off; then one
+//!    question, no by default, whether to share analytics too (ADR-169);
 //! 3. the summary, and `openmoat doctor --accept`, which starts sending.
 //!
 //! With `--pair <code>`, the command the onboarding page shows (ADR-163), no
@@ -123,13 +124,17 @@ pub fn enrol(args: &CloudEnrolArgs) -> Result<Code> {
     Ok(code)
 }
 
-/// Start the background run the guard starts after each call, so the first
-/// batch leaves now, not at the next agent call. Only once a person accepted
-/// the sink (`--pair`, or a file `doctor --accept` already took): a run
-/// before that is refused and holds the guard off. It never fails and never
-/// waits; a run that does not start leaves the events for the next call.
+/// Send the inventory once, here, so Cloud lists this machine's agents at
+/// once (ADR-172), then start the background run the guard starts after each
+/// call, so the first batch leaves now, not at the next agent call. Only
+/// once a person accepted the sink (`--pair`, or a file `doctor --accept`
+/// already took): a run before that is refused and holds the guard off; the
+/// first run after the accept sends the inventory then. It never fails: an
+/// inventory not sent is sent by a later run, and a run that does not start
+/// leaves the events for the next call.
 fn send_now(home: &Home) {
-    if matches!(crate::delivery::load_pinned(home), Ok(Some(_))) {
+    if let Ok(Some((config, _))) = crate::delivery::load_pinned(home) {
+        let _ = crate::delivery::send_inventory_now(home, &config);
         crate::delivery::kick(home);
     }
 }
@@ -364,6 +369,11 @@ fn privacy(enrolled: &Enrolled, key: &Found, out: &mut Deferred, ask: &Ask) -> R
             "agent, tool kind, verdict, rule ids, time, keyed hashes",
         ),
         ("Full text: off", "turn on per machine in delivery.yaml"),
+        (
+            "Agents on this machine",
+            "which are installed and how they are protected: config file names, counts, times; \
+             no path, no content",
+        ),
         (
             "Other protocol extras: off",
             "taint steps, repository and MCP server hashes; opt in per machine",
