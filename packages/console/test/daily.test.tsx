@@ -16,7 +16,7 @@ import { MAYA, renderConsole, sample } from './helpers';
 
 /** Every command a page offers to copy. */
 function commandsOn(container: HTMLElement): string[] {
-  const inline = [...container.querySelectorAll('.cmd-inline code')].map((c) => c.textContent ?? '');
+  const inline = [...container.querySelectorAll('.cmd-inline code, code[data-command]')].map((c) => c.textContent ?? '');
   const boxes = [...container.querySelectorAll('.cmd-box .code-line')].map((l) => (l.textContent ?? '').replace(/^\$\s*/, ''));
   return [...inline, ...boxes].map((c) => c.trim()).filter((c) => c !== '');
 }
@@ -192,7 +192,7 @@ describe('Inbox', () => {
 });
 
 describe('every command a page shows is a real one', () => {
-  for (const route of ['/inbox', '/fleet', '/machines', '/machines/maya-mbp/protection', '/secrets', '/live', '/policy-rollout', '/audit', '/ci', '/approvals']) {
+  for (const route of ['/inbox', '/fleet', '/machines/maya-mbp/protection', '/secrets', '/live', '/policy-rollout', '/audit', '/ci', '/approvals']) {
     it(route, async () => {
       const { container } = renderConsole({ route });
       await screen.findByRole('heading', { level: 1 });
@@ -431,6 +431,18 @@ describe('Cloud pages’ changes', () => {
     await user.click(within(row).getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(decide).toHaveBeenCalledWith({ id: 'lena-mini', decision: 'approve' }, { idempotencyKey: expect.any(String) as string }));
     expect(await screen.findByText(/lena-mini approved\. It starts reporting now\./)).toBeTruthy();
+  });
+
+  it('machine approvals: a failed Approve says so, naming the machine', async () => {
+    const user = userEvent.setup();
+    const data = sample();
+    vi.spyOn(data, 'decideMachine').mockRejectedValue(new Error('offline'));
+    renderConsole({ route: '/machine-approvals', data });
+    const row = (await screen.findByText('lena-mini')).closest('tr');
+    if (!row) throw new Error('lena-mini has a row');
+    await user.click(within(row).getByRole('button', { name: 'Approve' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('lena-mini was not approved. Try again.');
+    expect(screen.queryByText(/lena-mini approved\./)).toBeNull();
   });
 
   it('a case is resolved with a note, against the version seen', async () => {

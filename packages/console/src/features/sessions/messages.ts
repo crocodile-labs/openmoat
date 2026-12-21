@@ -26,8 +26,6 @@ export const m = {
     model: 'Model',
     person: 'Person',
     risk: 'Risk',
-    menu: (name: string) => `Filter by ${name.toLowerCase()}`,
-    set: (name: string, value: string) => `${name}: ${value}`,
     noModel: 'not reported',
   },
   chipsLabel: 'Show',

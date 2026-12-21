@@ -62,7 +62,12 @@ export default function MachineApprovalsPage() {
   const q = useMachineApprovals();
   const decide = useDecideMachine();
   const [done, setDone] = useState<{ name: string; decision: 'approve' | 'reject' } | null>(null);
+  const [failed, setFailed] = useState<{ name: string; decision: 'approve' | 'reject' } | null>(null);
   const page = q.data;
+  const send = (w: { readonly id: string; readonly name: string }, decision: 'approve' | 'reject'): void => {
+    setFailed(null);
+    decide.mutate({ id: w.id, decision }, { onSuccess: () => setDone({ name: w.name, decision }), onError: () => setFailed({ name: w.name, decision }) });
+  };
   return (
     <div className="page">
       <div className="page-top">
@@ -83,6 +88,11 @@ export default function MachineApprovalsPage() {
           {done !== null && (
             <Callout tone={done.decision === 'approve' ? 'allow' : 'grey'} role="status">
               {done.decision === 'approve' ? m.approved(done.name) : m.rejected(done.name)}
+            </Callout>
+          )}
+          {failed !== null && (
+            <Callout tone="deny" role="alert">
+              {m.failed(failed.name, failed.decision)}
             </Callout>
           )}
           {!page.required && page.waiting.length === 0 ? (
@@ -131,14 +141,14 @@ export default function MachineApprovalsPage() {
                             <Button
                               variant={i === 0 ? 'primary' : 'secondary'}
                               pending={decide.isPending && decide.variables?.id === w.id && decide.variables.decision === 'approve'}
-                              onClick={() => decide.mutate({ id: w.id, decision: 'approve' }, { onSuccess: () => setDone({ name: w.name, decision: 'approve' }) })}
+                              onClick={() => send(w, 'approve')}
                             >
                               {m.approve}
                             </Button>
                             <Button
                               variant="secondary"
                               pending={decide.isPending && decide.variables?.id === w.id && decide.variables.decision === 'reject'}
-                              onClick={() => decide.mutate({ id: w.id, decision: 'reject' }, { onSuccess: () => setDone({ name: w.name, decision: 'reject' }) })}
+                              onClick={() => send(w, 'reject')}
                             >
                               {m.reject}
                             </Button>

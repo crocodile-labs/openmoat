@@ -8,7 +8,7 @@ import { renderConsole, sample } from './helpers';
 const HOSTILE = '<img src=x onerror="window.__pwned=1"><script>window.__pwned=1</script>';
 
 describe('text from data is escaped', () => {
-  it('a command, machine and rule with markup render as text in Live activity', async () => {
+  it('a command, machine and rule with markup render as text in Live', async () => {
     const data = sample();
     const evil: Decision = {
       id: 'ev_evil',
@@ -52,7 +52,7 @@ describe('text from data is escaped', () => {
     const hashed = page.items.find((d) => d.call.shown === 'hash' && d.toolKind === 'shell');
     if (!hashed || hashed.call.shown !== 'hash') throw new Error('the sample has metadata-only calls');
     renderConsole({ route: '/live', data });
-    expect((await screen.findAllByText(`cmd#${hashed.call.hash.slice(0, 6)}`)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(`cmd#${hashed.call.hash.slice(0, 4)}…${hashed.call.hash.slice(-4)}`)).length).toBeGreaterThan(0);
     expect(screen.queryByText(hashed.call.hash)).toBeNull();
   });
 });

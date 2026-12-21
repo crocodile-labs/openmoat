@@ -59,10 +59,10 @@ export const ICON = {
 export type IconName = keyof typeof ICON;
 
 /** An outline icon, by name or by an SVG path of a 24×24 box. */
-export function Icon({ name, d, size = 18, strokeWidth = 1.5 }: { readonly name?: IconName; readonly d?: string; readonly size?: number; readonly strokeWidth?: number }) {
+export function Icon({ name, d, size = 18, strokeWidth = 1.5, dash }: { readonly name?: IconName; readonly d?: string; readonly size?: number; readonly strokeWidth?: number; readonly dash?: string | undefined }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={name !== undefined ? ICON[name] : (d ?? '')} />
+      <path d={name !== undefined ? ICON[name] : (d ?? '')} strokeDasharray={dash} />
     </svg>
   );
 }

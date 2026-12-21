@@ -1,6 +1,6 @@
 export const m = {
-  title: 'MCP servers',
-  titleLocal: 'MCP servers',
+  title: 'MCP',
+  titleLocal: 'MCP',
   help: 'the MCP gateway',
   sub: 'MCP servers your agents may use',
   subLocal: 'This machine’s pinned servers, read-only',
@@ -49,7 +49,7 @@ export const m = {
     server: 'Server',
     pin: 'Pin',
     tools: 'Tools',
-    toolsValue: (n: number) => `${n} pinned`,
+    toolsValue: (n: number) => `${n}`,
     machines: 'Machines',
     state: 'State',
     caption: 'MCP servers and their pins',

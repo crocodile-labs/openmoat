@@ -26,8 +26,8 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-describe('Machines: kind and OS', () => {
-  it('reads the filters from the address and sends them to the data', async () => {
+describe('Machines: person, status and protection; a kind or an OS from a link', () => {
+  it('reads the filters from the address and sends them to the data; a kind from a link shows so it can be taken off', async () => {
     const data = sample();
     const machines = vi.spyOn(data, 'machines');
     renderConsole({ route: '/machines?kind=ci', data });
@@ -35,16 +35,84 @@ describe('Machines: kind and OS', () => {
     await waitFor(() => expect(firstCells().length).toBeGreaterThan(0));
     expect(firstCells().every((name) => name.startsWith('ci-runner'))).toBe(true);
     expect(machines).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'ci' }), expect.anything());
-    expect((screen.getByRole('combobox', { name: 'Kind' }) as HTMLSelectElement).value).toBe('ci');
+    expect(screen.getByRole('button', { name: 'Kind: CI' }).classList.contains('on')).toBe(true);
+    expect(screen.queryByRole('button', { name: /^OS/ })).toBeNull();
+    expect(screen.queryByRole('combobox')).toBeNull();
   });
 
-  it('writes a choice to the address, and filters by OS', async () => {
-    const user = userEvent.setup();
-    renderConsole({ route: '/machines', extraRoutes: [], data: sample() });
+  it('the toolbar: search, then Person, Status and Protection, no off-policy line', async () => {
+    renderConsole({ route: '/machines', data: sample() });
     await screen.findByRole('table');
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'OS' }), 'Windows 11');
-    await waitFor(() => expect(firstCells()).toEqual(expect.arrayContaining(['sam-thinkpad'])));
-    expect(firstCells().every((n) => n.startsWith('sam-'))).toBe(true);
+    for (const name of ['Person', 'Status', 'Protection']) expect(screen.getByRole('button', { name }).classList.contains('filter-btn')).toBe(true);
+    expect(screen.queryByText('Off the team policy?')).toBeNull();
+  });
+
+  it('a filter opens its choices under its name; choosing one filters and shades the button, choosing it again takes it off', async () => {
+    const user = userEvent.setup();
+    renderConsole({ route: '/machines', data: sample() });
+    await screen.findByRole('table');
+    const all = firstCells().length;
+    await user.click(screen.getByRole('button', { name: 'Status' }));
+    const menu = screen.getByRole('menu', { name: 'Filter by status' });
+    expect(menu.classList.contains('filter-list')).toBe(true);
+    expect(menu.querySelector('.menu-head')?.textContent).toBe('Status');
+    await user.click(within(menu).getByRole('menuitemradio', { name: 'Silent' }));
+    await waitFor(() => expect(firstCells().sort()).toEqual(['ci-runner-07', 'dev-linux-04']));
+    const chosen = screen.getByRole('button', { name: 'Status: Silent' });
+    expect(chosen.classList.contains('on')).toBe(true);
+    await user.click(chosen);
+    const again = screen.getByRole('menuitemradio', { name: 'Silent' });
+    expect(again.getAttribute('aria-checked')).toBe('true');
+    expect(again.querySelector('.menu-box.on')).toBeTruthy();
+    await user.click(again);
+    await waitFor(() => expect(firstCells()).toHaveLength(all));
+  });
+
+  it('the waiting strip: how many wait, the first one, and Approve sends exactly it; none waiting, no strip', async () => {
+    const user = userEvent.setup();
+    const data = sample();
+    const first = (await data.machineApprovals()).waiting[0];
+    if (!first) throw new Error('the sample has a waiting machine');
+    const decide = vi.spyOn(data, 'decideMachine');
+    const view = renderConsole({ route: '/machines', data });
+    const strip = await screen.findByRole('region', { name: 'Machine approvals' });
+    expect(strip.textContent).toContain(first.name);
+    expect(strip.textContent).toMatch(/^\d+ waiting/);
+    expect(screen.getByRole('link', { name: 'Protect a machine' }).querySelector('svg')).toBeNull();
+    await user.click(within(strip).getByRole('button', { name: `Approve ${first.name}` }));
+    await waitFor(() => expect(decide).toHaveBeenCalledWith({ id: first.id, decision: 'approve' }, expect.anything()));
+    view.unmount();
+    const none = sample();
+    vi.spyOn(none, 'machineApprovals').mockResolvedValue({ ...(await none.machineApprovals()), waiting: [] });
+    renderConsole({ route: '/machines', data: none });
+    await screen.findByRole('table');
+    expect(screen.queryByRole('region', { name: 'Machine approvals' })).toBeNull();
+  });
+
+  it('the waiting strip: a failed Reject says so, naming the machine', async () => {
+    const user = userEvent.setup();
+    const data = sample();
+    const first = (await data.machineApprovals()).waiting[0];
+    if (!first) throw new Error('the sample has a waiting machine');
+    vi.spyOn(data, 'decideMachine').mockRejectedValue(new Error('offline'));
+    renderConsole({ route: '/machines', data });
+    const strip = await screen.findByRole('region', { name: 'Machine approvals' });
+    await user.click(within(strip).getByRole('button', { name: `Reject ${first.name}` }));
+    expect((await screen.findByRole('alert')).textContent).toBe(`${first.name} was not rejected. Try again.`);
+  });
+
+  it('filters by person on the page', async () => {
+    const user = userEvent.setup();
+    const data = sample();
+    const items = (await data.machines({ search: '', protection: 'all' })).items;
+    const person = items.find((x) => x.name === 'sam-thinkpad')?.person ?? '';
+    const theirs = items.filter((x) => x.person === person).map((x) => x.name).sort();
+    renderConsole({ route: '/machines', data });
+    await screen.findByRole('table');
+    await user.click(screen.getByRole('button', { name: 'Person' }));
+    await user.click(screen.getByRole('menuitemradio', { name: person }));
+    await waitFor(() => expect(firstCells().sort()).toEqual(theirs));
+    expect(screen.getByRole('button', { name: `Person: ${person}` })).toBeTruthy();
   });
 
   it('filters on the page too when the data ignores a filter it does not know', async () => {

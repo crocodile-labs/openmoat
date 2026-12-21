@@ -44,6 +44,12 @@
   --text-lg: 16px;
   --text-auth-title: 20px;
   --text-kpi: 24px;
+  /* the console boards' in-between sizes: a filter list's small-capitals heading 11.5px,
+     a note under a step, the footnote under a list and a period's choice 12.5px, a dense
+     table's cells 13.5px */
+  --text-2xs: 11.5px;
+  --text-note: 12.5px;
+  --text-cell: 13.5px;
   /* the website's display sizes (its hero and section titles); the app never uses them */
   --h1: clamp(2.4rem, 1.6rem + 3.2vw, 3.75rem);
   --h1-page: clamp(1.75rem, 1.4rem + 1.2vw, 2.1rem);
@@ -278,11 +284,11 @@
   --allow-dot: #17b26a;
   /* the amber of a hold and its timer: 4.5:1 or more on its tint and on a hovered row */
   --review: #a94e08;
-  --review-bg: #fdf3e1;
+  --review-bg: #fffaeb;
   --review-line: #f6d8a8;
   --review-ink: #92400e;
-  --deny: #be123c;
-  --deny-bg: #fde8ec;
+  --deny: #b42318;
+  --deny-bg: #fef3f2;
   --deny-line: #f3c6cf;
   --deny-strong: #9f1239;
   --on-deny: #ffffff;
@@ -308,9 +314,14 @@
   --on-avatar: #ffffff;
   /* chart segments for verdicts (each always has a label and its number beside it) */
   --seg-deny: #e11d48;
-  --seg-review: #f59e0b;
+  --seg-review: #f79009;
   --seg-sandbox: #0f6e8c;
   --seg-defer: #9ca3af;
+  /* a session's calls by tool kind: file reads, file writes, fetches (shell is --ink-2,
+     MCP --seg-review) */
+  --seg-read: #2e90fa;
+  --seg-write: #7a5af8;
+  --seg-fetch: #0ba5ec;
   /* loading placeholders */
   --skeleton: #eef0f3;
   --skeleton-hi: #f7f8fa;
@@ -455,6 +466,9 @@
   --seg-review: #fbbf24;
   --seg-sandbox: #4cb8d8;
   --seg-defer: #6b7280;
+  --seg-read: #53b1fd;
+  --seg-write: #9b8afb;
+  --seg-fetch: #36bffa;
   /* loading placeholders */
   --skeleton: #23272e;
   --skeleton-hi: #2c313a;

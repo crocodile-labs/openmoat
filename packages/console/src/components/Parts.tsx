@@ -213,7 +213,7 @@ export function CopyButton({ command, label }: { readonly command: string; reado
 }
 
 /** Commands in the light box, a `$` per line, and Copy (`cmd()`): copies the commands only. */
-export function CmdBox({ lines, label }: { readonly lines: readonly string[]; readonly label?: string }) {
+export function CmdBox({ lines, label, mark }: { readonly lines: readonly string[]; readonly label?: string; readonly mark?: string | undefined }) {
   const [done, copy] = useCopied();
   return (
     <div className="cmd-box" role="group" aria-label={label ?? (lines.length === 1 ? parts.command : parts.commands)}>
@@ -223,7 +223,15 @@ export function CmdBox({ lines, label }: { readonly lines: readonly string[]; re
             <span className="p" aria-hidden="true">
               ${' '}
             </span>
-            {l}
+            {mark !== undefined && mark !== '' && l.includes(mark) ? (
+              <>
+                {l.slice(0, l.indexOf(mark))}
+                <mark className="cmd-mark">{mark}</mark>
+                {l.slice(l.indexOf(mark) + mark.length)}
+              </>
+            ) : (
+              l
+            )}
             {i < lines.length - 1 ? '\n' : ''}
           </span>
         ))}
@@ -423,7 +431,8 @@ export function LoadingRows({ rows = 4 }: { readonly rows?: number }) {
 const STATE_TONE: Record<'ok' | 'warn' | 'bad', PartTone> = { ok: 'allow', warn: 'review', bad: 'deny' };
 
 export interface EmptyStateProps {
-  readonly icon: IconName;
+  /** Its icon tile; none for a state that is only words (the empty Sessions list). */
+  readonly icon?: IconName;
   readonly tone?: PartTone | 'ok' | 'warn' | 'bad';
   /** The one bold line. */
   readonly title: string;
@@ -442,7 +451,7 @@ export function EmptyState({ icon, tone = 'grey', title, body, action, compact =
   const t: PartTone = tone === 'ok' || tone === 'warn' || tone === 'bad' ? STATE_TONE[tone] : tone;
   return (
     <div className={cx('empty', compact && 'compact', dashed && 'dashed')}>
-      <IconTile icon={icon} tone={t} large />
+      {icon !== undefined && <IconTile icon={icon} tone={t} large />}
       <h2 className="empty-title">{title}</h2>
       {body !== undefined && <p>{body}</p>}
       {action !== undefined && <div className="act">{action}</div>}

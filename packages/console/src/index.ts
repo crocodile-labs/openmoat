@@ -23,6 +23,8 @@ export { useWorkspaceMenu } from './shell/menuControl';
 export type { WorkspaceMenuControl } from './shell/menuControl';
 export { INBOX_PATH, NAV, PAGES, entryById, navFor, sectionEntries } from './shell/nav';
 export type { NavAvailability, NavEntry, NavFolder, NavItem, NavOptions, NavSection, NavSectionId } from './shell/nav';
+export { documentTitle, pageLabel, titleNames, titleProduct } from './shell/title';
+export type { TitleParts } from './shell/title';
 export { BRAND_TOKENS, BrandLogo, defaultBrand, resolveBrand } from './brand';
 export type { BrandColor, BrandLink, BrandLogoImage, ConsoleBrand, ResolvedBrand } from './brand';
 export { externalHref, sameOriginHref } from './lib/href';

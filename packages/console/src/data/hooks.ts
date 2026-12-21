@@ -29,7 +29,11 @@ import type {
   OverviewSetup,
   Range,
   SessionCallFilter,
+  Verdict,
 } from './types';
+
+/** No decision missed yet, by verdict. */
+const NONE_MISSED: Readonly<Record<Verdict, number>> = { allow: 0, defer: 0, review: 0, deny: 0 };
 
 /** The Machines list with no filter: the local console's one machine reads this entry too. */
 const ALL_MACHINES: MachineFilter = { search: '', protection: 'all' };
@@ -322,7 +326,8 @@ export function useLiveSummary() {
 
 /**
  * The newest decisions, then each new one as machines make it, newest first, at most
- * `limit`. While `paused`, new decisions are counted, not shown.
+ * `limit`. While `paused`, new decisions are counted, not shown: `missed` in all,
+ * `missedBy` per verdict ("38 new calls since, 1 held").
  */
 export function useLiveDecisions(filter: DecisionFilter, limit: number, paused: boolean) {
   const data = useConsoleData();
@@ -332,7 +337,7 @@ export function useLiveDecisions(filter: DecisionFilter, limit: number, paused: 
     queryFn: ({ signal }) => data.decisions({ filter, cursor: null, limit }, { signal }),
   });
   const [fresh, setFresh] = useState<readonly Decision[]>([]);
-  const [missed, setMissed] = useState(0);
+  const [missedBy, setMissedBy] = useState<Readonly<Record<Verdict, number>>>(NONE_MISSED);
   // Whether the stream flows; only an implementation that reports it can say "reconnecting".
   const [stream, setStream] = useState<StreamStatus>('live');
   const filterKey = JSON.stringify(filter);
@@ -340,7 +345,7 @@ export function useLiveDecisions(filter: DecisionFilter, limit: number, paused: 
   const [seen, setSeen] = useState({ paused, filterKey });
   if (seen.paused !== paused || seen.filterKey !== filterKey) {
     setSeen({ paused, filterKey });
-    if (!paused) setMissed(0);
+    if (!paused) setMissedBy(NONE_MISSED);
     if (seen.filterKey !== filterKey) {
       setFresh([]);
       // A new subscription starts out live until its stream says otherwise.
@@ -357,7 +362,7 @@ export function useLiveDecisions(filter: DecisionFilter, limit: number, paused: 
       parsed,
       (d) => {
         if (pausedRef.current) {
-          setMissed((n) => n + 1);
+          setMissedBy((by) => ({ ...by, [d.verdict]: by[d.verdict] + 1 }));
           return;
         }
         setFresh((list) => [d, ...list].slice(0, limit));
@@ -366,7 +371,8 @@ export function useLiveDecisions(filter: DecisionFilter, limit: number, paused: 
     );
   }, [data, filterKey, limit]);
   const items = page.data ? [...fresh, ...page.data.items.filter((d) => !fresh.some((f) => f.id === d.id))].slice(0, limit) : [];
-  return { ...page, items, freshIds: new Set(fresh.map((d) => d.id)), missed, stream };
+  const missed = missedBy.allow + missedBy.defer + missedBy.review + missedBy.deny;
+  return { ...page, items, freshIds: new Set(fresh.map((d) => d.id)), missed, missedBy, stream };
 }
 
 export function useApprovals() {

@@ -64,11 +64,20 @@ describe('the list (boards 86, 87, 96)', () => {
     renderConsole({ route: '/sessions?range=7d' });
     await screen.findByRole('table');
     await user.click(screen.getByRole('button', { name: 'Agent' }));
+    expect(screen.getByRole('button', { name: 'Agent' }).classList.contains('on')).toBe(false);
+    const menu = screen.getByRole('menu', { name: 'Filter by agent' });
+    expect(menu.classList.contains('filter-list')).toBe(true);
+    expect(menu.querySelector('.menu-head')?.textContent).toBe('Agent');
     const codex = screen.getByRole('menuitemradio', { name: /Codex/ });
-    expect(codex.textContent).toContain('2');
+    expect(codex.querySelector('.filter-opt em')?.textContent).toBe('2');
+    expect(codex.querySelector('.menu-box:not(.on)')).toBeTruthy();
     await user.click(codex);
     await waitFor(() => expect(rowsText()).toHaveLength(2));
-    await user.click(screen.getByRole('button', { name: 'Agent: Codex' }));
+    const chosen = screen.getByRole('button', { name: 'Agent: Codex' });
+    expect(chosen.classList.contains('on')).toBe(true);
+    expect(chosen.textContent).toBe('Agent: Codex');
+    await user.click(chosen);
+    expect(screen.getByRole('menuitemradio', { name: /Codex/ }).querySelector('.menu-box.on')).toBeTruthy();
     await user.click(screen.getByRole('menuitemradio', { name: /Codex/ }));
     await waitFor(() => expect(rowsText().length).toBeGreaterThan(2));
   });
@@ -76,6 +85,7 @@ describe('the list (boards 86, 87, 96)', () => {
   it('none in 30 days: says so with no wider period to offer', async () => {
     renderConsole({ route: '/sessions?range=30d', data: sample({ scenario: 'empty' }) });
     expect(await screen.findByText('No sessions in the last 30 days')).toBeTruthy();
+    expect(document.querySelector('.ss-empty svg')).toBeNull();
     expect(screen.queryByRole('button', { name: /^Show / })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Export CSV' })).toBeNull();
   });
