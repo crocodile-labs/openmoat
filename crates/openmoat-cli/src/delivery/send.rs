@@ -6,6 +6,7 @@ use std::time::Duration;
 use anyhow::{Context as _, Result};
 use openmoat_audit::EventId;
 use openmoat_audit::delivery::{self, Delivered, Gap, Origin};
+use openmoat_protocol::inventory::InventorySnapshot;
 use openmoat_proxy::{Endpoint, Poster, Roots, SystemResolver};
 use zeroize::Zeroizing;
 
@@ -18,6 +19,9 @@ pub const STEP_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Where a Cloud sink's batches go, after its API's address.
 pub const INGEST_PATH: &str = "/v1/decisions";
+
+/// Where a Cloud sink's inventory snapshot goes, after its API's address.
+pub const INVENTORY_PATH: &str = "/v1/inventory";
 
 /// A sink ready to send to: its client and the values it sends with, read
 /// once per run. `Debug` names no value.
@@ -155,11 +159,13 @@ impl Ready {
             (Kind::Cloud, None) => anyhow::bail!("sink `{}` has no Cloud settings", sink.id),
         };
         let batch = batch_name(sink, records, gaps);
-        Ok(self.post(sink, origin, &body, now_ms, batch))
+        Ok(self.post(&self.target, sink, origin, &body, now_ms, batch))
     }
 
     /// Send `events`, one machine's inventory as OCSF events already masked,
-    /// to `sink` in its format (ADR-119).
+    /// to `sink` in its format (ADR-119). A Cloud sink is sent a snapshot
+    /// instead ([`Self::send_snapshot`]), on its own schedule
+    /// (`delivery/cloud_inventory.rs`).
     pub fn send_inventory(
         &self,
         sink: &Sink,
@@ -170,16 +176,50 @@ impl Ready {
         let body = match sink.kind {
             Kind::Otlp => delivery::otlp_inventory(origin, now_ms, events)?,
             Kind::Webhook => delivery::webhook_inventory(origin, now_ms, events)?,
-            // Refused when the file is read (`config/cloud.rs`).
-            Kind::Cloud => anyhow::bail!("a Cloud sink takes no inventory yet"),
+            Kind::Cloud => anyhow::bail!(
+                "sink `{}` is sent the inventory as a snapshot, not as OCSF events",
+                sink.id
+            ),
         };
         let batch = format!("{}-inventory-{now_ms:x}", sink.id);
-        Ok(self.post(sink, origin, &body, now_ms, batch))
+        Ok(self.post(&self.target, sink, origin, &body, now_ms, batch))
     }
 
-    /// POST `body` to `sink` with its headers, signed for a webhook.
+    /// A Cloud sink's inventory, collected now under its organisation key
+    /// and written for the version Cloud reads (ADR-172).
+    pub fn cloud_snapshot(&self, sink: &Sink, now_ms: i64) -> Result<InventorySnapshot> {
+        let cloud = self
+            .cloud
+            .as_ref()
+            .with_context(|| format!("sink `{}` has no Cloud settings", sink.id))?;
+        super::to_cloud::inventory::collected(cloud, now_ms)
+    }
+
+    /// Send a Cloud sink's inventory `snapshot` to `<cloud>/v1/inventory`.
+    pub fn send_snapshot(
+        &self,
+        sink: &Sink,
+        origin: Origin<'_>,
+        snapshot: &InventorySnapshot,
+        now_ms: i64,
+    ) -> Result<Sent> {
+        anyhow::ensure!(
+            sink.kind == Kind::Cloud,
+            "sink `{}` takes no inventory snapshot",
+            sink.id
+        );
+        let body = snapshot
+            .encode()
+            .context("the inventory does not fit the protocol's limits")?;
+        let target = crate::cloud::at(&sink.endpoint, INVENTORY_PATH);
+        let batch = format!("{}-inventory-{now_ms:x}", sink.id);
+        Ok(self.post(&target, sink, origin, &body, now_ms, batch))
+    }
+
+    /// POST `body` to `target` with `sink`'s headers, signed for a webhook.
     fn post(
         &self,
+        target: &Endpoint,
         sink: &Sink,
         origin: Origin<'_>,
         body: &[u8],
@@ -199,7 +239,7 @@ impl Ready {
         }
         let mut all: Vec<(&str, &str)> = headers.iter().map(|(n, v)| (*n, v.as_str())).collect();
         all.extend(self.headers.iter().map(|(n, v)| (n.as_str(), v.as_str())));
-        match self.poster.post(&self.target, &all, body, STEP_TIMEOUT) {
+        match self.poster.post(target, &all, body, STEP_TIMEOUT) {
             Ok(answer) if answer.accepted() => accepted(sink.kind, answer.body.as_deref()),
             Ok(answer) if answer.status == TOO_LARGE => Sent::TooLarge,
             Ok(answer) if answer.retryable() => Sent::Retry {

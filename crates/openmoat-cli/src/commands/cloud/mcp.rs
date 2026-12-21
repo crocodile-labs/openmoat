@@ -19,7 +19,7 @@ use std::collections::BTreeSet;
 use std::io::Write as _;
 use std::path::PathBuf;
 
-use anyhow::{Context as _, Result, bail};
+use anyhow::Result;
 use openmoat_hosts::Host;
 
 use crate::cli::CloudMcpConnectArgs;
@@ -30,14 +30,13 @@ use crate::home::{Home, write_private};
 use crate::install::{HostConfig, Recorded};
 use crate::integrity::{self, Lock};
 use crate::mcp::add::{self, Added, Connected};
-use crate::mcp::servers::{self, Server};
+pub use crate::mcp::hosted::NAME;
+use crate::mcp::hosted::{self, Hosted, files, same};
+use crate::mcp::servers;
 use crate::render::Deferred;
 use crate::report::{Mark, Style};
 
 const COMMAND: &str = "openmoat cloud mcp connect";
-
-/// The name of the entry `connect` adds.
-pub const NAME: &str = "openmoat";
 
 /// The Hosted MCP address in use and where it came from.
 fn address(home: &Home) -> Result<(String, Source)> {
@@ -63,31 +62,6 @@ fn agents(home: &Home, named: &[Host]) -> Vec<Host> {
     } else {
         named.to_vec()
     }
-}
-
-/// An MCP file, its text (`None`: no file) and the servers it defines.
-type McpFile = (servers::Source, Option<String>, Vec<Server>);
-
-/// One agent's user-level MCP files; `Err` names a file that cannot be read.
-fn files(home: &Home, host: Host) -> Result<Vec<McpFile>> {
-    let mut out = Vec::new();
-    for source in servers::sources(home, host, None)?
-        .into_iter()
-        .filter(|s| s.user)
-    {
-        let text = match std::fs::read_to_string(&source.path) {
-            Ok(text) => Some(text),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
-            Err(e) => bail!("cannot read {}: {e}", source.path.display()),
-        };
-        let found = match &text {
-            Some(text) => servers::parse(&source, text)
-                .with_context(|| format!("cannot read {}", source.path.display()))?,
-            None => Vec::new(),
-        };
-        out.push((source, text, found));
-    }
-    Ok(out)
 }
 
 /// What `connect` does for one agent.
@@ -185,11 +159,6 @@ fn plan(
         Ok(Added::ByHand(lines)) => Step::ByHand(lines),
         Err(e) => Step::Refused(format!("{e:#}; nothing was changed")),
     }
-}
-
-/// Whether two addresses are the same, a trailing `/` aside.
-fn same(a: &str, b: &str) -> bool {
-    a.trim_end_matches('/') == b.trim_end_matches('/')
 }
 
 fn line(style: Style, mark: Mark, host: Host, text: &str) -> String {
@@ -387,24 +356,10 @@ pub fn disconnect(home: &Home, hosts: &[Host], out: &mut Deferred) -> Result<()>
 
 /// One agent's state, as `status` reads it.
 fn state(home: &Home, host: Host, url: &str) -> (Mark, String) {
-    let Some(form) = host.spec().mcp.as_ref().and_then(|m| m.remote) else {
-        return (
-            Mark::Attention,
-            "can't tell: OpenMoat does not read its remote servers".to_owned(),
-        );
-    };
-    match files(home, host) {
-        Err(e) => (Mark::Attention, format!("can't tell: {e:#}")),
-        Ok(files) => {
-            let connected = files
-                .iter()
-                .flat_map(|(_, _, found)| found)
-                .find(|s| form.read(&s.entry).is_some_and(|r| same(&r.url, url)));
-            match connected {
-                Some(s) => (Mark::Ok, format!("connected ({})", s.file.display())),
-                None => (Mark::Info, format!("not set up: `{COMMAND} {}`", host.id())),
-            }
-        }
+    match hosted::state(home, host, url) {
+        Hosted::Connected(file) => (Mark::Ok, format!("connected ({})", file.display())),
+        Hosted::Missing => (Mark::Info, format!("not set up: `{COMMAND} {}`", host.id())),
+        Hosted::Unknown(why) => (Mark::Attention, format!("can't tell: {why}")),
     }
 }
 

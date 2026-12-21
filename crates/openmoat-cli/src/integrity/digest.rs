@@ -13,6 +13,26 @@ pub(super) fn digest(path: &Path, unpinned: &[&str], form: Option<Form>) -> Resu
     Ok(digests(path, unpinned, form)?.swap_remove(0))
 }
 
+/// The bytes the lock pins the file at `path` by, the first of [`digests`]
+/// before hashing: as `owner`'s hook file (its pinned form, without its
+/// unpinned keys) or, with no owner, its bytes, a link's target first. What
+/// a config file's keyed digest is made of (ADR-172), so a change the lock
+/// ignores (Claude Code's `theme`) changes neither.
+pub fn lock_form_bytes(path: &Path, owner: Option<openmoat_hosts::Host>) -> Result<Vec<u8>> {
+    let read = ReadOnce::from(path)?;
+    let unpinned = super::owner::unpinned_of(owner);
+    let canonical = if unpinned.is_empty() {
+        owner
+            .and_then(super::forms::form_of)
+            .and_then(|form| pinned_form(&read.contents, form))
+    } else {
+        without(&read.contents, unpinned)
+    };
+    let mut bytes = read.link;
+    bytes.extend(canonical.unwrap_or(read.contents));
+    Ok(bytes)
+}
+
 /// Every digest the file at `path` verifies against, the one to pin first.
 ///
 /// With `unpinned` keys (its owner's

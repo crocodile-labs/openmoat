@@ -3,9 +3,11 @@
 //! every ending, what is kept and where, what the sink sends once a person
 //! accepted it, and leaving. Like the delivery tests, these need a sandbox
 //! that lets them bind a port. `cloud/pair.rs` has the onboarding page's way
-//! (`--pair`, ADR-163); `cloud/analytics.rs` the analytics groups (ADR-169).
+//! (`--pair`, ADR-163); `cloud/analytics.rs` the analytics groups (ADR-169);
+//! `cloud/inventory.rs` the inventory snapshot (ADR-172).
 
 mod analytics;
+mod inventory;
 mod pair;
 
 use std::collections::VecDeque;
@@ -223,6 +225,7 @@ fn check_screens(out: &std::process::Output) {
         "What Cloud receives",
         "Metadata only (default)",
         "Full text: off",
+        "Agents on this machine",
         "Other protocol extras: off",
         "Share analytics? [y/N] ",
         "✓ Signed in as maya@acme.example · organisation Acme Labs",

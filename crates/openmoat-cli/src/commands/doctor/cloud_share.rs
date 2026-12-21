@@ -1,7 +1,7 @@
 //! What a changed `delivery.yaml` sends OpenMoat Cloud, named before
 //! `openmoat doctor --accept` re-pins it (ADR-153 decision 2): the Cloud
 //! sink added or removed, each `share:` group turned on or off, and
-//! `share_names` and `full_text` when they change.
+//! `share_names`, `full_text` and `inventory` when they change.
 //!
 //! The change is read against the copy of `delivery.yaml` the last re-pin
 //! kept (`integrity/accepted.rs`); without a trusted copy, every setting of
@@ -61,8 +61,17 @@ pub(super) fn changes(before: Option<&CloudSink>, now: Option<(&str, &CloudSink)
         let sign = if sink.full_text { '+' } else { '-' };
         lines.push(format!("  {sign} full_text: each call's masked text"));
     }
+    let inventory_was = before.is_some_and(|b| b.inventory);
+    if inventory_was != sink.inventory {
+        let sign = if sink.inventory { '+' } else { '-' };
+        lines.push(format!("  {sign} {INVENTORY_LINE}"));
+    }
     lines
 }
+
+/// What `inventory: true` sends, as `doctor --accept` names it.
+const INVENTORY_LINE: &str = "inventory: which agents are installed and how they are protected; \
+                              config file names, counts, times; no path, no content";
 
 /// Name what the drifted `delivery.yaml` sends Cloud; nothing when it did
 /// not change or names no Cloud sink before or after.
@@ -122,6 +131,7 @@ mod tests {
             share: Share::parse(groups.iter().copied(), names).unwrap(),
             full_text,
             repository_salt: None,
+            inventory: false,
             delivery_dir: std::path::PathBuf::new(),
         }
     }
@@ -156,6 +166,26 @@ mod tests {
             assert!(lines.iter().any(|l| l == expected), "{expected}: {lines:?}");
         }
         assert_eq!(lines.len(), 6, "{lines:?}");
+    }
+
+    /// An enrolment's sink names the inventory as new; an older sink turned
+    /// on later names it the same way, and turning it off is named too.
+    #[test]
+    fn the_inventory_turned_on_or_off_is_named() {
+        let off = sink(&[], false, false);
+        let on = CloudSink {
+            inventory: true,
+            ..off.clone()
+        };
+        let expected = format!("  + {INVENTORY_LINE}");
+        for before in [None, Some(&off)] {
+            let lines = changes(before, Some((URL, &on)));
+            assert_eq!(lines.len(), 2, "{lines:?}");
+            assert_eq!(lines[1], expected);
+        }
+        let lines = changes(Some(&on), Some((URL, &off)));
+        assert_eq!(lines[1], format!("  - {INVENTORY_LINE}"));
+        assert_eq!(changes(Some(&on), Some((URL, &on))).len(), 1);
     }
 
     #[test]

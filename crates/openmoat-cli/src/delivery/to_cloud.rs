@@ -45,6 +45,7 @@ use openmoat_protocol::{
 use super::config::CloudSink;
 use crate::home::Home;
 
+pub(crate) mod inventory;
 mod taint;
 mod usage;
 

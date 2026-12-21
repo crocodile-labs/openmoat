@@ -9,12 +9,15 @@ use std::path::Path;
 
 use anyhow::Result;
 use openmoat_hosts::Host;
+use openmoat_protocol::OrgKey;
+use openmoat_protocol::inventory::{HookInstall, HookTrust};
 use serde::Serialize;
 use serde_json::Value;
 
+use super::files::{self, File};
 use crate::heartbeat::Loaded;
 use crate::home::Home;
-use crate::install::HostConfig;
+use crate::install::{HookState, HostConfig, Recorded};
 use crate::integrity::Lock;
 use crate::protection::{self, Level};
 
@@ -59,7 +62,16 @@ pub struct Agent {
     pub hook_installed: bool,
     /// Whether the agent ran OpenMoat's hook since it last changed (ADR-104).
     pub hook_liveness: Option<Loaded>,
+    /// The state of OpenMoat's hook in its hook file, for an agent present
+    /// (ADR-172).
+    pub hook: Option<HookInstall>,
+    /// Whether the agent trusts the hook enough to run it; `None` when no
+    /// hook is installed, or the agent keeps a record of its own OpenMoat
+    /// cannot read.
+    pub hook_trust: Option<HookTrust>,
     pub protection: AgentProtection,
+    /// Each config file its host spec names, for an agent present.
+    pub files: Vec<File>,
 }
 
 #[derive(Debug, Serialize)]
@@ -174,8 +186,9 @@ pub struct CheckpointState {
     pub holds: bool,
 }
 
-/// This machine's inventory.
-pub fn collect(home: &Home, binary: &Path, now_ms: i64) -> Result<Inventory> {
+/// This machine's inventory. With `key`, each config file's digest is keyed
+/// under it for Cloud (ADR-172); the local document is collected without.
+pub fn collect(home: &Home, binary: &Path, now_ms: i64, key: Option<&OrgKey>) -> Result<Inventory> {
     crate::install::host_version::prefetch_present(home);
     let lock = Lock::load(&home.lock_path()).ok();
     let delivery = crate::delivery::load_pinned(home).ok().flatten();
@@ -188,7 +201,7 @@ pub fn collect(home: &Home, binary: &Path, now_ms: i64) -> Result<Inventory> {
             os: std::env::consts::OS,
             arch: std::env::consts::ARCH,
         },
-        agents: agents(home, binary)?,
+        agents: agents(home, binary, lock.as_ref(), key)?,
         run_tiers: run_tiers(),
         foreign_hooks: foreign_hooks(home, binary, lock.as_ref()),
         mcp_servers: mcp_servers(home, binary, lock.as_ref()),
@@ -207,9 +220,22 @@ pub fn collect(home: &Home, binary: &Path, now_ms: i64) -> Result<Inventory> {
     })
 }
 
-fn agents(home: &Home, binary: &Path) -> Result<Vec<Agent>> {
+fn agents(
+    home: &Home,
+    binary: &Path,
+    lock: Option<&Lock>,
+    key: Option<&OrgKey>,
+) -> Result<Vec<Agent>> {
     let liveness = crate::heartbeat::all(home, binary);
     let shims = crate::start::Record::load(home).unwrap_or_default();
+    let recorded = Recorded::load(home).unwrap_or_default();
+    let seen = files::Seen {
+        home,
+        binary,
+        lock,
+        recorded: &recorded,
+        key,
+    };
     let run_score = run_tiers()
         .into_iter()
         .find(|t| t.tier != HOOK_ONLY)
@@ -219,7 +245,11 @@ fn agents(home: &Home, binary: &Path) -> Result<Vec<Agent>> {
         let Some(host) = Host::ALL.into_iter().find(|h| h.id() == found.host) else {
             continue;
         };
-        let present = HostConfig::for_host(home, host).is_ok_and(|c| c.host_present());
+        let config = HostConfig::for_host(home, host)
+            .ok()
+            .filter(HostConfig::host_present);
+        let present = config.is_some();
+        let state = config.as_ref().map(|c| c.state(binary));
         let shimmed = shims.shims.iter().any(|s| s.host == found.host);
         let (tier, score) = match found.level {
             Level::HookAndOsSandbox => ("hook-and-os-sandbox", None),
@@ -239,6 +269,11 @@ fn agents(home: &Home, binary: &Path) -> Result<Vec<Agent>> {
                 .iter()
                 .find(|l| l.host == found.host)
                 .map(|l| l.loaded.clone()),
+            hook: state.as_ref().map(hook_install),
+            hook_trust: config
+                .as_ref()
+                .zip(state.as_ref())
+                .and_then(|(c, s)| hook_trust(c, s)),
             protection: AgentProtection {
                 level: found.level,
                 tier,
@@ -246,9 +281,48 @@ fn agents(home: &Home, binary: &Path) -> Result<Vec<Agent>> {
                 reason: found.reason.clone(),
                 required_met: found.required.as_ref().map(|r| r.met),
             },
+            files: config
+                .as_ref()
+                .zip(state.as_ref())
+                .map(|(c, s)| files::of(&seen, c, s))
+                .unwrap_or_default(),
         });
     }
     Ok(out)
+}
+
+/// The protocol's name for a hook state, without its text.
+fn hook_install(state: &HookState) -> HookInstall {
+    match state {
+        HookState::Missing => HookInstall::Missing,
+        HookState::Installed => HookInstall::Installed,
+        HookState::Stale { .. } => HookInstall::Stale,
+        HookState::Unreadable(_) => HookInstall::Unreadable,
+        HookState::Unapproved(_) => HookInstall::Unapproved,
+        HookState::FailsOpen(_) => HookInstall::FailsOpen,
+        HookState::TurnedOff(_) => HookInstall::TurnedOff,
+    }
+}
+
+/// Whether the agent trusts its installed hook: not when its consent file
+/// does not approve it or its own trust record warns. `None` with no hook
+/// installed, and for an agent whose record OpenMoat cannot read (one with
+/// only a step a person takes in the agent).
+fn hook_trust(config: &HostConfig, state: &HookState) -> Option<HookTrust> {
+    if matches!(state, HookState::Missing | HookState::Unreadable(_)) {
+        return None;
+    }
+    if matches!(state, HookState::Unapproved(_)) || config.trust_warning().is_some() {
+        return Some(HookTrust::NotTrusted);
+    }
+    let install = config.host.spec().install.as_ref()?;
+    if install.hook_trust.is_some() || install.consent.is_some() {
+        Some(HookTrust::Trusted)
+    } else if install.trust_step.is_some() {
+        None
+    } else {
+        Some(HookTrust::NotApplicable)
+    }
 }
 
 /// The tier name of the hook alone.

@@ -231,7 +231,8 @@ It reads files only and prints. What it holds:
 | Key | What |
 |---|---|
 | `machine` | the `machine:` of your accepted delivery configuration (never the host name), OS and architecture |
-| `agents[]` | id, name, whether its configuration directory is here, the version its program reports, hook installed, hook liveness (`reported`, `not-yet`, `missing`, `unchecked`), level, tier (`hook-and-os-sandbox`, `openmoat-run`, `hook-only`, `none`) and score (`openmoat run`'s for `openmoat-run`, 0 for the hook alone, none for an agent's own sandbox), whether it meets the required level |
+| `agents[]` | id, name, whether its configuration directory is here, the version its program reports, hook installed, hook liveness (`reported`, `not-yet`, `missing`, `unchecked`), the hook's state (`installed`, `missing`, `stale`, `unreadable`, `unapproved`, `fails_open`, `turned_off`) and whether the agent trusts it (`trusted`, `not_trusted`, `not_applicable`, or none when OpenMoat cannot read the agent's own record), level, tier (`hook-and-os-sandbox`, `openmoat-run`, `hook-only`, `none`) and score (`openmoat run`'s for `openmoat-run`, 0 for the hook alone, none for an agent's own sandbox), whether it meets the required level |
+| `agents[].files[]` | for an agent whose directory is here, each config file its spec names: `path`, `kind` (`hook_config`, `mcp_config`, `sandbox_config`, `plugin`, `consent`, `system_settings`), `scope` (`user`, `system`), `file` (the base name the spec gives it), `moved` (its directory is not the spec's default), `exists`, `parse` (`ok`, `invalid`, `unreadable`, `absent`), `mcp_servers` (for a file that defines them), `openmoat_entry` (it holds OpenMoat's hook, Hosted MCP entry, plugin, consent or, for a sandbox file, settings the lock pins), `managed_by` (`none`, `openmoat`, `administrator`), `pin` (`pinned`, `drifted`, `not_pinned`), `modified_ms` (to the minute). A file two entries name is listed once, as the first kind that names it |
 | `run_tiers[]` | each tier `openmoat run` can start here and its protection score |
 | `foreign_hooks` | `hooks.foreign` in force and the ledger's counts: recorded, waiting for `openmoat hooks accept`, holding calls |
 | `mcp_servers[]` | host, name, file, pinned or not, the pin's digest prefix, the package release it records, protected or not |
@@ -242,7 +243,10 @@ It reads files only and prints. What it holds:
 
 It never holds a file's contents, a command line, an MCP server's arguments or a secret.
 Paths are written with your home as `~`, and every text passes the audit log's
-redaction.
+redaction. What an OpenMoat Cloud sink with `inventory: true` sends of it (protocol
+v1.3, ADR-172, [DELIVERY.md](DELIVERY.md#the-inventory)) leaves out every path, name and
+text: a config file there is only its `file`, `moved` flag and the facts above, with a
+digest keyed under your organisation's key when `identities` is shared.
 
 ### OCSF
 

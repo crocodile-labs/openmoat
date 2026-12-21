@@ -27,6 +27,7 @@ use openmoat_core::rule_id::{
 };
 use openmoat_core::{Decision, Verdict};
 
+use super::cloud_inventory;
 use super::config::{Config, Sink, Start};
 use super::send::{Ready, Sent};
 use super::state::State;
@@ -120,6 +121,26 @@ pub fn run(
             || started.elapsed() < budget,
             |records, gaps, now| ready.send(sink, origin, records, gaps, now),
         )?;
+        // The inventory goes after the decisions, on its own schedule, and
+        // only while Cloud takes the sink's requests: a sink that failed in
+        // this run, waits after a failure or is paused sends none (ADR-172).
+        let now = time::now_ms();
+        if cloud_inventory::sends(sink)
+            && run.stopped.is_none()
+            && state.paused.is_none()
+            && (forced || state.due(now))
+            && started.elapsed() < budget
+        {
+            cloud_inventory::step(
+                &mut state,
+                now,
+                forced,
+                jitter(),
+                || ready.cloud_snapshot(sink, now),
+                |snapshot| ready.send_snapshot(sink, origin, snapshot, now),
+            );
+            state.save(&path)?;
+        }
         runs.push(run);
     }
     Ok(runs)
@@ -362,7 +383,7 @@ fn record_skip(store: &Store, sink: &str, rule: &str, reason: &str) -> Result<()
 }
 
 /// A number from 0 to 1 from the OS's random source, 0 when it cannot be read.
-fn jitter() -> f64 {
+pub(super) fn jitter() -> f64 {
     let mut byte = [0u8; 1];
     match getrandom::fill(&mut byte) {
         Ok(()) => f64::from(byte[0]) / 255.0,

@@ -279,7 +279,8 @@ impl HostConfig {
     }
 
     /// Advisory only: a host's internal trust hash must never gate a call or
-    /// a command's exit code. Used only by status and doctor.
+    /// a command's exit code. Used only by status, doctor and the inventory,
+    /// which report it.
     pub fn trust_warning(&self) -> Option<String> {
         hook_trust::warning(self)
     }
