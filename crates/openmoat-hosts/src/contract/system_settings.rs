@@ -85,6 +85,13 @@ impl SystemSettingsSpec {
             )
         })
     }
+
+    /// Whether `root`, one system file, lists a hook of OpenMoat's under
+    /// [`Self::hooks_key`], as [`Self::managed_only_without_openmoat`] tells one.
+    #[must_use]
+    pub fn lists_openmoat(&self, root: &Map<String, Value>) -> bool {
+        root.get(self.hooks_key).is_some_and(runs_openmoat)
+    }
 }
 
 /// Whether any string in `value` is a command that runs the guard.
@@ -134,6 +141,9 @@ mod tests {
         assert_eq!(SPEC.managed_only_without_openmoat(&[&on, &off]), None);
         let other = object(json!({"hooks": {"x": "/opt/lint.sh"}}));
         assert!(SPEC.managed_only_without_openmoat(&[&on, &other]).is_some());
+        assert!(SPEC.lists_openmoat(&ours));
+        assert!(!SPEC.lists_openmoat(&other));
+        assert!(!SPEC.lists_openmoat(&on));
     }
 
     #[test]

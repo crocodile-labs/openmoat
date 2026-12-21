@@ -27,6 +27,7 @@ use crate::integrity::Lock;
 
 pub mod add;
 pub mod flow;
+pub mod hosted;
 pub mod outside;
 pub mod pins;
 pub mod provenance;

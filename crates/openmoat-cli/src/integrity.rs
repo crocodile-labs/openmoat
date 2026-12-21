@@ -36,8 +36,8 @@ mod relaxed;
 mod spec_keys;
 
 pub use checkpoint::{Checkpoint, repin_after};
-pub use digest::sha256_hex;
 use digest::{digest, digests};
+pub use digest::{lock_form_bytes, sha256_hex};
 pub use kept::{Kept, verify_state};
 pub use relaxed::{check, split};
 

@@ -14,9 +14,12 @@ use crate::home::Home;
 use crate::render::{self, Deferred};
 
 mod check;
-/// Also what the local console reads (`commands/serve/source.rs`).
-pub(super) mod collect;
+/// Also what the local console reads (`commands/serve/source.rs`) and what
+/// a Cloud sink's snapshot is made from (`delivery/to_cloud/inventory.rs`).
+pub(crate) mod collect;
 mod deliver;
+/// Each agent's config files (ADR-172).
+pub(crate) mod files;
 mod ocsf;
 #[cfg(test)]
 mod tests;
@@ -41,7 +44,7 @@ pub fn run(args: &InventoryArgs) -> Result<Code> {
 
 /// The inventory, redacted, as JSON.
 fn document(home: &Home, binary: &std::path::Path, now: i64) -> Result<serde_json::Value> {
-    let inventory = collect::collect(home, binary, now)?;
+    let inventory = collect::collect(home, binary, now, None)?;
     Ok(collect::redacted(serde_json::to_value(inventory)?))
 }
 

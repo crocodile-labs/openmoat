@@ -1,4 +1,5 @@
-//! Advisory host-owned trust inspection for status and doctor only.
+//! Advisory host-owned trust inspection for status, doctor and the
+//! inventory only: it reports, and never gates a call or a command.
 
 use super::HostConfig;
 

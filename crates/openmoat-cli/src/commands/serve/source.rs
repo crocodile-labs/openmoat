@@ -51,7 +51,7 @@ impl LocalSource {
     }
 
     fn read(&self, now: i64) -> Result<Facts> {
-        let inv = collect::collect(&self.home, &self.binary, now)?;
+        let inv = collect::collect(&self.home, &self.binary, now, None)?;
         let proxied = |name: &str| inv.mcp_proxied.iter().find(|p| p.server == name);
         let (channel, held) = crate::remote::pending::pending(&self.home);
         let policy = self.home.load_policy();

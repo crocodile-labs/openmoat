@@ -2,6 +2,10 @@ use std::collections::BTreeSet;
 
 use openmoat_audit::KnownSecrets;
 use openmoat_hosts::Host;
+use openmoat_protocol::ids::SpecFileName;
+use openmoat_protocol::inventory::{
+    ConfigFile, ConfigKind, ConfigScope, HookInstall, HookTrust, ManagedBy, ParseState, PinState,
+};
 use serde_json::{Value, json};
 
 use super::collect::{
@@ -10,6 +14,27 @@ use super::collect::{
 };
 use super::*;
 use crate::protection::Level;
+
+/// One config file with every optional fact filled.
+fn config_file() -> files::File {
+    files::File {
+        path: "/home/someone/.config/agent/settings.json".into(),
+        facts: ConfigFile {
+            kind: ConfigKind::HookConfig,
+            scope: ConfigScope::User,
+            file: SpecFileName::known("settings.json").unwrap(),
+            moved: false,
+            exists: true,
+            parse: ParseState::Ok,
+            mcp_servers: Some(1),
+            openmoat_entry: true,
+            managed_by: ManagedBy::Openmoat,
+            pin: PinState::Pinned,
+            modified_ms: Some(1_699_999_980_000),
+            digest: None,
+        },
+    }
+}
 
 /// An inventory as `collect` builds it, with every optional part filled, so
 /// the snapshot below sees every key. Built by hand: a unit test reads no
@@ -24,6 +49,13 @@ fn sample(lock_intact: bool) -> Inventory {
         version: present.then(|| "1.2.3".to_owned()),
         hook_installed: present,
         hook_liveness: None,
+        hook: present.then_some(HookInstall::Installed),
+        hook_trust: present.then_some(HookTrust::NotApplicable),
+        files: if present {
+            vec![config_file()]
+        } else {
+            Vec::new()
+        },
         protection: AgentProtection {
             level: if present {
                 Level::HookOnly
@@ -147,6 +179,21 @@ const SCHEMA: &[&str] = &[
     "agents[].version",
     "agents[].hook_installed",
     "agents[].hook_liveness",
+    "agents[].hook",
+    "agents[].hook_trust",
+    "agents[].files",
+    "agents[].files[].path",
+    "agents[].files[].kind",
+    "agents[].files[].scope",
+    "agents[].files[].file",
+    "agents[].files[].moved",
+    "agents[].files[].exists",
+    "agents[].files[].parse",
+    "agents[].files[].mcp_servers",
+    "agents[].files[].openmoat_entry",
+    "agents[].files[].managed_by",
+    "agents[].files[].pin",
+    "agents[].files[].modified_ms",
     "agents[].protection",
     "agents[].protection.level",
     "agents[].protection.tier",
@@ -205,9 +252,11 @@ const SCHEMA: &[&str] = &[
     "audit.checkpoint.holds",
 ];
 
-/// The JSON document's shape (`openmoat-inventory-v1`): a key added, removed
-/// or renamed changes what fleet tools read, so it changes this list and the
-/// format name together.
+/// The JSON document's shape (`openmoat-inventory-v1`): a key removed or
+/// renamed changes what fleet tools read, so it changes this list and the
+/// format name together; a key added (the hook state, trust and config files
+/// of ADR-172) changes this list, and tools that ignore keys they do not know
+/// keep reading the rest.
 #[test]
 fn the_inventory_document_keeps_its_schema() {
     let doc = serde_json::to_value(sample(true)).unwrap();
@@ -217,6 +266,7 @@ fn the_inventory_document_keeps_its_schema() {
     assert_eq!(found, expected);
     assert_eq!(doc["format"], "openmoat-inventory-v1");
     assert_eq!(doc["agents"][0]["protection"]["level"], "hook-only");
+    assert_eq!(doc["agents"][0]["files"][0]["kind"], "hook_config");
 }
 
 /// Each agent present is one Software Inventory Info event and the machine

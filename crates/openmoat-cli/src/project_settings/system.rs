@@ -27,6 +27,50 @@ pub fn switched_off(host: Host, hook_file: &Path) -> Option<String> {
     switched_off_in(host, spec, &files, hook_file)
 }
 
+/// Each system file of `host` read on this machine, with its base name as
+/// the spec writes it and whether a variable moved it (`openmoat inventory`,
+/// ADR-172). No drop-in: their names are not the spec's.
+pub fn spec_files(host: Host) -> Vec<(&'static str, PathBuf, bool)> {
+    let Some(spec) = host.spec().system_settings.as_ref() else {
+        return Vec::new();
+    };
+    let platform = crate::os_version::platform();
+    spec.files
+        .iter()
+        .filter(|f| f.platforms.contains(&platform))
+        .map(|file| {
+            let named = file
+                .variable
+                .and_then(std::env::var_os)
+                .filter(|v| !v.is_empty());
+            let moved = named.is_some();
+            let name = file.path.rsplit('/').next().unwrap_or(file.path);
+            let path = named.map_or_else(|| PathBuf::from(file.path), PathBuf::from);
+            (name, path, moved)
+        })
+        .collect()
+}
+
+/// A system settings file as the host reads it.
+pub enum SystemFile {
+    /// There is no file.
+    Missing,
+    /// The file is there but is not a settings object.
+    Unparsed,
+    /// Its settings object.
+    Settings(Map<String, Value>),
+}
+
+/// The system file at `path` as the host reads it; `Err` when it cannot be read.
+pub fn read_settings(path: &Path) -> anyhow::Result<SystemFile> {
+    Ok(match super::read_bytes(path)? {
+        None => SystemFile::Missing,
+        Some(bytes) => {
+            super::parse(path, &bytes, false).map_or(SystemFile::Unparsed, SystemFile::Settings)
+        }
+    })
+}
+
 /// The system files of `spec` read on `platform`, each where its variable
 /// moves it (`variable` looks one up), then the drop-ins beside each in name
 /// order, as the host merges them.

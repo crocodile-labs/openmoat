@@ -16,7 +16,7 @@ mod gate;
 pub(crate) mod guard;
 mod hooks;
 mod init;
-mod inventory;
+pub(crate) mod inventory;
 mod mcp;
 mod miswired_hook;
 mod overview;
