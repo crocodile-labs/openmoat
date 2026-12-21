@@ -22,6 +22,8 @@ const SESSION_DOMAIN: &[u8] = b"openmoat-cloud-session-v1\n";
 const MCP_SERVER_DOMAIN: &[u8] = b"openmoat-cloud-mcp-server-v1\n";
 /// Put in front of every held request's hash (ADR-169 decision 4).
 const REQUEST_DOMAIN: &[u8] = b"openmoat-cloud-request-v1\n";
+/// Put in front of every config file's digest (ADR-172).
+const CONFIG_FILE_DOMAIN: &[u8] = b"openmoat-cloud-config-file-v1\n";
 
 /// The organisation's HMAC key: 32 bytes made on the organisation's side and
 /// installed on each machine by a person at enrolment. Its bytes cannot be
@@ -150,9 +152,32 @@ impl RequestHash {
     }
 }
 
+shaped!(
+    /// The keyed digest of an agent's config file (v1.3, group `identities`,
+    /// ADR-172): equal files give equal digests under one key, so a console
+    /// can say a file is the same as on other machines, or changed, without
+    /// the file. Keyed rather than a plain SHA-256, so nobody without the
+    /// key can confirm a guess of a small file's contents.
+    ConfigDigest,
+    "HMAC-SHA-256 of a config file's pinned bytes under the organisation's key: 64 lowercase hex digits",
+    "^[0-9a-f]{64}$",
+    |s| chars(s, 64, 64, lower_hex)
+);
+
+impl ConfigDigest {
+    /// The digest of a config file's `bytes`, as the policy lock digests
+    /// them, under `key`.
+    pub fn of(key: &OrgKey, bytes: &[u8]) -> Result<Self, ProtocolError> {
+        Self::checked(key.tag(CONFIG_FILE_DOMAIN, bytes))
+    }
+}
+
 #[cfg(test)]
 pub(crate) fn checks() -> Vec<crate::shaped::Check> {
     vec![
+        ("ConfigDigest", ConfigDigest::PATTERN, |s| {
+            ConfigDigest::checked(s.to_owned()).is_ok()
+        }),
         ("RequestHash", RequestHash::PATTERN, |s| {
             RequestHash::checked(s.to_owned()).is_ok()
         }),

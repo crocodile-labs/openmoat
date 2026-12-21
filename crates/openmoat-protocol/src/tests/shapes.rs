@@ -85,6 +85,12 @@ fn samples() -> Vec<String> {
         "a.yml",
         "packs//a.yaml",
         "A.yaml",
+        ".",
+        "..",
+        "..x",
+        ".claude.json",
+        "settings.json",
+        "mcp-config.json",
         "abcdEFGH1234_-.~abcdEFGH1234_-.~",
         "abcdEFGH1234_-.~",
     ]

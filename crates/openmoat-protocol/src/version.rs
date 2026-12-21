@@ -35,8 +35,13 @@ pub const V1_1: Version = Version::new(1, 1);
 /// and the tokens written to a cache, each off until its group is on.
 pub const V1_2: Version = Version::new(1, 2);
 
-/// The version this build writes and reads: v1.2, reading 1.0 and 1.1 too.
-pub const CURRENT: Version = V1_2;
+/// v1.3 (ADR-172): each agent's hook state, trust, liveness and config
+/// files in the inventory. The approvals relay's messages are to share this
+/// version.
+pub const V1_3: Version = Version::new(1, 3);
+
+/// The version this build writes and reads: v1.3, reading 1.0 to 1.2 too.
+pub const CURRENT: Version = V1_3;
 
 /// Why a message's version is not read, or why two sides share none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]

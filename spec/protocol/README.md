@@ -5,7 +5,7 @@ read from it. The decision behind it is
 [ADR-152](../../docs/adr/ADR-152-cloud-protocol-v1.md); the code is the
 `openmoat-protocol` crate (`crates/openmoat-protocol`).
 
-**Status:** the messages of v1.0, v1.1 and v1.2, their schemas and their tests exist.
+**Status:** the messages of v1.0 to v1.3, their schemas and their tests exist.
 `openmoat cloud enrol`, `cloud leave` and `cloud status` use the enrolment messages and
 `machine-leave`; the Cloud approval channel and `openmoat team update --from <url>` are
 still to be built ([Open items](#open-items) says what each command sends today).
@@ -65,8 +65,8 @@ OPENMOAT_TEST_UPDATE_SCHEMAS=1 cargo test -p openmoat-protocol
 
 ## Versions
 
-Every JSON message has a `v` field, `"major.minor"`; this version is `"1.2"`, and a
-receiver at 1.2 reads `"1.1"` and `"1.0"` too.
+Every JSON message has a `v` field, `"major.minor"`; this version is `"1.3"`, and a
+receiver at 1.3 reads `"1.2"`, `"1.1"` and `"1.0"` too.
 
 - Within a major version, a change only adds things: a new optional field or a new
   message. Nothing is removed, renamed or retyped. A change lands in this repository
@@ -383,3 +383,51 @@ fields above; writing for 1.0 it leaves out 1.1's too. `openmoat cloud enrol` as
 no by default, whether to list `sessions`, `usage`, `check_time` and `answers`.
 [`v1/examples/decision-batch.v1-2.json`](v1/examples/decision-batch.v1-2.json) shows a
 batch with every 1.2 field.
+
+## Version 1.3
+
+[ADR-172](../../docs/adr/ADR-172-inventory-protocol-1-3.md) adds to each agent of an
+`InventorySnapshot`, each field optional:
+
+| Field | What it is |
+|---|---|
+| `hook` | the state of OpenMoat's hook in the agent's hook file: `installed`, `missing`, `stale`, `unreadable`, `unapproved`, `fails_open` or `turned_off` |
+| `hook_trust` | `trusted`, `not_trusted` (the agent asks a person to trust the hook first) or `not_applicable` |
+| `liveness` | `ran`, `not_since_change` (the hook has not run since its file changed) or `unknown` |
+| `hosted_mcp` | the Cloud's Hosted MCP entry in the agent's MCP file: `connected`, `missing` or `unknown`; absent when the Cloud runs no Hosted MCP server or the agent reads no MCP file |
+| `mcp_pinned` | the agent's MCP server definitions the lock pins |
+| `foreign_hooks` | other programs' hooks in the agent's files, when the machine can tell them apart per agent |
+| `configs` | at most 16 `ConfigFile`s, one per file the agent's host spec names |
+
+A `ConfigFile` carries `kind` (`hook_config`, `mcp_config`, `sandbox_config`, `plugin`,
+`consent` or `system_settings`), `scope` (`user` or `system`), `file`, `moved`, `exists`,
+`parse` (`ok`, `invalid`, `unreadable` or `absent`), `mcp_servers` (a count, for a file
+that defines MCP servers), `openmoat_entry`, `managed_by` (`none`, `openmoat` or
+`administrator`), `pin` (`pinned`, `drifted` or `not_pinned`), `modified_ms` and, with
+the `identities` group on, `digest`.
+
+- **No path.** `file` is the base name the host spec writes (`settings.json`,
+  `.claude.json`), a `SpecFileName`: built only from a host spec's constant, 1 to 64
+  letters, digits, `.`, `_` and `-`, never `.` or `..`, and never a `/` or `\`. A config
+  directory moved by a variable or a recorded choice is said by `moved: true`, never by
+  where it went. A project's files are not sent.
+- **Keyed digest.** `digest` is HMAC-SHA-256 under the organisation key, with the
+  prefix `openmoat-cloud-config-file-v1\n`, of the file's bytes as the policy lock
+  digests them (a `ConfigDigest`). It says a file is the same as on other machines, or
+  changed, and nobody without the key can confirm a guess of what is in it. It is sent
+  only with `identities` on.
+- **Edit times to the minute.** `modified_ms` is rounded down to the minute
+  (`ConfigFile::minute`).
+- **Sizes.** A snapshot lists at most 64 agents (`MAX_AGENTS`) of at most 16 files each
+  (`MAX_CONFIGS_PER_AGENT`), and its edit times are on the minute; the sender and the
+  receiver both check (`InventorySnapshot::validate`). A machine sends at most 64 KiB of
+  JSON (`InventorySnapshot::encode`, `MAX_BYTES`); a typical one is 5 to 15 KiB.
+
+**Writing for an older receiver.** `AgentState` refuses fields it does not define, so a
+1.3 sender writing for 1.2 or older leaves out every field above (`Limit::before_1_3`).
+A 1.2 receiver refuses a 1.3 message from its `v`, before reading the body.
+[`v1/examples/inventory-snapshot.v1-3.json`](v1/examples/inventory-snapshot.v1-3.json)
+shows six agents with every 1.3 field.
+
+The approvals relay's messages are planned for 1.3 too (ADR-172 decision 1); until they
+land, 1.3 adds only the inventory fields above.

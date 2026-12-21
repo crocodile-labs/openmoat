@@ -77,7 +77,7 @@ const ADDED: [&str; 3] = ["check_us", "answers", "cache_write"];
 #[test]
 fn a_full_1_2_batch_fits_its_schema_and_round_trips() {
     let value = serde_json::to_value(batch_1_2()).unwrap();
-    assert_eq!(value["v"], "1.2");
+    assert_eq!(value["v"], CURRENT.to_string());
     let errors = Validator::new(&schema("decision-batch")).validate(&value);
     assert!(errors.is_empty(), "{}", errors.join("\n"));
     let back: DecisionBatch = serde_json::from_value(value.clone()).unwrap();
@@ -108,9 +108,12 @@ fn a_1_2_sender_writes_older_receivers_none_of_the_additions() {
     let mut plain = samples::metadata_batch();
     plain.v = V1_0;
     assert_eq!(batch_1_2().written_for(V1_0).unwrap(), plain);
-    // A 1.2 receiver gets it all.
-    assert_eq!(batch_1_2().written_for(V1_2).unwrap(), batch_1_2());
-    assert_eq!(CURRENT, V1_2);
+    // A 1.2 receiver gets it all, at its own version: v1.3 changed nothing
+    // of a batch.
+    let mut at_1_2 = batch_1_2();
+    at_1_2.v = V1_2;
+    assert_eq!(batch_1_2().written_for(V1_2).unwrap(), at_1_2);
+    assert_eq!(batch_1_2().written_for(CURRENT).unwrap(), batch_1_2());
 }
 
 #[test]

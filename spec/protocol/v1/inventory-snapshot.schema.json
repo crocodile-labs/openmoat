@@ -108,9 +108,78 @@
           "description": "The agent.",
           "$ref": "#/$defs/AgentId"
         },
+        "configs": {
+          "description": "v1.3: the config files its host spec names, at most\n[`MAX_CONFIGS_PER_AGENT`].",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConfigFile"
+          }
+        },
+        "foreign_hooks": {
+          "description": "v1.3: other programs' hooks in the agent's files, when the\nforeign-hook ledger can tell them apart per agent.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "hook": {
+          "description": "v1.3: the state of OpenMoat's hook in the agent's hook file.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HookInstall"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "hook_installed": {
           "description": "OpenMoat's hook or plugin is installed for it, and current.",
           "type": "boolean"
+        },
+        "hook_trust": {
+          "description": "v1.3: whether the agent trusts the hook enough to run it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HookTrust"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hosted_mcp": {
+          "description": "v1.3: the Hosted MCP entry; absent when the Cloud runs no Hosted MCP\nserver or the agent reads no MCP file.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HostedMcp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "liveness": {
+          "description": "v1.3: whether the hook ran since its file last changed.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Liveness"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mcp_pinned": {
+          "description": "v1.3: the agent's MCP server definitions the lock pins.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
         },
         "present": {
           "description": "Its configuration directory is on the machine.",
@@ -211,6 +280,143 @@
         "minted_active"
       ]
     },
+    "ConfigDigest": {
+      "description": "HMAC-SHA-256 of a config file's pinned bytes under the organisation's key: 64 lowercase hex digits",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "ConfigFile": {
+      "description": "One config file of an agent.",
+      "type": "object",
+      "properties": {
+        "digest": {
+          "description": "Group `identities`: its keyed digest.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConfigDigest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "exists": {
+          "description": "It exists.",
+          "type": "boolean"
+        },
+        "file": {
+          "description": "Its base name, as the host spec writes it.",
+          "$ref": "#/$defs/SpecFileName"
+        },
+        "kind": {
+          "description": "Which spec entry names it.",
+          "$ref": "#/$defs/ConfigKind"
+        },
+        "managed_by": {
+          "description": "Who manages it.",
+          "$ref": "#/$defs/ManagedBy"
+        },
+        "mcp_servers": {
+          "description": "The MCP servers it defines, for a file that holds them.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "modified_ms": {
+          "description": "When it last changed, in milliseconds since 1970, rounded down to\nthe minute ([`ConfigFile::minute`]).",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "moved": {
+          "description": "Its directory is not the spec's default: a variable or a recorded\nchoice moved it. Where to is never sent.",
+          "type": "boolean"
+        },
+        "openmoat_entry": {
+          "description": "It holds OpenMoat's entry: its hook, its MCP entry, or its plugin.",
+          "type": "boolean"
+        },
+        "parse": {
+          "description": "Whether it reads.",
+          "$ref": "#/$defs/ParseState"
+        },
+        "pin": {
+          "description": "The file against the policy lock.",
+          "$ref": "#/$defs/PinState"
+        },
+        "scope": {
+          "description": "Whose it is.",
+          "$ref": "#/$defs/ConfigScope"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "scope",
+        "file",
+        "moved",
+        "exists",
+        "parse",
+        "openmoat_entry",
+        "managed_by",
+        "pin"
+      ]
+    },
+    "ConfigKind": {
+      "description": "Which spec entry names the file.",
+      "oneOf": [
+        {
+          "description": "The file OpenMoat's hook is written into.",
+          "type": "string",
+          "const": "hook_config"
+        },
+        {
+          "description": "A file the agent reads its MCP servers from.",
+          "type": "string",
+          "const": "mcp_config"
+        },
+        {
+          "description": "The agent's own sandbox settings.",
+          "type": "string",
+          "const": "sandbox_config"
+        },
+        {
+          "description": "A plugin or extension file OpenMoat installs.",
+          "type": "string",
+          "const": "plugin"
+        },
+        {
+          "description": "The file where the agent records that a person approved the hook.",
+          "type": "string",
+          "const": "consent"
+        },
+        {
+          "description": "Settings an administrator manages for every user of the machine.",
+          "type": "string",
+          "const": "system_settings"
+        }
+      ]
+    },
+    "ConfigScope": {
+      "description": "Whose file it is. A project's files are not sent in 1.3: they depend on\nwhere the agent ran and point at a repository.",
+      "oneOf": [
+        {
+          "description": "The person's own, in their home.",
+          "type": "string",
+          "const": "user"
+        },
+        {
+          "description": "The machine's, for every user.",
+          "type": "string",
+          "const": "system"
+        }
+      ]
+    },
     "ForeignHooks": {
       "description": "The foreign-hook ledger, as counts.",
       "type": "object",
@@ -308,6 +514,106 @@
         "strict"
       ]
     },
+    "HookInstall": {
+      "description": "The state of OpenMoat's hook or plugin in the agent's hook file.",
+      "oneOf": [
+        {
+          "description": "Installed and current.",
+          "type": "string",
+          "const": "installed"
+        },
+        {
+          "description": "Not installed.",
+          "type": "string",
+          "const": "missing"
+        },
+        {
+          "description": "Installed, but written by another OpenMoat release or pointing at\nanother binary.",
+          "type": "string",
+          "const": "stale"
+        },
+        {
+          "description": "The hook file could not be read or parsed.",
+          "type": "string",
+          "const": "unreadable"
+        },
+        {
+          "description": "Installed, but the agent has not approved it yet.",
+          "type": "string",
+          "const": "unapproved"
+        },
+        {
+          "description": "Installed without the agent's fail-closed flag: a failing hook lets\nthe call run.",
+          "type": "string",
+          "const": "fails_open"
+        },
+        {
+          "description": "Installed, but switched off by the agent's own settings.",
+          "type": "string",
+          "const": "turned_off"
+        }
+      ]
+    },
+    "HookTrust": {
+      "description": "Whether the agent trusts OpenMoat's hook enough to run it.",
+      "oneOf": [
+        {
+          "description": "The agent runs it.",
+          "type": "string",
+          "const": "trusted"
+        },
+        {
+          "description": "The agent asks a person to trust or approve it first, and has not\nbeen answered.",
+          "type": "string",
+          "const": "not_trusted"
+        },
+        {
+          "description": "The agent has no such step.",
+          "type": "string",
+          "const": "not_applicable"
+        }
+      ]
+    },
+    "HostedMcp": {
+      "description": "Whether the agent's own MCP configuration holds the entry for the\nCloud's Hosted MCP server (ADR-170).",
+      "oneOf": [
+        {
+          "description": "The entry is there.",
+          "type": "string",
+          "const": "connected"
+        },
+        {
+          "description": "It is not.",
+          "type": "string",
+          "const": "missing"
+        },
+        {
+          "description": "The machine cannot tell.",
+          "type": "string",
+          "const": "unknown"
+        }
+      ]
+    },
+    "Liveness": {
+      "description": "Whether the hook has run since its file last changed.",
+      "oneOf": [
+        {
+          "description": "It ran.",
+          "type": "string",
+          "const": "ran"
+        },
+        {
+          "description": "It has not run since the change.",
+          "type": "string",
+          "const": "not_since_change"
+        },
+        {
+          "description": "The machine cannot tell.",
+          "type": "string",
+          "const": "unknown"
+        }
+      ]
+    },
     "LockState": {
       "description": "The policy lock (invariant 9).",
       "type": "object",
@@ -345,6 +651,26 @@
       "description": "a machine id: 1 to 64 letters, digits, `-` or `_`",
       "type": "string",
       "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "ManagedBy": {
+      "description": "Who manages the file.",
+      "oneOf": [
+        {
+          "description": "Nobody but the person.",
+          "type": "string",
+          "const": "none"
+        },
+        {
+          "description": "OpenMoat wrote or edited it.",
+          "type": "string",
+          "const": "openmoat"
+        },
+        {
+          "description": "An administrator manages it.",
+          "type": "string",
+          "const": "administrator"
+        }
+      ]
     },
     "McpServerHash": {
       "description": "HMAC-SHA-256 of an MCP server's name under the organisation's key: 64 lowercase hex digits",
@@ -399,6 +725,51 @@
       "description": "a team or pack name: 1 to 64 lowercase letters, digits, `-` or `_`",
       "type": "string",
       "pattern": "^[a-z0-9_-]{1,64}$"
+    },
+    "ParseState": {
+      "description": "Whether the file reads as its agent expects.",
+      "oneOf": [
+        {
+          "description": "It reads.",
+          "type": "string",
+          "const": "ok"
+        },
+        {
+          "description": "It does not parse.",
+          "type": "string",
+          "const": "invalid"
+        },
+        {
+          "description": "It could not be opened.",
+          "type": "string",
+          "const": "unreadable"
+        },
+        {
+          "description": "It does not exist.",
+          "type": "string",
+          "const": "absent"
+        }
+      ]
+    },
+    "PinState": {
+      "description": "The file against the policy lock (invariant 9).",
+      "oneOf": [
+        {
+          "description": "The lock pins it, and it matches.",
+          "type": "string",
+          "const": "pinned"
+        },
+        {
+          "description": "The lock pins it, and it changed.",
+          "type": "string",
+          "const": "drifted"
+        },
+        {
+          "description": "The lock does not pin it.",
+          "type": "string",
+          "const": "not_pinned"
+        }
+      ]
     },
     "Platform": {
       "description": "a platform name: 1 to 16 lowercase letters, digits or `_`",
@@ -499,6 +870,11 @@
       "description": "a SHA-256: 64 lowercase hex digits",
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
+    },
+    "SpecFileName": {
+      "description": "a file's base name: an optional `.`, then a letter, digit, `_` or `-`, then up to 62 letters, digits, `.`, `_` or `-`",
+      "type": "string",
+      "pattern": "^\\.?[A-Za-z0-9_-][A-Za-z0-9._-]{0,62}$"
     },
     "TeamState": {
       "description": "The team bundle a machine joined.",

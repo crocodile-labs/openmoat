@@ -5,8 +5,8 @@
 //!
 //! [`Limit::limit`] takes out of a message everything a group that is off
 //! would add, and [`Message::written_for`] writes a message for an older
-//! receiver by taking out everything later minors added (1.2's for a 1.1
-//! receiver, 1.1's and 1.2's for a 1.0 one): the sink calls both before
+//! receiver by taking out everything later minors added (1.3's for a 1.2
+//! receiver, 1.2's and 1.3's for a 1.1 one, and so on): the sink calls both before
 //! anything is sent, so what leaves is never more than `share:` allows nor
 //! more than the receiver reads.
 
@@ -18,7 +18,7 @@ use crate::decision::{CallMetadata, DecisionBatch, Events, MetadataEvent};
 use crate::inventory::InventorySnapshot;
 use crate::names::ShareNames;
 use crate::report::Since;
-use crate::version::{CURRENT, Refusal, V1_1, V1_2, Version};
+use crate::version::{CURRENT, Refusal, V1_1, V1_2, V1_3, Version};
 
 /// A group of v1.1 additions one entry of `share:` turns on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -184,6 +184,10 @@ pub trait Limit {
     /// Take out everything v1.2 added (ADR-169), for a receiver at 1.0 or
     /// 1.1. Nothing, for a part v1.2 did not change.
     fn before_1_2(&mut self) {}
+
+    /// Take out everything v1.3 added (ADR-172), for a receiver at 1.2 or
+    /// older. Nothing, for a part v1.3 did not change.
+    fn before_1_3(&mut self) {}
 }
 
 /// A whole message, with its version.
@@ -191,11 +195,15 @@ pub trait Message: Limit + Sized {
     /// Its `v`.
     fn version_mut(&mut self) -> &mut Version;
 
-    /// The message as written for a receiver at `receiver`: at 1.1, without
-    /// anything 1.2 added; at 1.0, without anything 1.1 added either (a
-    /// receiver refuses fields it does not know).
+    /// The message as written for a receiver at `receiver`: at 1.2, without
+    /// anything 1.3 added; at 1.1, without anything 1.2 added either; at
+    /// 1.0, without anything 1.1 added either (a receiver refuses fields it
+    /// does not know).
     fn written_for(mut self, receiver: Version) -> Result<Self, Refusal> {
         let version = CURRENT.negotiate(receiver)?;
+        if version < V1_3 {
+            self.before_1_3();
+        }
         if version < V1_2 {
             self.before_1_2();
         }
@@ -294,6 +302,11 @@ impl Limit for InventorySnapshot {
     fn limit(&mut self, share: &Share) {
         if !share.has(Group::Identities) {
             self.mcp.servers_hashed.clear();
+            for agent in &mut self.agents {
+                for file in &mut agent.configs {
+                    file.digest = None;
+                }
+            }
         }
         if !share.has(Group::Team)
             && let Some(team) = self.policy.team.as_mut()
@@ -303,6 +316,20 @@ impl Limit for InventorySnapshot {
         if !share.has(Group::LocalState) {
             self.grants = None;
             self.broker = None;
+        }
+    }
+
+    fn before_1_3(&mut self) {
+        // `AgentState` refuses fields it does not define, so a 1.2 receiver
+        // would refuse the whole snapshot rather than half-read it.
+        for agent in &mut self.agents {
+            agent.hook = None;
+            agent.hook_trust = None;
+            agent.liveness = None;
+            agent.hosted_mcp = None;
+            agent.mcp_pinned = None;
+            agent.foreign_hooks = None;
+            agent.configs.clear();
         }
     }
 }
