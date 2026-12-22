@@ -1,4 +1,5 @@
 {
   "version": 1,
-  "mcp": "https://mcp.openmoat.dev"
+  "mcp": "https://mcp.openmoat.dev",
+  "protocol": "1.3"
 }

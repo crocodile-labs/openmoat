@@ -15,6 +15,9 @@
 //!   inventory; `401` pauses the sink, as for decisions, since the token is
 //!   what Cloud refused; any other refusal waits [`INVENTORY_REFUSED_WAIT`].
 //!   So an inventory Cloud does not take never holds up a decision.
+//! - It is written for the version Cloud reads, which a person's request
+//!   first asks Cloud for (ADR-173, `refresh.rs`), so an upgraded Cloud gets
+//!   the newer version's fields at once.
 
 use anyhow::Result;
 use openmoat_protocol::inventory::InventorySnapshot;
@@ -178,6 +181,11 @@ pub fn send_now(home: &Home, config: &Config) -> Result<Option<Vec<(String, Outc
         let path = State::path(home, &sink.id);
         let mut state = State::load(&path)?;
         let now = crate::time::now_ms();
+        // A person asked: Cloud is asked at once which version it reads
+        // (ADR-173), before the record is read.
+        if let Some(cloud) = &sink.cloud {
+            super::refresh::refresh(&mut state, &cloud.delivery_dir, &sink.endpoint, now, true);
+        }
         let outcome = match Ready::new(sink, &user_home) {
             Ok(ready) => step(
                 &mut state,

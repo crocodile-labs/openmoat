@@ -351,6 +351,16 @@ Bearer <machine token>`, through the same client, retries and gap handling as ev
 sink. An event OpenMoat itself recorded (no agent's call) is not sent. A Cloud that reads
 protocol 1.0 is sent none of 1.1's or 1.2's fields, and one at 1.1 none of 1.2's.
 
+**When your Cloud is upgraded.** The version Cloud reads is recorded at enrolment
+(`~/.moat/delivery/cloud.enrolment.json`, `protocol`). While it is older than the version
+this `openmoat` writes, a delivery run asks Cloud once a day which version it reads now
+(`GET <cloud>/v1/discovery`, with no token) and raises the record to the newest both read
+(ADR-173). `openmoat audit deliver flush` and `openmoat inventory --deliver` ask at once.
+The record is never raised above this `openmoat`'s version and never lowered; an answer
+that names no version, or no answer, changes nothing and does not hold up a delivery.
+`share:` still decides what is sent: a newer version only adds fields of the groups you
+accepted. `openmoat cloud status --format json` shows the version in use (`protocol`).
+
 ### The inventory
 
 With `inventory: true`, which `openmoat cloud enrol` writes, the sink also sends Cloud

@@ -12,13 +12,15 @@
 //!
 //! Every address is an https origin (no path, query or user), checked before
 //! anything is written.
+//!
+//! The Cloud sink reads the same document ([`fetch`]) for the newest message
+//! version its Cloud reads (ADR-173, `delivery/refresh.rs`).
 
 use std::time::Duration;
 
 use anyhow::{Result, bail};
 use openmoat_protocol::discovery::Discovery;
 use openmoat_proxy::{Endpoint, Poster, Roots, Scheme, SystemResolver};
-
 /// OpenMoat's own Hosted MCP server.
 pub const DEFAULT_MCP: &str = "https://mcp.openmoat.dev";
 
@@ -110,28 +112,36 @@ pub fn choose(
 
 /// `GET <api>/v1/discovery`, with no token, through the client audit delivery uses.
 pub fn ask(api: &str) -> Asked {
-    let answer = super::api(api)
+    match super::api(api)
         .map_err(|e| format!("{e:#}"))
-        .and_then(|api| {
-            let poster =
-                Poster::new(&Roots::System, Box::new(SystemResolver)).map_err(|e| e.to_string())?;
-            let agent = format!("openmoat/{}", env!("CARGO_PKG_VERSION"));
-            let headers = [
-                ("Accept", "application/json"),
-                ("User-Agent", agent.as_str()),
-            ];
-            poster
-                .get(&super::at(&api, "/v1/discovery"), &headers, STEP_TIMEOUT)
-                .map_err(|e| e.to_string())
-        });
-    match answer {
+        .and_then(|api| fetch(&api))
+    {
         Err(why) => Asked::Failed(why),
-        Ok(answer) if !answer.accepted() => Asked::Failed(format!("HTTP {}", answer.status)),
-        Ok(answer) => match answer.body.as_deref().map(Discovery::read) {
-            Some(Ok(found)) => found.mcp.map_or(Asked::None, Asked::Mcp),
-            Some(Err(e)) => Asked::Failed(format!("its answer: {e}")),
-            None => Asked::Failed("the answer's body was not read whole".to_owned()),
-        },
+        Ok(found) => found.mcp.map_or(Asked::None, Asked::Mcp),
+    }
+}
+
+/// The discovery document of the Cloud at `api` (`GET <api>/v1/discovery`),
+/// asked with no token and no cookie, or why it could not be read. The Cloud
+/// sink asks it too, for the newest version Cloud reads (ADR-173).
+pub fn fetch(api: &Endpoint) -> Result<Discovery, String> {
+    let poster =
+        Poster::new(&Roots::System, Box::new(SystemResolver)).map_err(|e| e.to_string())?;
+    let agent = format!("openmoat/{}", env!("CARGO_PKG_VERSION"));
+    let headers = [
+        ("Accept", "application/json"),
+        ("User-Agent", agent.as_str()),
+    ];
+    let answer = poster
+        .get(&super::at(api, "/v1/discovery"), &headers, STEP_TIMEOUT)
+        .map_err(|e| e.to_string())?;
+    if !answer.accepted() {
+        return Err(format!("HTTP {}", answer.status));
+    }
+    match answer.body.as_deref().map(Discovery::read) {
+        Some(Ok(found)) => Ok(found),
+        Some(Err(e)) => Err(format!("its answer: {e}")),
+        None => Err("the answer's body was not read whole".to_owned()),
     }
 }
 

@@ -2,7 +2,9 @@
 //! enrolment turns it on and the privacy screen and `doctor --accept` name
 //! it; what is sent reads as the protocol's `InventorySnapshot` and holds no
 //! path, home directory or token; a sink enrolled before it existed sends
-//! none until a person turns it on and accepts the change.
+//! none until a person turns it on and accepts the change; a machine
+//! enrolled while Cloud read an older version sends the newer version's
+//! fields once Cloud reads it (ADR-173).
 
 use std::thread;
 use std::time::Duration;
@@ -11,7 +13,7 @@ use openmoat_protocol::inventory::InventorySnapshot;
 
 use super::{
     FakeCloud, Got, enrol, enrolled, first_batch_with_events, flush_when_free, machine_token,
-    org_key,
+    org_key, status,
 };
 use crate::common::{OK, Sandbox, bash_payload, text};
 use crate::hosts::dir_of;
@@ -124,5 +126,72 @@ fn an_old_enrolment_sends_no_inventory_until_turned_on() {
         !snapshots(&cloud).is_empty(),
         "no inventory: {}",
         text(&out)
+    );
+}
+
+/// `openmoat inventory --deliver`, once no other delivery run holds the lock.
+fn deliver_when_free(sb: &Sandbox) -> std::process::Output {
+    let started = std::time::Instant::now();
+    loop {
+        let out = sb.moat(&["inventory", "--deliver"]);
+        let busy = text(&out).contains("a delivery run is going");
+        if !busy || started.elapsed() > Duration::from_secs(30) {
+            return out;
+        }
+        thread::sleep(Duration::from_millis(200));
+    }
+}
+
+/// The last snapshot the fake received, and its Claude Code entry.
+fn last_snapshot(cloud: &FakeCloud) -> (serde_json::Value, serde_json::Value) {
+    let got = cloud.got(INVENTORY);
+    let body = got.last().expect("no inventory was sent").body.clone();
+    let agent = body["agents"]
+        .as_array()
+        .and_then(|agents| {
+            agents
+                .iter()
+                .find(|a| a["agent"] == Host::ClaudeCode.id())
+                .cloned()
+        })
+        .unwrap_or_else(|| panic!("no Claude Code entry: {body}"));
+    (body, agent)
+}
+
+#[test]
+fn a_machine_enrolled_at_1_2_sends_1_3_fields_once_cloud_reads_1_3() {
+    let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);
+    let cloud = FakeCloud::start(vec![enrolled()]);
+    cloud.speak("1.2");
+    let out = enrol(&sb, &cloud, "\n");
+    assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
+    assert_eq!(status(&sb)["protocol"], "1.2");
+    let out = sb.moat_approving(&["doctor", "--accept"]);
+    assert!(text(&out).contains("re-pinned"), "{}", text(&out));
+
+    // Cloud still reads 1.2: the snapshot has none of 1.3's fields.
+    let out = deliver_when_free(&sb);
+    assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
+    let (body, agent) = last_snapshot(&cloud);
+    assert_eq!(body["v"], "1.2", "{body}");
+    assert!(agent.get("mcp_pinned").is_none(), "{agent}");
+    assert_eq!(status(&sb)["protocol"], "1.2");
+
+    // Cloud is upgraded: a person's request asks it at once.
+    cloud.speak("1.3");
+    let out = deliver_when_free(&sb);
+    assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
+    let (body, agent) = last_snapshot(&cloud);
+    assert_eq!(body["v"], "1.3", "{body}");
+    // `mcp_pinned` is 1.3's, and set for every agent that is present.
+    assert!(agent.get("mcp_pinned").is_some(), "{agent}");
+    assert_eq!(status(&sb)["protocol"], "1.3");
+
+    // The discovery document is asked with no token.
+    let asked = cloud.got("/v1/discovery");
+    assert!(!asked.is_empty(), "Cloud was never asked");
+    assert!(
+        asked.iter().all(|g| g.authorization.is_none()),
+        "the discovery request carried a token"
     );
 }
