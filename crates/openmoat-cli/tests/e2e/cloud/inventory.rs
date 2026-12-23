@@ -142,7 +142,7 @@ fn deliver_when_free(sb: &Sandbox) -> std::process::Output {
     }
 }
 
-/// The last snapshot the fake received, and its Claude Code entry.
+/// The last snapshot the fake received, and the installed agent's entry.
 fn last_snapshot(cloud: &FakeCloud) -> (serde_json::Value, serde_json::Value) {
     let got = cloud.got(INVENTORY);
     let body = got.last().expect("no inventory was sent").body.clone();
@@ -154,7 +154,7 @@ fn last_snapshot(cloud: &FakeCloud) -> (serde_json::Value, serde_json::Value) {
                 .find(|a| a["agent"] == Host::ClaudeCode.id())
                 .cloned()
         })
-        .unwrap_or_else(|| panic!("no Claude Code entry: {body}"));
+        .unwrap_or_else(|| panic!("no {} entry: {body}", Host::ClaudeCode.id()));
     (body, agent)
 }
 
