@@ -23,7 +23,8 @@
 //!   machine) and the tokens a session wrote to a cache, each behind a
 //!   group of `share:` too.
 //! - [`discovery`] (ADR-170): what a Cloud says about itself, read with no
-//!   token: where its Hosted MCP server is.
+//!   token: where its Hosted MCP server is, and (ADR-173) the newest message
+//!   version it reads, which an enrolled machine raises its own to.
 //! - v1.3 (ADR-172): each agent's hook state, trust, liveness, Hosted MCP
 //!   connection and config files in the inventory ([`inventory::ConfigFile`]),
 //!   files named by their host spec's base name only, never a path.

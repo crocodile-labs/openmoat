@@ -18,6 +18,7 @@ mod cloud_inventory;
 mod config;
 mod detach;
 mod flush;
+mod refresh;
 mod send;
 mod sign;
 mod state;

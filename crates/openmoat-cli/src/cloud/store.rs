@@ -7,7 +7,8 @@
 //! - `cloud-org.key`: the organisation key, 64 hex digits, which makes the
 //!   keyed hashes and which Cloud never receives (ADR-152 decision 4);
 //! - `cloud.enrolment.json`: the record: organisation, machine id, API, the
-//!   computer name sent, the protocol version Cloud wrote, and when. Not
+//!   computer name sent, the protocol version Cloud reads (written at
+//!   enrolment, raised by the Cloud sink, ADR-173), and when. Not
 //!   `cloud.json`: that is the Cloud sink's own progress (`<sink>.json`), and
 //!   no sink id holds a `.`.
 
@@ -32,11 +33,21 @@ pub struct Record {
     pub api: String,
     /// The computer name the sign-in showed, when there was one.
     pub name: Option<MachineName>,
-    /// The protocol version Cloud wrote at enrolment: what it reads.
+    /// The protocol version Cloud reads: the one it wrote at enrolment,
+    /// raised by the Cloud sink when Cloud's discovery document names a newer
+    /// one (ADR-173), never above this build's and never lowered.
     pub protocol: Version,
     /// Who holds the organisation key (ADR-156).
     pub key_mode: KeyMode,
     pub enrolled_ms: i64,
+}
+
+impl Record {
+    /// Write the record alone, owner-only: at enrolment, and when the Cloud
+    /// sink raises [`Record::protocol`] (ADR-173).
+    pub fn save(&self, dir: &Path) -> Result<()> {
+        write_private(&record_path(dir), &serde_json::to_vec_pretty(self)?)
+    }
 }
 
 /// A machine's enrolment as stored.
@@ -68,7 +79,7 @@ impl Stored {
             &token_path(dir),
             format!("{}\n", self.token.as_str()).as_bytes(),
         )?;
-        write_private(&record_path(dir), &serde_json::to_vec_pretty(&self.record)?)
+        self.record.save(dir)
     }
 
     /// The record alone, when the machine is enrolled.

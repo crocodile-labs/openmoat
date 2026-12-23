@@ -43,10 +43,13 @@ struct Got {
 }
 
 /// A fake Cloud: answers the device flow from `polls`, accepts leave and
-/// decision batches, and keeps every request.
+/// decision batches, answers its discovery document, and keeps every
+/// request. It reads `speaks`, this build's protocol unless a test says
+/// otherwise ([`FakeCloud::speak`]).
 struct FakeCloud {
     port: u16,
     got: Arc<Mutex<Vec<Got>>>,
+    speaks: Arc<Mutex<String>>,
 }
 
 impl FakeCloud {
@@ -66,6 +69,8 @@ impl FakeCloud {
         let got = Arc::new(Mutex::new(Vec::new()));
         let kept = got.clone();
         let polls = Arc::new(Mutex::new(VecDeque::from(polls)));
+        let speaks = Arc::new(Mutex::new(CURRENT.to_string()));
+        let reads = speaks.clone();
         thread::spawn(move || {
             for stream in listener.incoming() {
                 let Ok(mut stream) = stream else { return };
@@ -86,9 +91,11 @@ impl FakeCloud {
                     authorization,
                     body,
                 });
-                // Cloud reads this build's protocol, so the sink sends every group.
-                let v = CURRENT.to_string();
+                // The version the fake reads: this build's unless a test
+                // says otherwise, so the sink sends every group.
+                let v = reads.lock().unwrap().clone();
                 let answer = match path.as_str() {
+                    "/v1/discovery" => json!({ "version": 1, "mcp": null, "protocol": v }),
                     "/v1/enrol/start" => json!({
                         "v": v, "device_code": "d".repeat(24), "user_code": "KQ7M-4TXD",
                         "verification_uri": "https://app.openmoat.example/device",
@@ -117,7 +124,13 @@ impl FakeCloud {
                 );
             }
         });
-        Self { port, got }
+        Self { port, got, speaks }
+    }
+
+    /// From now on the fake reads `version` (`"1.2"`): its enrolment answers
+    /// carry it, and its discovery document names it.
+    fn speak(&self, version: &str) {
+        version.clone_into(&mut self.speaks.lock().unwrap());
     }
 
     fn api(&self) -> String {

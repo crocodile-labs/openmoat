@@ -29,6 +29,7 @@ use openmoat_core::{Decision, Verdict};
 
 use super::cloud_inventory;
 use super::config::{Config, Sink, Start};
+use super::refresh;
 use super::send::{Ready, Sent};
 use super::state::State;
 use crate::home::Home;
@@ -83,6 +84,20 @@ pub fn run(
             run.waiting = true;
             runs.push(run);
             continue;
+        }
+        // Before the record is read: a Cloud upgraded since enrolment is
+        // written for at once (ADR-173). Never fails the run.
+        if let Some(cloud) = &sink.cloud
+            && refresh::refresh(
+                &mut state,
+                &cloud.delivery_dir,
+                &sink.endpoint,
+                time::now_ms(),
+                forced,
+            )
+            .asked()
+        {
+            state.save(&path)?;
         }
         let ready = match Ready::new(sink, &user_home) {
             Ok(ready) => ready,

@@ -27,7 +27,8 @@ struct Status {
     machine: Option<String>,
     name: Option<String>,
     api: Option<String>,
-    /// The protocol version Cloud wrote at enrolment.
+    /// The protocol version Cloud reads: written at enrolment, raised by the
+    /// Cloud sink when Cloud reads a newer one (ADR-173).
     protocol: Option<String>,
     /// Who holds the organisation key (ADR-156).
     key_mode: Option<KeyMode>,

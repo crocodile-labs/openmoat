@@ -67,6 +67,11 @@ pub struct State {
     /// as it does for decisions. Left out of the file while unused.
     #[serde(default, skip_serializing_if = "InventoryState::unused")]
     pub inventory: InventoryState,
+    /// When a Cloud sink last asked its Cloud which message version it reads
+    /// (ms, ADR-173): a run no person asked for asks at most once a day.
+    /// Left out of the file while unused.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub protocol_asked_ms: Option<i64>,
 }
 
 /// How often a Cloud sink collects the inventory at most.
