@@ -63,6 +63,15 @@ and [trust discovery](https://github.com/openai/codex/blob/rust-v0.166.0/codex-r
   or command of its own, and whose input is not a pipe, file or here-document) needs
   review (`Unchecked`); the deny tells the model to pass the commands instead
   (`bash x.sh`, `bash -c …`, `python3 x.py`, `ssh host cmd` are decided as before).
+  `powershell` and `pwsh` count too, and on Windows `cmd` and the `.exe` names.
+- On Windows Codex runs `Bash` calls in PowerShell (`pwsh`, else `powershell`, else `cmd`:
+  [`shell_detect.rs`](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/shell-command/src/shell_detect.rs)),
+  or in the shell the model names in the call's `shell` argument
+  ([`unified_exec.rs`](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/core/src/tools/handlers/unified_exec.rs)).
+  The hook payload holds the command alone
+  ([`exec_command.rs`](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/core/src/tools/handlers/unified_exec/exec_command.rs)),
+  so the command is read as each of them would run it and the strictest reading decides.
+  Read from the source, not yet confirmed with a real Codex on Windows.
 - Ungoverned: `update_plan`, `list_mcp_resources` and any other tool; code mode's
   `exec`/`wait` and `request_permissions` are not hooked.
 

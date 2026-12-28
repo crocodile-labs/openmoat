@@ -90,10 +90,11 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         },
         ..Reviews::BASE
     },
-    on_hook_failure: "blocks the call when the hook cannot start or exits non-zero without \
-         output, as \
-         the weekly real-agent run of 2026-11-12 observed on Linux and macOS (the \
-         documentation does not say); a slow hook is denied by the guard itself after 30 s, \
+    on_hook_failure: "blocks the call when `openmoat` is missing, cannot start or is killed on \
+         Linux and macOS, because OpenMoat's hook command answers a deny itself then \
+         (Antigravity CLI 1.5.31 and later run the call after a hook that exits non-zero \
+         without output); on Windows, where the shell is not documented, the command has no \
+         such answer, so the call may run; a slow hook is denied by the guard itself after 30 s, \
          before the 600 s `timeout` `openmoat init` writes (ADR-120); what a hook that cannot \
          answer at all before that limit (stopped, or killed with the hook command) or \
          output that is not its JSON does is not documented, so OpenMoat assumes the call \
@@ -101,10 +102,11 @@ pub(crate) static SPEC: HostSpec = HostSpec {
          it can catch)",
     // The hooks page states a 30 s default timeout, the entry's `timeout` in
     // seconds and `enabled: false`, and says nothing of what a failed or
-    // timed-out hook does to the call. The weekly `latest agents` run
-    // 43254846914 (2026-11-12) made the hook binary missing and made it exit
-    // 1 with no output under a real `agy` on Linux and macOS: both times the
-    // call was blocked. A timeout is not tried there; the guard's own deny at
+    // timed-out hook does to the call. In the weekly `latest agents` runs
+    // 49455458784 (1.5.31) and 50850180435 (1.6.1) a real `agy` ran the call
+    // after a hook that exited 1 with no output, so the hook command ends in a
+    // deny of its own (`hook_file.rs`, ADR-109). Run 52354496729 (1.6.4, Linux)
+    // blocked the call with it, the binary crashing and missing. A timeout is not tried there; the guard's own deny at
     // its deadline comes before the 600 s the entry sets (ADR-120).
     hook_failure: crate::HookFailure {
         fails: crate::FailureOutcome::Blocks,
@@ -114,7 +116,7 @@ pub(crate) static SPEC: HostSpec = HostSpec {
                         included), or deleting it",
         sources: &[
             "https://antigravity.google/docs/hooks?tab=cli",
-            "https://github.com/crocodile-labs/openmoat/actions/runs/43254846914",
+            "https://github.com/crocodile-labs/openmoat/actions/runs/52354496729",
         ],
     },
     gaps: "hook only: no OS sandbox from OpenMoat (`enableTerminalSandbox` is the person's to \

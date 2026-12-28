@@ -1,5 +1,6 @@
 //! What `openmoat cloud enrol <org> --pair <code>` shows (ADR-163): no
-//! browser and no question. A wait with the time the code has left while the
+//! browser and no question. The code to compare with the onboarding page
+//! (`super::compare`, ADR-174), a wait with the time the code has left while the
 //! person approves on the onboarding page, then one of: connected and sending,
 //! refused on the page, or the code expired.
 
@@ -64,7 +65,8 @@ pub(super) fn code_refused(failure: &Failure) -> bool {
         .is_some_and(|status| (400..500).contains(&status) && !matches!(status, 404 | 429))
 }
 
-/// The code expired or was refused: how to start again.
+/// The code expired or was refused: how to start again, and what to do when
+/// someone else's machine used the code first, which the page then shows.
 pub(super) fn expired(plan: &Plan<'_>, out: &mut Deferred) -> Result<()> {
     let style = Style::detect();
     let again = if plan.api == crate::cloud::DEFAULT_API {
@@ -80,6 +82,10 @@ pub(super) fn expired(plan: &Plan<'_>, out: &mut Deferred) -> Result<()> {
     writeln!(
         out,
         "  the onboarding page, or run {again} to approve in a browser."
+    )?;
+    writeln!(
+        out,
+        "  If that page asks you to approve a machine now, deny it: it is not this one."
     )?;
     Ok(())
 }

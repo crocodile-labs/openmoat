@@ -34,7 +34,9 @@ Copilot's payload does not name an MCP tool's server, pi has no fetch tool and g
 no file read or fetch tool, so
 scenarios with such a step skip them; on Windows Gemini CLI's shell is PowerShell, goose's `cmd`,
 OpenCode's may be Git Bash, PowerShell or `cmd`, and Cline's is PowerShell, which OpenMoat leaves to them,
-so their shell steps are skipped there)
+so their shell steps are skipped there; Codex and Cursor do not say which shell runs a line,
+so there a line PowerShell reads differently, such as `find . -name x`, may be left to them
+(`passthrough`) where `allow` is expected)
 sends the steps to `openmoat guard --host <host>`
 as that host's hook payload. The scenarios' commands are never executed: only the
 hook runs. It reads the kernel verdict of each step back from the throwaway audit

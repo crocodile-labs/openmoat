@@ -31,13 +31,15 @@ fn a_paired_enrolment_sends_at_once() {
     let shown = text(&out);
     assert_eq!(out.status.code(), Some(OK), "{shown}");
     for line in [
+        "Your code   KQ7M-4TXD",
+        "Approve only if your onboarding page shows the same code",
         "Waiting for approval on your onboarding page…",
         "is connected to Acme Labs",
         "Sending decision metadata now. Never your code, prompts or file contents.",
     ] {
         assert!(shown.contains(line), "missing `{line}`: {shown}");
     }
-    for never in ["Continue?", "doctor --accept", "Your code"] {
+    for never in ["Continue?", "doctor --accept"] {
         assert!(!shown.contains(never), "`{never}` shown: {shown}");
     }
     assert_eq!(

@@ -437,7 +437,8 @@ fn evaluate(
     hangs::enter(Phase::Snapshot);
     let snapshot = Snapshot::load_in(&home)?;
     hangs::enter(Phase::Compile);
-    let compiled = CompiledPolicy::compile(&policy, &ctx)?;
+    let compiled = CompiledPolicy::compile(&policy, &ctx)?
+        .with_windows_shells(request.host.may_run_windows_shells());
     hangs::enter(Phase::Decide);
     let programs = WithOwnBinary {
         snapshot: &snapshot,

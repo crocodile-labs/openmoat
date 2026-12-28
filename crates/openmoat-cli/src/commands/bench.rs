@@ -346,6 +346,12 @@ fn compare(
             hosts::seen(host, call, expect)
         };
         let ok = got.meets(want);
+        // Where the host does not say which Windows shell runs a line, one that
+        // PowerShell cannot be read to run is left to the host: no allow rule.
+        let left_to_host = host.may_run_windows_shells()
+            && matches!(call, Call::Shell(_))
+            && (expect, *got) == (Verdict::Allow, Answer::Passthrough);
+        let rule = rule.filter(|_| !left_to_host);
         let gap = step.gap.as_ref().filter(|_| markers);
         let rules = rules.as_ref();
         let got_word = read_as(*got, causes.get(i).and_then(Option::as_ref));

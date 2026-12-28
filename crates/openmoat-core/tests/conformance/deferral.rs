@@ -54,12 +54,12 @@ fn every_fixture_decides_alike_whenever_its_globs_are_built() {
             || base.clone(),
             |c| EvalContext {
                 cwd: c.cwd.clone(),
+                home: c.home.clone().unwrap_or_else(|| base.home.clone()),
                 project: c.project.clone(),
                 real_project: c.real_project.clone(),
                 real_home: c.real_home.clone(),
                 moved_dirs: c.moved_dirs.clone().into_iter().collect(),
                 case_insensitive_paths: c.case_insensitive_paths,
-                ..base.clone()
             },
         );
         let arguments = fixture.action.arguments();

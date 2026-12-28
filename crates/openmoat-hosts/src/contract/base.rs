@@ -50,6 +50,7 @@ impl HostSpec {
         plugin: super::Plugin::None { why: "" },
         deny_exit: 2,
         ledger: super::Ledger::BASE,
+        windows_shell: super::WindowsShell::AsMapped,
     };
 }
 

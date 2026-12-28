@@ -83,3 +83,10 @@ fn a_post_tool_use_without_a_response_is_an_error_and_answered_with_nothing() {
         assert_eq!(Host::Codex.render_response(&event, &decision), "");
     }
 }
+
+/// The payload does not say which shell runs a command on Windows, so it is
+/// read as each of them there, and as a POSIX line alone elsewhere.
+#[test]
+fn a_command_is_read_as_every_windows_shell_on_windows_only() {
+    assert_eq!(Host::Codex.may_run_windows_shells(), cfg!(windows));
+}

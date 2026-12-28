@@ -91,6 +91,9 @@ struct RepoFixture {
 #[serde(deny_unknown_fields)]
 struct FixtureContext {
     cwd: String,
+    /// The home directory, for a session on Windows (`C:/Users/me`).
+    #[serde(default)]
+    home: Option<String>,
     #[serde(default)]
     project: Option<String>,
     #[serde(default)]
@@ -309,6 +312,8 @@ fn default_policy_conformance() {
     let compiled = CompiledPolicy::compile(&policy, &ctx).expect("default policy must compile");
     let with_decoys = decoys::standard_policy(&policy);
     let with_decoys = decoys::compile(&with_decoys, &ctx);
+    let every_shell = CompiledPolicy::compile(&policy, &ctx).unwrap();
+    let every_shell = every_shell.with_windows_shells(true);
 
     let fixtures = load_fixtures(&root.join("tests/conformance"));
     let total = fixtures.len();
@@ -336,12 +341,12 @@ fn default_policy_conformance() {
                 || ctx.clone(),
                 |c| EvalContext {
                     cwd: c.cwd.clone(),
+                    home: c.home.clone().unwrap_or_else(|| ctx.home.clone()),
                     project: c.project.clone(),
                     real_project: c.real_project.clone(),
                     real_home: c.real_home.clone(),
                     moved_dirs: c.moved_dirs.clone().into_iter().collect(),
                     case_insensitive_paths: c.case_insensitive_paths,
-                    ..ctx.clone()
                 },
             );
             let used = guarded.as_ref().or(merged.as_ref()).unwrap_or(&policy);
@@ -358,6 +363,14 @@ fn default_policy_conformance() {
                 &plain,
                 (&resolver, &links),
                 &fixture.id,
+            );
+            // Reading a command as the Windows shells too only tightens.
+            let every = every_shell.decide_with(&action, &resolver, &links).verdict;
+            assert!(
+                every >= plain.verdict,
+                "{}: the Windows shells loosened {:?} to {every:?}",
+                fixture.id,
+                plain.verdict
             );
         }
         // Taint only tightens: the worst session there is never loosens a verdict.

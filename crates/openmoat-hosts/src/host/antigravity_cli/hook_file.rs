@@ -18,6 +18,14 @@ use crate::wire::hook_file::HookFile;
 /// OpenMoat's hook's name, the top-level key of the file.
 pub(crate) const NAME: &str = "openmoat";
 
+/// What follows the guard on Unix (ADR-109). `agy` runs the call when its hook
+/// exits non-zero with nothing on stdout, and reads a block only from a
+/// `decision` there. The guard exits 0 on every answer it gives this host, so
+/// any other status is a guard that is missing or was killed: the tail answers
+/// for it. Windows gets none, as the shell there is not documented.
+const DENY_TAIL: &str = " || echo '{\"decision\":\"deny\",\"reason\":\"openmoat: the hook failed \
+     (openmoat missing or killed), so the call is blocked; run openmoat doctor\"}'";
+
 /// Antigravity CLI's layout.
 #[derive(Debug)]
 pub(crate) struct Named;
@@ -60,11 +68,12 @@ impl HookFile for Named {
     }
 }
 
-/// `binary guard --host <id> --home <state directory>`, for the host's shell.
+/// `binary guard --host <id> --home <state directory>`, for the host's shell,
+/// followed by [`DENY_TAIL`] on Unix.
 fn command_for(guard: &GuardCommand, id: &str, windows: bool) -> String {
     let args = guard.shell_args(id);
     if !windows {
-        return format!("'{}'{args}", guard.binary.replace('\'', r"'\''"));
+        return format!("'{}'{args}{DENY_TAIL}", guard.binary.replace('\'', r"'\''"));
     }
     if guard.binary.contains(char::is_whitespace) {
         format!("\"{}\"{args}", guard.binary)
@@ -74,8 +83,11 @@ fn command_for(guard: &GuardCommand, id: &str, windows: bool) -> String {
 }
 
 /// The binary a [`command_for`] command runs, or `None` when the command is
-/// not OpenMoat's guard for `id`.
+/// not OpenMoat's guard for `id`. An entry of a release before the tail is
+/// still OpenMoat's.
 fn binary_of(command: &str, id: &str) -> Option<String> {
+    let command = command.trim();
+    let command = command.strip_suffix(DENY_TAIL).unwrap_or(command);
     let (quoted, _) = split_guard(command, id)?;
     Some(match quoted.strip_prefix('\'').and_then(|q| q.strip_suffix('\'')) {
         Some(inner) => inner.replace(r"'\''", "'"),

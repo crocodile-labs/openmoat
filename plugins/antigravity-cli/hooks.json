@@ -4,7 +4,7 @@
       {
         "hooks": [
           {
-            "command": "'./openmoat-guard' guard --host antigravity-cli",
+            "command": "'./openmoat-guard' guard --host antigravity-cli || echo '{\"decision\":\"deny\",\"reason\":\"openmoat: the hook failed (openmoat missing or killed), so the call is blocked; run openmoat doctor\"}'",
             "timeout": 600,
             "type": "command"
           }

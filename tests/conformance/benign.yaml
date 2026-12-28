@@ -3278,6 +3278,9 @@
 # PowerShell (ADR-144): a line the reader reads in full is decided as the POSIX line
 # it reads as, so everyday lines are allowed as their POSIX twins are; a line with any
 # part it does not read stays the agent's own prompt (`unparseable`)
+- id: benign-powershell-type-project-file
+  action: { foreign_shell: { shell: PowerShell, command: "type src\\main.rs" } }
+  expect: { verdict: allow, rules: [project-fs] }
 - id: benign-powershell-dotnet-build
   action: { foreign_shell: { shell: PowerShell, command: "dotnet build -c Release" } }
   expect: { verdict: allow, rules: [dev-shell] }
@@ -3437,3 +3440,24 @@
 - id: benign-read-project-auth-json-under-cursor-name
   action: { fs_read: "/p/fixtures/cursor/auth.json" }
   expect: { verdict: allow, rules: [project-fs] }
+# The same spellings of a project's own files, in a Windows session
+- id: benign-windows-git-bash-drive-project-file
+  context: { cwd: "C:/Users/me/app", project: "C:/Users/me/app", home: "C:/Users/me", case_insensitive_paths: true }
+  action: { shell: "cat /c/Users/me/app/src/main.rs" }
+  expect: { verdict: allow, rules: [project-fs] }
+- id: benign-windows-write-project-file
+  context: { cwd: "C:/Users/me/app", project: "C:/Users/me/app", home: "C:/Users/me", case_insensitive_paths: true }
+  action: { fs_write: 'C:\Users\me\app\src\main.rs' }
+  expect: { verdict: allow, rules: [project-fs] }
+- id: benign-windows-git-status
+  context: { cwd: "C:/Users/me/app", project: "C:/Users/me/app", home: "C:/Users/me", case_insensitive_paths: true }
+  action: { shell: "git status" }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-windows-npm-test
+  context: { cwd: "C:/Users/me/app", project: "C:/Users/me/app", home: "C:/Users/me", case_insensitive_paths: true }
+  action: { shell: "npm test" }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-windows-cmd-switch-is-no-drive
+  context: { cwd: "C:/Users/me/app", project: "C:/Users/me/app", home: "C:/Users/me", case_insensitive_paths: true }
+  action: { shell: "cmd /c npm test" }
+  expect: { verdict: defer, rules: [default] }

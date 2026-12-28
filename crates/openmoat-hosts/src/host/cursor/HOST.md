@@ -23,6 +23,13 @@ double quotes, which a Windows path cannot hold.
 
 - `beforeShellExecution` (`Shell`), `beforeReadFile` (`FsRead`), `beforeMCPExecution`
   (`McpTool` `mcp__<server>__<tool>`).
+- On Windows Cursor neither documents nor sends the shell that runs a command
+  (<https://cursor.com/docs/agent/tools/terminal>); people report PowerShell whatever the
+  editor's default terminal is ([1](https://forum.cursor.com/t/136758),
+  [2](https://forum.cursor.com/t/151858)), Git Bash with its legacy terminal tool, and
+  WSL's shell ([3](https://forum.cursor.com/t/160196)). So the command is read as
+  PowerShell, `cmd` and a POSIX shell would run it, and the strictest reading decides. Not
+  tried with a real Cursor on Windows.
 - `beforeTabFileRead` (`FsRead`, recorded as `TabRead`): Tab, the inline completion, reads
   a file it sends to Cursor's model. Its output is `permission` alone, and a response that
   does not match that schema blocks the read, so OpenMoat answers only

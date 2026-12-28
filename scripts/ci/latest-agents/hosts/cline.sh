@@ -4,6 +4,10 @@
 # (scripts/ci/latest-agents.sh sources this file; the record is in agents.json,
 # written from the host's spec).
 
+# Cline 3.0.77 and later do nothing in a folder no person has trusted; the
+# documented variable stands in for that person in this throwaway home.
+export CLINE_TRUST_WORKSPACE=1
+
 load_hook() {
     # Cline lists the hook files it found; then one headless run against the
     # fake API (its `openai-compatible` provider) must have its
