@@ -68,6 +68,8 @@ struct RepoFixture {
 struct FixtureContext {
     cwd: String,
     #[serde(default)]
+    home: Option<String>,
+    #[serde(default)]
     project: Option<String>,
     #[serde(default)]
     real_project: Option<String>,
@@ -314,8 +316,9 @@ fn context_of(f: &Fixture) -> Context {
     let Some(c) = &f.context else {
         return default_context();
     };
+    let home = c.home.as_deref().unwrap_or("/Users/me");
     let mut ctx =
-        Context::new("/Users/me", c.cwd.clone()).case_insensitive_paths(c.case_insensitive_paths);
+        Context::new(home, c.cwd.clone()).case_insensitive_paths(c.case_insensitive_paths);
     if let Some(p) = &c.project {
         ctx = ctx.project(p.clone());
     }
@@ -345,12 +348,12 @@ fn core_context_of(f: &Fixture) -> core::EvalContext {
         .as_ref()
         .map_or(base.clone(), |c| core::EvalContext {
             cwd: c.cwd.clone(),
+            home: c.home.clone().unwrap_or_else(|| base.home.clone()),
             project: c.project.clone(),
             real_project: c.real_project.clone(),
             real_home: c.real_home.clone(),
             moved_dirs: c.moved_dirs.clone().into_iter().collect(),
             case_insensitive_paths: c.case_insensitive_paths,
-            ..base
         })
 }
 

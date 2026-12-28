@@ -1616,6 +1616,11 @@ something OpenMoat claims to stop.
 <!-- generated:hosts-workdir -->
 - **Codex chooses where a call runs.** Codex sends a call's own working directory as `cwd` (a shell call's `workdir`, which the model picks) and starts every hook in the session's directory. When the `cwd` lies outside the session's project, `openmoat guard` decides the call from the session's directory, as the command run after a `cd` to the `cwd`, with every relative path taken from it: a write from `~/Library/LaunchAgents` is checked as that path, and a model-chosen directory never decides which directory is the project. A session started outside any project (the home directory) keeps a `cwd` inside a git work tree as its project.
 <!-- /generated -->
+- **Windows opens one file by many names.** The spellings POLICY.md §3.2 lists are read as
+  the file they name. Not seen: the bare `/c` of Git Bash (`rm -rf /c`, left to the
+  agent), a directory of Git Bash's own mount table (its `/home` and `/tmp`), a drive made
+  with `subst` or `net use` after the call was decided, an environment variable other than the home
+  in a path, and, for a caller of the SDK that gives no path resolver, an 8.3 short name.
 - **PowerShell is read only as far as the reader's tables go.** A PowerShell line the reader
   reads in full is decided as the POSIX line it reads as (ADR-144): statements, pipelines,
   `&&` and `||`, backtick escapes, `$env:` variables, here-strings, `iex` of one literal

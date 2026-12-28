@@ -41,6 +41,7 @@ struct FixtureAction {
 #[derive(Debug, Deserialize)]
 struct FixtureContext {
     cwd: String,
+    home: Option<String>,
     project: Option<String>,
     real_project: Option<String>,
     real_home: Option<String>,
@@ -100,6 +101,7 @@ fn ir_verdicts_match_the_engine_on_every_lowerable_fixture() {
             None => base.clone(),
             Some(c) => EvalContext {
                 cwd: c.cwd,
+                home: c.home.unwrap_or_else(|| base.home.clone()),
                 project: c.project,
                 real_project: c.real_project,
                 real_home: c.real_home,

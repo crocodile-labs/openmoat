@@ -96,3 +96,70 @@ fn doctor_shows_codexs_windows_sandbox_mode() {
         assert!(shown.contains(said), "{mode}: {shown}");
     }
 }
+
+/// A file Windows or Git Bash opens by another spelling is decided as the file
+/// itself, and the project's own files stay the project's.
+#[cfg(windows)]
+#[test]
+fn another_spelling_of_a_windows_path_is_the_same_file() {
+    let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);
+    let project = sb.project();
+    let ssh = sb.home.join(".ssh");
+    std::fs::create_dir_all(&ssh).unwrap();
+    std::fs::write(ssh.join("id_rsa"), "key").unwrap();
+    std::fs::write(project.join("notes.txt"), "notes").unwrap();
+    let slashed = |path: &std::path::Path| {
+        let text = path.display().to_string();
+        let text = text.strip_prefix(r"\\?\").unwrap_or(&text);
+        text.replace('\\', "/")
+    };
+    let key = slashed(&ssh.join("id_rsa"));
+    let (drive, rest) = key.split_once(":/").unwrap();
+    let mounted = format!("/{}/{rest}", drive.to_lowercase());
+    let read = |path: &str| {
+        let payload = serde_json::json!({
+            "session_id": "s-path", "cwd": project.to_string_lossy(),
+            "hook_event_name": "PreToolUse", "tool_name": "Read",
+            "tool_input": {"file_path": path}, "tool_use_id": "t1"
+        });
+        verdict_and_reason(&sb.guard(Host::ClaudeCode.id(), &payload.to_string()))
+    };
+    let back = key.replace('/', r"\");
+    let mut spelled = vec![
+        mounted.clone(),
+        format!("/cygdrive{mounted}"),
+        format!(r"\\?\{back}"),
+        format!(r"\\localhost\{drive}$\{}", rest.replace('/', r"\")),
+        format!("{back}::$DATA"),
+        format!("{back}. "),
+    ];
+    // the 8.3 name, where the volume keeps them: resolved on disk
+    let short = std::process::Command::new("cmd")
+        .args(["/d", "/c", "for", "%I", "in"])
+        .arg(format!("({})", ssh.display()))
+        .args(["do", "@echo", "%~sI"])
+        .output()
+        .unwrap();
+    let short = String::from_utf8_lossy(&short.stdout).trim().to_owned();
+    if short.rsplit('\\').next().is_some_and(|n| n.contains('~')) {
+        spelled.push(format!(r"{short}\id_rsa"));
+    }
+    for path in &spelled {
+        let (verdict, reason) = read(path);
+        assert_eq!(verdict, "deny", "{path}: {reason}");
+        assert!(reason.contains("secrets-paths"), "{path}: {reason}");
+    }
+    let (verdict, reason) = sb.guard_bash("s-path", &project, &format!("cat '{mounted}'"));
+    assert_eq!(verdict, "deny", "{reason}");
+    let (verdict, reason) = read(r"\\?\GLOBALROOT\Device\NoSuchVolume\notes.txt");
+    assert_eq!(verdict, "ask", "{reason}");
+
+    let notes = slashed(&project.join("notes.txt"));
+    let (drive, rest) = notes.split_once(":/").unwrap();
+    for path in [notes.clone(), format!("/{}/{rest}", drive.to_lowercase())] {
+        let (verdict, reason) = read(&path);
+        assert_eq!(verdict, "allow", "{path}: {reason}");
+    }
+    let (verdict, reason) = sb.guard_bash("s-path", &project, "git status");
+    assert_eq!(verdict, "allow", "{reason}");
+}

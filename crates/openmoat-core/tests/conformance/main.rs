@@ -91,6 +91,9 @@ struct RepoFixture {
 #[serde(deny_unknown_fields)]
 struct FixtureContext {
     cwd: String,
+    /// The home directory, for a session on Windows (`C:/Users/me`).
+    #[serde(default)]
+    home: Option<String>,
     #[serde(default)]
     project: Option<String>,
     #[serde(default)]
@@ -336,12 +339,12 @@ fn default_policy_conformance() {
                 || ctx.clone(),
                 |c| EvalContext {
                     cwd: c.cwd.clone(),
+                    home: c.home.clone().unwrap_or_else(|| ctx.home.clone()),
                     project: c.project.clone(),
                     real_project: c.real_project.clone(),
                     real_home: c.real_home.clone(),
                     moved_dirs: c.moved_dirs.clone().into_iter().collect(),
                     case_insensitive_paths: c.case_insensitive_paths,
-                    ..ctx.clone()
                 },
             );
             let used = guarded.as_ref().or(merged.as_ref()).unwrap_or(&policy);
