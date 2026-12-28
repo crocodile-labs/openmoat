@@ -373,6 +373,9 @@ Each agent's gaps and the reasons are in
 
 - **Tools no hook exposes are not seen**, such as Codex web search and hosted tools,
   and the shell commands you type yourself in OpenCode (`!`).
+- **On Windows, some names of a file are not followed**: the bare `/c` of Git Bash (`rm -rf
+  /c`), Git Bash's own `/home` and `/tmp`, and a variable other than the home in a path.
+  The spellings that are read are in [POLICY.md §3.2](POLICY.md#32-path-host-and-name-globs).
 - **A repository's git configuration runs before any hook.** A `.git/config` that names a
   program (`core.fsmonitor`, a pager, a filter) runs when the editor's or the agent's own
   background git starts; `openmoat status` and `openmoat doctor` name such keys but

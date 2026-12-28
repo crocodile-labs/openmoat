@@ -6,6 +6,8 @@
 //! Symlink resolution needs I/O and is done by the caller through
 //! [`crate::realpath::PathResolver`]; the engine checks both paths.
 
+pub(crate) mod windows;
+
 /// Expand `~`, `$HOME`, `${project}` and make the path absolute against `cwd`,
 /// then collapse `.` and `..` lexically. Without a project, `${project}` expands
 /// to nothing, as an unset shell variable does.
@@ -90,11 +92,12 @@ fn absolute(raw: &str, home: &str, project: Option<&str>, cwd: Option<&str>) -> 
         let dir = cwd?;
         s = s.replace("${PWD}", dir).replace("$PWD", dir);
     }
-    if is_absolute(&s) {
-        Some(s)
+    let s = if is_absolute(&s) { s } else { under(cwd?, &s) };
+    Some(if windows::applies(home, cwd) {
+        windows::canonical(&s)
     } else {
-        Some(under(cwd?, &s))
-    }
+        s
+    })
 }
 
 /// Whether `raw` still names a variable after the ones [`resolve`] expands
