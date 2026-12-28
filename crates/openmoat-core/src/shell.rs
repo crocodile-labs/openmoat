@@ -86,6 +86,7 @@ mod tests;
 mod text;
 pub(crate) mod tokens;
 mod upload;
+pub(crate) mod windows;
 mod wsl;
 
 pub(crate) use error::ClassifyError;

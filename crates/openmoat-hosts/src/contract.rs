@@ -34,6 +34,7 @@ mod system_settings;
 mod tool_token;
 mod weekly;
 mod windows_sandbox;
+mod windows_shell;
 mod workspace;
 
 pub use advisory::{Advisories, Advisory, Platform, Version};
@@ -75,6 +76,7 @@ pub use weekly::{
     WeeklyPayload, WeeklyRun, WeeklyRuns,
 };
 pub use windows_sandbox::{WindowsSandboxLevel, WindowsSandboxMode, WindowsSandboxReader};
+pub use windows_shell::WindowsShell;
 pub(crate) use workspace::Unchecked;
 pub use workspace::WorkspaceSpec;
 
@@ -280,6 +282,8 @@ pub struct HostSpec {
     /// beyond what the other facts name, for the foreign-hook ledger
     /// (ADR-109).
     pub ledger: Ledger,
+    /// Which shell runs its shell tool's commands on Windows.
+    pub windows_shell: WindowsShell,
 }
 
 /// Where a host finds hook files for OpenMoat's event besides OpenMoat's own

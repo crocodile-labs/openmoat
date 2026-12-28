@@ -14,6 +14,7 @@ mod staging;
 mod taint;
 mod trifecta;
 mod unparseable;
+mod windows_shells;
 
 use super::*;
 

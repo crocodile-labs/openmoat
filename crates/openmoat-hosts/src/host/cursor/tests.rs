@@ -351,3 +351,10 @@ fn an_entry_without_this_state_directory_is_stale_and_still_ours() {
     ));
     assert!(layout.remove(&mut root, "cursor"));
 }
+
+/// The payload does not say which shell runs a command on Windows, so it is
+/// read as each of them there, and as a POSIX line alone elsewhere.
+#[test]
+fn a_command_is_read_as_every_windows_shell_on_windows_only() {
+    assert_eq!(Host::Cursor.may_run_windows_shells(), cfg!(windows));
+}

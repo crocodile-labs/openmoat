@@ -102,6 +102,8 @@ pub struct CompiledPolicy<'p> {
     private: Vec<GlobPattern>,
     /// Set when a glob built on first use did not build (`engine/unbuilt.rs`).
     unbuilt: Arc<Unbuilt>,
+    /// [`Self::with_windows_shells`].
+    windows_shells: bool,
 }
 
 #[derive(Debug)]
@@ -186,7 +188,18 @@ impl<'p> CompiledPolicy<'p> {
             private: taint::compile_private(&policy, ctx, &mut built)?,
             policy,
             unbuilt,
+            windows_shells: false,
         })
+    }
+
+    /// When `also`, every [`Action::Shell`] is read as a PowerShell and a `cmd`
+    /// line as well as a POSIX one, and the strictest reading decides: for a
+    /// host on Windows that does not say which shell runs its commands. Only
+    /// tightens.
+    #[must_use]
+    pub fn with_windows_shells(mut self, also: bool) -> Self {
+        self.windows_shells = also;
+        self
     }
 
     /// The policy this was compiled from.
@@ -416,6 +429,7 @@ impl CompiledPolicy<'_> {
     fn opens_as(&self) -> atoms::Opens {
         atoms::Opens {
             as_fetch: self.policy.browser_open_is_fetch(),
+            windows_shells: self.windows_shells,
         }
     }
 

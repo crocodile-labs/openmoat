@@ -9,6 +9,7 @@ use std::path::Path;
 use anyhow::{Result, bail};
 use openmoat_audit::{Event, EventId, Store};
 use openmoat_core::{CompiledPolicy, Verdict};
+use openmoat_hosts::Host;
 
 use crate::cli::{Format, WhyArgs};
 use crate::exit::Code;
@@ -151,7 +152,9 @@ fn decided_now(
             bail!("OpenMoat's pinned files changed; `openmoat doctor` shows what");
         }
         let policy = crate::repo::effective_policy(&verified.home, ctx)?;
-        let compiled = CompiledPolicy::compile(&policy, ctx)?;
+        let host = Host::EVERY.into_iter().find(|h| h.id() == event.host);
+        let compiled = CompiledPolicy::compile(&policy, ctx)?
+            .with_windows_shells(host.is_some_and(Host::may_run_windows_shells));
         let (atoms, _) = compiled.atoms(action, &FsPathResolver);
         Ok(atoms
             .iter()

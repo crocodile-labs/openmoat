@@ -223,6 +223,17 @@ pub(crate) static SPEC: HostSpec = HostSpec {
     // in `~/.agents/skills/` (<https://cursor.com/docs/context/skills>)
     conventions: &[crate::contract::AGENT_SKILLS],
     docs: doc::DOCS,
+    // Cursor's documentation names no shell, and its hook input none either.
+    // People report PowerShell, Git Bash (with its legacy terminal tool) and
+    // WSL's shell, whatever the editor's default terminal is.
+    windows_shell: crate::contract::WindowsShell::NotSent {
+        sources: &[
+            "https://cursor.com/docs/agent/tools/terminal",
+            "https://forum.cursor.com/t/136758",
+            "https://forum.cursor.com/t/151858",
+            "https://forum.cursor.com/t/160196",
+        ],
+    },
     tool_token: crate::ToolToken::NotWithheld {
         why: "Cursor documents neither how it starts tool commands nor a setting for them",
     },

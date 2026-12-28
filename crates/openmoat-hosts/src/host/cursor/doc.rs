@@ -12,7 +12,12 @@ pub(super) const DOCS: HostDocs = HostDocs {
 };
 
 const TOOLS: &[ToolRow] = &[
-    ToolRow::new("`beforeShellExecution`", "`command`", "`Shell`"),
+    ToolRow::new(
+        "`beforeShellExecution`",
+        "`command`, on Windows read as PowerShell and `cmd` too (Cursor does not send its \
+         shell), the strictest reading deciding",
+        "`Shell`",
+    ),
     ToolRow::new("`beforeReadFile`", "`file_path`", "`FsRead`"),
     ToolRow::new(
         "`beforeTabFileRead` (Tab, the inline completion)",
