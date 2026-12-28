@@ -396,7 +396,7 @@ pub fn remove_rights(sid: &str) -> Result<()> {
     let account = sid_from(sid)?;
     // SAFETY: the policy is open; `AllRights` removes every right, and with
     // it the LSA's account object; no list is passed.
-    let status = unsafe { LsaRemoveAccountRights(policy.0, account.0, true, ptr::null(), 0) };
+    let status = unsafe { LsaRemoveAccountRights(policy.0, account.0, 1, ptr::null(), 0) };
     if status == NO_RIGHTS {
         return Ok(());
     }

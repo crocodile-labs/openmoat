@@ -50,7 +50,7 @@ impl Client {
         if roots.is_empty() {
             bail!("no trusted root certificates were found on this system");
         }
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(openmoat_proxy::tls_provider());
         let config = ClientConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
             .context("setting up TLS")?

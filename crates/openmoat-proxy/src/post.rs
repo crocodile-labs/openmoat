@@ -254,7 +254,7 @@ impl std::fmt::Debug for Poster {
 impl Poster {
     /// A client verifying servers against `roots`, resolving with `resolver`.
     pub fn new(roots: &Roots, resolver: Box<dyn Resolve>) -> Result<Self, TlsError> {
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(crate::tls::provider());
         Ok(Self {
             tls: Arc::new(crate::tls::upstream_config(roots, &provider)?),
             resolver,
