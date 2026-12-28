@@ -21,7 +21,7 @@
       "minimum": 0
     },
     "user_code": {
-      "description": "What the person enters.",
+      "description": "What the person enters; in a sign-in with a pairing code, what the\ncommand and the onboarding page both show, for the person to compare\nbefore approving there (ADR-174).",
       "$ref": "#/$defs/UserCode"
     },
     "v": {

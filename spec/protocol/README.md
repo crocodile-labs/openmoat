@@ -212,16 +212,20 @@ makes the form `XXXX-XXXX`). The field is optional and absent without `--pair`; 
 
 - Cloud made the code for a person signed in to that page. It works once, for ten
   minutes, and is used up by the first `EnrolStart` that names it.
-- Cloud answers `EnrolStarted` as before, and the polling is the same. The person
-  approves on the onboarding page itself, not on a page with the user code; the machine
-  opens no browser.
+- Cloud answers `EnrolStarted` as before, and the polling is the same. The machine opens
+  no browser: it shows `user_code` and its own computer name.
+- Cloud must show, on that onboarding page, the `user_code` and `hostname` of the machine
+  that claimed the pairing code, and approve it only when the signed-in person says so
+  there: never because the code was claimed (ADR-174). Until then a poll answers
+  `pending`, with no token and no key.
 - Cloud refuses a start whose code is unknown, used or expired with an HTTP `4xx` other
   than `404` (`404` stays "no such workspace"), and no detail. The machine then says the
   code expired and names both ways on: copy the command again from the page, or enrol
   without `--pair` in a browser. A Cloud that predates the field refuses the start too,
   as every object refuses fields it does not define, and the browser way still works.
 - After `enrolled`, the machine keeps the token, the key and the sink as above, and
-  accepts the sink itself: the person saw what is sent and approved it on the page.
+  accepts the sink itself: the person saw what is sent, compared the code and
+  approved it on the page.
   Only `delivery.yaml` is re-pinned, and only when the file matched its pin before
   enrolment; any other change stays for `openmoat doctor --accept`.
 

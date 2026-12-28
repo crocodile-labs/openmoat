@@ -11,8 +11,9 @@
 //! 3. the summary, and `openmoat doctor --accept`, which starts sending.
 //!
 //! With `--pair <code>`, the command the onboarding page shows (ADR-163), no
-//! browser opens: the person approves on that page, which shows what Cloud
-//! receives, and the command asks only the analytics question (no without a
+//! browser opens: the terminal shows the same code and computer's name as
+//! screen 1, the person compares them with that page and approves there
+//! (ADR-174), and the command asks only the analytics question (no without a
 //! terminal), then keeps the same files and accepts the sink it wrote itself
 //! (`enrol/accept.rs`), so sending starts at once (`enrol/pair.rs` has its
 //! screens).
@@ -177,6 +178,12 @@ pub(super) fn run(
         Err(failure) => return Err(start_failed(plan, &failure)),
     };
     let outcome = if paired {
+        compare(
+            plan,
+            &started,
+            "Approve only if your onboarding page shows",
+            out,
+        )?;
         let mut countdown = pair::Countdown::new(plan.live);
         cloud::poll_showing(endpoint, clock, &started, &mut |left| {
             countdown.show(out, left)
@@ -327,16 +334,7 @@ fn show_code(plan: &Plan<'_>, started: &EnrolStarted, out: &mut Deferred) -> Res
     }
     // On its own line, whole, so it can be copied.
     writeln!(out, "  {address}\n")?;
-    let style = Style::detect();
-    let code = format!("Your code   {}", started.user_code);
-    writeln!(out, "{}", style.bold(&code))?;
-    match &plan.name {
-        Some(name) => writeln!(
-            out,
-            "Check that the browser shows the same code and this computer, {name}."
-        )?,
-        None => writeln!(out, "Check that the browser shows the same code.")?,
-    }
+    compare(plan, started, "Check that the browser shows", out)?;
     // The browser the system opened may not be the one the person is signed in
     // to OpenMoat with.
     let which = if opened {
@@ -345,9 +343,22 @@ fn show_code(plan: &Plan<'_>, started: &EnrolStarted, out: &mut Deferred) -> Res
     } else {
         "Use the browser where you are signed in to OpenMoat."
     };
-    writeln!(out, "\n{}", style.dim(which))?;
+    writeln!(out, "\n{}", Style::detect().dim(which))?;
     writeln!(out, "\nWaiting for you to confirm in the browser…\n")?;
     out.flush()?;
+    Ok(())
+}
+
+/// The code and this computer's name, which the page that approves shows too:
+/// a sign-in someone else started shows another code there. `check` begins the
+/// sentence that says so.
+fn compare(plan: &Plan<'_>, started: &EnrolStarted, check: &str, out: &mut Deferred) -> Result<()> {
+    let code = format!("Your code   {}", started.user_code);
+    writeln!(out, "{}", Style::detect().bold(&code))?;
+    match &plan.name {
+        Some(name) => writeln!(out, "{check} the same code and this computer, {name}.")?,
+        None => writeln!(out, "{check} the same code.")?,
+    }
     Ok(())
 }
 
