@@ -1856,6 +1856,27 @@ something OpenMoat claims to stop.
   attacker, and OpenMoat sends nothing anywhere itself. Events after the newest anchor
   are not covered, and nor are events written before audit schema 2. `openmoat audit
   verify --anchor` checks an export against a recorded head the same way.
+- **A call that cannot be recorded is denied, a busy log is waited for.** Every
+  guard writes to one audit database, so on a busy machine a guard often finds the
+  write lock held by another. It waits up to 2 s of wall-clock time from the first
+  refusal, looking again every 4 to 8 ms (not SQLite's default, which looks only every
+  100 ms after the first fraction of a second, so the longest waiter lost the lock to
+  newer ones and ran out of time while the lock was free many times); a new log's
+  switch to WAL mode, which SQLite refuses at once while another connection writes,
+  is waited for the same way. Opening a log already in WAL mode needs no write lock.
+  A guard that still cannot record within the 2 s denies the call (`kernel-error`), as
+  before: nothing is let through unrecorded, and the error names the step that failed
+  (`open`, `pragma`, `migrate`, `begin`, `chain head`, `append`, `commit`). The tests:
+  `concurrent_writers_each_on_its_own_connection_record_one_chain`,
+  `writers_creating_the_log_together_all_record`,
+  `switching_a_new_log_to_wal_waits_for_a_held_lock`,
+  `opening_a_log_in_wal_mode_does_not_wait_for_the_write_lock`,
+  `a_record_refused_the_write_lock_names_the_begin_step` and
+  `opening_a_missing_log_names_the_open_step`
+  (`crates/openmoat-audit/src/store/tests/concurrency.rs`), the wait's own tests in
+  `crates/openmoat-audit/src/store/lock_wait.rs`, and end to end
+  `concurrent_guards_build_one_chain_that_doctor_verifies`. A machine so loaded that
+  one guard waits more than 2 s still gets the deny.
 - **Reading OpenMoat's state.** `kernel-self` denies the agent reads of the audit log
   and its key, the lock, `hosts.json`, the approvals, the trust records and the MCP pins, and the host
   sandboxes and `openmoat run` carry those denies. Landlock (`openmoat run` on Linux) only

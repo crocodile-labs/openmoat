@@ -1,5 +1,6 @@
 mod chain;
 mod checkpoint;
+mod concurrency;
 mod export;
 mod file_labels;
 mod injected_inputs;
