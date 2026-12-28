@@ -12,8 +12,9 @@
 //!
 //! Started from Cloud's onboarding page (ADR-163), the person runs the
 //! command the page shows, `openmoat cloud enrol <org> --pair <code>`: the
-//! machine sends the [`PairCode`] in [`EnrolStart`], and the person approves
-//! on that page instead of entering the user code. The polling is the same.
+//! machine sends the [`PairCode`] in [`EnrolStart`], the command and the page
+//! both show the user code, and the person compares them and approves on that
+//! page (ADR-174). The polling is the same.
 //!
 //! The token is the machine's alone, revocable from the console, and stored
 //! owner-only under `~/.moat/delivery/` where agents can neither read nor
@@ -229,7 +230,9 @@ pub struct EnrolStarted {
     pub v: Version,
     /// What the machine polls with.
     pub device_code: DeviceCode,
-    /// What the person enters.
+    /// What the person enters; in a sign-in with a pairing code, what the
+    /// command and the onboarding page both show, for the person to compare
+    /// before approving there (ADR-174).
     pub user_code: UserCode,
     /// Where the person enters it.
     pub verification_uri: HttpsUrl,

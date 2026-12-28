@@ -1,7 +1,7 @@
 //! `openmoat cloud enrol <org> --pair <code>` against the fake Cloud: the
-//! code is sent, no browser opens, only analytics is asked, and once the person
-//! approved on the onboarding page the sink enrol wrote is accepted and
-//! nothing else; refused and expired codes keep nothing.
+//! code is sent, the code to compare is shown, no browser opens, only
+//! analytics is asked, and once the person approved on the onboarding page
+//! the sink enrol wrote is accepted and nothing else; refused and expired codes keep nothing.
 
 use openmoat_protocol::enrol::PairCode;
 use serde_json::json;
@@ -101,6 +101,9 @@ fn a_paired_enrolment_sends_the_code_asks_nothing_and_accepts_the_sink_alone() {
         assert_shows(
             &shown,
             &[
+                "Your code   KQ7M-4TXD",
+                "Approve only if your onboarding page shows the same code and this computer, \
+                 maya-mbp.",
                 "Waiting for approval on your onboarding page…",
                 "15:00",
                 "  ctrl+c cancel",
@@ -110,7 +113,7 @@ fn a_paired_enrolment_sends_the_code_asks_nothing_and_accepts_the_sink_alone() {
                 "openmoat cloud leave",
             ],
         );
-        for never in ["Continue?", "doctor --accept", "Your code", "browser"] {
+        for never in ["Continue?", "doctor --accept", "browser"] {
             assert!(!shown.contains(never), "`{never}` shown: {shown}");
         }
         assert_eq!(
@@ -181,7 +184,8 @@ fn a_refused_or_expired_pairing_keeps_nothing() {
     let refused = "✗ Refused on the onboarding page. Nothing was connected.";
     let expired = "✗ This pairing code has expired. Copy the command again from\n  the \
                    onboarding page, or run openmoat cloud enrol acme-labs to approve in a \
-                   browser.";
+                   browser.\n  If that page asks you to approve a machine now, deny it: it is \
+                   not this one.";
     let used = |status: &str| {
         let mut cloud = FakeCloud::answering(vec![]);
         cloud.start_refusal = Some(Failure::Refused(format!("HTTP {status}")));

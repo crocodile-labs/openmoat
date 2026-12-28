@@ -172,6 +172,8 @@ pairing code made for you (ADR-163). Copy it into a terminal on the machine:
 
 ```console
 $ openmoat cloud enrol acme-labs --pair 7KQM-4TXD
+Your code   KQ7M-WDJB
+Approve only if your onboarding page shows the same code and this computer, maya-mbp.
 
 ⠋ Waiting for approval on your onboarding page… 9:41
   ctrl+c cancel
@@ -186,8 +188,12 @@ Share analytics? [y/N]
   Stop any time with openmoat cloud leave.
 ```
 
-No browser opens: the page shows this computer's name and what Cloud receives, and you
-approve there. The one question is whether to share analytics too (ADR-169); Enter is no,
+No browser opens. The page shows what Cloud receives, and the code and the computer's name
+of the machine that used the pairing code: approve there only when both are the ones in
+your terminal, and deny anything else (ADR-174). Nothing is approved for you, and until you
+approve, the machine gets no token and no organisation key.
+
+The one question is whether to share analytics too (ADR-169); Enter is no,
 and only `y` or `yes` turns on the four groups `sessions`, `usage`, `check_time` and
 `answers` (see [The Cloud sink](#the-cloud-sink)). The machine then keeps the same files as
 below and starts sending at once, metadata only unless you said yes: the command starts the
@@ -202,7 +208,10 @@ possession gate on, it asks for your code first.
 The code works once, for ten minutes. Refused on the page, the terminal says `Refused on
 the onboarding page. Nothing was connected.`; a used or expired code says so and names
 both ways on: copy the command again from the page, or run `openmoat cloud enrol
-acme-labs` to approve in a browser. A self-hosted Cloud's page adds `--api <its API>`.
+acme-labs` to approve in a browser. If the page asks you to approve a machine while your
+terminal says the code expired, deny it: someone else used the code first. An older
+`openmoat` shows no code to compare: update it. A self-hosted Cloud's page adds
+`--api <its API>`.
 Like every `cloud enrol`, it refuses to run from an agent or without a terminal.
 
 ### Join in a browser
