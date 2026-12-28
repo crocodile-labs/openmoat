@@ -3,6 +3,8 @@
 use std::fmt;
 use std::path::Path;
 use std::str::FromStr;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use openmoat_core::{Action, Decision, Verdict};
@@ -10,7 +12,6 @@ use rusqlite::{
     Connection, OpenFlags, OptionalExtension, Transaction, TransactionBehavior, params,
 };
 use serde::{Deserialize, Serialize};
-use thiserror::Error;
 
 use crate::{ChainKey, KnownSecrets};
 
@@ -21,6 +22,7 @@ mod export_verify;
 mod file_labels;
 mod held_answers;
 mod injected_inputs;
+mod lock_wait;
 mod mcp_flow;
 mod mcp_tickets;
 mod package;
@@ -61,112 +63,13 @@ pub use session_marks::SessionMark;
 pub use session_writes::{RecordedWrite, SessionWrite, Written};
 pub use shown::{HeldForReview, RAN_AFTER_REVIEW_TOOL, SHOWN_PREFIX};
 
+/// How long a handle waits for a lock another connection holds, in
+/// wall-clock time from the first refusal (`lock_wait.rs`).
 const BUSY_TIMEOUT_MS: u64 = 2000;
 
-/// Why the audit database could not be used. `guard` denies on any of these.
-///
-/// Messages include their cause, so no variant also exposes it as `source`:
-/// a chained report (`{:#}`) would print it twice.
-#[derive(Debug, Error)]
-#[non_exhaustive]
-pub enum StoreError {
-    /// `SQLite` failed (open, query, constraint).
-    #[error("audit database: {0}")]
-    Sqlite(rusqlite::Error),
-    /// The database was written by a newer `moat`.
-    #[error(
-        "audit database schema version {found} is newer than this build supports ({supported})"
-    )]
-    SchemaTooNew {
-        /// Schema version in the file.
-        found: i64,
-        /// Schema version this build supports.
-        supported: i64,
-    },
-    /// A `moat show <id>` argument is not a hex event id.
-    #[error("invalid event id `{0}`; expected hex such as 1f")]
-    InvalidId(String),
-    /// An event could not be encoded for storage.
-    #[error("encoding event: {0}")]
-    Encode(serde_json::Error),
-    /// The database file could not be created or restricted.
-    #[error("audit database file: {0}")]
-    Io(std::io::Error),
-    /// The known secret values are too large to match together (`KnownSecrets`).
-    #[error("the known secret values are too large to mask")]
-    Secrets,
-    /// A cell of an exported event does not decode (verdict, rules or reasons).
-    #[error("exported event {id}: {reason}")]
-    Decode {
-        /// The event.
-        id: EventId,
-        /// What does not decode.
-        reason: String,
-    },
-    /// An event was to be recorded on a handle without the audit key
-    /// (ADR-101). Nothing is written: an event without its MAC would read as
-    /// rewritten, so recording it unkeyed is refused, never done quietly.
-    #[error("the audit key was not given, so no event is recorded without its MAC (ADR-101)")]
-    KeyMissing,
-    /// The audit key file does not parse ([`ChainKey::parse`]); the reason
-    /// never quotes the file.
-    #[error("the audit key file is not valid: {0}")]
-    KeyInvalid(String),
-    /// The log ends before the event the key says keyed events start after:
-    /// events were deleted since the key was made.
-    #[error(
-        "the audit log ends at event {newest}, but its key was made when it reached event {after}: \
-         events were deleted. Keep the file as evidence: move it aside and run `openmoat init` \
-         to start a new log"
-    )]
-    KeyAhead {
-        /// The newest event in the log.
-        newest: EventId,
-        /// Where the key says keyed events start after.
-        after: EventId,
-    },
-    /// Event `after` the key starts from is no longer the one it was made
-    /// after: the events before the key were rewritten.
-    #[error(
-        "event {after} of the audit log no longer has the hash it had when the audit key was \
-         made: the events before the key were rewritten. Keep the file as evidence: move it \
-         aside and run `openmoat init` to start a new log"
-    )]
-    KeyStartChanged {
-        /// Where the key says keyed events start after.
-        after: EventId,
-    },
-    /// The newest event comes after the key's start and has no hash: the
-    /// chain was stripped from keyed events, and a new event would start a
-    /// fresh chain on top of them.
-    #[error(
-        "event {newest} of the audit log has no hash although it was written after the audit key \
-         was made: the chain was removed. Keep the file as evidence: move it aside and run \
-         `openmoat init` to start a new log"
-    )]
-    KeyedEventUnhashed {
-        /// The newest event in the log.
-        newest: EventId,
-    },
-}
-
-impl From<rusqlite::Error> for StoreError {
-    fn from(error: rusqlite::Error) -> Self {
-        Self::Sqlite(error)
-    }
-}
-
-impl From<serde_json::Error> for StoreError {
-    fn from(error: serde_json::Error) -> Self {
-        Self::Encode(error)
-    }
-}
-
-impl From<std::io::Error> for StoreError {
-    fn from(error: std::io::Error) -> Self {
-        Self::Io(error)
-    }
-}
+mod error;
+use error::at;
+pub use error::{Step, StoreError};
 
 /// Row id, shown, parsed and serialised as lowercase hex (`moat show 1f`,
 /// `"id": "1f"`). The integers older builds serialised still deserialise.
@@ -319,6 +222,9 @@ pub struct Store {
     /// A held call's answer, recorded beside each event
     /// ([`Store::with_held_answer`]).
     held: Option<Box<HeldAnswer>>,
+    /// Whether this handle waits for a lock another connection holds
+    /// (`lock_wait.rs`); cleared only for [`Store::try_set_session_cache`].
+    lock_waits: Arc<AtomicBool>,
 }
 
 impl Store {
@@ -328,7 +234,7 @@ impl Store {
             | OpenFlags::SQLITE_OPEN_CREATE
             | OpenFlags::SQLITE_OPEN_NO_MUTEX;
         create_owner_only(path)?;
-        let conn = Connection::open_with_flags(path, flags)?;
+        let conn = Connection::open_with_flags(path, flags).map_err(at(Step::Open))?;
         Self::initialise(conn)
     }
 
@@ -337,7 +243,7 @@ impl Store {
     /// fresh start.
     pub fn open_existing(path: &Path) -> Result<Self, StoreError> {
         let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-        let conn = Connection::open_with_flags(path, flags)?;
+        let conn = Connection::open_with_flags(path, flags).map_err(at(Step::Open))?;
         Self::initialise(conn)
     }
 
@@ -346,9 +252,10 @@ impl Store {
         // `NO_MUTEX` as in the other opens: a `Store` owns its `Connection`, which
         // is not `Sync`, so one thread uses it at a time.
         let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-        let conn = Connection::open_with_flags(path, flags)?;
-        conn.busy_timeout(std::time::Duration::from_millis(BUSY_TIMEOUT_MS))?;
-        let found = schema::version(&conn)?;
+        let mut conn = Connection::open_with_flags(path, flags).map_err(at(Step::Open))?;
+        let lock_waits = Arc::new(AtomicBool::new(true));
+        lock_wait::install(&mut conn, &lock_waits).map_err(at(Step::Pragma))?;
+        let found = schema::version(&conn).map_err(|e| e.at(Step::Open))?;
         // A newer build's rows may hold what this one cannot read (a new verdict):
         // refuse, as the writing path does, instead of showing them wrongly.
         if found > schema::SCHEMA_VERSION {
@@ -368,20 +275,26 @@ impl Store {
             push_commits: None,
             session_mark: None,
             held: None,
+            lock_waits,
         })
     }
 
     /// A throwaway database for tests, keyed with a fixed key that protects
     /// nothing: the database is gone with the handle.
     pub fn open_in_memory() -> Result<Self, StoreError> {
-        Ok(Self::initialise(Connection::open_in_memory()?)?.with_chain_key(ChainKey::throwaway()))
+        let conn = Connection::open_in_memory().map_err(at(Step::Open))?;
+        Ok(Self::initialise(conn)?.with_chain_key(ChainKey::throwaway()))
     }
 
-    fn initialise(conn: Connection) -> Result<Self, StoreError> {
-        conn.busy_timeout(std::time::Duration::from_millis(BUSY_TIMEOUT_MS))?;
-        conn.pragma_update(None, "journal_mode", "WAL")?;
-        conn.pragma_update(None, "synchronous", "NORMAL")?;
-        let added_mac = schema::migrate(&conn)?;
+    /// Set a new connection up: the busy handler, WAL mode, then the schema.
+    /// Each step's failure names the step ([`Step`]).
+    fn initialise(mut conn: Connection) -> Result<Self, StoreError> {
+        let lock_waits = Arc::new(AtomicBool::new(true));
+        lock_wait::install(&mut conn, &lock_waits).map_err(at(Step::Pragma))?;
+        journal_wal(&conn).map_err(at(Step::Pragma))?;
+        conn.pragma_update(None, "synchronous", "NORMAL")
+            .map_err(at(Step::Pragma))?;
+        let added_mac = schema::migrate(&conn).map_err(|e| e.at(Step::Migrate))?;
         Ok(Self {
             conn,
             version: schema::SCHEMA_VERSION,
@@ -393,6 +306,7 @@ impl Store {
             push_commits: None,
             session_mark: None,
             held: None,
+            lock_waits,
         })
     }
 
@@ -547,8 +461,11 @@ impl Store {
         // concurrent `guard` processes would link to the same event and fork
         // the chain. `BEGIN IMMEDIATE` takes the write lock up front (waiting up
         // to the busy timeout); dropping the transaction on error rolls back.
-        let tx = Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)?;
-        let (id, prev_hash) = chain::next_link(&tx, key)?;
+        // Every failure below names its step ([`Step`]), so a lock held past
+        // the busy timeout says where the guard waited.
+        let tx = Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)
+            .map_err(at(Step::Begin))?;
+        let (id, prev_hash) = chain::next_link(&tx, key).map_err(|e| e.at(Step::ChainHead))?;
         // An event at or before where the key says keyed events start would
         // pass as older than the key: the log lost events since it was made.
         if id <= key.after().0 {
@@ -559,7 +476,7 @@ impl Store {
         }
         // Nor on top of events before the key that were rewritten (or dropped
         // with every keyed one after them): the start must be as it was.
-        chain::check_key_start(&tx, key)?;
+        chain::check_key_start(&tx, key).map_err(|e| e.at(Step::ChainHead))?;
         let fields = chain::Fields {
             id,
             ts_ms,
@@ -598,18 +515,26 @@ impl Store {
                 self.phases_cell(),
                 self.push_commits_cell(),
             ],
-        )?;
+        )
+        .map_err(at(Step::Append))?;
+        self.mark_row(&tx, id).map_err(|e| e.at(Step::Append))?;
+        tx.commit().map_err(at(Step::Commit))?;
+        Ok(EventId(id))
+    }
+
+    /// What goes with row `id` in its transaction: the package, session edge
+    /// and held answer marks this handle records with.
+    fn mark_row(&self, tx: &Transaction<'_>, id: i64) -> Result<(), StoreError> {
         if self.from_package {
-            package::mark(&tx, id)?;
+            package::mark(tx, id)?;
         }
         if let Some(mark) = self.session_mark {
-            session_marks::mark(&tx, id, mark)?;
+            session_marks::mark(tx, id, mark)?;
         }
         if let Some(answer) = &self.held {
-            held_answers::mark(&tx, id, answer)?;
+            held_answers::mark(tx, id, answer)?;
         }
-        tx.commit()?;
-        Ok(EventId(id))
+        Ok(())
     }
 
     /// One event by id.
@@ -658,6 +583,22 @@ fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+}
+
+/// Put the database in WAL mode, which the file keeps once set.
+///
+/// The header is read first: a new connection does not know the file's mode
+/// until it reads, and asking for WAL before that turns into a write attempt
+/// that a log already in WAL mode does not need. On a new database the switch
+/// is a write that upgrades a read lock, which `SQLite` refuses at once while
+/// another connection holds the write lock (its busy handler does not cover
+/// it), so two processes creating the log together would fail one of them:
+/// the switch is retried as a held lock is waited for (`lock_wait.rs`).
+fn journal_wal(conn: &Connection) -> rusqlite::Result<()> {
+    lock_wait::retry_busy(|| {
+        conn.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))?;
+        conn.pragma_update(None, "journal_mode", "WAL")
+    })
 }
 
 /// Create the database file owner-only before `SQLite` opens it. `SQLite` gives the

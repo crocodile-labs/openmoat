@@ -12,9 +12,9 @@
 //! the database) is unchanged; the `session_cache` table older builds wrote,
 //! one row per session, is left to them.
 
-use std::time::Duration;
+use std::sync::atomic::Ordering;
 
-use rusqlite::{ErrorCode, OptionalExtension as _, params};
+use rusqlite::{OptionalExtension as _, params};
 
 use super::{EventId, Store, StoreError, row_to_event};
 use crate::store::Event;
@@ -206,22 +206,14 @@ impl Store {
         host: &str,
         cached: &Cached,
     ) -> Result<bool, StoreError> {
-        self.conn.busy_timeout(Duration::ZERO)?;
+        self.lock_waits.store(false, Ordering::Relaxed);
         let written = self.set_session_cache(session_id, host, cached);
         // Restored whatever happened: a later write on this handle (the
         // guard's record) waits for the lock as usual.
-        self.conn
-            .busy_timeout(Duration::from_millis(super::BUSY_TIMEOUT_MS))?;
+        self.lock_waits.store(true, Ordering::Relaxed);
         match written {
             Ok(()) => Ok(true),
-            Err(StoreError::Sqlite(rusqlite::Error::SqliteFailure(error, _)))
-                if matches!(
-                    error.code,
-                    ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked
-                ) =>
-            {
-                Ok(false)
-            }
+            Err(error) if error.is_busy() => Ok(false),
             Err(error) => Err(error),
         }
     }

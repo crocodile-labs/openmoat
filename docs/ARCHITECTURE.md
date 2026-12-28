@@ -958,8 +958,17 @@ needs a new domain tag.
 
 `guard` appends in one `BEGIN IMMEDIATE` transaction: read the newest event's id and
 hash, insert the next event with `id + 1` linked to it, commit. Concurrent `guard`
-processes serialise on SQLite's write lock (busy timeout 2 s), so the chain never
-forks; a write that fails or times out is a `kernel-error` deny as before. The
+processes serialise on SQLite's write lock, so the chain never forks. A connection
+that finds the lock held waits up to 2 s of wall-clock time from the first refusal,
+looking again every 4 to 8 ms, spread between waiters (`store/lock_wait.rs`); SQLite's
+own busy timeout looks only every 100 ms after its first 0.2 s, so under steady
+contention the longest waiter kept losing the lock to newer ones. Opening reads the
+file's header before asking for WAL mode, so a log already in WAL mode opens without
+the write lock; a new log's switch to WAL, a write SQLite refuses at once (without its
+busy handler) while another connection holds the lock, is retried the same way. A
+write that fails or times out is a `kernel-error` deny as before, and its error names
+the step (`audit database (begin): database is locked`; the steps are `open`,
+`pragma`, `migrate`, `begin`, `chain head`, `append` and `commit`). The
 transaction adds about 0.1 ms to a guard call. `openmoat doctor` re-hashes the whole log
 oldest first (about 0.15 s per 100 000 events) and reports the first event that was
 edited (contents do not match its hash), unlinked (an event before it was deleted or
