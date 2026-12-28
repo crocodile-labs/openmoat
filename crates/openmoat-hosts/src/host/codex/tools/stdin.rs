@@ -22,6 +22,7 @@ const PROGRAMS: &[(&[&str], Reads)] = &[
         ],
         shell,
     ),
+    (&["powershell", "pwsh"], powershell),
     (&["python", "python2", "python3", "pypy", "pypy3"], python),
     (&["node", "nodejs"], node),
     (&["ruby", "perl", "php", "lua", "luajit", "julia"], interpreter),
@@ -45,8 +46,17 @@ const PROGRAMS: &[(&[&str], Reads)] = &[
 
 /// The program a simple command of `command` starts that reads its commands
 /// from its input, when one does; `None` for a command line that cannot be
-/// read (it needs review as `unparseable` anyway).
-pub(super) fn reads_commands(command: &str) -> Option<String> {
+/// read (it needs review as `unparseable` anyway). On `windows` the line may
+/// be PowerShell's or `cmd`'s, where `\` separates a path's parts.
+pub(super) fn reads_commands(command: &str, windows: bool) -> Option<String> {
+    reads(command, windows).or_else(|| {
+        (windows && command.contains('\\'))
+            .then(|| reads(&command.replace('\\', "/"), windows))
+            .flatten()
+    })
+}
+
+fn reads(command: &str, windows: bool) -> Option<String> {
     let tokens = lex(command).ok()?;
     let mut simple = Simple::default();
     let mut redirect_target = false;
@@ -66,7 +76,7 @@ pub(super) fn reads_commands(command: &str) -> Option<String> {
             }
             Token::Operator(op) => {
                 if *op != Operator::Background
-                    && let Some(program) = simple.reads()
+                    && let Some(program) = simple.reads(windows)
                 {
                     return Some(program);
                 }
@@ -77,7 +87,7 @@ pub(super) fn reads_commands(command: &str) -> Option<String> {
             }
         }
     }
-    simple.reads()
+    simple.reads(windows)
 }
 
 /// One simple command: its words, and whether its input is not the
@@ -89,13 +99,23 @@ struct Simple<'a> {
 }
 
 impl Simple<'_> {
-    fn reads(&self) -> Option<String> {
+    fn reads(&self, windows: bool) -> Option<String> {
         if self.input_set {
             return None;
         }
         let words = unwrapped(&self.words);
         let (program, args) = words.split_first()?;
         let name = program.rsplit(['/', '\\']).next().unwrap_or(program);
+        let lower = name.to_ascii_lowercase();
+        let name = if windows {
+            lower.strip_suffix(".exe").unwrap_or(&lower)
+        } else {
+            name
+        };
+        // `./cmd` is a project's own program on other systems
+        if windows && name == "cmd" {
+            return cmd(args).then(|| name.to_owned());
+        }
         let reads = PROGRAMS
             .iter()
             .find(|(names, _)| names.contains(&name) || is_versioned_python(name, names))
@@ -224,6 +244,51 @@ fn shell(args: &[&str]) -> bool {
         return false;
     }
     operands(args, &["-o", "+o", "-O", "+O", "--rcfile", "--init-file"]).is_empty()
+}
+
+/// PowerShell reads its input unless given a command (`-Command x`, `-File
+/// x.ps1`, `-EncodedCommand …`, or an operand); `-Command -` reads it, and
+/// `-NoExit` keeps reading it afterwards. Its options may be cut short.
+fn powershell(args: &[&str]) -> bool {
+    const VALUES: &[&str] = &[
+        "executionpolicy", "ep", "windowstyle", "inputformat", "outputformat",
+        "configurationname", "workingdirectory", "wd", "psconsolefile", "settingsfile",
+        "custompipename",
+    ];
+    const RUNS: &[&str] = &["command", "file", "encodedcommand", "ec", "help", "?"];
+    let mut words = args.iter();
+    while let Some(word) = words.next() {
+        let Some(option) = word.strip_prefix(['-', '/']) else {
+            return false;
+        };
+        let option = option.to_ascii_lowercase();
+        let one_of = |names: &[&str]| !option.is_empty() && names.iter().any(|n| n.starts_with(&option));
+        if option.len() > 2 && "noexit".starts_with(&option) {
+            return true;
+        }
+        if one_of(RUNS) {
+            return words.next() == Some(&"-");
+        }
+        // alone it prints the version; Windows PowerShell starts the one it names
+        if one_of(&["version"]) && words.len() == 0 {
+            return false;
+        }
+        if one_of(VALUES) || one_of(&["version"]) {
+            words.next();
+        }
+    }
+    true
+}
+
+/// `cmd` reads its input unless given `/c` or `/r` (`//c` from Git Bash);
+/// `/k` keeps reading it afterwards.
+fn cmd(args: &[&str]) -> bool {
+    let switch = args.iter().find_map(|a| {
+        let switch = a.strip_prefix('/')?.trim_start_matches('/');
+        let first = switch.chars().next()?.to_ascii_lowercase();
+        matches!(first, 'c' | 'r' | 'k' | '?').then_some(first)
+    });
+    matches!(switch, None | Some('k'))
 }
 
 /// Python reads its input with no script, with `-` or with `-i`.

@@ -63,6 +63,7 @@ and [trust discovery](https://github.com/openai/codex/blob/rust-v0.166.0/codex-r
   or command of its own, and whose input is not a pipe, file or here-document) needs
   review (`Unchecked`); the deny tells the model to pass the commands instead
   (`bash x.sh`, `bash -c …`, `python3 x.py`, `ssh host cmd` are decided as before).
+  `powershell` and `pwsh` count too, and on Windows `cmd` and the `.exe` names.
 - Ungoverned: `update_plan`, `list_mcp_resources` and any other tool; code mode's
   `exec`/`wait` and `request_permissions` are not hooked.
 

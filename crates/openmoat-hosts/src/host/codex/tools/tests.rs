@@ -60,7 +60,7 @@ fn a_start_that_reads_commands_from_input_is_told_from_one_that_does_not() {
         "bun repl",
         "su",
     ] {
-        assert!(reads_commands(command).is_some(), "{command}");
+        assert!(reads_commands(command, false).is_some(), "{command}");
     }
     for command in [
         "bash script.sh",
@@ -102,8 +102,47 @@ fn a_start_that_reads_commands_from_input_is_told_from_one_that_does_not() {
         "su -c id",
         "nohup bash",
     ] {
-        assert_eq!(reads_commands(command), None, "{command}");
+        assert_eq!(reads_commands(command, false), None, "{command}");
     }
+}
+
+/// The same on Windows, where a shell is PowerShell, `cmd` or a `bash.exe`
+/// named by a path with `\`.
+#[test]
+fn a_windows_shell_that_reads_its_input_is_told_from_one_that_does_not() {
+    for command in [
+        "powershell",
+        "pwsh -NoProfile",
+        "PowerShell.exe -ExecutionPolicy Bypass",
+        "pwsh -NoExit -Command ls",
+        "pwsh -Command -",
+        "powershell -Version 5.1",
+        "cmd",
+        "cmd.exe /k dir",
+        r"C:\Windows\System32\cmd.exe",
+        r"& 'C:\Program Files\Git\bin\bash.exe' -i",
+        "python.exe",
+    ] {
+        assert!(reads_commands(command, true).is_some(), "{command}");
+    }
+    for command in [
+        "powershell -Command ls",
+        "pwsh -c 'git status'",
+        "pwsh -NoProfile -File x.ps1",
+        "pwsh ./x.ps1",
+        "powershell -enc AAAA",
+        "pwsh -Version",
+        "cmd /c dir",
+        "cmd.exe //c dir",
+        "cmd /d /s /c 'npm test'",
+        r"python.exe .\x.py",
+        r"type src\main.rs",
+        "Get-Content README.md",
+    ] {
+        assert_eq!(reads_commands(command, true), None, "{command}");
+    }
+    // elsewhere `./cmd` is a project's own program
+    assert_eq!(reads_commands("./cmd serve", false), None);
 }
 
 #[test]
