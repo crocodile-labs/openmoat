@@ -34,7 +34,15 @@ const OSES = Object.keys(INSTALL) as Os[];
 
 const STATUS_DOT: Record<AgentStatus, string> = { protected: 'ok', fix: 'warn', unprotected: 'bad' };
 
-/** What protects the agent, and the command that fixes it when something should. */
+/**
+ * What the person does in the agent before it runs a new or changed hook, by the agent's
+ * name (the facts, from each host's spec); `null` for an agent that runs it at once.
+ */
+function trustStep(agent: string): string | null {
+  return hosts.agents.find((h) => h.name === agent || h.id === agent)?.trust_step ?? null;
+}
+
+/** What protects the agent, and what fixes it when something should. */
 function ProtectionCell({ r, p }: { readonly r: InventoryRow; readonly p: string }) {
   const s = agentStatus(r);
   const text =
@@ -49,12 +57,14 @@ function ProtectionCell({ r, p }: { readonly r: InventoryRow; readonly p: string
             : r.protection === 'openmoat-run'
               ? m.protection.run
               : m.protection.hook(p);
+  // A hook the agent does not trust yet is fixed in the agent itself, not by a command.
+  const trust = r.hook === 'not-trusted' && s === 'fix' ? trustStep(r.agent) : null;
   return (
     <span className="ag-prot">
       <span>{text}</span>
       {s !== 'protected' && (
         <span className="ag-fix">
-          {m.fix} <CmdText>{s === 'unprotected' ? m.initFix : m.acceptFix}</CmdText>
+          {m.fix} {trust !== null ? m.trustFix(trust) : <CmdText>{s === 'unprotected' ? m.initFix : m.acceptFix}</CmdText>}
         </span>
       )}
     </span>
@@ -243,7 +253,10 @@ export default function AgentsPage() {
               ) : (
                 rows.map((r) => {
                   const s = agentStatus(r);
-                  const protection = to(`machines/${encodeURIComponent(cloud ? r.machine : 'local')}/protection`);
+                  // Machine pages are addressed by the machine's id; the name only from a
+                  // server that does not send the id yet.
+                  const machinePath = `machines/${encodeURIComponent(cloud ? (r.machineId ?? r.machine) : 'local')}`;
+                  const protection = to(`${machinePath}/protection`);
                   return (
                     <tr key={r.id}>
                       <td>
@@ -253,7 +266,7 @@ export default function AgentsPage() {
                         </span>
                       </td>
                       <td>
-                        <Link {...identProps(r.machine, 'cell-link')} to={to(`machines/${encodeURIComponent(cloud ? r.machine : 'local')}`)}>
+                        <Link {...identProps(r.machine, 'cell-link')} to={to(machinePath)}>
                           {r.machine}
                         </Link>
                       </td>

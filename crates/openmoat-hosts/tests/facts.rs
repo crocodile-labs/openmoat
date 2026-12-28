@@ -33,6 +33,10 @@ fn document() -> Value {
                 "speaks": spec.speaks.map(Host::id),
                 "own_sandbox": spec.sandbox.is_some(),
                 "protection": spec.docs.protection,
+                // What the person does in the agent itself before it runs a new or changed
+                // hook (`null`: the agent runs it at once). The console shows it as the fix
+                // for a hook the agent does not trust yet.
+                "trust_step": spec.install.as_ref().and_then(|i| i.trust_step),
             })
         })
         .collect();

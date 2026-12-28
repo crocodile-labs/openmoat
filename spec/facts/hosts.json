@@ -7,7 +7,8 @@
       "name": "Claude Code",
       "own_sandbox": true,
       "protection": "hook + OS sandbox (macOS, Linux, WSL2); hook only on native Windows",
-      "speaks": null
+      "speaks": null,
+      "trust_step": null
     },
     {
       "id": "codex",
@@ -15,7 +16,8 @@
       "name": "Codex",
       "own_sandbox": true,
       "protection": "hook + OS sandbox",
-      "speaks": null
+      "speaks": null,
+      "trust_step": "open Codex and trust OpenMoat's hooks in /hooks; Codex runs a changed hook only then"
     },
     {
       "id": "cursor",
@@ -23,7 +25,8 @@
       "name": "Cursor",
       "own_sandbox": true,
       "protection": "hook + OS sandbox (macOS, Linux); hook only on Windows",
-      "speaks": null
+      "speaks": null,
+      "trust_step": null
     },
     {
       "id": "openclaw",
@@ -31,7 +34,8 @@
       "name": "OpenClaw",
       "own_sandbox": false,
       "protection": "hook only",
-      "speaks": null
+      "speaks": null,
+      "trust_step": null
     },
     {
       "id": "copilot-cli",
@@ -39,7 +43,8 @@
       "name": "GitHub Copilot CLI",
       "own_sandbox": false,
       "protection": "hook only",
-      "speaks": null
+      "speaks": null,
+      "trust_step": null
     },
     {
       "id": "pi",
@@ -47,7 +52,8 @@
       "name": "pi",
       "own_sandbox": false,
       "protection": "hook only",
-      "speaks": null
+      "speaks": null,
+      "trust_step": null
     },
     {
       "id": "gemini-cli",
@@ -55,7 +61,8 @@
       "name": "Gemini CLI",
       "own_sandbox": false,
       "protection": "hook only",
-      "speaks": null
+      "speaks": null,
+      "trust_step": null
     },
     {
       "id": "opencode",
@@ -63,7 +70,8 @@
       "name": "OpenCode",
       "own_sandbox": false,
       "protection": "hook only",
-      "speaks": null
+      "speaks": null,
+      "trust_step": null
     },
     {
       "id": "hermes",
@@ -71,7 +79,8 @@
       "name": "Hermes Agent",
       "own_sandbox": false,
       "protection": "hook only",
-      "speaks": null
+      "speaks": null,
+      "trust_step": null
     },
     {
       "id": "cline",
@@ -79,7 +88,8 @@
       "name": "Cline CLI",
       "own_sandbox": false,
       "protection": "hook only",
-      "speaks": null
+      "speaks": null,
+      "trust_step": null
     },
     {
       "id": "goose",
@@ -87,7 +97,8 @@
       "name": "goose",
       "own_sandbox": false,
       "protection": "hook only",
-      "speaks": null
+      "speaks": null,
+      "trust_step": null
     },
     {
       "id": "antigravity-cli",
@@ -95,7 +106,8 @@
       "name": "Antigravity CLI",
       "own_sandbox": false,
       "protection": "hook only",
-      "speaks": null
+      "speaks": null,
+      "trust_step": null
     },
     {
       "id": "qwen-code",
@@ -103,7 +115,8 @@
       "name": "Qwen Code",
       "own_sandbox": false,
       "protection": "hook only",
-      "speaks": null
+      "speaks": null,
+      "trust_step": null
     },
     {
       "id": "crush",
@@ -111,7 +124,8 @@
       "name": "Crush",
       "own_sandbox": false,
       "protection": "hook only",
-      "speaks": null
+      "speaks": null,
+      "trust_step": null
     },
     {
       "id": "continue",
@@ -119,7 +133,8 @@
       "name": "Continue CLI",
       "own_sandbox": false,
       "protection": "not checked yet; use `openmoat run`",
-      "speaks": "claude-code"
+      "speaks": "claude-code",
+      "trust_step": null
     }
   ],
   "count": 14

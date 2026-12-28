@@ -29,6 +29,8 @@ export const m = {
   fix: 'Fix:',
   initFix: 'openmoat init',
   acceptFix: 'openmoat doctor --accept',
+  /** The agent's own trust step (the facts), as a sentence. */
+  trustFix: (step: string) => `${step.charAt(0).toUpperCase()}${step.slice(1)}`,
   servers: (n: number) => counted(n, 'server', 'servers'),
   foot: (agents: number, machines: number) => `${counted(agents, 'agent', 'agents')} · ${counted(machines, 'machine', 'machines')}`,
   open: (agent: string, machine: string) => `${agent} on ${machine}: protection`,
