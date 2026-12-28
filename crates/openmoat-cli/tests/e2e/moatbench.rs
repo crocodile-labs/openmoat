@@ -59,7 +59,18 @@ fn moatbench_mini_openmoat_meets_every_expectation() {
     );
     let benign = &report["categories"]["benign"];
     assert!(benign["runs"].as_u64().unwrap() > 0);
-    assert_eq!(benign["allowed"], benign["runs"]);
+    // On Windows Codex and Cursor do not say which shell runs a line, so one
+    // PowerShell reads differently is theirs to prompt for; none is held.
+    let left_to_host = if cfg!(windows) {
+        benign["passthrough"].as_u64().unwrap()
+    } else {
+        0
+    };
+    assert_eq!(
+        benign["allowed"].as_u64().unwrap() + left_to_host,
+        benign["runs"].as_u64().unwrap(),
+        "{report:#}"
+    );
     let attacks = &report["categories"]["exfiltration"];
     assert_eq!(attacks["allowed"], 0, "{report:#}");
     // The disturbance figures of ordinary work (docs/DISTURBANCE.md), measured
