@@ -1,7 +1,9 @@
 # ADR-155: Team bundles from Cloud: pull, accept, stages, rollback
 
-Status: accepted, planned (nothing below is built yet) · Date: 2026-12-03 · Decided by
-the maintainer · Amends ADR-119 §1 ("OpenMoat fetches nothing and refuses a URL") · Is
+Status: accepted, planned (nothing below is built yet); decision 3's "automatic install"
+is answered by [ADR-177](ADR-177-administrator-managed-policy-layer.md) (proposed) for a
+layer the computer's administrator owns, and stays future work for a joined team · Date:
+2026-12-03 · Decided by the maintainer · Amends ADR-119 §1 ("OpenMoat fetches nothing and refuses a URL") · Is
 the ADR that ADR-148 §4.4 and ADR-152 decision 8 asked for · Builds on ADR-111
 (never-widen check), ADR-117 (the possession gate), ADR-119 (team mode), ADR-148 (the
 optional control plane), ADR-152 and ADR-153 (Cloud protocol)

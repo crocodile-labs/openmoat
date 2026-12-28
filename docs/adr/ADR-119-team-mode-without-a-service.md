@@ -2,7 +2,10 @@
 
 Status: accepted, released in 0.27.0; its "without a hosted service" amended by
 [ADR-148](ADR-148-optional-control-plane.md) (an optional control plane may receive the
-same delivery and inventory output; this mode needs no service and stays complete) · Date: 2026-11-23 · Builds on ADR-022 (repository policy), ADR-031
+same delivery and inventory output; this mode needs no service and stays complete); its
+"updates wait for a person" (§3) amended by
+[ADR-177](ADR-177-administrator-managed-policy-layer.md) (proposed: a separate layer an
+administrator installs unattended; a joined team still waits for its person) · Date: 2026-11-23 · Builds on ADR-022 (repository policy), ADR-031
 (signed policy and packs), ADR-064 (required protection level), ADR-081 (live audit
 delivery), ADR-104 (hook liveness), ADR-108 (protection score), ADR-109 (foreign-hook
 ledger), ADR-110 (signed checkpoints), ADR-111 (never-widen check), ADR-114 (MCP package
