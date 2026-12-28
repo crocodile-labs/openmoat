@@ -312,9 +312,8 @@ fn default_policy_conformance() {
     let compiled = CompiledPolicy::compile(&policy, &ctx).expect("default policy must compile");
     let with_decoys = decoys::standard_policy(&policy);
     let with_decoys = decoys::compile(&with_decoys, &ctx);
-    let every_shell = CompiledPolicy::compile(&policy, &ctx)
-        .expect("default policy must compile")
-        .with_windows_shells(true);
+    let every_shell = CompiledPolicy::compile(&policy, &ctx).unwrap();
+    let every_shell = every_shell.with_windows_shells(true);
 
     let fixtures = load_fixtures(&root.join("tests/conformance"));
     let total = fixtures.len();
