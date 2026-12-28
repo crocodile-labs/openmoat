@@ -30,7 +30,9 @@ Seatbelt network and command wrappers; no `PreToolUse` payload or decision chang
 Codex ignores `args`: OpenMoat writes one POSIX shell-quoted `command`, plus
 `commandWindows` and `statusMessage: "OpenMoat"`. Both versions execute the string
 through `$SHELL -lc` (fallback `/bin/sh`), or `%COMSPEC% /C` (fallback `cmd.exe`).
-The Windows override invokes Windows PowerShell with a UTF-16 encoded command, so
+The Windows override invokes Windows PowerShell, by its full path in the system directory
+Windows names (never a bare `powershell.exe`, which cmd would look for in the project
+first), with a UTF-16 encoded command, so
 spaces, apostrophes, percent signs and other shell characters in paths survive cmd's
 expansion; PowerShell propagates the guard's exit code. Custom command shells must
 support the corresponding invocation.

@@ -1,17 +1,19 @@
 //! The Win32 calls behind the state directory's access list (ADR-083): this
 //! process's account, a folder's owner and DACL, and a new DACL of exactly
-//! two entries. The only file of the state-directory code with `unsafe`:
+//! two entries; and where Windows keeps its own programs. The only file of the state-directory code with `unsafe`:
 //! every Win32 call is foreign code. Each buffer Windows allocates is freed
 //! by a [`Local`] guard and the token handle closed by a [`Handle`] guard, on
 //! every path out.
 //!
 //! Paths come in as NUL-terminated UTF-16 (`windows.rs` makes them).
 
-use std::ffi::c_void;
+use std::ffi::{OsString, c_void};
+use std::os::windows::ffi::OsStringExt as _;
+use std::path::PathBuf;
 use std::ptr::{self, addr_of};
 
 use anyhow::{Result, bail};
-use windows_sys::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HANDLE, LocalFree};
+use windows_sys::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HANDLE, LocalFree, MAX_PATH};
 use windows_sys::Win32::Security::Authorization::{
     ConvertSidToStringSidW, ConvertStringSidToSidW, GetNamedSecurityInfoW, SE_FILE_OBJECT,
     SetNamedSecurityInfoW,
@@ -23,6 +25,7 @@ use windows_sys::Win32::Security::{
     OBJECT_INHERIT_ACE, OWNER_SECURITY_INFORMATION, PROTECTED_DACL_SECURITY_INFORMATION,
     PSECURITY_DESCRIPTOR, PSID, SE_DACL_PROTECTED, TOKEN_QUERY, TOKEN_USER, TokenUser,
 };
+use windows_sys::Win32::System::SystemInformation::GetSystemDirectoryW;
 use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 
 use crate::state_acl::{Descriptor, RawAce, SYSTEM};
@@ -34,6 +37,20 @@ const FILE_ALL_ACCESS: u32 = 0x001F_01FF;
 /// `ACCESS_DENIED_ACE`).
 const ACCESS_ALLOWED_ACE_TYPE: u8 = 0;
 const ACCESS_DENIED_ACE_TYPE: u8 = 1;
+
+/// The system directory Windows names; `None` when the call fails or the path
+/// does not fit `MAX_PATH`, which Windows keeps its own within.
+#[expect(unsafe_code, reason = "GetSystemDirectoryW is foreign code")]
+pub fn system_directory() -> Option<PathBuf> {
+    let mut units = [0_u16; MAX_PATH as usize];
+    // SAFETY: the buffer is this frame's own and holds the MAX_PATH units the
+    // call is told it may write.
+    let len = unsafe { GetSystemDirectoryW(units.as_mut_ptr(), MAX_PATH) };
+    // 0 is a failure; MAX_PATH or more is the size a longer path would need.
+    (1..MAX_PATH)
+        .contains(&len)
+        .then(|| OsString::from_wide(&units[..len as usize]).into())
+}
 
 /// A buffer Windows allocated with `LocalAlloc`, freed when dropped.
 struct Local(*mut c_void);

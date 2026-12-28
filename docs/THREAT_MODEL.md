@@ -1041,6 +1041,8 @@ something OpenMoat claims to stop.
 - **A miswired command can skip the guard.** Codex 0.160.1–0.166.0 ignores `args`
   in command hooks. OpenMoat writes the guard arguments in `command` and supplies
   `commandWindows`; `init`, `policy upgrade` and `sandbox sync` repair legacy entries.
+  `commandWindows` starts PowerShell by its full path in the system directory Windows
+  names, so a `powershell.exe` in the project Codex was started in never answers for it.
   Bare `openmoat` denies hook JSON on non-terminal stdin with exit 2 and stderr.
   This does not protect a missing binary or an untrusted hook: Codex skips those.
   `status` and `doctor` reject the legacy shape but only warn about the user's

@@ -215,8 +215,11 @@ impl HostConfig {
     /// What OpenMoat's hook runs: `binary guard --host <id> --home <state
     /// directory>`, the one place each layout's command comes from (ADR-071).
     pub fn guard(&self, binary: &Path) -> openmoat_hosts::GuardCommand {
-        openmoat_hosts::GuardCommand::new(binary.to_string_lossy())
-            .with_home(crate::home::arg_form(&self.state_dir))
+        let guard = openmoat_hosts::GuardCommand::new(binary.to_string_lossy())
+            .with_home(crate::home::arg_form(&self.state_dir));
+        #[cfg(windows)]
+        let guard = guard.with_system_dir(crate::state_acl::system_directory().to_string_lossy());
+        guard
     }
 
     /// The configuration directory, the one `hosts.json` records.

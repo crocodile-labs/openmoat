@@ -62,9 +62,28 @@ fn windows_command(guard: &GuardCommand, id: &str) -> String {
     );
     let bytes: Vec<u8> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
     format!(
-        "powershell.exe -NoProfile -NonInteractive -EncodedCommand {}",
+        "{} -NoProfile -NonInteractive -EncodedCommand {}",
+        powershell(guard.system_dir.as_deref()),
         base64(&bytes)
     )
+}
+
+/// Windows PowerShell as the command names it: by its full path, because cmd
+/// looks for a bare name in the session's directory before `PATH`, and a
+/// project's own `powershell.exe` would answer in the guard's place. `None` is
+/// an entry written off Windows, where Codex never runs this command.
+fn powershell(system_dir: Option<&str>) -> String {
+    let path = match system_dir {
+        Some(dir) => format!(r"{dir}\WindowsPowerShell\v1.0\powershell.exe"),
+        None => return "powershell.exe".to_owned(),
+    };
+    // Bare where it can be: a PowerShell command shell reads a quoted path as
+    // a string, not as a command.
+    if path.contains(char::is_whitespace) {
+        format!("\"{path}\"")
+    } else {
+        path
+    }
 }
 
 fn base64(bytes: &[u8]) -> String {

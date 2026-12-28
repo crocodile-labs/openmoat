@@ -24,7 +24,8 @@ pub const HOME_FLAG: &str = "--home";
 /// ([`crate::HookSpec::names_event`]).
 pub const EVENT_FLAG: &str = "--event";
 
-/// The guard command of a hook entry: the binary and the state directory.
+/// The guard command of a hook entry: the binary, the state directory, and on
+/// Windows where the system's own programs are.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GuardCommand {
     /// The binary's path, as the hook runs it.
@@ -35,6 +36,10 @@ pub struct GuardCommand {
     /// The hook event the entry is for ([`EVENT_FLAG`]); `None` for an entry
     /// whose payload names its own event.
     pub event: Option<&'static str>,
+    /// Windows' system directory (`C:\Windows\System32`), for a host whose
+    /// command names one of the system's programs (Codex's PowerShell). `None`
+    /// off Windows, where no such command runs.
+    pub system_dir: Option<String>,
 }
 
 impl GuardCommand {
@@ -45,6 +50,7 @@ impl GuardCommand {
             binary: binary.into(),
             home: None,
             event: None,
+            system_dir: None,
         }
     }
 
@@ -63,6 +69,15 @@ impl GuardCommand {
     pub fn with_home(self, home: impl Into<String>) -> Self {
         Self {
             home: Some(home.into()),
+            ..self
+        }
+    }
+
+    /// This command naming `dir` as Windows' system directory.
+    #[must_use]
+    pub fn with_system_dir(self, dir: impl Into<String>) -> Self {
+        Self {
+            system_dir: Some(dir.into()),
             ..self
         }
     }
