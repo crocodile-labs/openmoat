@@ -10,7 +10,7 @@ use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdout, Command, Output, Stdio};
 
-use openmoat_hosts::Host;
+use openmoat_hosts::{FailState, Host, Platform};
 use serde_json::Value;
 use tempfile::TempDir;
 
@@ -36,10 +36,18 @@ pub const REVIEW: i32 = 3;
 /// Usage or configuration error from a command a person ran.
 pub const USAGE: i32 = 64;
 
+/// The platform the tests read a host's facts for: they differ on native
+/// Windows only (`HookFailure::on`).
+pub const PLATFORM: Platform = if cfg!(windows) {
+    Platform::Windows
+} else {
+    Platform::Linux
+};
+
 /// The version each host whose hook entries ask to block a failed hook's call
 /// is told it has, through the variable debug builds read it from instead of
 /// running the host (`MOAT_<ID>_VERSION`, `install/on_failure.rs`): the first
-/// that reads the flag, so `moat init` writes it.
+/// whose block holds on this system, so `moat init` writes the flag.
 fn flag_versions() -> impl Iterator<Item = (String, String)> {
     openmoat_hosts::Host::ALL.into_iter().filter_map(|host| {
         let spec = host.spec();
@@ -47,7 +55,12 @@ fn flag_versions() -> impl Iterator<Item = (String, String)> {
             .install
             .as_ref()
             .is_some_and(|i| i.hooks.iter().any(|h| h.block_on_failure));
-        let (major, minor, patch) = spec.hook_failure.flag_since().filter(|_| asks)?;
+        let FailState::ClosedFrom((major, minor, patch)) = spec.hook_failure.state(PLATFORM) else {
+            return None;
+        };
+        if !asks {
+            return None;
+        }
         let variable = format!(
             "MOAT_{}_VERSION",
             host.id().to_ascii_uppercase().replace('-', "_")

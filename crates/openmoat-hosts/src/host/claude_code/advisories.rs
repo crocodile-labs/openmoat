@@ -124,3 +124,23 @@ pub(super) const ADVISORIES: Advisories = Advisories {
         ),
     ],
 };
+
+#[cfg(test)]
+mod tests {
+    use super::{ADVISORIES, Platform};
+    use crate::FailState;
+
+    /// On native Windows a hook's block holds without Git Bash only from the
+    /// newest of the changelog's fixes, which strict mode waits for (ADR-176);
+    /// the flag is written from the version that reads it, there too.
+    #[test]
+    fn windows_trusts_a_later_version_than_the_one_that_reads_the_flag() {
+        let facts = &super::super::SPEC.hook_failure;
+        let hook_fixes = ADVISORIES.list.iter().filter(|a| a.source == super::CHANGELOG);
+        let fixed = hook_fixes.map(|a| a.fixed).max().unwrap();
+        assert_eq!(facts.state(Platform::Windows), FailState::ClosedFrom(fixed));
+        let flag = facts.flag_since().unwrap();
+        assert_eq!(facts.state(Platform::Linux), FailState::ClosedFrom(flag));
+        assert!(flag < fixed);
+    }
+}

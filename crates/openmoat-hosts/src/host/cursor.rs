@@ -75,6 +75,7 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         fails: crate::FailureOutcome::Blocks,
         times_out: crate::FailureOutcome::Blocks,
         timeout_s: Some(600),
+        windows: None,
         turned_off_by: "deleting the entry from `hooks.json`, or an entry without \
                         `failClosed: true` (`openmoat status` calls that not protected)",
         sources: &["https://cursor.com/docs/agent/hooks"],

@@ -117,6 +117,7 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         fails: crate::FailureOutcome::Blocks,
         times_out: crate::FailureOutcome::Blocks,
         timeout_s: Some(30),
+        windows: None,
         turned_off_by: "the hook missing from `config.yaml` or from `shell-hooks-allowlist.json` \
                         (gateway, cron and ACP sessions), another profile, or \
                         `HERMES_SAFE_MODE=1`",

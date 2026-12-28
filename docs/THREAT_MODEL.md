@@ -1084,16 +1084,18 @@ something OpenMoat claims to stop.
   and the hook command's own exit 2, or deny, where the guard could not run, ADR-109), each agent
   has one state, derived from its `HostSpec::hook_failure` (`HookFailure::state`):
   **fails closed**; **fails open**: the Cline CLI (its hook script cannot start on native
-  Windows, and Cline has no setting that blocks a failed hook) and the Continue CLI (it
-  runs no hooks); or **fails closed from a version**: Claude Code from 2.1.295, with
-  `onFailure: "block"` on OpenMoat's entry, and open before. The generated table in
+  Windows, and Cline has no setting that blocks a failed hook), the Continue CLI (it
+  runs no hooks) and, on native Windows, the Antigravity CLI (the hook command has no deny
+  of its own there); or **fails closed from a version**: Claude Code from 2.1.295 (on
+  native Windows from 2.1.310, ADR-176), with `onFailure: "block"` on OpenMoat's entry, and
+  open before. The generated table in
   [LIMITS.md](LIMITS.md#if-the-hook-fails) lists every agent's state. A hook that fails
   open is a gap only when the hook fails, but nothing then checks the call. Two ways close
   it: an agent version that blocks (update it, then run `openmoat init`, which writes the
   flag), or `openmoat run`, whose OS sandbox holds whether or not the hook answers. With
   `sandbox.strict: true` in the person's policy, `openmoat guard` denies every call of an
   agent whose hook fails open with `hook-fails-open`, outside `openmoat run`: for Claude
-  Code, unless every copy found on `PATH` and in an editor extension reports 2.1.295 or
+  Code, unless every copy found on `PATH` and in an editor extension reports that version or
   later and OpenMoat's entry carries the flag; a version that cannot be read is a refusal
   (ADR-149). `openmoat doctor` names each such agent with its fix, and `doctor --verbose`
   lists every agent's state.
@@ -1418,7 +1420,7 @@ something OpenMoat claims to stop.
   JetBrains plugin running a `claude` not on `PATH`), the key is left out and `openmoat
   doctor` warns. On Windows without Git for Windows or Git Bash, Claude Code before
   2.1.310 can let a call through that the hook blocked (exit 2 included); `status` and
-  `doctor` warn about such a version. A key already written is kept, also after a downgrade below 2.1.295, which then
+  `doctor` warn about such a version, and strict mode refuses it (ADR-176). A key already written is kept, also after a downgrade below 2.1.295, which then
   depends on that older version ignoring it. `ConfigChange` gets no `onFailure`: a broken
   `openmoat` would then block every settings reload. Before 2.1.295, Claude Code's own deny
   rules for secrets and OpenMoat's files, which `openmoat init` writes on every OS, still

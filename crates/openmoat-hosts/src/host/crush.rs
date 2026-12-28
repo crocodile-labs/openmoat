@@ -102,6 +102,7 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         fails: crate::FailureOutcome::Blocks,
         times_out: crate::FailureOutcome::GuardDenies(crate::Unanswered::Runs),
         timeout_s: Some(600),
+        windows: None,
         turned_off_by: "deleting the entry: no setting turns hooks off, and the hooks of every \
                         configuration file are appended to one another",
         sources: &[

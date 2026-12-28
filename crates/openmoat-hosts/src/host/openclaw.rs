@@ -109,6 +109,7 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         fails: crate::FailureOutcome::Blocks,
         times_out: crate::FailureOutcome::Blocks,
         timeout_s: Some(45),
+        windows: None,
         turned_off_by: "a Gateway that does not load the plugin (disabled in `openclaw.json`, \
                         or a load error, which leaves the Gateway running)",
         sources: &["https://docs.openclaw.ai/plugins/hooks/reference"],

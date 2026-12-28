@@ -6,7 +6,10 @@
 
 use std::path::Path;
 
-use openmoat_hosts::{FailState, HookFailure, HookFile, Host};
+use openmoat_hosts::{FailState, HookFailure, HookFile, Host, Platform};
+
+/// The platforms a host's facts can differ between.
+const PLATFORMS: [Platform; 2] = [Platform::Linux, Platform::Windows];
 
 fn repo_file(name: &str) -> String {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -32,7 +35,10 @@ fn dotted((major, minor, patch): (u64, u64, u64)) -> String {
 /// - open: the words say the call runs, or that it is not documented.
 #[test]
 fn each_hosts_state_matches_its_spec() {
-    for host in Host::EVERY {
+    let everywhere = Host::EVERY
+        .into_iter()
+        .flat_map(|host| PLATFORMS.map(|platform| (host, platform)));
+    for (host, platform) in everywhere {
         let spec = host.spec();
         let facts: &HookFailure = &spec.hook_failure;
         let words = spec.on_hook_failure;
@@ -41,10 +47,17 @@ fn each_hosts_state_matches_its_spec() {
         let fail_closed_key = install
             .and_then(|i| i.hook_file.entries())
             .and_then(HookFile::fail_closed_key);
-        match facts.state() {
+        match facts.state(platform) {
             FailState::ClosedFrom(version) => {
                 assert!(asks_flag, "{host:?}: no entry asks for the flag");
-                assert_eq!(facts.flag_since(), Some(version), "{host:?}");
+                // The flag is written from one version everywhere; on Windows
+                // the block it asks for may hold only from a later one.
+                let flag = facts.flag_since().unwrap();
+                if platform == Platform::Windows && facts.windows.is_some() {
+                    assert!(flag <= version, "{host:?}: {flag:?}");
+                } else {
+                    assert_eq!(flag, version, "{host:?}");
+                }
                 assert!(
                     words.contains(&format!("before {}", dotted(version))),
                     "{host:?}: {words}"
@@ -65,7 +78,7 @@ fn each_hosts_state_matches_its_spec() {
                     words.contains("runs the call") || words.contains("not documented"),
                     "{host:?}: {words}"
                 );
-                assert!(!facts.open_cases(true).is_empty(), "{host:?}");
+                assert!(!facts.open_cases(platform, true).is_empty(), "{host:?}");
             }
         }
     }
@@ -85,13 +98,21 @@ fn the_readme_names_each_agent_that_can_fail_open() {
     let limit = &limit[..limit[2..].find("- **").map_or(limit.len(), |end| end + 2)];
     for host in Host::EVERY {
         let name = host.display_name();
-        match host.spec().hook_failure.state() {
-            FailState::Closed => {}
-            FailState::Open => assert!(limit.contains(name), "README: {name} in {limit}"),
-            FailState::ClosedFrom(version) => {
-                let named = format!("{name} before {}", dotted(version));
-                assert!(limit.contains(&named), "README: {named} in {limit}");
-            }
+        let facts = &host.spec().hook_failure;
+        let mut named = vec![match facts.state(Platform::Linux) {
+            FailState::Closed => String::new(),
+            FailState::Open => name.to_owned(),
+            FailState::ClosedFrom(version) => format!("{name} before {}", dotted(version)),
+        }];
+        if facts.windows.is_some() {
+            named.push(match facts.state(Platform::Windows) {
+                FailState::Closed => String::new(),
+                FailState::Open => format!("{name} on Windows"),
+                FailState::ClosedFrom(version) => format!("on Windows before {}", dotted(version)),
+            });
+        }
+        for named in named {
+            assert!(limit.contains(&named), "README: {named} in {limit}");
         }
     }
     assert!(limit.contains("sandbox.strict: true"), "{limit}");
@@ -108,18 +129,24 @@ fn limits_says_strict_mode_refuses_exactly_the_open_hosts() {
         .nth(1)
         .and_then(|rest| rest.split("<!-- /generated -->").next())
         .expect("LIMITS.md: the hook-failure table");
-    for host in Host::EVERY {
+    let rows = Host::EVERY.into_iter().flat_map(|host| {
+        let facts = &host.spec().hook_failure;
         let name = host.display_name();
+        let windows = facts.windows.map(|_| {
+            let state = facts.state(Platform::Windows);
+            (format!("{name} on Windows"), state)
+        });
+        [(name.to_owned(), facts.state(Platform::Linux))]
+            .into_iter()
+            .chain(windows)
+    });
+    for (name, state) in rows {
         let row = table
             .split(&format!("| {name} | "))
             .nth(1)
             .and_then(|rest| rest.split(" | ").nth(5))
             .unwrap_or_else(|| panic!("LIMITS.md: no row for {name}"));
         let refused = row.starts_with("every call denied outside `openmoat run`");
-        assert_eq!(
-            refused,
-            host.spec().hook_failure.state() != FailState::Closed,
-            "{name}: {row}"
-        );
+        assert_eq!(refused, state != FailState::Closed, "{name}: {row}");
     }
 }

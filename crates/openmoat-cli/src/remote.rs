@@ -77,7 +77,11 @@ pub fn gated(
     let hold = wait::Hold {
         until: std::time::Instant::now()
             + wait::room(
-                &request.host.spec().hook_failure,
+                &request
+                    .host
+                    .spec()
+                    .hook_failure
+                    .on(crate::os_version::platform()),
                 request.host.spec().guard_deadline_s(),
                 started.elapsed(),
                 relayed,

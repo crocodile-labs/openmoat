@@ -3085,11 +3085,11 @@ cannot start, crashes or exits non-zero; to fix it, …, or turn `sandbox.strict
 `openmoat policy edit`
 ```
 
-- **An agent that fails open** (the Cline CLI, the Continue CLI) is refused outside
-  `openmoat run`. OpenMoat has no `openmoat run` command for either yet, and the reason
-  says so.
-- **An agent that fails closed from a version** (Claude Code from 2.1.295, with
-  `onFailure: "block"` on OpenMoat's entry) is decided as usual when every copy found, the
+- **An agent that fails open** (the Cline CLI, the Continue CLI, and on native Windows the
+  Antigravity CLI, ADR-176) is refused outside `openmoat run`. OpenMoat has no `openmoat
+  run` command for any of them yet, and the reason says so.
+- **An agent that fails closed from a version** (Claude Code from 2.1.295, on native
+  Windows from 2.1.310, with `onFailure: "block"` on OpenMoat's entry) is decided as usual when every copy found, the
   one on `PATH` and each an editor extension bundles, reports that version or later and
   the entry carries the flag. Its hook payload names no version, so the guard asks the
   programs, as `openmoat init` does, and keeps each answer by the program file's path,

@@ -634,7 +634,7 @@ a grant must be denied, not only reported.
 | OpenCode 2 `execute.before` (OpenMoat's plugin) | `{"decision":…,"reason":…}`; nothing for a `defer` | 0, or 2 on deny |
 | Hermes Agent `pre_tool_call` | `{}` for `allow`, nothing for a `defer`, `{"action":"approve","message":…,"rule_key":…}` for a `review` (Hermes's own approval prompt), `{"decision":"block","reason":…}` for a deny | 0, or 2 on deny |
 | Cline CLI `PreToolUse` (OpenMoat's script) | `{}` for `allow`, nothing for a `defer`, `{"cancel":true,"errorMessage":…}` for a `review` and a deny | Cline reads stdout only, never the exit code |
-| Antigravity CLI `PreToolUse` | `{"decision":"allow"}` for `allow` and a `defer` (`decision` is required), `{"decision":"force_ask","reason":…}` for a `review`, `{"decision":"deny","reason":…}` for a deny | 0, or 2 on deny |
+| Antigravity CLI `PreToolUse` | `{"decision":"allow"}` for `allow` and a `defer` (`decision` is required), `{"decision":"force_ask","reason":…}` for a `review`, `{"decision":"deny","reason":…}` for a deny | 0, also on a deny (ADR-100) |
 | goose `PreToolUse` (OpenMoat's plugin) | `{"decision":"allow"}` for `allow`, nothing for a `defer`, `{"decision":"block","reason":…}` for a `review` and a deny | 0, or 2 on deny |
 | Claude Code `ConfigChange` | `{}` or `{"decision":"block","reason":…}` | 0, or 2 on block |
 | Claude Code `SessionStart` | nothing; the session's credential for `openmoat proxy` is appended to `CLAUDE_ENV_FILE` (ADR-044) | 0, or 2 when no credential could be written |

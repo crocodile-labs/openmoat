@@ -26,7 +26,7 @@ use openmoat_hosts::{ExtraFile, Host, InstallSpec, Locate, Located};
 pub use binary::{alias_of, hook_binary, other_name, stale_hint};
 pub use dirs::{Recorded, also_dirs};
 pub use hook_file::{HookState, Outcome, read_or_empty};
-pub use on_failure::since_text as on_failure_since;
+pub use on_failure::{every_copy_from, since_text as on_failure_since};
 pub use openmoat_hosts::{GUARD_BUDGET_S, HookLayout, HookSpec};
 
 use crate::home::{Home, user_home};

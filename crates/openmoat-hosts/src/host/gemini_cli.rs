@@ -127,6 +127,7 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         fails: crate::FailureOutcome::Blocks,
         times_out: crate::FailureOutcome::GuardDenies(crate::Unanswered::Runs),
         timeout_s: Some(600),
+        windows: None,
         turned_off_by: "`hooks` turned off in the user's or a project's `settings.json`, or a \
                         folder Gemini CLI does not trust (which runs no settings hooks)",
         sources: &[

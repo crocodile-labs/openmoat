@@ -111,6 +111,7 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         fails: crate::FailureOutcome::Blocks,
         times_out: crate::FailureOutcome::Blocks,
         timeout_s: Some(60),
+        windows: None,
         turned_off_by: "`disabledPlugins` in a `settings.json`, `enabled: false` under \
                         `plugins` in `config.yaml`, a project plugin named `openmoat`, or a \
                         `hooks.json` goose cannot read",

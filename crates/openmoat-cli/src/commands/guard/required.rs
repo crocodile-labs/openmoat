@@ -43,7 +43,8 @@ fn fails_open(call: &Call<'_>, policy: &Policy) -> Option<Decision> {
     if !policy.sandbox_strict() {
         return None;
     }
-    hook_failure::strict_refusal(call.host, call.within_run, || {
+    let platform = crate::os_version::platform();
+    hook_failure::strict_refusal(call.host, platform, call.within_run, || {
         crate::install::host_version::keep_in(call.home);
         HostConfig::for_host(call.home, call.host)
             .is_ok_and(|config| hook_failure::blocks_here(&config))

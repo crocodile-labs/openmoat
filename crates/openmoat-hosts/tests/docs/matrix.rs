@@ -124,7 +124,7 @@ pub fn hook_failure(host: Host, os: Os, ev: &Evidence<'_>) -> Cell {
     if spec.install.is_none() {
         return absent("—");
     }
-    let facts = &spec.hook_failure;
+    let facts = spec.hook_failure.on(os.platform());
     let limit = facts
         .timeout_s
         .map_or_else(String::new, |s| format!(" (after {s} s)"));

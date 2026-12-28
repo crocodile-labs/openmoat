@@ -12,7 +12,7 @@ use std::process::Output;
 
 use openmoat_hosts::{FailState, Host};
 
-use crate::common::{Sandbox, USAGE, output, text};
+use crate::common::{PLATFORM, Sandbox, USAGE, output, text};
 use crate::hosts::{self, dir_of, rows::Row};
 
 /// A run session id as `openmoat run` names its sessions.
@@ -23,7 +23,7 @@ const RUN_SESSION: &str = "run-1760000000000-ab12";
 fn host_in(state: fn(FailState) -> bool) -> (Host, Row) {
     Host::ALL
         .into_iter()
-        .filter(|h| state(h.spec().hook_failure.state()))
+        .filter(|h| state(h.spec().hook_failure.state(PLATFORM)))
         .map(|h| (h, hosts::row(h.id())))
         .find(|(_, row)| row.benign.is_some())
         .unwrap_or_else(|| panic!("no host in that state has a benign call"))
@@ -139,7 +139,8 @@ fn strict_mode_leaves_an_agent_that_fails_closed_alone() {
 fn strict_mode_refuses_a_version_gated_agent_below_its_version() {
     let sb = installed();
     let (host, row) = gated();
-    let FailState::ClosedFrom((major, minor, patch)) = host.spec().hook_failure.state() else {
+    let FailState::ClosedFrom((major, minor, patch)) = host.spec().hook_failure.state(PLATFORM)
+    else {
         unreachable!("gated() returns a version-gated host");
     };
     let variable = version_variable(host);

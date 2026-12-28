@@ -4,6 +4,8 @@
 
 use std::fmt;
 
+use openmoat_hosts::Platform;
+
 /// The operating systems of the protection matrix, in its order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Os {
@@ -22,6 +24,15 @@ impl Os {
             Os::Linux => "linux",
             Os::Mac => "macos",
             Os::Windows => "windows",
+        }
+    }
+
+    /// The platform a host's facts are read for on this OS.
+    pub fn platform(self) -> Platform {
+        match self {
+            Os::Linux => Platform::Linux,
+            Os::Mac => Platform::MacOs,
+            Os::Windows => Platform::Windows,
         }
     }
 

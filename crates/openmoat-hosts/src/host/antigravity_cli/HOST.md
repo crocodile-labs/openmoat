@@ -12,9 +12,8 @@ Every fact here comes from the official documentation
 pages state no version. In the weekly `latest agents` job of 2026-11-12
 ([run 43254846914](https://github.com/crocodile-labs/openmoat/actions/runs/43254846914)),
 a real `agy` on Linux (`ubuntu-latest`) and macOS (`macos-15`) ran OpenMoat's
-`PreToolUse` hook and the call it denied was blocked, and with the hook binary missing
-and with it exiting 1 without output, the call was blocked both times; see "Real runs"
-below.
+`PreToolUse` hook and the call it denied was blocked. That run also saw a call blocked
+after a hook that failed; later versions run it ("When the hook fails" below).
 Implementation: [`antigravity_cli.rs`](../antigravity_cli.rs) and [`doc.rs`](doc.rs); if
 they disagree, the code wins.
 
@@ -42,7 +41,7 @@ Allow" cannot answer it. `auto_approve`, `ask`, `deny_unless_prior_grant` and `o
 are never sent.
 
 A deny exits 0 with its `decision` on stdout (the spec's `deny_exit`, ADR-100). This is
-an open fact, and the two sources disagree:
+an open fact, and the sources disagree:
 
 - the [hooks page](https://antigravity.google/docs/hooks?tab=cli) documents one block,
   `decision: "deny"`, and names no exit code; the
@@ -50,10 +49,11 @@ an open fact, and the two sources disagree:
   "exit with code `0` and write a JSON response object to `stdout`" and that "any
   non-zero exit code is logged as a hook execution error and ignored (failing open)";
 - the weekly run 43254846914 (2026-11-12) saw a real `agy` block a call whose hook
-  exited 1 with no output, and one whose hook binary was missing.
+  exited 1 with no output, and one whose hook binary was missing; 1.5.31 and later run
+  the call after a hook that exits 1 with no output, as the guide says.
 
-Exit 0 with the deny on stdout blocks under both readings; exit 2, which `openmoat init`'s
-hook gave before, blocks only under the observed one. A deny the guard could not write
+Exit 0 with the deny on stdout blocks under both; exit 2, which `openmoat init`'s hook
+gave before, blocked only in that run. A deny the guard could not write
 still exits 2, the one signal left. The weekly job's denied payload checks exit 0.
 
 ## Tools OpenMoat sees
@@ -125,7 +125,9 @@ cases on Linux (run 52354496729); OpenMoat records "cannot start, crashes or exi
 non-zero" as `blocks`, and the weekly job fails if a later `agy` runs the call. An entry
 written before this has no such deny until `openmoat init` runs again; `openmoat status`
 says it is out of date. On Windows the shell that runs hooks is not documented, so the
-command has none there and a crashed or missing guard may let the call run. A hook that times out is not tried there (waiting out the limit would
+command has none there. No run has shown what `agy` does then, so OpenMoat records that it
+runs the call: `status` and `doctor` say so on Windows, and `sandbox.strict: true` refuses
+`agy` there outside `openmoat run` (ADR-176). A hook that times out is not tried there (waiting out the limit would
 outlast the job), and output that is not its JSON is not tried either: OpenMoat assumes
 the call runs in both cases, and `openmoat doctor` names the timeout. Every error `openmoat guard`
 can catch answers a `deny` on stdout first, with exit 0 (see "Answers"). The timeout is written at 600 s so the

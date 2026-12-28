@@ -124,6 +124,12 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         fails: crate::FailureOutcome::BlocksFrom((2, 1, 295)),
         times_out: crate::FailureOutcome::BlocksFrom((2, 1, 295)),
         timeout_s: Some(600),
+        // Before 2.1.310 a hook's block, exit 2 included, could let the call
+        // through without Git Bash (`advisories.rs`), whatever the flag says.
+        windows: Some(crate::WindowsFailure {
+            fails: crate::FailureOutcome::BlocksFrom((2, 1, 310)),
+            times_out: crate::FailureOutcome::BlocksFrom((2, 1, 310)),
+        }),
         turned_off_by: "`disableAllHooks: true` in a settings file (a project's included), \
                         `--settings '{\"disableAllHooks\": true}'`, or deleting the entry",
         sources: &["https://code.claude.com/docs/en/hooks"],

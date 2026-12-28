@@ -95,7 +95,8 @@ What 0.32.0 has, by group:
   of an agent that runs a call unchecked when its hook crashes or cannot start (the Cline
   CLI, the Continue CLI, and Claude Code unless every copy found is 2.1.295 or later with
   the `onFailure` flag `openmoat init` writes) are denied outside `openmoat run`
-  (`hook-fails-open`, ADR-149).
+  (`hook-fails-open`, ADR-149); on native Windows also the Antigravity CLI, and Claude Code
+  before 2.1.310 (ADR-176).
 
 **Policy files and teams**
 - `openmoat policy edit`, `policy lint`, `policy compile`, `policy upgrade` (with `--undo`),

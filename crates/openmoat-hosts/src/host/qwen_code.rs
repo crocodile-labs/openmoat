@@ -110,6 +110,7 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         fails: crate::FailureOutcome::Blocks,
         times_out: crate::FailureOutcome::GuardDenies(crate::Unanswered::Runs),
         timeout_s: Some(600),
+        windows: None,
         turned_off_by: "`disableAllHooks: true` in a settings file (whether a project's turns \
                         the person's hooks off was not verified, so OpenMoat assumes it does), \
                         `--safe-mode`, `--bare`, or deleting the entry",

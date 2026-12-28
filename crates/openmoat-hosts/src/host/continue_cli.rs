@@ -42,6 +42,7 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         fails: crate::FailureOutcome::Runs,
         times_out: crate::FailureOutcome::Runs,
         timeout_s: Some(600),
+        windows: None,
         turned_off_by: "always: the released Continue CLI fires no hook",
         sources: &[
             "https://github.com/continuedev/continue/blob/main/extensions/cli/src/hooks/hookRunner.ts",
