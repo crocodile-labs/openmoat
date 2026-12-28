@@ -13,6 +13,9 @@ use crate::HostError;
 
 mod stdin;
 
+/// Whether Codex's shell is a Windows one: the guard runs on the same machine.
+const WINDOWS: bool = cfg!(windows);
+
 #[cfg(test)]
 mod tests;
 
@@ -56,7 +59,7 @@ fn view_image(input: &Value) -> Result<Action, HostError> {
 /// what it runs is never seen ([`stdin::reads_commands`]).
 pub(super) fn held(action: Action) -> Action {
     let program = match &action {
-        Action::Shell { command } => stdin::reads_commands(command),
+        Action::Shell { command } => stdin::reads_commands(command, WINDOWS),
         _ => None,
     };
     match program {
