@@ -1,2 +1,0 @@
-### Security
-- `openmoat cloud enrol <org> --pair <code>` shows the sign-in's own code and this computer's name, so you can compare them with the machine Cloud's onboarding page asks about before you approve it there; a pairing code someone else used first says to deny the machine that page shows. The protocol says a Cloud must show both and approve only on the person's answer, never because the pairing code was used (ADR-174) ([#999](https://github.com/crocodile-labs/openmoat/pull/999)).
