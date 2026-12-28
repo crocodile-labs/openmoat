@@ -114,29 +114,6 @@ fn codex_windows_command_forwards_stdin_and_preserves_guard_exit_codes() {
         );
         assert_eq!(hook_output(&out)["permissionDecision"], verdict);
     }
-    let spec = openmoat_hosts::Host::Codex.spec().install.as_ref().unwrap();
-    let missing = sb.home.join("Missing Moat's %PATH% tools/openmoat.exe");
-    let entry = spec.hook_file.entries().unwrap().entry(
-        &spec.hooks[0],
-        Host::Codex.id(),
-        &openmoat_hosts::GuardCommand::new(missing.to_string_lossy()),
-        false,
-    );
-    let out = run(
-        entry["hooks"][0]["commandWindows"].as_str().unwrap(),
-        &shell("windows-missing", "ls -la"),
-    );
-    assert_eq!(
-        out.status.code(),
-        Some(DENY),
-        "{} {}",
-        stdout(&out),
-        stderr(&out)
-    );
-    assert!(
-        !stderr(&out).trim().is_empty(),
-        "Codex requires a stderr reason to block"
-    );
 }
 
 #[test]
@@ -269,7 +246,7 @@ fn legacy_codex_hook_is_reported_and_migrated_by_each_upgrade_path() {
     }
 }
 
-fn shell(session: &str, command: &str) -> String {
+pub(crate) fn shell(session: &str, command: &str) -> String {
     serde_json::json!({
         "session_id": session,
         "turn_id": "t-1",

@@ -687,8 +687,8 @@ skips none of Gemini CLI's confirmations and a `defer` writes nothing. Gemini CL
 stdout as JSON whatever the exit code, so the deny document and exit 2 agree. It has no
 fail-closed key: a hook that times out, is killed or exits 1 lets the call run, and one
 that exits with another code and prints something blocks it. On Windows it runs the
-hook command with PowerShell, so the entry quotes the binary after `&` and exits 2 when
-PowerShell cannot run it (`openmoat-hosts/src/host/gemini_cli/hook_file.rs`).
+hook command with PowerShell, so the entry quotes the binary after `&` and exits 2 with a
+reason when PowerShell cannot run it or it was killed (`openmoat-hosts/src/host/gemini_cli/hook_file.rs`).
 
 Hermes Agent runs a `pre_tool_call` shell hook from its `config.yaml` (YAML, which Hermes
 rewrites itself, comments kept): `openmoat init` adds one entry, `command`, `timeout: 60`

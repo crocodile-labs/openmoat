@@ -12,8 +12,7 @@
 //! and prints something. A binary bash cannot find exits 127 with an error
 //! message, so it blocks; PowerShell exits 1 for a command it cannot find,
 //! which Gemini CLI treats as a warning, so the entry exits 2 itself then
-//! ([`crate::wire::guard_command::POWERSHELL_TAIL`]), with PowerShell's
-//! message on stderr as the reason.
+//! ([`crate::wire::guard_command::POWERSHELL_TAIL`]), with a reason on stderr.
 
 use serde_json::{Value, json};
 

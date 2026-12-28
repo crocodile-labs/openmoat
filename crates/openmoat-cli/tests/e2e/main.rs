@@ -42,6 +42,8 @@ mod escapes;
 mod export;
 #[cfg(unix)]
 mod fail_safe;
+#[cfg(windows)]
+mod fail_safe_windows;
 mod gate;
 mod gemini_cli;
 mod goose;

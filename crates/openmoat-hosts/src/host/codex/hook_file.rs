@@ -3,7 +3,7 @@
 
 use serde_json::{Value, json};
 
-use crate::wire::guard_command::{SH_TAIL, split_guard, without_sh_tail};
+use crate::wire::guard_command::{SH_TAIL, shell_command, split_guard, without_sh_tail};
 use crate::{GuardCommand, HookFile, HookSpec};
 
 #[derive(Debug)]
@@ -49,17 +49,8 @@ impl HookFile for Codex {
 fn windows_command(guard: &GuardCommand, id: &str) -> String {
     // Codex defaults to cmd.exe /C. An encoded PowerShell command keeps cmd's
     // percent expansion and metacharacters out of the path, and also works
-    // with a PowerShell command shell. Propagate guard's answer (0 or 2);
-    // any other status is a guard that could not run or was killed, which
-    // Codex would read as a hook error and run the call: exit 2 with a
-    // reason on stderr instead (ADR-109).
-    let script = format!(
-        "& '{}'{}; if ($LASTEXITCODE -eq 0 -or $LASTEXITCODE -eq 2) {{ exit $LASTEXITCODE }}; \
-         [Console]::Error.WriteLine('openmoat: the hook failed (openmoat missing or killed), \
-         so the call is blocked; run openmoat doctor'); exit 2",
-        guard.binary.replace('\'', "''"),
-        guard.shell_args(id)
-    );
+    // with a PowerShell command shell.
+    let script = shell_command(guard, id, true);
     let bytes: Vec<u8> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
     format!(
         "{} -NoProfile -NonInteractive -EncodedCommand {}",

@@ -53,7 +53,7 @@ fn the_entry_is_installed_once_and_removed_alone() {
         ours["hooks"][0]["command"]
             .as_str()
             .unwrap()
-            // PowerShell adds `; if (-not $?) { exit 2 }` on Windows
+            // The fail-safe tail of the system's shell follows
             .contains(" guard --host gemini-cli")
     );
     assert_eq!(
