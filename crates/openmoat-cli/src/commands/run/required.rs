@@ -56,7 +56,7 @@ pub fn check(home: &Home, ctx: &EvalContext, owner: Owner, typed: &str) -> Resul
     if !agent.level.hooked() {
         let name = host.display_name();
         let why = agent.reason.as_deref().unwrap_or(agent.level.label());
-        let fix = required::missing(host, agent.level, requirement.level)
+        let fix = required::missing(host, agent.level, &requirement)
             .map_or_else(String::new, |(_, fix)| format!("; to meet it, {fix}"));
         bail!(
             "{asks} requires {level} for {name}, and OpenMoat's hook does not run for it \

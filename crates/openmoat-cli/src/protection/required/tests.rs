@@ -75,29 +75,66 @@ fn an_agents_own_level_is_the_one_its_calls_are_held_to() {
     assert!(unmet(&policy, other, || Level::HookOnly).is_some());
 }
 
+/// `level`, asked for by `by`.
+fn asked(level: RequiredLevel, by: RequiredBy) -> Requirement {
+    Requirement { level, by }
+}
+
+/// The step fits the host: `openmoat run` only where it can start the host,
+/// and otherwise the change of whoever set the level.
 #[test]
 fn the_fix_fits_why_the_sandbox_is_missing() {
-    let host = hook_only_host();
-    let (what, fix) = missing(host, Level::HookOnly, RequiredLevel::HookAndOsSandbox).unwrap();
-    assert!(what.contains(host.display_name()), "{what}");
-    match crate::commands::run_unavailable() {
-        None => assert!(fix.contains("openmoat run"), "{fix}"),
-        Some(_) => assert!(fix.contains("openmoat policy edit"), "{fix}"),
+    let sources = [
+        (RequiredBy::Policy, "`openmoat policy edit`"),
+        (
+            RequiredBy::Repository,
+            "whoever maintains the repository policy",
+        ),
+        (
+            RequiredBy::Pack("cloud".into()),
+            "whoever maintains the policy pack `cloud`",
+        ),
+        (
+            RequiredBy::Pack("team:acme".into()),
+            "whoever maintains the team bundle `acme`",
+        ),
+    ];
+    for host in Host::EVERY {
+        if super::super::writes_sandbox(host) {
+            continue;
+        }
+        let startable = os_sandbox::run_refuses(host).is_none();
+        for (by, changed_by) in &sources {
+            let required = asked(RequiredLevel::HookAndOsSandbox, by.clone());
+            let (what, fix) = missing(host, Level::HookOnly, &required).unwrap();
+            assert_eq!(
+                fix.contains("with `openmoat run"),
+                startable,
+                "{host:?}: {fix}"
+            );
+            assert_eq!(fix.contains(changed_by), !startable, "{host:?}: {fix}");
+            if let openmoat_hosts::RunFacts::Unknown { why } = host.spec().run
+                && host.spec().sandbox.is_none()
+            {
+                assert!(!startable, "{host:?}");
+                let no_system = crate::commands::run_unavailable().is_some();
+                assert!(no_system || what.contains(why), "{host:?}: {what}");
+            }
+        }
     }
+    let host = hook_only_host();
+    let sandbox = asked(RequiredLevel::HookAndOsSandbox, RequiredBy::Policy);
+    let hook = asked(RequiredLevel::HookOnly, RequiredBy::Policy);
     if let Some(sandboxed) = Host::ALL
         .into_iter()
         .find(|h| super::super::writes_sandbox(*h))
     {
-        let (_, fix) =
-            missing(sandboxed, Level::HookOnly, RequiredLevel::HookAndOsSandbox).unwrap();
+        let (_, fix) = missing(sandboxed, Level::HookOnly, &sandbox).unwrap();
         assert_eq!(fix, "run `openmoat sandbox sync` in your terminal");
     }
-    let (_, fix) = missing(host, Level::NotSetUp, RequiredLevel::HookOnly).unwrap();
+    let (_, fix) = missing(host, Level::NotSetUp, &hook).unwrap();
     assert_eq!(fix, format!("run `openmoat init --hosts {}`", host.id()));
-    assert_eq!(
-        missing(host, Level::HookOnly, RequiredLevel::HookOnly),
-        None
-    );
+    assert_eq!(missing(host, Level::HookOnly, &hook), None);
 }
 
 #[test]

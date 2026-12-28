@@ -207,6 +207,22 @@ pub fn merge(home: &Home, policy: &mut Policy, layer: Layer<'_>) -> Result<()> {
     }
 }
 
+/// The team `name` as the source of a requirement.
+fn asks(name: &str) -> RequiredBy {
+    RequiredBy::Pack(format!("{TEAM_RULE_PREFIX}{name}"))
+}
+
+/// Which source a person must change to turn `sandbox.strict` off: the joined
+/// team's bundle when it asks for it, else their own policy.
+pub fn strict_by(home: &Home) -> RequiredBy {
+    joined(home)
+        .ok()
+        .flatten()
+        .and_then(|joined| installed(home, &joined).ok())
+        .filter(|(manifest, _)| manifest.settings.sandbox_strict == Some(true))
+        .map_or(RequiredBy::Policy, |(manifest, _)| asks(&manifest.name))
+}
+
 /// The installed bundle of `joined`, each file checked against its digest.
 pub fn installed(home: &Home, joined: &Joined) -> Result<(Manifest, Vec<RuleFile>)> {
     let changed = |path: &Path| {
@@ -268,10 +284,7 @@ pub fn apply(policy: &mut Policy, manifest: &Manifest, files: &[RuleFile]) -> Re
         policy.repo_review.extend(prefixed(&file.rules.review));
         file.rules.add_requests(policy, &prefix);
         if let Some(require) = &file.rules.require {
-            policy.add_requirement(
-                RequiredBy::Pack(format!("{TEAM_RULE_PREFIX}{team}")),
-                require,
-            );
+            policy.add_requirement(asks(team), require);
         }
         file.rules
             .deny

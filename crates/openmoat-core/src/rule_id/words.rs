@@ -107,8 +107,7 @@ pub(super) const HOOK_FAILS_OPEN: Words = Words {
           check, and `sandbox.strict: true` refuses that outside `openmoat run`",
     next: Some((
         Verdict::Deny,
-        "update the agent and run `openmoat init`, start it with `openmoat run`, or turn \
-         `sandbox.strict` off with `openmoat policy edit`",
+        "in your terminal, take the step the rule line names after `to fix it`",
     )),
 };
 

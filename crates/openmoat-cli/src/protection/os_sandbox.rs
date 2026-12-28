@@ -94,6 +94,45 @@ pub(crate) struct RunCommand {
     pub listen: Option<u16>,
 }
 
+/// Why `openmoat run` cannot start `host` here, from its spec and this system
+/// alone; `None` when it can. An agent with a sandbox of its own has no command
+/// in its spec, but starts in a run once that sandbox is off (docs/SANDBOX.md).
+pub(super) fn run_refuses(host: Host) -> Option<String> {
+    // Not the reason `openmoat run` gives: that one says how to start without it.
+    if crate::commands::run_unavailable().is_some() {
+        return Some("`openmoat run` has no OS sandbox on this system".to_owned());
+    }
+    let spec = host.spec();
+    match spec.run {
+        RunFacts::Unknown { why } if spec.sandbox.is_none() => {
+            Some(format!("`openmoat run` has no command for it ({why})"))
+        }
+        RunFacts::Unknown { .. } | RunFacts::Known { .. } => spec
+            .run_listen
+            .filter(|serves| {
+                crate::commands::run_listen_refused_here(serves.default_port).is_some()
+            })
+            .map(|serves| {
+                format!(
+                    "`openmoat run` cannot keep the port of {} to this machine here",
+                    serves.what
+                )
+            }),
+    }
+}
+
+/// Why `host`, which OpenMoat writes no sandbox for, is at `hook only`.
+pub(super) fn none_written(host: Host) -> String {
+    match run_refuses(host) {
+        Some(why) => format!("no OS sandbox from OpenMoat, and {why}"),
+        None => format!(
+            "no OS sandbox from OpenMoat; {} puts {} in one (docs/SANDBOX.md)",
+            crate::commands::sandboxing_command(),
+            host.display_name()
+        ),
+    }
+}
+
 /// The way to an OS sandbox for `host` on this system.
 pub(super) fn of(home: &Home, host: Host, here: &RunHere) -> Result<OsSandbox> {
     let run = match command(home, host, here)? {

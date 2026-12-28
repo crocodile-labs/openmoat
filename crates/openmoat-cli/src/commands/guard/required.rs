@@ -44,10 +44,13 @@ fn fails_open(call: &Call<'_>, policy: &Policy) -> Option<Decision> {
         return None;
     }
     let platform = crate::os_version::platform();
-    hook_failure::strict_refusal(call.host, platform, call.within_run, || {
+    let blocks_here = || {
         crate::install::host_version::keep_in(call.home);
         HostConfig::for_host(call.home, call.host)
             .is_ok_and(|config| hook_failure::blocks_here(&config))
+    };
+    hook_failure::strict_refusal(call.host, platform, call.within_run, blocks_here, || {
+        crate::team::strict_by(call.home)
     })
 }
 

@@ -2853,8 +2853,11 @@ What happens below the level:
 
   The step is `openmoat sandbox sync` when OpenMoat's sandbox settings for the agent are
   missing or differ from the policy, `openmoat run` for an agent OpenMoat writes no
-  sandbox for, and `openmoat policy edit` (lower that agent's line) where no OS sandbox exists
-  on this system.
+  sandbox for, and lowering that agent's level where `openmoat run` cannot start it: no OS
+  sandbox exists on this system, or OpenMoat has no `openmoat run` command for the agent
+  (the message says why). The message names who can lower it: you, with `openmoat policy
+  edit`, for your own policy; whoever maintains the repository policy, the pack or the team
+  bundle for a level that came from there, which an edit of your own policy does not change.
 - **`openmoat run` refuses to start** a program it cannot bring to the level: any program
   when it has no sandbox on this system and `hook-and-os-sandbox` is required, a program
   that is no agent OpenMoat knows (no hook of OpenMoat's would check its calls; only
@@ -3084,6 +3087,9 @@ hook fails open outside `openmoat run`: Cline CLI runs a call unchecked when Ope
 cannot start, crashes or exits non-zero; to fix it, …, or turn `sandbox.strict` off with
 `openmoat policy edit`
 ```
+
+When a team bundle set `sandbox.strict`, the message names the bundle and says to ask whoever
+maintains it, since an edit of your own policy does not turn it off.
 
 - **An agent that fails open** (the Cline CLI, the Continue CLI, and on native Windows the
   Antigravity CLI, ADR-176) is refused outside `openmoat run`. OpenMoat has no `openmoat

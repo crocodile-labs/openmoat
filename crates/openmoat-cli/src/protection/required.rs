@@ -18,10 +18,11 @@ use openmoat_core::{Decision, Policy, Require, RequiredBy, RequiredLevel, Requir
 use openmoat_hosts::Host;
 use serde::Serialize;
 
-use super::{Level, os_sandboxed_by_lock};
+use super::{Level, os_sandbox, os_sandboxed_by_lock};
 use crate::home::Home;
 use crate::integrity::Drift;
 use crate::sandbox::install as host_sandbox;
+use crate::team::TEAM_RULE_PREFIX;
 
 pub mod boundary;
 
@@ -71,7 +72,7 @@ pub struct Required {
 impl Required {
     /// `requirement` of `host`, at `level`.
     pub fn of(host: Host, level: Level, requirement: &Requirement) -> Self {
-        let gap = missing(host, level, requirement.level);
+        let gap = missing(host, level, requirement);
         Self {
             level: requirement.level,
             by: by(&requirement.by),
@@ -92,7 +93,24 @@ pub fn by(by: &RequiredBy) -> String {
     match by {
         RequiredBy::Policy => "your policy".to_owned(),
         RequiredBy::Repository => "the repository policy".to_owned(),
-        RequiredBy::Pack(name) => format!("the policy pack `{name}`"),
+        RequiredBy::Pack(name) => match name.strip_prefix(TEAM_RULE_PREFIX) {
+            Some(team) => format!("the team bundle `{team}`"),
+            None => format!("the policy pack `{name}`"),
+        },
+    }
+}
+
+/// The step that lowers the level of the agent `name`, by whoever can take
+/// it: a person's edit lowers their own policy's level and no other source's.
+fn lower(name: &str, asks: &RequiredBy) -> String {
+    match asks {
+        RequiredBy::Policy => {
+            format!("lower the level of {name} in `require.agents` with `openmoat policy edit`")
+        }
+        RequiredBy::Repository | RequiredBy::Pack(_) => format!(
+            "ask whoever maintains {} to lower the level of {name}, which your own policy cannot",
+            by(asks)
+        ),
     }
 }
 
@@ -110,15 +128,15 @@ pub fn in_force(home: &Home, host: Host, drifted: &[Drift], within_run: bool) ->
     }
 }
 
-/// What `host` at `level` lacks for `required`, and the one step that brings
-/// it there; `None` when it meets it.
-pub fn missing(host: Host, level: Level, required: RequiredLevel) -> Option<(String, String)> {
-    if level.meets(required) {
+/// What `host` at `level` lacks for `requirement`, and the one step that
+/// brings it there; `None` when it meets it.
+pub fn missing(host: Host, level: Level, requirement: &Requirement) -> Option<(String, String)> {
+    if level.meets(requirement.level) {
         return None;
     }
     let name = host.display_name();
     Some(match level {
-        Level::HookOnly | Level::HookAndOsSandbox => no_sandbox(host),
+        Level::HookOnly | Level::HookAndOsSandbox => no_sandbox(host, &requirement.by),
         Level::NotSetUp => (
             format!("OpenMoat's hook is not set up for {name}"),
             format!("run `openmoat init --hosts {}`", host.id()),
@@ -131,11 +149,11 @@ pub fn missing(host: Host, level: Level, required: RequiredLevel) -> Option<(Str
 }
 
 /// Why `host` has the hook but no OS sandbox from OpenMoat, and the step that
-/// gives it one. Read from the host's spec and this system alone, without
-/// compiling the sandbox, so the guard can say it on every call.
-fn no_sandbox(host: Host) -> (String, String) {
+/// gives it one, or, where none can, the step of whoever `asks`. Read from the
+/// host's spec and this system alone, without compiling the sandbox, so the
+/// guard can say it on every call.
+fn no_sandbox(host: Host, asks: &RequiredBy) -> (String, String) {
     let name = host.display_name();
-    let run = crate::commands::sandboxing_command();
     if super::writes_sandbox(host) {
         return (
             format!(
@@ -149,15 +167,11 @@ fn no_sandbox(host: Host) -> (String, String) {
         || format!("OpenMoat writes no OS sandbox for {name}"),
         str::to_owned,
     );
-    match crate::commands::run_unavailable() {
-        // Only that it is unavailable: the reason `openmoat run` gives when it
-        // refuses tells the person how to start the agent without it.
-        Some(_) => (
-            format!("{what}, and `openmoat run` has no OS sandbox on this system"),
-            format!("lower the level of {name} in `require.agents` with `openmoat policy edit`"),
-        ),
-        None => (what, format!("start {name} with {run}")),
+    if let Some(why) = os_sandbox::run_refuses(host) {
+        return (format!("{what}, and {why}"), lower(name, asks));
     }
+    let run = crate::commands::sandboxing_command();
+    (what, format!("start {name} with {run}"))
 }
 
 /// The deny for every call of `host` while it is below the level `policy`
@@ -166,7 +180,7 @@ fn no_sandbox(host: Host) -> (String, String) {
 pub fn unmet(policy: &Policy, host: Host, level: impl FnOnce() -> Level) -> Option<Decision> {
     let requirement = policy.required_for(Some(host.id()))?;
     let level = level();
-    let (what, fix) = missing(host, level, requirement.level)?;
+    let (what, fix) = missing(host, level, &requirement)?;
     let reason = format!(
         "{} requires {} for {}; this call has {}: {what}; to meet it, {fix}",
         by(&requirement.by),

@@ -424,11 +424,7 @@ fn sandbox(
     lock: Option<&Lock>,
 ) -> Result<(), String> {
     if host_sandbox::format(host).is_none() {
-        return Err(format!(
-            "no OS sandbox from OpenMoat; {} puts {} in one (docs/SANDBOX.md)",
-            crate::commands::sandboxing_command(),
-            host.display_name()
-        ));
+        return Err(os_sandbox::none_written(host));
     }
     if let Some(note) = host_sandbox::unavailable(host) {
         return Err(note.to_owned());

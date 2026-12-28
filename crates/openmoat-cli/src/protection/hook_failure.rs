@@ -4,12 +4,13 @@
 //! call then ("fails open") under its row, with what to do about it.
 
 use openmoat_core::rule_id::HOOK_FAILS_OPEN;
-use openmoat_core::{Decision, Verdict};
+use openmoat_core::{Decision, RequiredBy, Verdict};
 use openmoat_hosts::{
     FailState, FailureOutcome, HookFailure, Host, Platform, RunFacts, Unanswered,
 };
 use serde::Serialize;
 
+use super::required::by;
 use crate::install::{HostConfig, every_copy_from};
 use crate::os_version::platform;
 
@@ -66,12 +67,13 @@ pub fn blocks_here(config: &HostConfig) -> bool {
 /// OS sandbox holds when the hook does not), for an agent that fails closed,
 /// and for one that fails closed from a version when `blocks_here` says this
 /// machine has it. `blocks_here` is asked only then. Whether strict mode is
-/// on is the caller's to check.
+/// on is the caller's to check; `asks`, read only for a deny, is who set it.
 pub fn strict_refusal(
     host: Host,
     platform: Platform,
     within_run: bool,
     blocks_here: impl FnOnce() -> bool,
+    asks: impl FnOnce() -> RequiredBy,
 ) -> Option<Decision> {
     if within_run {
         return None;
@@ -96,9 +98,17 @@ pub fn strict_refusal(
             facts.open_cases(platform, true).join(" or ")
         ),
     };
+    let asks = asks();
+    let off = match asks {
+        RequiredBy::Policy => "turn `sandbox.strict` off with `openmoat policy edit`",
+        RequiredBy::Repository | RequiredBy::Pack(_) => {
+            "ask whoever maintains it to turn `sandbox.strict` off, which your own policy cannot"
+        }
+    };
     let reason = format!(
-        "`sandbox.strict: true` in your policy refuses an agent whose hook fails open outside \
-         `openmoat run`: {why}; to fix it, {}, or turn `sandbox.strict` off with `openmoat policy edit`",
+        "`sandbox.strict: true` in {} refuses an agent whose hook fails open outside \
+         `openmoat run`: {why}; to fix it, {}, or {off}",
+        by(&asks),
         fix(host, platform)
     );
     Some(Decision::single(Verdict::Deny, HOOK_FAILS_OPEN, reason))
@@ -282,30 +292,44 @@ mod tests {
     #[test]
     fn strict_refusal_follows_each_hosts_state() {
         let never = || -> bool { panic!("not asked for this state") };
+        let own = || RequiredBy::Policy;
         for (host, platform) in everywhere() {
             assert_eq!(
-                strict_refusal(host, platform, true, never),
+                strict_refusal(host, platform, true, never, own),
                 None,
                 "{host:?}"
             );
             match host.spec().hook_failure.state(platform) {
-                FailState::Closed => assert_eq!(strict_refusal(host, platform, false, never), None),
+                FailState::Closed => {
+                    assert_eq!(strict_refusal(host, platform, false, never, own), None)
+                }
                 FailState::Open => {
-                    let d = strict_refusal(host, platform, false, never).unwrap();
+                    let d = strict_refusal(host, platform, false, never, own).unwrap();
                     assert_eq!(d.verdict, Verdict::Deny);
                     assert_eq!(d.rules, [HOOK_FAILS_OPEN]);
                     let reason = d.reasons.join(" ");
                     assert!(reason.contains("`sandbox.strict: true`"), "{reason}");
                     assert!(reason.contains(&fix(host, platform)), "{reason}");
-                    assert!(reason.contains("turn `sandbox.strict` off"), "{reason}");
+                    assert!(
+                        reason.contains("turn `sandbox.strict` off with"),
+                        "{reason}"
+                    );
+                    // Set by the team, only the team can turn it off.
+                    let team = || RequiredBy::Pack("team:acme".into());
+                    let d = strict_refusal(host, platform, false, never, team).unwrap();
+                    assert_eq!(d.verdict, Verdict::Deny);
+                    let reason = d.reasons.join(" ");
+                    assert!(reason.contains("in the team bundle `acme`"), "{reason}");
+                    assert!(reason.contains("ask whoever maintains it"), "{reason}");
+                    assert!(!reason.contains("openmoat policy edit"), "{reason}");
                 }
                 FailState::ClosedFrom((major, minor, patch)) => {
                     assert_eq!(
-                        strict_refusal(host, platform, false, || true),
+                        strict_refusal(host, platform, false, || true, own),
                         None,
                         "{host:?}"
                     );
-                    let d = strict_refusal(host, platform, false, || false).unwrap();
+                    let d = strict_refusal(host, platform, false, || false, own).unwrap();
                     assert_eq!(d.rules, [HOOK_FAILS_OPEN]);
                     let reason = d.reasons.join(" ");
                     assert!(

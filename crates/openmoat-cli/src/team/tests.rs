@@ -319,6 +319,7 @@ fn only_a_pinned_record_of_unchanged_team_files_is_merged() {
     let mut policy = Policy::parse(USER).unwrap();
     merge(&home, &mut policy, Layer::Joined).unwrap();
     assert_eq!(policy, Policy::parse(USER).unwrap(), "an unpinned record");
+    assert_eq!(strict_by(&home), RequiredBy::Policy);
 
     let mut pins = vec![home.team_path()];
     pins.extend(installed_files(&home));
@@ -332,6 +333,7 @@ fn only_a_pinned_record_of_unchanged_team_files_is_merged() {
             .iter()
             .any(|g| g.id == "team:acme:policy:no-publish")
     );
+    assert_eq!(strict_by(&home), RequiredBy::Pack("team:acme".into()));
     let mut none = Policy::parse(USER).unwrap();
     merge(&home, &mut none, Layer::None).unwrap();
     assert_eq!(none, Policy::parse(USER).unwrap());

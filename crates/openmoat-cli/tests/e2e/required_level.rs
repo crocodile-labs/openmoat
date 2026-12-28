@@ -11,8 +11,8 @@ use std::fs;
 use serde_json::{Value, json};
 
 use crate::common::{DENY, OK, Sandbox, USAGE, host_fixture, json as parse, output, stdout, text};
-use crate::hosts::dir_of;
-use openmoat_hosts::Host;
+use crate::hosts::{self, dir_of};
+use openmoat_hosts::{Host, RunFacts};
 
 const SANDBOX_REQUIRED: &str = "require:\n  protection: hook-and-os-sandbox\n";
 
@@ -208,6 +208,28 @@ fn a_repository_policy_raises_the_required_level() {
     // A reason is cut in its middle when long (a temp path, the list of agent
     // ids), so only its start is certain.
     assert!(reason.contains("invalid repository policy"), "{reason}");
+}
+
+/// An agent `openmoat run` has no command for is not told to start in it, and
+/// a level the repository set is not the person's own policy's to lower.
+#[test]
+fn a_refusal_names_no_step_that_cannot_work() {
+    let host = Host::OpenCode;
+    assert!(matches!(host.spec().run, RunFacts::Unknown { .. }));
+    let sb = Sandbox::installed(&[&dir_of(host)]);
+    let repository = sb.project().join(".moat");
+    fs::create_dir_all(&repository).unwrap();
+    let raise = format!("version: 1\n{SANDBOX_REQUIRED}");
+    fs::write(repository.join("policy.yaml"), raise).unwrap();
+    let row = hosts::row(host.id());
+    let out = sb.guard(row.hook, &(row.benign.unwrap())(&sb));
+    assert_eq!(hosts::verdict(&row, &out), "deny", "{}", text(&out));
+    let asks = "whoever maintains the repository policy";
+    hosts::assert_reason(&row, &out, asks, "who can lower the level");
+    let start = format!("start {} with", host.display_name());
+    for wrong in [start.as_str(), "openmoat policy edit"] {
+        assert!(!text(&out).contains(wrong), "{wrong}: {}", text(&out));
+    }
 }
 
 /// Attack: taking the requirement out of the policy is a change to a pinned
