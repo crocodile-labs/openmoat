@@ -1644,8 +1644,8 @@ something OpenMoat claims to stop.
 - **Codex and Cursor on Windows do not say which shell runs a command.** Codex runs
   PowerShell, `cmd` where there is none, or the shell the model names, and its hook payload
   holds the command alone; Cursor documents none. There a command is read as a POSIX line,
-  a PowerShell line and, when it names a `%VARIABLE%`, a `cmd` line, and the strictest
-  reading decides. A line one of them cannot read in full (`ls -la`, `find . -name x`,
+  a PowerShell line and, when it names a `%VARIABLE%` or joins commands with `&`, a `cmd`
+  line, and the strictest reading decides. A line one of them cannot read in full (`ls -la`, `find . -name x`,
   `rm -rf build`, a `for` loop) is `unparseable`, so it is left to the agent's own prompt
   where the POSIX reading alone allowed it. Not read: `cmd`'s escape `^`, delayed
   expansion (`!X!`) and `for` variables, a program the PowerShell reader does not know

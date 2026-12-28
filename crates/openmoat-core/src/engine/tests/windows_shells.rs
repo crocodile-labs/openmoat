@@ -41,6 +41,8 @@ fn a_secret_or_a_home_named_as_any_windows_shell_names_it_is_denied() {
                 r"type %USERPROFILE%\.ssh\id_rsa",
                 r"type %HOMEDRIVE%%HOMEPATH%\.ssh\id_rsa",
                 r"cmd /c type C:\Users\me\.ssh\id_rsa",
+                r"type %USERPROFILE:~0%\.ssh\id_rsa",
+                r"cd C:\Users\me&type .ssh\id_rsa",
                 "cat ~/.ssh/id_rsa",
                 "cat C:/Users/me/.ssh/id_rsa",
             ][..],
@@ -88,6 +90,7 @@ fn a_line_every_shell_reads_alike_stays_allowed() {
         "cat README.md",
         "rg \"fn main\" src",
         "cd src && npm test",
+        "cd src & npm test",
     ]) {
         assert_eq!(
             (posix, every.verdict),
@@ -108,5 +111,13 @@ fn a_line_one_shell_cannot_read_is_not_allowed() {
     ]) {
         assert!(posix <= Verdict::Defer, "{line}");
         assert_eq!(every.verdict, Verdict::Defer, "{line}: {every:?}");
+    }
+}
+
+/// After a `cd` to a variable the directory is not known: held, never allowed.
+#[test]
+fn a_secret_named_after_a_cmd_cd_to_a_variable_is_held() {
+    for (line, _, every) in verdicts(&[r"cd %USERPROFILE% & type .ssh\id_rsa"]) {
+        assert_eq!(every.verdict, Verdict::Review, "{line}: {every:?}");
     }
 }
