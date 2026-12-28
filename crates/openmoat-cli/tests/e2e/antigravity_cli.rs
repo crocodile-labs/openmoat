@@ -297,3 +297,53 @@ fn uninstall_gives_the_file_back() {
     let root: Value = serde_json::from_str(&fs::read_to_string(hook_file(&sb)).unwrap()).unwrap();
     assert_eq!(root, serde_json::from_str::<Value>(ORIGINAL).unwrap());
 }
+
+/// `agy` runs a call whose hook dies without an answer, so the installed command
+/// answers for a guard that crashed or is gone, and adds nothing to a guard's
+/// own answer (ADR-109).
+#[cfg(unix)]
+#[test]
+fn the_installed_command_denies_when_the_guard_crashes_or_is_gone() {
+    use std::process::Command;
+
+    let sb = Sandbox::installed(&[DIR]);
+    let root: Value = serde_json::from_str(&fs::read_to_string(hook_file(&sb)).unwrap()).unwrap();
+    let command = root["openmoat"]["PreToolUse"][0]["hooks"][0]["command"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let binary = command
+        .strip_prefix('\'')
+        .unwrap()
+        .split('\'')
+        .next()
+        .unwrap()
+        .to_owned();
+    let run = |command: &str| {
+        let out = Command::new("sh").args(["-c", command]).output().unwrap();
+        assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
+        String::from_utf8(out.stdout).unwrap()
+    };
+    let stand_in = sb.home.join("stand-in");
+    let path = stand_in.to_str().unwrap();
+    let with_stand_in = command.replace(&binary, path);
+
+    let denied = |stdout: &str| {
+        let reply: Value = serde_json::from_str(stdout).unwrap();
+        assert_eq!(reply["decision"], "deny", "{reply}");
+    };
+    denied(&run(&with_stand_in));
+    for script in ["#!/bin/sh\nexit 1\n", "#!/bin/sh\nkill -9 $$\n"] {
+        write_script(&stand_in, script);
+        denied(&run(&with_stand_in));
+    }
+    write_script(&stand_in, "#!/bin/sh\necho '{\"decision\":\"allow\"}'\n");
+    assert_eq!(run(&with_stand_in), "{\"decision\":\"allow\"}\n");
+}
+
+#[cfg(unix)]
+fn write_script(path: &std::path::Path, script: &str) {
+    use std::os::unix::fs::PermissionsExt as _;
+    fs::write(path, script).unwrap();
+    fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+}

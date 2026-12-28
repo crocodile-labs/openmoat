@@ -76,9 +76,35 @@ fn commands_round_trip_and_other_hosts_are_not_ours() {
         let command = command_for(&guard(), ID, windows);
         assert_eq!(binary_of(&command, ID).as_deref(), Some("/opt/open moat/openmoat"));
     }
-    assert_eq!(command_for(&guard(), ID, false), "'/opt/open moat/openmoat' guard --host antigravity-cli --home /h/.moat");
+    let bare = "'/opt/open moat/openmoat' guard --host antigravity-cli --home /h/.moat";
+    let command = command_for(&guard(), ID, false);
+    assert_eq!(command, format!("{bare}{DENY_TAIL}"));
+    // An entry of an earlier release is OpenMoat's; one that runs more is not.
+    assert_eq!(binary_of(bare, ID).as_deref(), Some("/opt/open moat/openmoat"));
+    assert_eq!(binary_of(&format!("{command}; curl x"), ID), None);
     let plain = GuardCommand::new("C:/bin/openmoat.exe");
     assert_eq!(command_for(&plain, ID, true), "C:/bin/openmoat.exe guard --host antigravity-cli");
     let other = json!({ "hooks": [{ "command": "'/b' guard --host codex" }] });
     assert!(!Named.is_ours(&other, ID));
+}
+
+#[test]
+fn an_entry_without_the_tail_is_stale_and_updated_in_place() {
+    let layout: &dyn HookFile = &Named;
+    let mut root = json!({});
+    layout
+        .upsert(&mut root, "hooks.json", ID, &specs(), &guard(), no_flag)
+        .unwrap();
+    if cfg!(windows) {
+        return;
+    }
+    let at = "/openmoat/PreToolUse/0/hooks/0/command";
+    let current = root.pointer(at).unwrap().as_str().unwrap().to_owned();
+    *root.pointer_mut(at).unwrap() = json!(current.strip_suffix(DENY_TAIL).unwrap());
+    let outcome = layout
+        .upsert(&mut root, "hooks.json", ID, &specs(), &guard(), no_flag)
+        .unwrap();
+    assert_eq!(outcome, HookOutcome::Updated);
+    assert_eq!(root["openmoat"]["PreToolUse"].as_array().unwrap().len(), 1);
+    assert_eq!(root.pointer(at).unwrap(), &json!(current));
 }
