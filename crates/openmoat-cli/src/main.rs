@@ -44,6 +44,8 @@ mod integrity;
 mod key_file;
 mod lock_install;
 mod managed;
+#[expect(dead_code, reason = "the guard reads it from the next commit on")]
+mod managed_layer;
 mod mcp;
 mod notice;
 mod opt_in;

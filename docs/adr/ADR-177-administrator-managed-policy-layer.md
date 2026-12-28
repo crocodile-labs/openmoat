@@ -61,6 +61,10 @@ folder, unchanged. **MDM**: the tool a company manages its computers with.
    with no write bit for group or others. The file is opened without following a link, and
    its owner, mode and size are read from the open file, so the bytes checked are the bytes
    used. Checking every parent matters: whoever can write a parent can swap what is below.
+   Whether the file is there is asked first, so a machine without a layer is never denied
+   for the owner or mode of `/etc` or `/Library`. The price: where someone later opened a
+   parent to other accounts, one of them can move the whole folder away and the guard sees
+   no layer. `managed install` refuses such a parent, and the scheduled check reports it.
 
    Mode bits do not show macOS's extended access lists. There the guard also asks the
    system, for each step, whether its own account may write, append, delete, delete a

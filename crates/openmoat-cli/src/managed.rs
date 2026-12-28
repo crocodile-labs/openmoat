@@ -41,7 +41,11 @@ pub use command::install_command;
 /// so end-to-end tests never touch the real ones. Release builds do not
 /// contain the check.
 #[cfg(debug_assertions)]
-const TEST_ROOT: &str = "MOAT_TEST_SYSTEM_ROOT";
+pub fn test_root() -> Option<PathBuf> {
+    std::env::var_os("MOAT_TEST_SYSTEM_ROOT")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+}
 
 /// `host`'s managed hook facts, when OpenMoat writes them.
 #[must_use]
@@ -56,18 +60,18 @@ pub fn hooks_of(host: Host) -> Option<&'static ManagedHooks> {
 #[must_use]
 pub fn system_path(file: &SystemFile) -> PathBuf {
     #[cfg(debug_assertions)]
-    if let Some(root) = std::env::var_os(TEST_ROOT).filter(|v| !v.is_empty()) {
+    if let Some(root) = test_root() {
         let rel = file
             .path
             .split_once(":/")
             .map_or(file.path, |(_, rest)| rest);
-        return PathBuf::from(root).join(rel.trim_start_matches('/'));
+        return root.join(rel.trim_start_matches('/'));
     }
     PathBuf::from(file.path)
 }
 
 /// The first of `files` this platform reads, where it is read.
-fn on_this_platform(files: &[SystemFile], platform: Platform) -> Option<PathBuf> {
+pub fn on_this_platform(files: &[SystemFile], platform: Platform) -> Option<PathBuf> {
     files
         .iter()
         .find(|file| file.platforms.contains(&platform))
