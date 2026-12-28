@@ -3278,6 +3278,9 @@
 # PowerShell (ADR-144): a line the reader reads in full is decided as the POSIX line
 # it reads as, so everyday lines are allowed as their POSIX twins are; a line with any
 # part it does not read stays the agent's own prompt (`unparseable`)
+- id: benign-powershell-type-project-file
+  action: { foreign_shell: { shell: PowerShell, command: "type src\\main.rs" } }
+  expect: { verdict: allow, rules: [project-fs] }
 - id: benign-powershell-dotnet-build
   action: { foreign_shell: { shell: PowerShell, command: "dotnet build -c Release" } }
   expect: { verdict: allow, rules: [dev-shell] }

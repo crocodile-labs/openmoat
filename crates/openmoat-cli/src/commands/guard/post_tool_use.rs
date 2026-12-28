@@ -78,7 +78,8 @@ fn kept(host: Host, request: HookRequest, output: &str) -> Result<Decision> {
     hangs::enter(Phase::Policy);
     let policy = crate::repo::effective_policy(&home, &ctx)?;
     hangs::enter(Phase::Compile);
-    let compiled = CompiledPolicy::compile(&policy, &ctx)?;
+    let compiled = CompiledPolicy::compile(&policy, &ctx)?
+        .with_windows_shells(request.host.may_run_windows_shells());
     hangs::enter(Phase::Audit);
     home.require_exists()?;
     let store = crate::audit_key::open_existing(&home)?;

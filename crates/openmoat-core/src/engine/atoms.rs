@@ -9,15 +9,19 @@ use crate::expand::Expansion;
 use crate::host::web;
 use crate::paths;
 use crate::realpath::{PathResolver, physical};
-use crate::shell::{ParseOutcome, ShellContext, Unparsed, classify_globs, powershell};
+use crate::shell::{ParseOutcome, ShellContext, Unparsed, classify_globs, powershell, windows};
 
 mod urls;
 
-/// How an MCP call that only opens a page is decided (`mcp.browser_open`,
-/// ADR-047): as a `fetch` of a plain web page, or as a `net` connection.
+/// How the parts of a call that can be read in more than one way are read.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Opens {
+    /// An MCP call that only opens a page (`mcp.browser_open`, ADR-047): as a
+    /// `fetch` of a plain web page, or as a `net` connection.
     pub(super) as_fetch: bool,
+    /// A shell command: as a Windows shell's line too
+    /// ([`super::CompiledPolicy::with_windows_shells`]).
+    pub(super) windows_shells: bool,
 }
 
 /// Classify an [`Action`] into atomic actions for the given context, and list
@@ -29,7 +33,12 @@ fn classify_action(
 ) -> (ParseOutcome, Vec<(AtomicAction, bool)>) {
     let outcome = match action {
         Action::Shell { command } => {
-            return classify_globs(
+            let classify = if opens_as.windows_shells {
+                windows::classify
+            } else {
+                classify_globs
+            };
+            return classify(
                 command,
                 &ShellContext {
                     home: &ctx.home,

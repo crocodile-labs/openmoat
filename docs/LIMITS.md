@@ -513,6 +513,13 @@ Each agent's gaps and the reasons are in
   `--dangerously-skip-permissions` approves its requests unseen, which OpenMoat cannot see, and
   a `review` under a saved `toolPermission: always-proceed` is a deny.
 
+- **On Windows, Codex and Cursor do not tell OpenMoat which shell runs a command**, so it is
+  read as PowerShell, `cmd` and a POSIX shell would run it, and the strictest reading
+  decides. A POSIX line PowerShell runs differently (`ls -la`, `find . -name x`, `rm -rf
+  build`) is then left to the agent's own prompt instead of allowed. The quoted line of
+  `cmd /c "…"` and `cmd`'s `^` and `!X!` are not read. Not tried with a real Codex or
+  Cursor on Windows.
+
 ### If the hook fails
 
 What each agent does with a tool call when OpenMoat's hook fails in a way the hook

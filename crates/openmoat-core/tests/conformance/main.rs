@@ -309,6 +309,9 @@ fn default_policy_conformance() {
     let compiled = CompiledPolicy::compile(&policy, &ctx).expect("default policy must compile");
     let with_decoys = decoys::standard_policy(&policy);
     let with_decoys = decoys::compile(&with_decoys, &ctx);
+    let every_shell = CompiledPolicy::compile(&policy, &ctx)
+        .expect("default policy must compile")
+        .with_windows_shells(true);
 
     let fixtures = load_fixtures(&root.join("tests/conformance"));
     let total = fixtures.len();
@@ -358,6 +361,14 @@ fn default_policy_conformance() {
                 &plain,
                 (&resolver, &links),
                 &fixture.id,
+            );
+            // Reading a command as the Windows shells too only tightens.
+            let every = every_shell.decide_with(&action, &resolver, &links).verdict;
+            assert!(
+                every >= plain.verdict,
+                "{}: the Windows shells loosened {:?} to {every:?}",
+                fixture.id,
+                plain.verdict
             );
         }
         // Taint only tightens: the worst session there is never loosens a verdict.

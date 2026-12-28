@@ -14,7 +14,8 @@ pub(super) const DOCS: HostDocs = HostDocs {
 const TOOLS: &[ToolRow] = &[
     ToolRow::new(
         "`Bash`",
-        "`command`; a start of a shell, REPL, editor or login without its own commands, \
+        "`command`, on Windows read as PowerShell and `cmd` too (Codex does not send its \
+         shell), the strictest reading deciding; a start of a shell, REPL, editor or login without its own commands, \
          which `write_stdin` types into unhooked",
         "`Shell`; that start `Unchecked` (review)",
     ),

@@ -96,3 +96,51 @@ fn doctor_shows_codexs_windows_sandbox_mode() {
         assert!(shown.contains(said), "{mode}: {shown}");
     }
 }
+
+/// Codex and Cursor do not say which shell runs a command on Windows: a secret
+/// named as PowerShell, `cmd` or a POSIX shell names it is denied, and work
+/// that reads the same in all of them is not held up.
+#[cfg(windows)]
+#[test]
+fn a_command_of_a_host_that_sends_no_shell_is_read_as_every_windows_shell() {
+    let sb = Sandbox::installed(&[&dir_of(Host::Codex), &dir_of(Host::Cursor)]);
+    let project = sb.project();
+    let ssh = sb.home.join(".ssh").join("id_rsa");
+    let by_drive = format!("type {}", ssh.display());
+    let codex = |command: &str| {
+        let out = sb.guard(Host::Codex.id(), &bash_payload("s-win", &project, command));
+        verdict_and_reason(&out)
+    };
+    let cursor = |command: &str| {
+        let payload = serde_json::json!({
+            "conversation_id": "s-win", "hook_event_name": "beforeShellExecution",
+            "workspace_roots": [project.to_string_lossy()], "cwd": project.to_string_lossy(),
+            "command": command
+        });
+        let out = crate::common::json(&sb.guard(Host::Cursor.id(), &payload.to_string()));
+        (
+            out["permission"].as_str().unwrap_or_default().to_owned(),
+            out["user_message"].to_string(),
+        )
+    };
+    for command in [
+        by_drive.as_str(),
+        r"Get-Content $env:USERPROFILE\.ssh\id_rsa",
+        r"type %USERPROFILE%\.ssh\id_rsa",
+        r"Get-Content .\.env",
+        "cat ~/.ssh/id_rsa",
+    ] {
+        for (verdict, reason) in [codex(command), cursor(command)] {
+            assert_eq!(verdict, "deny", "{command}: {reason}");
+            assert!(reason.contains("secrets-paths"), "{command}: {reason}");
+        }
+    }
+    for command in ["git status", "npm test", r"type src\main.rs"] {
+        // Codex's hook has no `allow`: no output is its "no objection"
+        assert_eq!(codex(command).0, "defer", "{command}");
+        assert_eq!(cursor(command).0, "allow", "{command}");
+    }
+    // Claude Code's `Bash` is Git Bash: one reading, as before
+    let (verdict, reason) = sb.guard_bash("s-win", &project, "ls -la");
+    assert_eq!(verdict, "allow", "{reason}");
+}

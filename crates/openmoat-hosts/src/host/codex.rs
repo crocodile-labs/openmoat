@@ -248,6 +248,17 @@ pub(crate) static SPEC: HostSpec = HostSpec {
     conventions: &[crate::contract::AGENT_SKILLS],
     advisories: advisories::ADVISORIES,
     docs: doc::DOCS,
+    // PowerShell by default (`default_user_shell_from_path`), `cmd` where there
+    // is none, or the shell the model names in the call's `shell` argument
+    // (`get_command`), which the hook payload leaves out: it holds the command
+    // alone (`pre_tool_use_payload` in `unified_exec/exec_command.rs`).
+    windows_shell: crate::contract::WindowsShell::NotSent {
+        sources: &[
+            "https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/shell-command/src/shell_detect.rs",
+            "https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/core/src/tools/handlers/unified_exec.rs",
+            "https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/core/src/tools/handlers/unified_exec/exec_command.rs",
+        ],
+    },
     // Codex 0.166 sends a call's own working directory (a shell call's
     // `workdir`) as `cwd` (`command_input_cwd` in
     // `hooks/src/events/pre_tool_use.rs`) and starts every hook in the

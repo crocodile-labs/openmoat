@@ -37,8 +37,8 @@ pub use contract::{
     SandboxSpec, SessionDir, SessionOverride, Sessions, SettingsFile, SettingsReader, StandAside,
     Started, SystemFile, SystemSettingsSpec, ToolRow, ToolToken, Unanswered, Unseen,
     UsernsProfileFix, Version, Weekly, WeeklyInstall, WeeklyPayload, WeeklyRun, WeeklyRuns,
-    WindowsSandboxLevel, WindowsSandboxMode, WindowsSandboxReader, WorkspaceSpec, deadline_for,
-    every_runs_later,
+    WindowsSandboxLevel, WindowsSandboxMode, WindowsSandboxReader, WindowsShell, WorkspaceSpec,
+    deadline_for, every_runs_later,
 };
 pub use wire::guard_command::{
     EVENT_FLAG, GuardCommand, HOME_FLAG, SH_TAIL, decode_home, encode_home,

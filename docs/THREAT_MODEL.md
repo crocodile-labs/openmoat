@@ -1636,6 +1636,17 @@ something OpenMoat claims to stop.
   as POSIX and usually falls through to the catch-all default. Agents whose Windows shell
   may be Git Bash, PowerShell or `cmd` (Antigravity CLI, OpenCode, Crush, goose) send it
   unnamed, so it stays `unparseable`.
+- **Codex and Cursor on Windows do not say which shell runs a command.** Codex runs
+  PowerShell, `cmd` where there is none, or the shell the model names, and its hook payload
+  holds the command alone; Cursor documents none. There a command is read as a POSIX line,
+  a PowerShell line and, when it names a `%VARIABLE%`, a `cmd` line, and the strictest
+  reading decides. A line one of them cannot read in full (`ls -la`, `find . -name x`,
+  `rm -rf build`, a `for` loop) is `unparseable`, so it is left to the agent's own prompt
+  where the POSIX reading alone allowed it. Not read: `cmd`'s escape `^`, delayed
+  expansion (`!X!`) and `for` variables, a program the PowerShell reader does not know
+  given a `%VARIABLE%` path (`more`), and the quoted line of `cmd /c "…"`: these are left
+  to the agent or held, not denied. This is tested on CI's Windows machines with the
+  payloads those agents send, not with a real Codex or Cursor there.
 - **The obfuscation score is a heuristic.** A line whose score after MITRE DET0505's
   signals reaches 3 is held for review (`obfuscated`, ADR-116); a line can be written to
   stay under it, and the score never loosens a verdict. Since ADR-144 a command built at
