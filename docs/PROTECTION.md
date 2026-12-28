@@ -279,7 +279,7 @@ guard`; they test OpenMoat's side, not the agent, so they never make a hook prot
 - **hook-failure**: Linux: the weekly `latest agents` job (`antigravity-cli`); macOS: the weekly `latest agents` job (`antigravity-cli`); Windows: no evidence yet.
 - **mcp**: Linux: no evidence yet; macOS: no evidence yet; Windows: no evidence yet.
 - **fixtures** the weekly job sends `openmoat guard` in the agent's format: `crates/openmoat-hosts/src/host/antigravity_cli/fixtures/run_command.json`.
-- **hook-failure facts** come from: [1](https://antigravity.google/docs/hooks?tab=cli) [2](https://github.com/crocodile-labs/openmoat/actions/runs/43254846914).
+- **hook-failure facts** come from: [1](https://antigravity.google/docs/hooks?tab=cli) [2](https://github.com/crocodile-labs/openmoat/actions/runs/52354496729).
 
 ### Qwen Code
 

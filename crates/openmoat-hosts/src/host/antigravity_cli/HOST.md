@@ -116,11 +116,16 @@ The full table is in [ARCHITECTURE.md](../../../../../docs/ARCHITECTURE.md) §3.
 
 The documentation does not say what Antigravity CLI does when the hook cannot start,
 crashes, times out, exits non-zero or prints bad JSON, and documents no fail-closed
-setting. The weekly job tries two of these under a real `agy` on Linux and macOS: the
-hook binary gone, and a stand-in that exits 1 with nothing printed. In run 43254846914
-(2026-11-12) `agy` blocked the call both times on both systems, so OpenMoat records
-"cannot start, crashes or exits non-zero" as `blocks`, and the job fails if a later `agy`
-runs the call. A hook that times out is not tried there (waiting out the limit would
+setting. `agy` blocked a call whose hook exited 1 with nothing printed in the weekly run
+43254846914 (2026-11-12), and runs it since: seen with 1.5.31 (run 49455458784) and 1.6.1
+(run 50850180435). So on Linux and macOS OpenMoat's hook command ends in a deny of its own,
+printed when the guard is missing, crashes or is killed (`DENY_TAIL` in
+[`hook_file.rs`](hook_file.rs), ADR-109). With it a real 1.6.4 blocked the call in both
+cases on Linux (run 52354496729); OpenMoat records "cannot start, crashes or exits
+non-zero" as `blocks`, and the weekly job fails if a later `agy` runs the call. An entry
+written before this has no such deny until `openmoat init` runs again; `openmoat status`
+says it is out of date. On Windows the shell that runs hooks is not documented, so the
+command has none there and a crashed or missing guard may let the call run. A hook that times out is not tried there (waiting out the limit would
 outlast the job), and output that is not its JSON is not tried either: OpenMoat assumes
 the call runs in both cases, and `openmoat doctor` names the timeout. Every error `openmoat guard`
 can catch answers a `deny` on stdout first, with exit 0 (see "Answers"). The timeout is written at 600 s so the

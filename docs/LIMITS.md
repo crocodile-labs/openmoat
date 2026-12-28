@@ -474,7 +474,8 @@ Each agent's gaps and the reasons are in
   call unchecked if `openmoat` is missing. `sandbox.strict: true` refuses such an agent's
   calls outside `openmoat run` (`hook-fails-open`, ADR-149; "If the hook fails" below). Codex, Gemini CLI, Qwen Code and Crush block
   it then, because OpenMoat's hook command exits 2 itself when the guard could not run
-  or was killed (ADR-109). Codex also skips untrusted
+  or was killed (ADR-109); under the Antigravity CLI on Linux and macOS the command
+  prints a deny. Codex also skips untrusted
   hooks: after `openmoat init`, open Codex, run `/hooks` and trust both OpenMoat hooks;
   `status` and `doctor` report missing trust and broken legacy entries. Codex, GitHub
   Copilot CLI, Gemini CLI, Qwen Code, Crush, the Cline CLI and (not documented) the
@@ -502,14 +503,15 @@ Each agent's gaps and the reasons are in
   hooks. goose runs calls unchecked when it does not load OpenMoat's plugin
   (`disabledPlugins`, `enabled: false` under `plugins` in `config.yaml`, or a project
   plugin named `openmoat`); `openmoat status` and `doctor` report both, for the directory
-  they run in. The Antigravity CLI does not document what happens when a hook fails and
-  has no documented setting that blocks then; the weekly real-agent check of 2026-11-12
-  saw it block the call when OpenMoat's hook was missing or exited 1 without output, on
-  Linux and macOS, but what it does when the hook cannot answer before its time limit or
-  prints bad JSON is not known, so OpenMoat assumes the call runs then (a slow guard
-  denies after 30 s, before the 600 s limit `openmoat init` writes); `--dangerously-skip-permissions`
-  approves its requests unseen, which OpenMoat cannot see, and a `review` under a saved
-  `toolPermission: always-proceed` is a deny.
+  they run in. The Antigravity CLI does not document what happens when a hook fails and has no
+  documented setting that blocks then; since 1.5.31 at the latest it runs the call after a hook
+  that exits non-zero without output, so OpenMoat's hook command prints a deny when the guard is
+  missing, crashes or is killed. On Windows, where its hook shell is not documented, the command
+  has no such deny and the call may run. What it does when the hook cannot answer before its
+  time limit or prints bad JSON is not known, so OpenMoat assumes the call runs then (a slow
+  guard denies after 30 s, before the 600 s limit `openmoat init` writes);
+  `--dangerously-skip-permissions` approves its requests unseen, which OpenMoat cannot see, and
+  a `review` under a saved `toolPermission: always-proceed` is a deny.
 
 ### If the hook fails
 
@@ -568,7 +570,7 @@ call.
 | Hermes Agent | blocks the call | blocks the call | 30 s | the hook missing from `config.yaml` or from `shell-hooks-allowlist.json` (gateway, cron and ACP sessions), another profile, or `HERMES_SAFE_MODE=1` | no | decided as usual | [1](https://github.com/NousResearch/hermes-agent/blob/v0.22.5/agent/shell_hooks.py) |
 | Cline CLI | runs the call | blocks the call: OpenMoat's guard answers deny at 30 s, before the agent's limit; runs it only when the guard cannot answer at all (stopped, or killed with the hook command) | 120 s | `--yolo`, or `--config`, `--hooks-dir` or a moved `CLINE_DIR` OpenMoat did not install into | yes: cannot start, crashes or exits non-zero | every call denied outside `openmoat run` (`hook-fails-open`) | [1](https://github.com/cline/cline/blob/cli-v3.0.74/sdk/packages/core/src/hooks/hook-file-hooks.ts) [2](https://github.com/cline/cline/blob/cli-v3.0.74/sdk/packages/core/src/hooks/subprocess-runner.ts) |
 | goose | blocks the call | blocks the call | 60 s | `disabledPlugins` in a `settings.json`, `enabled: false` under `plugins` in `config.yaml`, a project plugin named `openmoat`, or a `hooks.json` goose cannot read | no | decided as usual | [1](https://github.com/aaif-goose/goose/blob/v1.57.0/crates/goose/src/hooks/mod.rs) |
-| Antigravity CLI | blocks the call | blocks the call: OpenMoat's guard answers deny at 30 s, before the agent's limit; not documented, assumed to run it only when the guard cannot answer at all (stopped, or killed with the hook command) | 600 s | `enabled: false` on the entry (a project's `.agents/hooks.json` included), or deleting it | no | decided as usual | [1](https://antigravity.google/docs/hooks?tab=cli) [2](https://github.com/crocodile-labs/openmoat/actions/runs/43254846914) |
+| Antigravity CLI | blocks the call | blocks the call: OpenMoat's guard answers deny at 30 s, before the agent's limit; not documented, assumed to run it only when the guard cannot answer at all (stopped, or killed with the hook command) | 600 s | `enabled: false` on the entry (a project's `.agents/hooks.json` included), or deleting it | no | decided as usual | [1](https://antigravity.google/docs/hooks?tab=cli) [2](https://github.com/crocodile-labs/openmoat/actions/runs/52354496729) |
 | Qwen Code | blocks the call | blocks the call: OpenMoat's guard answers deny at 30 s, before the agent's limit; runs it only when the guard cannot answer at all (stopped, or killed with the hook command) | 600 s | `disableAllHooks: true` in a settings file (whether a project's turns the person's hooks off was not verified, so OpenMoat assumes it does), `--safe-mode`, `--bare`, or deleting the entry | no | decided as usual | [1](https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/) [2](https://github.com/QwenLM/qwen-code/blob/main/packages/core/src/hooks/hookRunner.ts) [3](https://github.com/QwenLM/qwen-code/blob/main/packages/core/src/core/toolHookTriggers.ts) |
 | Crush | blocks the call | blocks the call: OpenMoat's guard answers deny at 30 s, before the agent's limit; runs it only when the guard cannot answer at all (stopped, or killed with the hook command) | 600 s | deleting the entry: no setting turns hooks off, and the hooks of every configuration file are appended to one another | no | decided as usual | [1](https://github.com/charmbracelet/crush/blob/main/docs/hooks/README.md) [2](https://github.com/charmbracelet/crush/blob/main/internal/hooks/runner.go) |
 | Continue CLI | runs the call | runs the call | 600 s | always: the released Continue CLI fires no hook | yes: cannot start, crashes or exits non-zero; times out | every call denied outside `openmoat run` (`hook-fails-open`) | [1](https://github.com/continuedev/continue/blob/main/extensions/cli/src/hooks/hookRunner.ts) |
