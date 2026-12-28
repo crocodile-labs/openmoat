@@ -460,6 +460,9 @@ export type HookState = 'pinned' | 'drift' | 'not-trusted' | 'missing';
 
 export interface InventoryRow {
   readonly id: string;
+  /** The machine's id, which its pages are addressed by; absent from a server that does not send it yet. */
+  readonly machineId?: string;
+  /** The machine's name as listed. */
   readonly machine: string;
   readonly agent: string;
   readonly version: string | null;

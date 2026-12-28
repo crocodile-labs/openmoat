@@ -26,6 +26,32 @@ describe('the list', () => {
     expect(screen.queryByRole('button', { name: 'Export' })).toBeNull();
   });
 
+  it('a hook the agent does not trust yet shows the step in the agent, not a command', async () => {
+    const base = sample();
+    const page = await base.inventory();
+    const first = page.items[0];
+    if (first === undefined) throw new Error('the sample has no inventory');
+    const codex = { ...first, id: 'm1/codex', machineId: 'mch_1', machine: 'build-mac', agent: 'Codex', hook: 'not-trusted' as const, protection: 'hook-only' as const };
+    renderConsole({ route: '/agents', data: { ...base, inventory: async () => ({ ...page, items: [codex] }) } });
+    await screen.findByRole('table');
+    const row = rows()[0];
+    expect(row?.textContent).toContain('Needs a fix');
+    expect(row?.textContent).toContain("Open Codex and trust OpenMoat's hooks in /hooks");
+    expect(row?.textContent).not.toContain('openmoat doctor --accept');
+  });
+
+  it("a row's links open its machine by the machine's id, not its name", async () => {
+    const base = sample();
+    const page = await base.inventory();
+    const first = page.items[0];
+    if (first === undefined) throw new Error('the sample has no inventory');
+    const row = { ...first, machineId: 'mch_01abc', machine: 'dhanasekarans-macbook-air' };
+    renderConsole({ route: '/agents', data: { ...base, inventory: async () => ({ ...page, items: [row] }) } });
+    await screen.findByRole('table');
+    const links = within(rows()[0] as HTMLElement).getAllByRole('link');
+    expect(links.map((l) => l.getAttribute('href'))).toEqual(['/machines/mch_01abc', '/machines/mch_01abc/protection']);
+  });
+
   it('the Status filter keeps the rows in that state, and its list counts them', async () => {
     const user = userEvent.setup();
     const data = sample();

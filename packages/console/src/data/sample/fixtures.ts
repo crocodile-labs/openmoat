@@ -250,6 +250,7 @@ export function buildFixtures(now: number, rnd: Random): Fixtures {
   ): InventoryRow {
     return {
       id: `${machine}/${agent}`,
+      machineId: machine,
       machine,
       agent,
       version,
