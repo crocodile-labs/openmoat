@@ -294,7 +294,11 @@ fn protections(report: &mut Report, home: &Home, binary: &Path, strict: bool) ->
                     let text = format!("{:<16} {detail}", agent.name);
                     report.line_as(Area::Hook, false, text, Place::Details, row);
                 }
-                _ => report.note(&format!("{:<16} {head}, met", agent.name)),
+                _ => report.note(&format!(
+                    "{:<16} {head}, {}",
+                    agent.name,
+                    required.met_words()
+                )),
             }
         }
     }

@@ -162,12 +162,13 @@ fn the_shown_requirement_names_its_source() {
         level: RequiredLevel::HookAndOsSandbox,
         by: RequiredBy::Pack("team".into()),
     };
-    let shown = Required::of(host, Level::HookOnly, &requirement);
+    let never = || -> bool { panic!("the shim is read only when the level is not met") };
+    let shown = Required::of(host, Level::HookOnly, &requirement, || false);
     assert!(!shown.met);
     assert_eq!(shown.by, "the policy pack `team`");
     assert_eq!(shown.label(), "hook + OS sandbox");
     assert!(shown.missing.is_some() && shown.fix.is_some());
-    let met = Required::of(host, Level::HookAndOsSandbox, &requirement);
+    let met = Required::of(host, Level::HookAndOsSandbox, &requirement, never);
     assert!(met.met && met.missing.is_none() && met.fix.is_none());
     assert_eq!(by(&RequiredBy::Repository), "the repository policy");
 }
@@ -213,5 +214,29 @@ fn the_reason_suggests_no_way_past_the_check() {
                 assert!(!lower.contains(hint), "`{hint}` in {lower}");
             }
         }
+    }
+}
+
+/// A shim meets a level the hook alone does not, and only for an agent whose
+/// hook runs: `openmoat run` starts no other. The guard's answer for a call
+/// outside a run stays the deny.
+#[test]
+fn a_shim_meets_the_level_in_reports_and_changes_no_call() {
+    let host = hook_only_host();
+    for level in [RequiredLevel::HookAndOsSandbox, RequiredLevel::OpenmoatRun] {
+        let required = asked(level, RequiredBy::Policy);
+        let shown = Required::of(host, Level::HookOnly, &required, || true);
+        assert!(
+            shown.met && shown.by_shim && shown.fix.is_none(),
+            "{shown:?}"
+        );
+        assert!(shown.met_words().contains("through its shim"));
+        let off = Required::of(host, Level::NotProtected, &required, || true);
+        assert!(!off.met && !off.by_shim, "{off:?}");
+
+        let yaml = format!("version: 1\nrequire:\n  protection: {}\n", level.as_str());
+        let policy = Policy::parse(&yaml).unwrap();
+        let denied = unmet(&policy, host, || Level::HookOnly).unwrap();
+        assert_eq!(denied.verdict, Verdict::Deny);
     }
 }

@@ -225,7 +225,7 @@ terminal installs it, so a newer bundle in the folder is reported as drift
 | `setting` | a setting the bundle requires is not in force |
 | `rule` | a rule of the bundle is not in force |
 | `hook` | an agent of `require_hooks` has no current hook, or ran without it (liveness `missing` or `unchecked`) |
-| `required-level` | an agent is below the level the policy requires |
+| `required-level` | an agent is below the level the policy requires. One whose sandboxed-start shim is in place, unchanged since `openmoat confine` or `init` wrote it, is not: started another way, its calls are denied. The check reads OpenMoat's own record of the shim, not `PATH`, so a scheduled job gets the same answer |
 | `run-boundary` | the policy has `require.run: full-boundary` ([POLICY.md §9.3](POLICY.md#93-requiring-openmoat-runs-full-boundary-requirerun)) and part of it does not hold: one line for what this system lacks, for which `openmoat run` refuses to start, and one for each local MCP server left unprotected, which `openmoat run` cannot refuse |
 
 A bundle whose signature does not verify against the joined team's key is a usage error

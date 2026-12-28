@@ -1,7 +1,7 @@
 # ADR-175: A required level that only `openmoat run` meets
 
 Status: proposed · Date: 2026-12-28 · Builds on ADR-028, ADR-064, ADR-070, ADR-077,
-ADR-106, ADR-119 and ADR-147
+ADR-106, ADR-119 and ADR-147 · Amends ADR-064 (what `status` calls met)
 
 ## Context
 
@@ -64,6 +64,16 @@ had no way to say so.
    `openmoat status` gives an agent do not change, nor does the inventory message
    (ADR-172), whose `tier` already has a value of that name for an agent with a shim.
 
+7. **`status`, `doctor` and `inventory --check` count a sandboxed-start shim as met.** They
+   said "not met" for a hook-only agent under `hook-and-os-sandbox` even when typing its
+   name starts it in `openmoat run`, so a machine set up as asked was always drift. Now
+   such an agent is "met when it starts through its shim; every call of any other start is
+   denied" (`by_shim` in the JSON), when its hook runs, the shim is as the record
+   `openmoat confine` or `init` wrote and the lock pins, its program is there, and `openmoat
+   run` can start the agent here. `PATH` is not read: a scheduled job's differs from the
+   person's. The guard does not read any of this and decides each call as before. The
+   inventory message keeps its fields; `required_met` is true for such an agent.
+
 ## Older OpenMoat versions
 
 A release without the level does not know the word, and a policy with an unknown level does
@@ -94,4 +104,7 @@ So update OpenMoat on every machine first, then publish the level.
   call came from inside a run, not that the agent made it.
 - The person owns the installation. They can leave the team, uninstall OpenMoat, or change
   `~/.moat` from a program outside any sandbox (LIMITS.md "Team mode").
+- "Met through its shim" says how the agent starts when its name is typed in a shell that
+  finds the shim, not how it was last started. Whether the person's `PATH` has the shim
+  first is reported apart, as the agent's score.
 - A run is as wide as its flags: `--write` paths the person adds are open to the agent.

@@ -2890,7 +2890,11 @@ What happens below the level:
   denied: <what is missing>; to meet it, <step>`. An unmet level is a problem (exit 64),
   the home screen says `below the required …`, and `--format json` has a `required`
   object per agent (`level`, `by`, `met`, `missing`, `fix`). They show the level in force
-  in the current directory, the repository policy's included.
+  in the current directory, the repository policy's included. An agent whose
+  sandboxed-start shim is in place and unchanged, and can start `openmoat run` here, is
+  shown as `met when it starts through its shim; every call of any other start is denied`
+  (`by_shim` in the JSON). That is a report only: the guard still decides each call by
+  where it comes from.
 
 Where it comes from: your policy, the project's repository policy (§10) and the installed
 packs (§11) can each have a `require:` section. An agent must be at the highest level any

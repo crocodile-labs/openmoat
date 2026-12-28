@@ -8,7 +8,7 @@ use std::process::{Command, Stdio};
 
 use sha2::{Digest as _, Sha256};
 
-use crate::common::{FAILED, OK, Sandbox, USAGE, json, text};
+use crate::common::{FAILED, OK, Sandbox, USAGE, host_fixture, json, output, text};
 use crate::hosts::{dir_of, mcp_user_file};
 use openmoat_hosts::Host;
 
@@ -295,5 +295,82 @@ fn a_machine_below_the_bundles_run_boundary_is_drift() {
             .iter()
             .any(|d| d.contains("MCP server not protected") && d.contains("`gh`")),
         "{report}"
+    );
+}
+
+/// A hook-only agent confined by its shim, under a bundle that requires an OS
+/// sandbox: `inventory --check` and `status` count it as met, from the pinned
+/// shim and not this shell's `PATH`, while a call from outside a run is still
+/// denied. Without the shim, or with a changed one, it is drift.
+#[cfg(unix)]
+#[test]
+fn an_agent_its_shim_confines_is_no_drift_and_its_other_starts_are_denied() {
+    let host = Host::GeminiCli;
+    let openmoat_hosts::RunFacts::Known { program, .. } = host.spec().run else {
+        panic!("{host:?} has an `openmoat run` command")
+    };
+    let sb = Sandbox::installed(&[&dir_of(host)]);
+    let keys = sb.home.join("keys");
+    std::fs::create_dir_all(&keys).unwrap();
+    let Some(key) = keypair(&keys, "acme") else {
+        return;
+    };
+    let rules = format!("{RULES}require:\n  protection: hook-and-os-sandbox\n");
+    let folder = publish(&sb.home, "bundle", 1, &rules, &key);
+    join_approving(&sb, &folder, &key);
+    let check = || sb.moat(&["inventory", "--check", folder.to_str().unwrap()]);
+    let before = check();
+    assert_eq!(before.status.code(), Some(FAILED), "{}", text(&before));
+    assert!(
+        text(&before).contains("required-level"),
+        "{}",
+        text(&before)
+    );
+
+    let bin = sb.home.join("tools");
+    std::fs::create_dir_all(&bin).unwrap();
+    let agent = bin.join(program);
+    std::fs::write(&agent, "#!/bin/sh\necho 0.40.0\n").unwrap();
+    let runnable = <std::fs::Permissions as std::os::unix::fs::PermissionsExt>::from_mode(0o755);
+    std::fs::set_permissions(&agent, runnable).unwrap();
+    let path = std::env::var("PATH").unwrap_or_default();
+    let confined = output(
+        sb.command()
+            .args(["confine", host.id()])
+            .env("PATH", format!("{}:{path}", bin.display()))
+            .env("SHELL", "/bin/zsh")
+            .env("MOAT_ASSUME_TTY", "1"),
+        None,
+    );
+    if text(&confined).contains("cannot be confined here") {
+        return;
+    }
+    assert_eq!(confined.status.code(), Some(OK), "{}", text(&confined));
+
+    // The check's `PATH` holds neither the shim nor the agent.
+    let after = check();
+    assert_eq!(after.status.code(), Some(OK), "{}", text(&after));
+    let status = text(&sb.moat(&["status"]));
+    assert!(
+        status.contains("met when it starts through its shim"),
+        "{status}"
+    );
+    let row = crate::hosts::row(host.id());
+    let call = sb.guard(row.hook, &host_fixture(host, "write_todos.json"));
+    assert_eq!(
+        crate::hosts::verdict(&row, &call),
+        "deny",
+        "{}",
+        text(&call)
+    );
+    crate::hosts::assert_reason(&row, &call, "protection-required", "outside its shim");
+
+    std::fs::write(sb.home.join(".moat/bin").join(program), "#!/bin/sh\n").unwrap();
+    let changed = check();
+    assert_eq!(changed.status.code(), Some(FAILED), "{}", text(&changed));
+    assert!(
+        text(&changed).contains("required-level"),
+        "{}",
+        text(&changed)
     );
 }

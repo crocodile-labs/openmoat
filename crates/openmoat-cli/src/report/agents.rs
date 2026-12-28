@@ -201,7 +201,7 @@ fn required_row(name: &str, required: &Required) -> Row {
             name,
             format!("{head}, not met, so every call is denied: {missing}; to meet it, {fix}"),
         ),
-        _ => Row::new(Mark::Ok, name, format!("{head}, met")),
+        _ => Row::new(Mark::Ok, name, format!("{head}, {}", required.met_words())),
     }
 }
 

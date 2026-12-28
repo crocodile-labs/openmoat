@@ -301,7 +301,7 @@ mod tests {
             );
             match host.spec().hook_failure.state(platform) {
                 FailState::Closed => {
-                    assert_eq!(strict_refusal(host, platform, false, never, own), None)
+                    assert_eq!(strict_refusal(host, platform, false, never, own), None);
                 }
                 FailState::Open => {
                     let d = strict_refusal(host, platform, false, never, own).unwrap();

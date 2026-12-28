@@ -210,7 +210,9 @@ To make a level a minimum, set `require:` in your policy
 has every call denied (`protection-required`). `status` and `doctor` then add a row under
 the agent, `required: hook + OS sandbox (your policy), met` or `…, not met, so every call
 is denied: <what is missing>; to meet it, <step>`, and the JSON a `required` object
-(`level`, `by`, `met`, `missing`, `fix`).
+(`level`, `by`, `met`, `missing`, `fix`). For an agent with a working sandboxed-start shim
+the row says `met when it starts through its shim; every call of any other start is
+denied`, and the object has `by_shim: true`.
 
 A hook-only agent that `openmoat run` can confine on this machine, and that has no
 sandboxed-start shim, is listed under `Needs your attention` with the one command that

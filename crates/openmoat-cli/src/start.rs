@@ -224,6 +224,17 @@ pub fn report(home: &Home, path: &[PathBuf]) -> Result<Vec<(Recorded, Starts)>> 
     Ok(rows)
 }
 
+/// The ids of the agents whose shim, found first on the search path `path`,
+/// starts them sandboxed.
+pub fn sandboxed(home: &Home, path: &[PathBuf]) -> Vec<String> {
+    report(home, path)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|(_, starts)| *starts == Starts::Sandboxed)
+        .map(|(shim, _)| shim.host)
+        .collect()
+}
+
 impl Starts {
     /// The row's text for an agent whose command is `name`.
     pub fn line(&self, name: &str, dir: &Path) -> String {

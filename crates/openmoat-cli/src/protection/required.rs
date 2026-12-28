@@ -56,8 +56,13 @@ pub struct Required {
     pub level: RequiredLevel,
     /// Which policy asks for it ([`by`]).
     pub by: String,
-    /// Whether the agent's level meets it.
+    /// Whether the agent meets it, as it starts through its shim when
+    /// [`Self::by_shim`].
     pub met: bool,
+    /// Met only when the agent starts through its sandboxed-start shim; the
+    /// guard denies every call of any other start (ADR-175).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub by_shim: bool,
     /// What the agent lacks, when it does not meet it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub missing: Option<String>,
@@ -67,13 +72,23 @@ pub struct Required {
 }
 
 impl Required {
-    /// `requirement` of `host`, at `level`.
-    pub fn of(host: Host, level: Level, requirement: &Requirement) -> Self {
+    /// `requirement` of `host`, at `level`; `shim`, asked only when the level
+    /// alone does not meet it, is whether its shim starts it in `openmoat run`.
+    pub fn of(
+        host: Host,
+        level: Level,
+        requirement: &Requirement,
+        shim: impl FnOnce() -> bool,
+    ) -> Self {
         let gap = missing(host, level, requirement);
+        // A run starts no agent whose hook does not run.
+        let by_shim = gap.is_some() && level.hooked() && shim();
+        let gap = gap.filter(|_| !by_shim);
         Self {
             level: requirement.level,
             by: by(&requirement.by),
             met: gap.is_none(),
+            by_shim,
             missing: gap.as_ref().map(|(what, _)| what.clone()),
             fix: gap.map(|(_, fix)| fix),
         }
@@ -82,6 +97,15 @@ impl Required {
     /// The label of the level, as `status` shows levels.
     pub fn label(&self) -> &'static str {
         label(self.level)
+    }
+
+    /// How a met requirement is met, as `status` and `doctor` say it.
+    pub fn met_words(&self) -> &'static str {
+        if self.by_shim {
+            "met when it starts through its shim; every call of any other start is denied"
+        } else {
+            "met"
+        }
     }
 }
 
