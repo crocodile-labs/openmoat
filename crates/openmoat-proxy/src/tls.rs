@@ -141,6 +141,16 @@ impl std::fmt::Debug for Tls {
     }
 }
 
+/// The cryptography of every TLS connection made here (ADR-043).
+#[expect(
+    deprecated,
+    reason = "rustls marks `ring` as without post-quantum key exchange; another provider is a decision for an ADR"
+)]
+#[must_use]
+pub fn provider() -> rustls::crypto::CryptoProvider {
+    rustls::crypto::ring::default_provider()
+}
+
 impl Tls {
     /// Termination with the CA in `cert_pem` and `key_pem`, verifying
     /// upstreams against `roots`. Refused unless the key signs leaves that
@@ -151,7 +161,7 @@ impl Tls {
         roots: &Roots,
         hosts: &[String],
     ) -> Result<Self, TlsError> {
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(provider());
         let ca = CertificateDer::from_pem_slice(cert_pem.as_bytes()).map_err(|_| TlsError::Cert)?;
         let tls = Self {
             signer: ca::Signer::new(key_pem)?,

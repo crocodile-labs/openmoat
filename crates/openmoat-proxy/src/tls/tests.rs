@@ -36,7 +36,7 @@ fn tls_for(names: &[&str]) -> (String, Tls) {
 }
 
 fn client(ca_pem: &str, alpn: &[&[u8]]) -> ClientConfig {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(super::provider());
     let mut config = ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
         .unwrap()
@@ -192,7 +192,7 @@ fn the_ca_is_valid_a_year_and_its_leaves_three_days() {
     let ca = new_ca(&hosts(&[HOST])).unwrap();
     let tls = Tls::new(&ca.cert_pem, &ca.key_pem, &upstream_roots(), &[]).unwrap();
     let (leaf, _) = tls.signer.leaf(HOST, Day::today().unwrap()).unwrap();
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(super::provider());
     let verifier = rustls::client::WebPkiServerVerifier::builder_with_provider(
         Arc::new(roots(&ca.cert_pem)),
         provider,

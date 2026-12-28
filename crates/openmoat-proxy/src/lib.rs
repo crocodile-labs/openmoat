@@ -80,5 +80,5 @@ pub use session::{
     Verify, base64, constant_time_eq,
 };
 pub use sni::{Hello, HelloError, MAX_HELLO, server_name};
-pub use tls::{CA_VALID_DAYS, CaFiles, Roots, Tls, TlsError, new_ca};
+pub use tls::{CA_VALID_DAYS, CaFiles, Roots, Tls, TlsError, new_ca, provider as tls_provider};
 pub use upstream::{Refusal, Resolve, SystemResolver, connect};
