@@ -9,19 +9,21 @@
 use std::path::Path;
 
 use anyhow::{Context as _, Result};
+use openmoat_core::rule_id::RUN_BOUNDARY;
 use serde::Serialize;
 
 use crate::heartbeat::Loaded;
 use crate::home::Home;
 use crate::install::HostConfig;
 use crate::integrity::Lock;
+use crate::protection::required::Boundary;
 use crate::team::{self, Bundle, TEAM_RULE_PREFIX, bundle};
 
 /// One way the machine differs from the bundle.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Drift {
-    /// `team`, `bundle`, `lock`, `policy`, `setting`, `rule`, `hook` or
-    /// `required-level`.
+    /// `team`, `bundle`, `lock`, `policy`, `setting`, `rule`, `hook`,
+    /// `required-level` or `run-boundary`.
     pub check: &'static str,
     pub detail: String,
 }
@@ -98,7 +100,27 @@ pub fn run(home: &Home, binary: &Path, dir: &Path) -> Result<Vec<Drift>> {
         Err(e) => out.push(drift("policy", format!("{e:#}"))),
     }
     out.extend(hooks(home, binary, &bundle)?);
+    out.extend(crate::protection::run_boundary(home, binary).map_or_else(Vec::new, boundary));
     Ok(out)
+}
+
+/// Each part of `require.run: full-boundary` that does not hold: what the
+/// system lacks, for which `openmoat run` refuses to start, and each MCP
+/// server left unprotected, which nothing refuses. The check has the name of
+/// the audit log's row for a run's boundary.
+pub(super) fn boundary(state: Boundary) -> Vec<Drift> {
+    let system = state
+        .gaps
+        .into_iter()
+        .map(|gap| format!("`openmoat run` refuses to start here: {gap}"));
+    let servers = state
+        .mcp
+        .into_iter()
+        .map(|server| format!("MCP server not protected: {server}"));
+    system
+        .chain(servers)
+        .map(|detail| drift(RUN_BOUNDARY, detail))
+        .collect()
 }
 
 /// The bundle's rules the policy in force does not have.

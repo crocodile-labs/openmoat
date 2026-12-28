@@ -214,6 +214,7 @@ terminal installs it, so a newer bundle in the folder is reported as drift
 | `rule` | a rule of the bundle is not in force |
 | `hook` | an agent of `require_hooks` has no current hook, or ran without it (liveness `missing` or `unchecked`) |
 | `required-level` | an agent is below the level the policy requires |
+| `run-boundary` | the policy has `require.run: full-boundary` ([POLICY.md §9.3](POLICY.md#93-requiring-openmoat-runs-full-boundary-requirerun)) and part of it does not hold: one line for what this system lacks, for which `openmoat run` refuses to start, and one for each local MCP server left unprotected, which `openmoat run` cannot refuse |
 
 A bundle whose signature does not verify against the joined team's key is a usage error
 (64), not drift: it says nothing about what the machine should be.

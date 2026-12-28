@@ -9,7 +9,7 @@ use std::process::{Command, Stdio};
 use sha2::{Digest as _, Sha256};
 
 use crate::common::{FAILED, OK, Sandbox, USAGE, json, text};
-use crate::hosts::dir_of;
+use crate::hosts::{dir_of, mcp_user_file};
 use openmoat_hosts::Host;
 
 const NAMESPACE: &str = "openmoat-team-bundle";
@@ -116,6 +116,14 @@ fn join(sb: &Sandbox, folder: &Path, key: &Path) -> std::process::Output {
         "--signer",
         &signer(key),
     ])
+}
+
+/// [`join`] by a person who answers `y`: a bundle's `require:` is a change the
+/// never-widen check does not rank, so it asks.
+fn join_approving(sb: &Sandbox, folder: &Path, key: &Path) {
+    let folder = folder.to_str().unwrap();
+    let out = sb.moat_approving(&["team", "join", folder, "--signer", &signer(key)]);
+    assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
 }
 
 #[test]
@@ -251,4 +259,41 @@ fn updates_refuse_a_replay_and_wait_for_a_person_to_widen() {
     assert_eq!(sb.guard_bash("s1", &project, "make deploy prod").0, "defer");
     let check = sb.moat(&["inventory", "--check", v3.to_str().unwrap()]);
     assert_eq!(check.status.code(), Some(FAILED), "{}", text(&check));
+}
+
+/// A bundle that requires `openmoat run`'s full boundary: a machine where part
+/// of it does not hold is drift, one line per part.
+#[test]
+fn a_machine_below_the_bundles_run_boundary_is_drift() {
+    let Some((sb, key)) = team_key() else {
+        return;
+    };
+    let rules = format!("{RULES}require:\n  run: full-boundary\n");
+    let folder = publish(&sb.home, "bundle", 1, &rules, &key);
+    join_approving(&sb, &folder, &key);
+    let servers = r#"{"mcpServers": {"gh": {"command": "npx", "args": ["-y", "gh-server"]}}}"#;
+    std::fs::write(mcp_user_file(&sb, Host::ClaudeCode), servers).unwrap();
+
+    let check = sb.moat(&[
+        "inventory",
+        "--check",
+        folder.to_str().unwrap(),
+        "--format",
+        "json",
+    ]);
+    assert_eq!(check.status.code(), Some(FAILED), "{}", text(&check));
+    let report = json(&check);
+    let boundary: Vec<&str> = report["drift"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|d| d["check"] == "run-boundary")
+        .filter_map(|d| d["detail"].as_str())
+        .collect();
+    assert!(
+        boundary
+            .iter()
+            .any(|d| d.contains("MCP server not protected") && d.contains("`gh`")),
+        "{report}"
+    );
 }
