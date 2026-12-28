@@ -1,0 +1,2 @@
+### Added
+- A required protection level that only `openmoat run` meets: with `openmoat-run` under `require:` (for every agent, or per agent under `agents:`), every call from outside `openmoat run` is denied, even when the agent's own sandbox is on. It is off by default, and your policy, a repository policy, a pack or a team bundle can ask for it. Pair it with `run: full-boundary`, and update OpenMoat on every machine first: an older release does not load a policy that names it (ADR-175) ([#9999](https://github.com/crocodile-labs/openmoat/pull/9999)).

@@ -11,6 +11,8 @@ fn level(p: &Policy, host: Option<&str>) -> Option<RequiredLevel> {
 #[test]
 fn levels_order_from_weakest_to_strongest() {
     assert!(RequiredLevel::HookOnly < RequiredLevel::HookAndOsSandbox);
+    assert!(RequiredLevel::HookAndOsSandbox < RequiredLevel::OpenmoatRun);
+    assert_eq!(RequiredLevel::OpenmoatRun.as_str(), "openmoat-run");
     assert_eq!(
         RequiredLevel::HookAndOsSandbox.as_str(),
         "hook-and-os-sandbox"
@@ -144,4 +146,24 @@ fn a_repository_can_turn_the_run_boundary_on_and_never_off() {
 #[test]
 fn an_unknown_run_boundary_is_an_error() {
     assert!(Policy::parse("version: 1\nrequire:\n  run: mostly\n").is_err());
+}
+
+/// Attack: a person's own policy and a repository policy that ask for less than
+/// a team bundle, for every agent and by name, leave the bundle's level.
+#[test]
+fn no_other_source_lowers_a_bundles_openmoat_run() {
+    let lower = "version: 1\nrequire:\n  protection: hook-and-os-sandbox\n  \
+        agents:\n    codex: hook-only\n";
+    let bundle =
+        RepoPolicy::parse("version: 1\nrequire:\n  agents:\n    codex: openmoat-run\n").unwrap();
+    let team = RequiredBy::Pack("team:acme".into());
+    let mut own = Policy::parse(lower).unwrap();
+    own.add_requirement(team.clone(), bundle.require.as_ref().unwrap());
+    let repository = RepoPolicy::parse(lower).unwrap();
+    for trusted in [false, true] {
+        let merged = repository.merge(&own, trusted).unwrap();
+        let codex = merged.required_for(Some("codex")).unwrap();
+        assert_eq!(codex.level, RequiredLevel::OpenmoatRun);
+        assert_eq!(codex.by, team);
+    }
 }

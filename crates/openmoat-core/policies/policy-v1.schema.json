@@ -563,6 +563,6 @@
         }
       }
     },
-    "requiredLevel": { "enum": ["hook-only", "hook-and-os-sandbox"] }
+    "requiredLevel": { "enum": ["hook-only", "hook-and-os-sandbox", "openmoat-run"] }
   }
 }

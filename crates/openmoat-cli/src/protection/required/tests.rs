@@ -14,7 +14,7 @@ fn hook_only_host() -> Host {
 
 #[test]
 fn levels_meet_what_they_include() {
-    use RequiredLevel::{HookAndOsSandbox, HookOnly};
+    use RequiredLevel::{HookAndOsSandbox, HookOnly, OpenmoatRun};
     assert!(Level::HookAndOsSandbox.meets(HookAndOsSandbox));
     assert!(Level::HookAndOsSandbox.meets(HookOnly));
     assert!(Level::HookOnly.meets(HookOnly));
@@ -23,8 +23,26 @@ fn levels_meet_what_they_include() {
         assert!(!none.meets(HookOnly), "{none:?}");
         assert!(!none.meets(HookAndOsSandbox), "{none:?}");
     }
-    assert_eq!(level_of(HookOnly), Level::HookOnly);
-    assert_eq!(level_of(HookAndOsSandbox), Level::HookAndOsSandbox);
+    // No level an agent has outside a run is being inside one.
+    assert!(!Level::HookAndOsSandbox.meets(OpenmoatRun));
+    assert!(!Level::HookOnly.meets(OpenmoatRun));
+}
+
+/// `openmoat-run` names `openmoat run` for each agent one can start, with the
+/// agent's own sandbox off where it has one, and the policy's change for the rest.
+#[test]
+fn openmoat_run_asks_for_a_run_and_nothing_else() {
+    let run_only = asked(RequiredLevel::OpenmoatRun, RequiredBy::Policy);
+    for host in Host::EVERY {
+        for level in [Level::HookOnly, Level::HookAndOsSandbox] {
+            let (what, fix) = missing(host, level, &run_only).unwrap();
+            assert!(what.contains("inside `openmoat run`"), "{host:?}: {what}");
+            let startable = os_sandbox::run_refuses(host).is_none();
+            assert_eq!(fix.starts_with("start "), startable, "{host:?}: {fix}");
+            let own = startable && host.spec().sandbox.is_some();
+            assert_eq!(fix.contains("its own sandbox off"), own, "{host:?}: {fix}");
+        }
+    }
 }
 
 #[test]

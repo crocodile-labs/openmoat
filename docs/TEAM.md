@@ -136,6 +136,18 @@ require:
   protection: hook-only          # every agent: an agent without the hook is denied every call
 ```
 
+To keep an agent inside `openmoat run`, ask for the level `openmoat-run` and the full
+boundary together. Update OpenMoat on every machine before you publish it: an older release
+does not know the level and refuses the bundle, so the one before stays in force
+([POLICY.md §9.2](POLICY.md#92-required-protection-level-require)).
+
+```yaml
+require:
+  run: full-boundary
+  agents:
+    gemini-cli: openmoat-run     # its calls are denied outside `openmoat run`
+```
+
 Whoever maintains the bundle signs the manifest in the team namespace:
 
 ```bash
@@ -310,4 +322,9 @@ not take it. The guard never sends an inventory.
 - The inventory is what this machine reports about itself: a machine whose owner turns
   OpenMoat off reports nothing, and an absent report is the signal. An MDM tool that
   runs `inventory --check` sees exit 64 or no answer there.
+- OpenMoat refuses the calls of any agent whose hook runs outside the required boundary. It
+  reports, but cannot stop, an agent started without the hook. The person can leave the
+  team or uninstall OpenMoat, and an agent's real program still starts by its own path.
+  Blocking that needs your organisation's own controls, such as application control in your
+  MDM tool. [LIMITS.md](LIMITS.md#what-a-required-level-cannot-do) has the full list.
 - More in [LIMITS.md](LIMITS.md#team-mode).

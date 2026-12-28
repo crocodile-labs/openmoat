@@ -11,7 +11,11 @@ use std::fs;
 use serde_json::{Value, json};
 
 use crate::common::{DENY, OK, Sandbox, USAGE, host_fixture, json as parse, output, stdout, text};
+#[cfg(unix)]
+use crate::common::{bash_payload, verdict_and_reason};
 use crate::hosts::{self, dir_of};
+#[cfg(unix)]
+use crate::run::{confined::ran, run_sh_with};
 use openmoat_hosts::{Host, RunFacts};
 
 const SANDBOX_REQUIRED: &str = "require:\n  protection: hook-and-os-sandbox\n";
@@ -248,18 +252,23 @@ fn removing_the_requirement_without_a_person_is_caught_by_the_lock() {
     assert!(!reason.contains("protection-required"), "{reason}");
 }
 
+/// Where a home goes that `openmoat run` is started in: outside `/tmp` on
+/// Linux, as every home `openmoat run` tests use.
+#[cfg(unix)]
+fn homes() -> std::path::PathBuf {
+    if cfg!(target_os = "linux") {
+        std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+    } else {
+        std::env::temp_dir()
+    }
+}
+
 /// `openmoat run` refuses a program it cannot bring to the level: one that
 /// is no agent OpenMoat knows has no hook of OpenMoat's.
 #[cfg(unix)]
 #[test]
 fn run_refuses_a_program_below_the_required_level() {
-    // Outside `/tmp` on Linux, as every home `openmoat run` tests use.
-    let parent = if cfg!(target_os = "linux") {
-        std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
-    } else {
-        std::env::temp_dir()
-    };
-    let sb = Sandbox::installed_in(&parent, &[&dir_of(Host::GeminiCli)]);
+    let sb = Sandbox::installed_in(&homes(), &[&dir_of(Host::GeminiCli)]);
     require(&sb, "require:\n  protection: hook-only\n");
     let project = sb.project();
     let out = output(
@@ -276,4 +285,87 @@ fn run_refuses_a_program_below_the_required_level() {
     );
     assert!(said.contains("is no agent OpenMoat knows"), "{said}");
     assert!(!stdout(&out).contains("ran"), "{said}");
+}
+
+/// A home whose project's repository policy asks that Claude Code run inside
+/// `openmoat run`, and an ordinary call in that project.
+#[cfg(unix)]
+fn claude_code_in_a_run_only() -> (Sandbox, String) {
+    let sb = Sandbox::installed_in(&homes(), &[&dir_of(Host::ClaudeCode)]);
+    let project = sb.project();
+    fs::create_dir_all(project.join(".moat")).unwrap();
+    fs::write(
+        project.join(".moat/policy.yaml"),
+        format!(
+            "version: 1\nrequire:\n  agents:\n    {}: openmoat-run\n",
+            Host::ClaudeCode.id()
+        ),
+    )
+    .unwrap();
+    let payload = bash_payload("s1", &project, "git status --short");
+    (sb, payload)
+}
+
+/// Claude Code's own sandbox does not meet `openmoat-run`, though it meets
+/// `hook-and-os-sandbox`.
+///
+/// Attack: a hook outside any run that names a run's session, or claims the
+/// relay without one, is still denied; only both, as the run's relay starts the
+/// guard, are a call from inside a run.
+#[cfg(unix)]
+#[test]
+fn openmoat_run_is_not_met_by_an_agents_own_sandbox_or_a_spoofed_session() {
+    let (sb, payload) = claude_code_in_a_run_only();
+    let call = |args: &[&str], session: Option<&str>| {
+        let mut cmd = sb.command();
+        cmd.args(["guard", "--host", Host::ClaudeCode.id()])
+            .args(args);
+        if let Some(session) = session {
+            cmd.env("MOAT_RUN_SESSION", session);
+        }
+        verdict_and_reason(&output(&mut cmd, Some(&payload)))
+    };
+    let session = Some("run-1760000000000-ab12");
+    for (args, session) in [
+        (&[][..], None),
+        (&[], session),
+        (&["--relayed"], None),
+        (&["--relayed"], Some("not-a-run")),
+    ] {
+        let (verdict, reason) = call(args, session);
+        assert_eq!(verdict, "deny", "{args:?} {session:?}: {reason}");
+        let asks = format!(
+            "the repository policy requires openmoat run for {}",
+            Host::ClaudeCode.display_name()
+        );
+        for part in ["protection-required", asks.as_str()] {
+            assert!(reason.contains(part), "{part:?} in {reason}");
+        }
+    }
+    let (verdict, reason) = call(&["--relayed"], session);
+    assert_eq!(verdict, "allow", "{reason}");
+}
+
+/// The same call from inside a real `openmoat run`, whose relay carries it out
+/// of the sandbox, gets its usual decision.
+#[cfg(unix)]
+#[test]
+fn a_call_a_real_run_relays_meets_openmoat_run() {
+    let (sb, payload) = claude_code_in_a_run_only();
+    let project = sb.project();
+    fs::copy(env!("CARGO_BIN_EXE_openmoat"), project.join("moat-bin")).unwrap();
+    let hook = format!(
+        "printf '%s' \"$PAYLOAD\" | ./moat-bin guard --host {}",
+        Host::ClaudeCode.id()
+    );
+    let out = run_sh_with(&sb, &project, &hook, &[("PAYLOAD", &payload)]);
+    if !ran(&out) {
+        return;
+    }
+    let shown = text(&out);
+    assert!(
+        shown.contains("\"permissionDecision\":\"allow\""),
+        "{shown}"
+    );
+    assert!(!shown.contains("protection-required"), "{shown}");
 }

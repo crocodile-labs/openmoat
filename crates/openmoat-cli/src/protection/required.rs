@@ -29,27 +29,24 @@ pub mod boundary;
 pub use boundary::Boundary;
 
 impl Level {
-    /// Whether an agent at this level meets `required`.
+    /// Whether an agent at this level, started outside `openmoat run`, meets
+    /// `required`. A call from inside a run meets every level, which its
+    /// caller knows and no level of the agent says ([`unmet`]).
     pub fn meets(self, required: RequiredLevel) -> bool {
-        rank(self) >= rank(level_of(required))
+        match required {
+            RequiredLevel::HookOnly => self.hooked(),
+            RequiredLevel::HookAndOsSandbox => self == Self::HookAndOsSandbox,
+            RequiredLevel::OpenmoatRun => false,
+        }
     }
 }
 
-/// The [`Level`] a required level names, whose label it is shown with.
-pub fn level_of(required: RequiredLevel) -> Level {
+/// A required level in the words `status` shows levels with.
+pub fn label(required: RequiredLevel) -> &'static str {
     match required {
-        RequiredLevel::HookOnly => Level::HookOnly,
-        RequiredLevel::HookAndOsSandbox => Level::HookAndOsSandbox,
-    }
-}
-
-/// How much of the policy a level enforces: the hook and a sandbox, the hook
-/// alone, or nothing.
-fn rank(level: Level) -> u8 {
-    match level {
-        Level::HookAndOsSandbox => 2,
-        Level::HookOnly => 1,
-        Level::NotProtected | Level::NotSetUp | Level::NotFound => 0,
+        RequiredLevel::HookOnly => Level::HookOnly.label(),
+        RequiredLevel::HookAndOsSandbox => Level::HookAndOsSandbox.label(),
+        RequiredLevel::OpenmoatRun => "openmoat run",
     }
 }
 
@@ -84,7 +81,7 @@ impl Required {
 
     /// The label of the level, as `status` shows levels.
     pub fn label(&self) -> &'static str {
-        level_of(self.level).label()
+        label(self.level)
     }
 }
 
@@ -114,14 +111,13 @@ fn lower(name: &str, asks: &RequiredBy) -> String {
     }
 }
 
-/// The level of `host`'s call as the guard can see it: `hook + OS sandbox`
-/// inside `openmoat run` (`within_run`, the run holds the agent) or where the
-/// host's own sandbox is in place and matches the policy and the lock
-/// ([`os_sandboxed_by_lock`]); otherwise `hook only`, the hook being the
-/// process asking. Anything it cannot read counts as no sandbox, so a
-/// requirement it cannot confirm is not met (fail closed).
-pub fn in_force(home: &Home, host: Host, drifted: &[Drift], within_run: bool) -> Level {
-    if within_run || os_sandboxed_by_lock(home, host, drifted) {
+/// The level of `host`'s call outside `openmoat run` as the guard can see it:
+/// `hook + OS sandbox` where the host's own sandbox is in place and matches the
+/// policy and the lock ([`os_sandboxed_by_lock`]); otherwise `hook only`, the
+/// hook being the process asking. Anything it cannot read counts as no sandbox,
+/// so a requirement it cannot confirm is not met (fail closed).
+pub fn in_force(home: &Home, host: Host, drifted: &[Drift]) -> Level {
+    if os_sandboxed_by_lock(home, host, drifted) {
         Level::HookAndOsSandbox
     } else {
         Level::HookOnly
@@ -136,6 +132,11 @@ pub fn missing(host: Host, level: Level, requirement: &Requirement) -> Option<(S
     }
     let name = host.display_name();
     Some(match level {
+        Level::HookOnly | Level::HookAndOsSandbox
+            if requirement.level == RequiredLevel::OpenmoatRun =>
+        {
+            outside_run(host, &requirement.by)
+        }
         Level::HookOnly | Level::HookAndOsSandbox => no_sandbox(host, &requirement.by),
         Level::NotSetUp => (
             format!("OpenMoat's hook is not set up for {name}"),
@@ -146,6 +147,24 @@ pub fn missing(host: Host, level: Level, requirement: &Requirement) -> Option<(S
             "run `openmoat doctor` in your terminal, which names what stops it".to_owned(),
         ),
     })
+}
+
+/// Why a call of `host` outside `openmoat run` is below `openmoat-run`, and the
+/// step that starts it in one, or, where none can, the step of whoever `asks`.
+fn outside_run(host: Host, asks: &RequiredBy) -> (String, String) {
+    let name = host.display_name();
+    let what = "only a call from inside `openmoat run` meets it";
+    if let Some(why) = os_sandbox::run_refuses(host) {
+        return (format!("{what}, and {why}"), lower(name, asks));
+    }
+    let run = crate::commands::sandboxing_command();
+    // Sandboxes do not nest.
+    let own = if host.spec().sandbox.is_some() {
+        " and its own sandbox off (docs/SANDBOX.md)"
+    } else {
+        ""
+    };
+    (what.to_owned(), format!("start {name} with {run}{own}"))
 }
 
 /// Why `host` has the hook but no OS sandbox from OpenMoat, and the step that
@@ -174,9 +193,10 @@ fn no_sandbox(host: Host, asks: &RequiredBy) -> (String, String) {
     (what, format!("start {name} with {run}"))
 }
 
-/// The deny for every call of `host` while it is below the level `policy`
-/// requires of it; `None` when it meets it or nothing is required. `level`
-/// is read only when something is.
+/// The deny for every call of `host` outside `openmoat run` while it is below
+/// the level `policy` requires of it; `None` when it meets it or nothing is
+/// required. `level` is read only when something is. A call from inside a run
+/// meets every level, so its caller does not ask.
 pub fn unmet(policy: &Policy, host: Host, level: impl FnOnce() -> Level) -> Option<Decision> {
     let requirement = policy.required_for(Some(host.id()))?;
     let level = level();
@@ -184,7 +204,7 @@ pub fn unmet(policy: &Policy, host: Host, level: impl FnOnce() -> Level) -> Opti
     let reason = format!(
         "{} requires {} for {}; this call has {}: {what}; to meet it, {fix}",
         by(&requirement.by),
-        level_of(requirement.level).label(),
+        label(requirement.level),
         host.display_name(),
         level.label(),
     );

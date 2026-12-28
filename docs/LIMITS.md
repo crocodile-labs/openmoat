@@ -192,8 +192,9 @@ Each agent's gaps and the reasons are in
   the level, and `openmoat run` refuses them, but an agent started on its own keeps
   running. `hook-and-os-sandbox` means OpenMoat's sandbox settings are in force, not that
   every call is confined (Claude Code's file tools, `WebFetch` and MCP servers run
-  outside its sandbox). The kept sandbox answer lives in `~/.moat`, so a program that runs
-  as you outside any sandbox can change it, as it can change the policy.
+  outside its sandbox). `openmoat-run` asks for the whole agent inside `openmoat run`.
+  The kept sandbox answer lives in `~/.moat`, so a program that runs as you outside any
+  sandbox can change it, as it can change the policy.
 - **Under `openmoat run`, the agent's own login is readable to the commands it runs.**
   Every OS sandbox denies the agents' login and key files (`agent-credentials`) to the
   commands an agent runs; Claude Code's, Codex's and Cursor's sandboxes confine only those
@@ -930,3 +931,32 @@ so without anything that can act on a machine from outside it.
 - **Versions are what the agents' programs report** on the search path of whoever runs
   the inventory; an agent installed elsewhere, or one whose program cannot be asked,
   reports `unknown`.
+
+### What a required level cannot do
+
+OpenMoat refuses the calls of any agent whose hook runs outside the required boundary. It
+reports, but cannot stop, an agent started without the hook. That holds for every level of `require:`
+([POLICY.md §9.2](POLICY.md#92-required-protection-level-require)), `openmoat-run` included.
+
+- **An agent that never calls OpenMoat is not refused.** A sandboxed-start shim is a
+  convenience: the agent's real program still starts by its own path. To block that, use
+  your organisation's own controls, such as application control in your MDM tool or a
+  managed image.
+- **The person owns the installation.** They can run `openmoat team leave` or `openmoat
+  uninstall`, and a program that runs as them outside any sandbox can rewrite `~/.moat`.
+- **A new requirement is not immediate.** It reaches a machine when its person runs
+  `openmoat team update`.
+- **Finding an agent that ran without the hook is late and incomplete.** It relies on the
+  machine's own report and on the session files an agent leaves. Which files those are is
+  not known for goose, Hermes Agent, the Antigravity CLI, Crush, Cursor's editor or the
+  Cline extension.
+- **The Continue CLI, and agents OpenMoat does not know, have no hook to deny with.**
+- **Native Windows has no full boundary today.** `require.run: full-boundary` refuses every
+  run there; use WSL2.
+- **A local MCP server cannot meet everything at once.** One wrapped with `openmoat mcp
+  proxy` does not start inside `openmoat run`, and `full-boundary` reports an unwrapped one
+  as not met (ADR-077).
+
+What helps most beside a required level is to keep valuable credentials out of the
+machine's normal environment and give them only to confined sessions, so an agent outside
+the boundary has less to reach. OpenMoat does not set that up for you.

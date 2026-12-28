@@ -251,6 +251,40 @@ fn run_reads_every_folder_up_to_the_project_root() {
     }
 }
 
+/// `sandbox.project_hook_off: start` lets a run start over such a project, but
+/// not for an agent the policy requires `openmoat-run` of (ADR-175): the level
+/// asks for the hook too. An agent whose hook the run turns back on starts.
+#[test]
+fn a_required_run_refuses_a_disabled_hook_whatever_project_hook_off_says() {
+    for (host, example) in examples() {
+        if host.spec().hook_off.session_override.is_some() {
+            continue;
+        }
+        let id = host.id();
+        let (sb, system) = set_up(host);
+        let path = sb.home.join(".moat/policy.yaml");
+        let policy = fs::read_to_string(&path).unwrap();
+        let start = policy.replacen("\nsandbox:\n", "\nsandbox:\n  project_hook_off: start\n", 1);
+        assert_ne!(policy, start, "the default policy has a `sandbox:` section");
+        let level = format!("\nrequire:\n  agents:\n    {id}: openmoat-run\n");
+        fs::write(&path, start + &level).unwrap();
+        let accepted = sb.accept_policy();
+        assert!(text(&accepted).contains("re-pinned"), "{}", text(&accepted));
+
+        let project = sb.project();
+        write(&project, &example, example.text);
+        let agent = fake_agent(&sb, host);
+        let out = run(&sb, &system, &project, &agent, &[]);
+        let shown = text(&out);
+        assert_eq!(out.status.code(), Some(USAGE), "{id}: {shown}");
+        assert!(stderr(&out).contains(REFUSED), "{id}: {shown}");
+        assert!(
+            stderr(&out).contains("your policy requires openmoat run"),
+            "{id}: {shown}"
+        );
+    }
+}
+
 /// `init --managed` refuses without a person at a terminal, before it
 /// writes anything.
 #[test]

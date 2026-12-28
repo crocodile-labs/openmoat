@@ -28,10 +28,15 @@ pub(super) struct Call<'a> {
 /// is not inside `openmoat run` (`hook-fails-open`, ADR-149); `None` when
 /// neither applies (nothing is read then).
 pub(super) fn unmet(call: &Call<'_>, policy: &Policy) -> Option<Decision> {
-    required::unmet(policy, call.host, || {
-        required::in_force(call.home, call.host, call.drifted, call.within_run)
-    })
-    .or_else(|| fails_open(call, policy))
+    // Inside a run its sandbox holds the agent, which meets every level.
+    let below = if call.within_run {
+        None
+    } else {
+        required::unmet(policy, call.host, || {
+            required::in_force(call.home, call.host, call.drifted)
+        })
+    };
+    below.or_else(|| fails_open(call, policy))
 }
 
 /// Strict mode's refusal of an agent whose hook fails open. For an agent

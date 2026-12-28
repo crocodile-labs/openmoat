@@ -851,6 +851,13 @@ something OpenMoat claims to stop.
     the process (`Seccomp: 2`, which `openmoat run` always applies and no process can
     drop). Anywhere else it decides the call itself and records a `run-guard-outside`
     row beside it.
+  - *A required run (ADR-175).* Under the level `openmoat-run` a call counts as inside a run
+    only when the run's relay started its guard (`--relayed`) and named the run's session.
+    A session variable set outside a run changes nothing. A person's own program can start
+    a guard with both, but that guard answers only the program that started it: the agent's
+    hook entries are pinned, and one changed to claim the relay is lock drift, which denies
+    every call. An agent whose hook does not run is not refused
+    ([LIMITS.md](LIMITS.md#what-a-required-level-cannot-do)).
   - *The state directory, from the hook's command line (ADR-071).* `openmoat init`
     writes `--home <state directory>` into every hook it installs, and the lock pins
     the hook file. The guard decides with that directory whatever `MOAT_HOME` says,

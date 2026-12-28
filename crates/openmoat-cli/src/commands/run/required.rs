@@ -13,7 +13,7 @@ use openmoat_core::{EvalContext, RequiredLevel};
 use openmoat_hosts::Host;
 
 use crate::home::Home;
-use crate::protection::required::{self, by, level_of};
+use crate::protection::required::{self, by, label};
 use crate::sandbox::own_login::Owner;
 
 /// `Ok` when the program `typed` (as the person typed it), started as
@@ -38,9 +38,9 @@ pub fn check(home: &Home, ctx: &EvalContext, owner: Owner, typed: &str) -> Resul
     let Some(requirement) = policy.required_for(host.map(Host::id)) else {
         return Ok(strict);
     };
-    let level = level_of(requirement.level).label();
+    let level = label(requirement.level);
     let asks = by(&requirement.by);
-    if requirement.level == RequiredLevel::HookAndOsSandbox
+    if requirement.level >= RequiredLevel::HookAndOsSandbox
         && let Some(why) = crate::commands::run_unavailable()
     {
         bail!("{asks} requires {level}, and {why}; the program does not start");
@@ -64,4 +64,13 @@ pub fn check(home: &Home, ctx: &EvalContext, owner: Owner, typed: &str) -> Resul
         );
     }
     Ok(strict)
+}
+
+/// Which policy requires `openmoat-run` of `host`, whose hook must then run
+/// whatever `sandbox.project_hook_off` says (ADR-175); `None` when none does.
+pub fn run_only(home: &Home, ctx: &EvalContext, host: Host) -> Result<Option<String>> {
+    let requirement = required::policy_in(home, ctx)?.required_for(Some(host.id()));
+    Ok(requirement
+        .filter(|r| r.level == RequiredLevel::OpenmoatRun)
+        .map(|r| by(&r.by)))
 }

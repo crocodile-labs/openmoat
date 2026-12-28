@@ -72,7 +72,7 @@ require_signed_repo_policy: false   # optional: trust a repository policy only w
 
 require:                            # optional: the least protection level of each agent; below it every call is denied (§9.2)
   run: full-boundary                #   `openmoat run` starts only with its full boundary (§9.3)
-  protection: hook-and-os-sandbox   #   every agent: hook-only or hook-and-os-sandbox
+  protection: hook-and-os-sandbox   #   every agent: hook-only, hook-and-os-sandbox or openmoat-run
   agents:                           #   per agent, by host id, in place of `protection` for it
     gemini-cli: hook-only
 
@@ -2835,10 +2835,31 @@ require:
 |---|---|
 | `hook-only` | OpenMoat's hook decides the agent's calls |
 | `hook-and-os-sandbox` | the hook decides, and an OS sandbox from OpenMoat holds the commands the agent runs: the agent's own sandbox as OpenMoat set it up (Claude Code, Codex and Cursor; not on native Windows), or `openmoat run` |
+| `openmoat-run` | the call comes from inside `openmoat run`, whose sandbox holds the whole agent; an agent's own sandbox does not count (ADR-175) |
 
 An entry in `agents` (a host id, as `openmoat status --format json` names it) takes the
 place of `protection` for that agent; an id OpenMoat does not know is an error, so a typo
 cannot drop an agent's level.
+
+`openmoat-run` is for an agent that must never work outside `openmoat run`. Before you ask
+for it:
+
+- **Pair it with `run: full-boundary`** (§9.3). Alone it accepts any run that starts, the
+  weaker Linux and Windows tiers included.
+- **Ask for it per agent.** Claude Code, Codex and Cursor must then start with `openmoat
+  run` and their own sandbox off, because sandboxes do not nest ([SANDBOX.md](SANDBOX.md)),
+  and `openmoat confine` writes no shim for them. The Cline CLI, OpenCode and the
+  Antigravity CLI cannot start in a run yet, so every call of theirs is denied.
+- **Update OpenMoat on every machine first.** An older release does not know the level, so
+  the policy does not load there: governed calls are denied, and a team bundle that names it
+  is not installed.
+
+```yaml
+require:
+  run: full-boundary
+  agents:
+    gemini-cli: openmoat-run
+```
 
 What happens below the level:
 
@@ -2859,10 +2880,11 @@ What happens below the level:
   edit`, for your own policy; whoever maintains the repository policy, the pack or the team
   bundle for a level that came from there, which an edit of your own policy does not change.
 - **`openmoat run` refuses to start** a program it cannot bring to the level: any program
-  when it has no sandbox on this system and `hook-and-os-sandbox` is required, a program
+  when it has no sandbox on this system and `hook-and-os-sandbox` or `openmoat-run` is
+  required, a program
   that is no agent OpenMoat knows (no hook of OpenMoat's would check its calls; only
   `protection` applies to it), and an agent whose hook does not run. Calls inside the run
-  meet `hook-and-os-sandbox`.
+  meet every level.
 - **`openmoat status` and `openmoat doctor`** add a row under the agent:
   `required: hook + OS sandbox (your policy), met` or `…, not met, so every call is
   denied: <what is missing>; to meet it, <step>`. An unmet level is a problem (exit 64),
@@ -2913,8 +2935,8 @@ policy, a repository policy (§10) and a pack (§11) can each turn it on; none c
 off. It applies to every program `openmoat run` starts. `openmoat status` and `openmoat
 doctor` say whether it holds here, and an unmet requirement is a problem (exit 64).
 
-It is about `openmoat run`, so an agent started without it is not refused: use
-`require.protection` for that (§9.2).
+It is about `openmoat run`, so an agent started without it is not refused: use the level
+`openmoat-run` for that (§9.2).
 
 **Environment.** Under the setting only an allowlist of inherited variables reaches the
 program, so a cloud credential in your shell does not reach the agent:
@@ -3000,7 +3022,8 @@ sandbox:
 ```
 
 With `start`, the agent starts without OpenMoat's hook: only `openmoat run`'s sandbox
-holds that session. The key counts only while the policy lock matches the policy. `openmoat run` warns before the agent starts, writes
+holds that session. It does nothing for an agent some policy requires `openmoat-run` of
+(§9.2): that run still does not start. The key counts only while the policy lock matches the policy. `openmoat run` warns before the agent starts, writes
 `run-project-hook-off` to the audit log on every such run (`run-project-hook-off-overridden`
 when the agent's option kept the hook on), and `openmoat policy check` warns while the
 key is set. Only your own policy can set it: a repository policy or a pack has no
