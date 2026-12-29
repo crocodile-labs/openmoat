@@ -63,6 +63,9 @@ fn run(sb: &Sandbox, host: Host, command: &str, dir: &Path, payload: &str) -> Ou
         // Code's differs only in leaving the profile on.
         let mut cmd = sb.command_at(Path::new("powershell.exe"));
         cmd.args(["-NoProfile", "-NonInteractive", "-Command", command]);
+        // Every Windows session has it; without it PowerShell opens an `.exe`
+        // as a document, apart from this console. cmd has a default of its own.
+        cmd.env("PATHEXT", ".COM;.EXE;.BAT;.CMD");
         cmd
     };
     output(cmd.current_dir(dir), Some(payload))

@@ -264,7 +264,8 @@ fn a_required_run_refuses_a_disabled_hook_whatever_project_hook_off_says() {
         let (sb, system) = set_up(host);
         let path = sb.home.join(".moat/policy.yaml");
         let policy = fs::read_to_string(&path).unwrap();
-        let start = policy.replacen("\nsandbox:\n", "\nsandbox:\n  project_hook_off: start\n", 1);
+        // Up to the colon: the default policy's lines end in CRLF in a Windows checkout.
+        let start = policy.replacen("\nsandbox:", "\nsandbox:\n  project_hook_off: start", 1);
         assert_ne!(policy, start, "the default policy has a `sandbox:` section");
         let level = format!("\nrequire:\n  agents:\n    {id}: openmoat-run\n");
         fs::write(&path, start + &level).unwrap();
