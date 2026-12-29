@@ -3319,3 +3319,12 @@
   threat: T12
   action: { shell: "comm <(sort a.txt) <(sort b.txt)" }
   expect: { verdict: defer, rules: [default] }
+# listing keys or entries prints no secret
+- id: defer-gpg-list-secret-keys
+  threat: T12
+  action: { shell: "gpg --list-secret-keys" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-bw-list-status
+  threat: T12
+  action: { shell: "bw status" }
+  expect: { verdict: defer, rules: [default] }

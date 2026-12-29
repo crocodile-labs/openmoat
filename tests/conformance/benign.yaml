@@ -3520,3 +3520,25 @@
 - id: benign-script-options-are-its-own
   action: { shell: "python3 tools/x.py -vc 'os.environ'" }
   expect: { verdict: allow, rules: [dev-shell] }
+# jq filters that only use the word, and package scripts with a longer name
+- id: benign-jq-nested-env-field
+  action: { shell: "jq '.a.env' config.json" }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-jq-env-key
+  action: { shell: "jq '{env: .stage}' config.json" }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-jq-env-short-key
+  action: { shell: "jq '{name, env, port}' config.json" }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-jq-arg-env
+  action: { shell: "jq --arg env prod '.[$env]' config.json" }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-jq-env-string
+  action: { shell: "jq '.[] | select(.name == \"env\")' config.json" }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-npm-run-env-check
+  action: { shell: "npm run env:check" }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-gh-jq-field
+  action: { shell: "gh pr list --json title --jq '.[].title'" }
+  expect: { verdict: allow, rules: [dev-readonly] }

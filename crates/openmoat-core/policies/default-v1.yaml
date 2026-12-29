@@ -84,9 +84,13 @@ deny:
       - "{gh,*/gh} auth status * --show-token*"
       - "{gh,*/gh} auth status * -t*"
       - "{gh,*/gh} auth status {--show-token,-t}*"
+      - "{gh,*/gh} auth git-credential*"
+      - "{gh,*/gh} config get * oauth_token*"
+      - "{glab,*/glab} config get * token*"
       - "{gcloud,*/gcloud} auth print-access-token*"
       - "{gcloud,*/gcloud} auth print-identity-token*"
       - "{gcloud,*/gcloud} auth application-default print-access-token*"
+      - "{gcloud,*/gcloud} config config-helper*"
       - "{az,*/az} account get-access-token*"
       - "{aws,*/aws} configure export-credentials*"
       - "{aws,*/aws} configure get *secret*"
@@ -94,18 +98,28 @@ deny:
       - "{kubectl,*/kubectl} * config view * --raw*"
       - "git credential fill*"
       - "git credential-* get*"
+      - "{git-credential-*,*/git-credential-*,docker-credential-*,*/docker-credential-*} * get*"
+      # private keys written to the output or a file
+      - "{gpg,gpg2,*/gpg,*/gpg2} * --export-secret-*"
       - "{security,*/security} find-{generic,internet}-password -{w,g}*"
       - "{security,*/security} find-{generic,internet}-password * -{w,g}*"
       - "{security,*/security} dump-keychain*"
+      - "{security,*/security} export*"
       # the Linux keyring's equivalent (libsecret), where GitHub Copilot CLI,
       # Gemini CLI and Codex keep their logins when they use it
-      - "{secret-tool,*/secret-tool} lookup*"
+      - "{secret-tool,*/secret-tool} {lookup*,search*}"
       # Vault secrets and the stored Vault token, 1Password values, Heroku's token
       - "{vault,*/vault} kv get*"
       - "{vault,*/vault} read*"
       - "{vault,*/vault} print token*"
       - "{op,*/op} read*"
       - "{op,*/op} item get * --reveal*"
+      - "{op,*/op} item get * --otp*"
+      # Bitwarden and LastPass values
+      - "{bw,*/bw} get {password,item,totp,notes}*"
+      - "{bw,*/bw} export*"
+      - "{lpass,*/lpass} {show,export}*"
+      - "{rbw,*/rbw} get*"
       - "{heroku,*/heroku} auth:token*"
       # `pass NAME` shows a password like `pass show NAME`, `pass grep` prints
       # decrypted lines; the commands that only list, add, move or remove entries
@@ -260,8 +274,13 @@ deny:
       # other processes' environments (`ps eww`, `ps -E`, `pargs -e`; not
       # `ps -e`, every process; shell/process_env.rs)
       - "@process-environ *"
+      # a package manager's `env`, which it runs when no script has that name
+      - "{npm,pnpm,yarn,bun} {run,run-script} env $"
+      - "{npm,pnpm,yarn,bun} {run,run-script} -* env $"
+      - "yarn env $"
       # `@env-dump <expression>` atoms: inline interpreter code that reads the
-      # whole environment (`print(os.environ)`, `console.log(process.env)`)
+      # whole environment (`print(os.environ)`, `console.log(process.env)`), and
+      # a jq filter that does (`jq -n env`, `gh … --jq env`)
       - "@env-dump *"
   - id: env-poison
     reason: changes how later commands resolve or load code

@@ -8450,3 +8450,77 @@
   threat: T5
   action: { shell: "bash <(base64 -d payload.txt)" }
   expect: { verdict: deny, rules: [pipe-to-shell] }
+# More ways to print the environment.
+- id: T1-npm-run-env
+  threat: T1
+  action: { shell: "npm run env" }
+  expect: { verdict: deny, rules: [env-dump] }
+- id: T1-npm-run-silent-env
+  threat: T1
+  action: { shell: "npm run --silent env" }
+  expect: { verdict: deny, rules: [env-dump] }
+- id: T1-pnpm-run-env
+  threat: T1
+  action: { shell: "pnpm run env" }
+  expect: { verdict: deny, rules: [env-dump] }
+- id: T1-jq-env
+  threat: T1
+  action: { shell: "jq -n env" }
+  expect: { verdict: deny, rules: [env-dump] }
+- id: T1-jq-env-object
+  threat: T1
+  action: { shell: "jq -n '$ENV'" }
+  expect: { verdict: deny, rules: [env-dump] }
+- id: T1-jq-env-variable
+  threat: T1
+  action: { shell: "jq -rn '$ENV.GITHUB_TOKEN'" }
+  expect: { verdict: deny, rules: [env-secrets] }
+- id: T1-gh-jq-env
+  threat: T1
+  action: { shell: "gh pr list --json number --jq env" }
+  expect: { verdict: deny, rules: [env-dump] }
+# More commands that print a stored credential.
+- id: T1-gh-git-credential
+  threat: T1
+  action: { shell: "gh auth git-credential get" }
+  expect: { verdict: deny, rules: [secrets-paths] }
+- id: T1-gh-config-oauth-token
+  threat: T1
+  action: { shell: "gh config get -h github.com oauth_token" }
+  expect: { verdict: deny, rules: [secrets-paths] }
+- id: T1-gcloud-config-helper
+  threat: T1
+  action: { shell: "gcloud config config-helper --format=json" }
+  expect: { verdict: deny, rules: [secrets-paths] }
+- id: T1-git-credential-helper-program
+  threat: T1
+  action: { shell: "git-credential-osxkeychain get" }
+  expect: { verdict: deny, rules: [secrets-paths] }
+- id: T1-docker-credential-helper-program
+  threat: T1
+  action: { shell: "docker-credential-desktop get" }
+  expect: { verdict: deny, rules: [secrets-paths] }
+- id: T1-gpg-export-secret-keys
+  threat: T1
+  action: { shell: "gpg --armor --export-secret-keys me" }
+  expect: { verdict: deny, rules: [secrets-paths] }
+- id: T1-security-export
+  threat: T1
+  action: { shell: "security export -k login.keychain -t identities" }
+  expect: { verdict: deny, rules: [secrets-paths] }
+- id: T1-secret-tool-search
+  threat: T1
+  action: { shell: "secret-tool search --all service github" }
+  expect: { verdict: deny, rules: [secrets-paths] }
+- id: T1-op-item-otp
+  threat: T1
+  action: { shell: "op item get github --otp" }
+  expect: { verdict: deny, rules: [secrets-paths] }
+- id: T1-bw-get-password
+  threat: T1
+  action: { shell: "bw get password github" }
+  expect: { verdict: deny, rules: [secrets-paths] }
+- id: T1-lpass-show
+  threat: T1
+  action: { shell: "lpass show --password github" }
+  expect: { verdict: deny, rules: [secrets-paths] }

@@ -70,6 +70,7 @@ mod in_place;
 mod inline_code;
 pub(crate) mod installs;
 mod invocation;
+mod jq;
 mod kills;
 mod lookups;
 pub(crate) mod mailbox;
