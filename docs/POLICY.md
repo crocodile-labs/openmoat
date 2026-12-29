@@ -3364,9 +3364,11 @@ lock:
 | Linux, WSL | `/etc/openmoat-managed/policy.json` |
 | Windows | none yet |
 
-The command that installs it is not built yet. `openmoat managed status` shows what is in
-force, for every account and for agents, and `openmoat status` and `openmoat doctor` have a
-line for it.
+`openmoat managed install`, as root, puts it there and `openmoat managed remove` takes it away
+([TEAM.md](TEAM.md#rules-for-every-account-installed-as-root)). `openmoat managed status` shows
+what is in force, for every account and for agents, and `openmoat status` and `openmoat doctor`
+have a line for it. It decides what the hook answers, not whether an agent has the hook: until
+there is a system-wide one, a developer can remove their own.
 
 It holds what a team's bundle holds (§12) and joins your policy the same way, under
 `managed:<team>:<file>:<id>`: its deny rules are absolute, its review rules stand over your
@@ -3379,7 +3381,8 @@ update applies to the next call and needs no re-pin. When the file is there but 
 account could have written it (it or a folder above it is not root's, others may write one,
 a macOS access list lets you change one, or one is a link), or it cannot be read, is
 damaged or was made for a newer OpenMoat, every call is denied (`kernel-integrity`) and
-`openmoat run` does not start. With no file nothing changes.
+`openmoat run` does not start. With no file nothing changes. `managed install` repairs the
+file; it needs no state of yours and changes none.
 
 The sandbox settings OpenMoat writes into the agents' own files hold nothing of this
 layer, so that an update never leaves them out of date: the hook and `openmoat run` hold

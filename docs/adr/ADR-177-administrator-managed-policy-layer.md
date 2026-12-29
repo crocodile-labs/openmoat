@@ -1,7 +1,7 @@
 # ADR-177: A policy layer the computer's administrator installs
 
-Status: proposed; the guard reads and obeys the layer and `managed status` shows it (decisions 1,
-2, 7, 8, 11, part of 9); `managed install`, `remove` and `status --check` are not built · Date: 2026-12-28 · Amends ADR-119 (§3 and its consequence
+Status: proposed; built for macOS and Linux (decisions 1 to 11). Not built: Windows, and the
+system-wide hook (its own ADR) · Date: 2026-12-28 · Amends ADR-119 (§3 and its consequence
 "Updates wait for a person": still true of a joined team, not of this layer) and ADR-155
 (decision 3: the "own ADR" it asks for before anything installs unattended) · Adds to
 invariant 9 (AGENTS.md §3) · Builds on ADR-022, ADR-031, ADR-098, ADR-119
@@ -95,20 +95,29 @@ folder, unchanged. **MDM**: the tool a company manages its computers with.
    - refuses when its own program, or a folder above it, fails decision 2. This catches a
      wrong script. It is no protection against a swapped program, which would not run the
      check: **the script must name a program only the administrator can write**;
+   - refuses when a folder above the layer's fails decision 2, or when a macOS access list of
+     one allows any account a change. `managed remove` refuses both the same way: a deletion
+     as root in a folder someone else can swap is theirs to aim;
    - runs the system's `ssh-keygen` at its fixed path, checked the same way, with an empty
      environment, and keeps its temporary files in the layer's own folder, never in a shared
      temporary directory;
    - verifies the bundle exactly as `team join` does: signature, every digest, no allow
      rule, only stricter settings, no link out of the folder, the size limits;
    - refuses another team name (remove first), a lower serial, and the same serial with
-     other content. The same bundle again is success; if the file on disk was damaged or has
-     the wrong owner, it is written again.
+     other content. The same bundle again is success; if the file on disk was damaged, has
+     the wrong owner or mode, or is not readable for every account, it is written again.
+
+   A process above it counts as an agent as everywhere else, but `sudo` does not count as
+   OpenMoat for having `openmoat` on its line: what it started is a process of its own.
 
 5. **Rollback.** The serial only rises. Going back is a new, higher serial with the old
    rules (ADR-155 decision 5). The floor is the installed layer's serial, and it counts when
    that layer's signature verifies, whatever happened to the file's mode. If it does not
    verify there is no floor: the install goes ahead as a first one and says that neither the
-   serial nor the widening check ran. Only root can bring that about. `managed remove` also
+   serial nor the widening check ran. Only root can bring that about. Two cases are refused
+   and not taken for "no floor": a file from a newer OpenMoat, which this one cannot compare,
+   and a file or signature that could not be read or asked about just then, so that a full
+   disk does not turn the comparison off. `managed remove` also
    forgets the floor. A withheld update is not refused by anything; the serial in the
    scheduled check shows it.
 
@@ -173,10 +182,12 @@ folder, unchanged. **MDM**: the tool a company manages its computers with.
 
 9. **Seeing it and removing it.** `openmoat managed status` works for every account and for
    agents: state, team, serial, signer's fingerprint, digest, and whether the signature
-   verifies now. `openmoat status` and `doctor` show it in a line, and `inventory` will with
-   `managed install`.
+   verifies now. `openmoat status` and `doctor` show it in a line, and `inventory` in its own
+   output, not in what Cloud is sent.
    `openmoat managed status --check --signer "<entry>" --serial <n>` exits 1 when the layer
-   is missing, unusable, below the serial or not signed by that key (a hand edit included),
+   is missing, unusable (for any account: root can read what others cannot), below the serial
+   or not signed by that key (a hand edit included), and when another account can change it or
+   a folder above it, with or without a layer there,
    for the MDM tool to run as root on a schedule. Running `managed install` on the same schedule puts a removed layer
    back. `openmoat managed remove` needs an administrator and no agent among its parents.
    `team leave`, `init` and `uninstall` never touch the layer; the two that take rules or hooks
@@ -187,6 +198,7 @@ folder, unchanged. **MDM**: the tool a company manages its computers with.
     short at any point, the machine has the whole old layer or the whole new one; a leftover
     temporary file is ignored and removed by the next install. Two installs take turns on a
     lock file only root can open (an account that could open it could hold updates up).
+   `managed remove` leaves that file and the empty folder: an install may be waiting on it.
 
 11. **`openmoat run` and sandboxes.** Under `openmoat run` the process outside the sandbox
     reads the layer and decides (ADR-028), so nothing inside needs to. An update applies to
@@ -215,7 +227,9 @@ those named under "Tests"; **root** marks the ones run with real root ownership.
 | User | Edit, replace, rename or delete the file or a folder above it | The system refuses; the hook denies the agent's attempt first | root `user_cannot_change`; conformance `T9-agent-writes-managed-layer` |
 | User | Write through a macOS access list | Every call of that account is denied | root `acl_grant_denies` |
 | User | A link, or a folder they own, in the path | Every call denied | `trust::link`, `trust::user_owned_parent` |
-| User | Delete `~/.moat`, run `init` again, move `MOAT_HOME`, `team leave` | The person's own rules change; the layer still applies | e2e `survives_personal_reset` |
+| User | Move the layer away through a parent opened to them | **Works; detected** by the scheduled check. `managed install` refuses such a parent | e2e `check_reports_a_parent_others_may_write`, `a_parent_others_may_write_is_refused` |
+| User | A program, temporary folder or variable for root to use | Not used | e2e `the_callers_environment_is_not_used`; root `variable_does_not_move_the_path` |
+| User | Delete `~/.moat`, run `init` again, move `MOAT_HOME`, `team leave` | The person's own rules change; the layer still applies | e2e `it_survives_a_personal_reset` |
 | User | An allow rule, a grant or a trusted repository against a layer deny | Denied | e2e `nothing_personal_lifts_a_deny` |
 | User | `managed install` or `remove` | Refused: not administrator | e2e `needs_administrator`; conformance `T9-agent-removes-managed-layer` |
 | User | Remove the per-user hook, run another binary or an agent built without hooks | **Works.** The system-wide hook closes the first two for two agents; nothing closes the third | documented limit; the hook's ADR |
@@ -223,9 +237,9 @@ those named under "Tests"; **root** marks the ones run with real root ownership.
 | Agent as root, or a developer with sudo | Edit or remove the layer | **Works; detected** by the scheduled check. `sudo` typed by the agent is denied, sudo inside a script it runs is not seen | root `check_reports_removed_edited_resigned` |
 | Developer with sudo | Make the check lie | **Works** when the check runs their program | documented limit |
 | Whoever controls the file channel | A forged or altered bundle | Refused: signature, digests | e2e `forged_bundle_refused` |
-| Same | An older signed bundle | Refused: serial | e2e `replay_refused` |
-| Same | Withhold updates | **Works; visible** in the serial | `check_reports_old_serial` |
-| Whoever stole the signing key and controls the channel | Looser rules | Refused without `--allow-widening <serial>` | e2e `widening_refused`, `widening_flag_for_another_serial_refused`; property test `held_means_no_widening` |
+| Same | An older signed bundle | Refused: serial | e2e `an_older_or_other_bundle_is_refused` |
+| Same | Withhold updates | **Works; visible** in the serial | e2e `check_reports_what_is_wrong` |
+| Whoever stole the signing key and controls the channel | Looser rules | Refused without `--allow-widening <serial>` | e2e `widening_refused_unless_this_serial_is_named`; property test `held_means_no_widening` |
 | Same | Rules that deny everything | **Works**: agents stop until a higher serial or `managed remove` | documented limit |
 | A script's mistake | Program or `ssh-keygen` in a folder a user can write | Refused, if the program is the honest one | root `writable_program_refused` |
 | Power loss, a full disk, two installs at once | A half-written or older layer | The whole old or new layer; the higher serial stays | e2e `interrupted_install_keeps_old`, `two_installs_keep_higher_serial` |
@@ -242,8 +256,8 @@ those named under "Tests"; **root** marks the ones run with real root ownership.
 - Each guard call reads one more file and checks five more paths.
 - `docs/THREAT_MODEL.md` §2 and §4 put "the user's own shell outside the agent" out of
   scope. This ADR adds one attacker with exactly that, against the layer only.
-- When built, `docs/THREAT_MODEL.md`, `LIMITS.md`, `TEAM.md`, `POLICY.md` and
-  `ARCHITECTURE.md` change in the same pull requests.
+- `ssh-keygen` (everywhere on Unix) and the macOS `ps` of the agent check start with an empty
+  environment, for a person's commands too.
 
 ## Alternatives considered
 
@@ -264,8 +278,6 @@ those named under "Tests"; **root** marks the ones run with real root ownership.
 
 ## Tests
 
-None here: this ADR changes no code. To come with it:
-
 - Unit, `managed_layer/trust`: a table of path facts to verdicts (`link`,
   `user_owned_parent`, group- or world-writable, not a file, too large, "not there" against
   every other error).
@@ -277,4 +289,5 @@ None here: this ADR changes no code. To come with it:
   folder, where the test's own account stands for the administrator. The names in the table,
   and `status`, `managed status` and `uninstall` over a damaged layer.
 - With real root, `scripts/ci/managed-layer-root.sh`, on the Linux and macOS CI machines:
-  a release build, the real paths and a second account. Only this proves ownership.
+  a build without the tests' stand-ins, the real paths and a second account. Only this proves
+  ownership.

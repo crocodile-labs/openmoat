@@ -198,9 +198,84 @@ All three must be run by you from a terminal, refuse while the lock shows drift,
 are denied to agents. The installed files are pinned by the lock, so a change to them
 is drift: every call is denied until you look (`openmoat doctor`).
 
-## With an MDM tool
+## Rules for every account, installed as root
 
-An MDM tool can keep the bundle's folder up to date (a managed path such as
+On macOS and Linux the administrator of a computer can put a bundle in force for every
+account on it, with no person accepting it. It is the same signed folder, installed as root
+instead of joined ([ADR-177](adr/ADR-177-administrator-managed-policy-layer.md), what it does
+to a decision: [POLICY.md §13](POLICY.md#13-the-administrators-layer)):
+
+```bash
+sudo /opt/openmoat/bin/openmoat managed install /path/to/acme-openmoat \
+  --signer "security@acme.example ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA…"
+openmoat managed status      # any account, and agents: what is in force, and whose it is
+```
+
+An account that is not root cannot change or remove it, and nothing in a person's own setup
+lifts its rules. **Read what it does not stop first:**
+
+- **It holds an agent only while OpenMoat's hook is in place, and today each developer can
+  remove their own hook.** The hook is in the developer's own files. Until OpenMoat has a
+  system-wide hook, the layer sets what the hook decides, not whether an agent has one.
+  `openmoat inventory` reports a hook that is gone.
+- **Where developers have sudo, a change is detected, not prevented.** Root can edit or
+  remove the layer. The scheduled check below reports it and the next install puts it back,
+  as long as the tool that runs them is not the developer's to change.
+
+### From a device management tool
+
+Run two commands as root on a schedule. [`scripts/managed/install-layer.sh`](../scripts/managed/install-layer.sh)
+is a sample that does both and keeps the program itself in place:
+
+```bash
+/opt/openmoat/bin/openmoat managed install "$BUNDLE" --signer "$SIGNER"
+/opt/openmoat/bin/openmoat managed status --check --signer "$SIGNER" --serial 7
+```
+
+The first does nothing when that bundle is in force, and repairs or puts back one that was
+damaged or removed. The second exits 1, with one line (or `--format json`) for each thing it
+finds:
+
+| Finding | When |
+|---|---|
+| `missing` | there is no layer |
+| `unusable` | it is damaged, open to others or unreadable for some account: agents' calls are denied |
+| `writable` | another account can change the layer or a folder above it, by mode or by any macOS access list entry; looked at with or without a layer |
+| `serial` | an older bundle than `--serial` is installed |
+| `signature` | that key did not sign it: root edited it, or installed another key's |
+| `program` | run as root, from a program another account can change |
+
+What to get right:
+
+- **Run a program only root can write**, such as one in `/opt/openmoat/bin`. Never run a
+  Homebrew, cargo or per-user `openmoat` as root: whoever can write that file becomes root.
+  OpenMoat refuses to install from such a place, but a program that was swapped would not
+  check. The same holds for the script that calls it.
+- **Update the program on every machine before you publish a bundle that uses a newer rule.**
+  An older OpenMoat that cannot read the layer denies every agent call.
+- **Put every rule you rely on in the bundle**, OpenMoat's default ones too. The layer holds
+  what the bundle says and no more, and a developer may delete a default rule from their own
+  policy.
+- **The serial only rises.** To go back, publish the old rules under a new, higher serial.
+- **A bundle that loosens anything is refused**, with a list of what it no longer holds. A
+  deny or review rule that is gone, lists less or has a new exception counts, and so do a
+  lower required level, a dropped setting and a dropped `require_hooks` agent. Rules are
+  compared as text, so one that was rewritten to mean the same counts too. If you mean it, add
+  `--allow-widening <serial>` with that bundle's serial. It is good for that bundle alone:
+  left in the script, it lets no later one through.
+- **A new signing key** needs `--replace-signer` once. Another team's bundle needs `openmoat
+  managed remove` first.
+
+`openmoat managed remove`, as root, takes the layer away. The next install then starts anew,
+with no serial or rules to compare with. The empty folder and its lock file stay.
+
+Both commands refuse to run with an agent among their parents, and the default policy denies
+them to agents. A person's own bundle ([`team join`](#join-update-leave)) can be there too; both
+apply. Windows has no such layer yet.
+
+## Checking a joined team with an MDM tool
+
+For a bundle that each person joins, an MDM tool can keep the bundle's folder up to date (a managed path such as
 `/Library/Application Support/Acme/openmoat-team` or `C:\ProgramData\Acme\openmoat-team`)
 and run the check on a schedule as the person:
 
@@ -209,7 +284,7 @@ openmoat inventory --check "/Library/Application Support/Acme/openmoat-team" --f
 echo $?      # 0: the machine has what the bundle requires; 1: it differs; 64: usage error
 ```
 
-It cannot accept a bundle for the person: only `openmoat team update` from their
+It cannot accept a joined team's bundle for the person: only `openmoat team update` from their
 terminal installs it, so a newer bundle in the folder is reported as drift
 ("serial 4 is published, 3 is installed") until they do.
 
@@ -250,7 +325,7 @@ It reads files only and prints. What it holds:
 | `foreign_hooks` | `hooks.foreign` in force and the ledger's counts: recorded, waiting for `openmoat hooks accept`, holding calls |
 | `mcp_servers[]` | host, name, file, pinned or not, the pin's digest prefix, the package release it records, protected or not |
 | `mcp_proxied[]` | servers `openmoat mcp proxy` pinned the tools of: tool and held counts |
-| `policy` | SHA-256 of `policy.yaml`, schema version, `source` (`team` or `local`), the team's name, serial, signer and manifest digest, packs, rule counts, why it does not load |
+| `policy` | SHA-256 of `policy.yaml`, schema version, `source` (`team` or `local`), the team's name, serial, signer and manifest digest, packs, rule counts, why it does not load; `managed`, the same four facts of the administrator's layer, not sent to Cloud |
 | `lock` | present, intact, pinned and drifted file counts |
 | `audit` | event count, the checkpoint signing key's fingerprint, the latest checkpoint's size and whether the log still holds it |
 
@@ -313,11 +388,15 @@ not take it. The guard never sends an inventory.
 
 ## Limits
 
-- Updates wait for a person. Neither an MDM tool nor a script can accept a bundle:
-  `inventory --check` can only report that one waits.
+- Updates of a joined team wait for a person. Neither an MDM tool nor a script can accept a
+  bundle for them: `inventory --check` can only report that one waits. The administrator's
+  layer is updated by whoever is root.
+- The administrator's layer decides what OpenMoat's hook answers. It does not keep the hook in
+  place, and it does not hold against root
+  ([above](#rules-for-every-account-installed-as-root)).
 - `--signer` is trusted as you give it: a wrong key trusts the wrong team. Take the line
   from a place the team controls, and read the signer and rules `team join` prints.
-- One team per machine. A second team's rules go in a pack.
+- One joined team per machine, beside the administrator's layer. A second team's rules go in a pack.
 - A bundle cannot allow anything, and cannot set the settings it does not list.
 - The inventory is what this machine reports about itself: a machine whose owner turns
   OpenMoat off reports nothing, and an absent report is the signal. An MDM tool that

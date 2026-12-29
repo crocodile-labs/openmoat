@@ -915,7 +915,7 @@ exits, and `openmoat restore` puts them back ([USAGE.md](USAGE.md#put-the-projec
 A team bundle and the inventory ([TEAM.md](TEAM.md), ADR-119) work without a server, and
 so without anything that can act on a machine from outside it.
 
-- **Updates wait for a person.** Only `openmoat team update`, from the person's terminal,
+- **Updates of a joined team wait for a person.** Only `openmoat team update`, from the person's terminal,
   installs a newer bundle: an MDM tool or a script that places one in the folder changes
   nothing until then, and `openmoat inventory --check` reports that it waits. A rule the
   team adds today reaches a machine when its person updates.
@@ -931,6 +931,35 @@ so without anything that can act on a machine from outside it.
 - **Versions are what the agents' programs report** on the search path of whoever runs
   the inventory; an agent installed elsewhere, or one whose program cannot be asked,
   reports `unknown`.
+
+### The administrator's layer
+
+What `openmoat managed install` puts in force for every account
+([TEAM.md](TEAM.md#rules-for-every-account-installed-as-root), ADR-177) binds OpenMoat's hook
+and `openmoat run`, not the machine.
+
+- **A developer can remove their own hook.** It is in their own files. There is no
+  system-wide hook yet: until there is, a developer can take the hook out, run another
+  `openmoat`, or run an agent built without hooks, and the layer then decides nothing.
+- **With sudo, a change is detected, not prevented.** Root can edit or remove the layer.
+  `openmoat managed status --check`, run by the administrator's own tool, reports it. A
+  developer who can also change that tool, or the program it runs, can make it report
+  anything.
+- **A container or namespace with its own `/etc` has no layer.** On WSL whoever runs the
+  distribution is root in it.
+- **A folder above the layer that others may write.** One of them can move the layer's folder
+  away, and the guard then sees no layer. `managed install` refuses such a folder; one opened
+  later is found by the scheduled check only.
+- **A macOS access list that grants another account a write** is refused by that account's
+  guard and reported by the scheduled check. This account's guard does not see it. Access
+  lists of network file systems are not looked at.
+- **An agent's own sandbox does not hold paths only the layer denies.** The hook and
+  `openmoat run` do.
+- **A withheld update is not refused.** The scheduled check reports a serial below the one it
+  is given.
+- **Whoever has the signing key** can add rules that stop every agent. Loosening needs the
+  bundle's serial in the root command as well.
+- **No layer on Windows yet.**
 
 ### What a required level cannot do
 

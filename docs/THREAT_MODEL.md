@@ -105,7 +105,13 @@ something OpenMoat claims to stop.
   opened to other accounts, one of them can move the layer away, and the guard then sees
   none. A path only the layer denies is refused by the hook and by `openmoat run`, and not
   by the sandbox settings in an agent's own files, so a program a command starts there can
-  still open it. Windows has no layer yet, and no command installs one yet.
+  still open it. Windows has no layer yet. `managed install` refuses a folder above the
+  layer that others may write, by mode or by any access list entry, and a bundle that loosens
+  the installed one without that bundle's serial on its command line; `managed status --check`,
+  on the administrator's schedule, reports a layer that was removed, edited, held back or opened
+  to others. Both run as root and take nothing another account controls but the bundle's
+  folder, whose bytes count only once its signature and digests match. Neither protects
+  against a program root is told to run that someone else can write.
 
 - **The guard's check of its own binary catches a file changed in place, not a binary
   built to skip it (ADR-071).** Each re-pin records the binary's SHA-256 and release;
