@@ -1,2 +1,0 @@
-### Security
-- Codex on Windows: OpenMoat's hook now starts Windows PowerShell by its full path. It used the bare name `powershell.exe`, which `cmd.exe` looks for in the current folder first, so a `powershell.exe` in a cloned project could run in the hook's place and let every call through. Existing Codex hooks on Windows are now out of date: run `openmoat init` again, then open Codex, run `/hooks` and trust both OpenMoat hooks again, because Codex skips a changed hook until you do ([#9999](https://github.com/crocodile-labs/openmoat/pull/9999)).

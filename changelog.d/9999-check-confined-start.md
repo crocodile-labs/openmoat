@@ -1,2 +1,0 @@
-### Fixed
-- `openmoat inventory --check`, `status` and `doctor` no longer report an agent as below the level `require:` asks for when its sandboxed-start shim starts it in `openmoat run`. They say it is met when it starts through its shim and that every call of any other start is denied (`by_shim` in the JSON). They read OpenMoat's own record of the shim, not `PATH`, so a scheduled check gives the same answer. What the guard allows and denies does not change (ADR-175) ([#9999](https://github.com/crocodile-labs/openmoat/pull/9999)).
