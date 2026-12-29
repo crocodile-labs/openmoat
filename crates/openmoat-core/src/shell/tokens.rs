@@ -125,13 +125,8 @@ pub fn strip_at(token: &str) -> &str {
 
 /// The argument following the first of `flags`, if any.
 pub fn flag_payload<'a>(argv: &'a [String], flags: &[&str]) -> Option<&'a str> {
-    flag_payload_index(argv, flags).map(|at| argv[at].as_str())
-}
-
-/// The argv index of the argument following the first of `flags`, if any.
-pub fn flag_payload_index(argv: &[String], flags: &[&str]) -> Option<usize> {
     let pos = argv.iter().position(|a| flags.contains(&a.as_str()))?;
-    (pos + 1 < argv.len()).then_some(pos + 1)
+    argv.get(pos + 1).map(String::as_str)
 }
 
 /// `[ -n "$X" ]`, `[[ -z $X ]]`, `test -n "$X"`: the word at `i` is the one

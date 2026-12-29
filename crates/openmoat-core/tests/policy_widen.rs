@@ -270,6 +270,7 @@ fn the_upgrade_from_the_0_24_default_only_narrows() {
             ("deny", "managed-settings", "changed"),
             ("review", "opaque-code", "changed"),
             ("review", "persistence", "changed"),
+            ("deny", "pipe-to-shell", "changed"),
             ("review", "runs-later", "changed"),
             ("deny", "secrets-paths", "changed"),
             ("review", "credential-egress", "added"),

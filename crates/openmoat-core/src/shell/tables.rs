@@ -3,7 +3,9 @@
 //! Data only; the modules next to this one hold the behaviour. Tables used by
 //! a single module (`decoders`, `make`, `options`) live in that module.
 
-pub const SHELLS: &[&str] = &["sh", "bash", "zsh", "dash", "ksh", "fish"];
+pub const SHELLS: &[&str] = &[
+    "sh", "bash", "zsh", "dash", "ksh", "fish", "ash", "csh", "mksh", "rbash", "tcsh", "yash",
+];
 
 /// Programs whose first non-option argument is itself a command to run.
 pub const WRAPPERS: &[&str] = &[
@@ -95,33 +97,40 @@ pub const MAKES: &[&str] = &["make", "gmake"];
 
 pub const SOURCE_BUILTINS: &[&str] = &["source", "."];
 
-/// Interpreters with an inline-code flag whose payload is scanned, not parsed as shell.
-pub const INLINE_INTERPRETERS: &[(&str, &[&str])] = &[
-    ("python", &["-c"]),
-    ("python3", &["-c"]),
-    ("node", &["-e", "--eval", "-p", "--print"]),
-    ("deno", &["eval"]),
-    ("bun", &["-e"]),
-    ("perl", &["-e", "-E"]),
-    ("ruby", &["-e"]),
-    ("php", &["-r"]),
-    ("osascript", &["-e"]),
-    ("pwsh", &["-c", "-Command"]),
-    ("powershell", &["-c", "-Command"]),
-    ("lua", &["-e"]),
-    ("luajit", &["-e"]),
-    ("Rscript", &["-e"]),
+/// Interpreters with an inline-code flag whose payload is scanned, not parsed as
+/// shell: the flags, and the one-letter options without a value that may stand
+/// before a one-letter flag in the same word (`python3 -Ic`, `perl -lne`).
+const INLINE_INTERPRETERS: &[(&str, &[&str], &str)] = &[
+    ("python", &["-c"], PYTHON_BUNDLED),
+    ("python3", &["-c"], PYTHON_BUNDLED),
+    ("node", NODE_INLINE, "p"),
+    ("tsx", NODE_INLINE, "p"),
+    ("ts-node", NODE_INLINE, "p"),
+    ("deno", &["eval"], ""),
+    ("bun", NODE_INLINE, ""),
+    ("perl", &["-e", "-E"], "0123456789acflnpsStTuUwWX"),
+    ("ruby", &["-e"], "0123456789alnpsSvwW"),
+    ("php", &["-r"], "nq"),
+    ("osascript", &["-e"], ""),
+    ("pwsh", &["-c", "-Command"], ""),
+    ("powershell", &["-c", "-Command"], ""),
+    ("lua", &["-e"], ""),
+    ("luajit", &["-e"], ""),
+    ("Rscript", &["-e"], ""),
 ];
+const NODE_INLINE: &[&str] = &["-e", "--eval", "-p", "--print"];
+const PYTHON_BUNDLED: &str = "bBdEhiIOPqRsSuvVx";
 
-/// The inline-code options of `program`, also when it is spelled with a version
-/// (`python3.12`, `python2.7`, `ruby3.3`, `lua5.4`).
+/// The inline-code flags of `program` and the letters that may be bundled before
+/// them, also when it is spelled with a version (`python3.12`, `python2.7`,
+/// `ruby3.3`, `lua5.4`).
 #[must_use]
-pub fn inline_flags(program: &str) -> Option<&'static [&'static str]> {
+pub fn inline_interpreter(program: &str) -> Option<(&'static [&'static str], &'static str)> {
     let exact = |p: &str| {
         INLINE_INTERPRETERS
             .iter()
-            .find(|(n, _)| *n == p)
-            .map(|(_, f)| *f)
+            .find(|(n, _, _)| *n == p)
+            .map(|(_, flags, bundled)| (*flags, *bundled))
     };
     exact(program).or_else(|| {
         let base = program.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.');

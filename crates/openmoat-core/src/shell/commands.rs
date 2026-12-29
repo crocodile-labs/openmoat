@@ -13,16 +13,16 @@ mod wrappers;
 
 use super::tables::{
     ENV_BUILTINS, FILESYSTEM_QUERIES, HOST_PROGRAMS, MAKES, NO_CONTENT_WRITES, PACKAGE_RUNNERS,
-    RESERVED_CLOSERS, SHELLS, SOURCE_BUILTINS, WRITE_ALL_PATHS, inline_flags,
+    RESERVED_CLOSERS, SHELLS, SOURCE_BUILTINS, WRITE_ALL_PATHS,
 };
 use super::tokens::{
-    assignment_name, flag_payload, flag_payload_index, for_variable, program_name, strip_at,
-    tests_presence, word_env_refs,
+    assignment_name, flag_payload, for_variable, program_name, strip_at, tests_presence,
+    word_env_refs,
 };
 use super::{ClassifyError, MAX_DEPTH, ShellContext, Sink};
 use super::{
-    copy, cwd, database, decoders, embedded, extract, git, glued, in_place, invocation, kills,
-    mailbox, make, operands, options, process_env, text, wsl,
+    copy, cwd, database, decoders, embedded, extract, git, glued, in_place, inline_code,
+    invocation, kills, mailbox, make, operands, options, process_env, text, wsl,
 };
 use crate::action::AtomicAction;
 use crate::host;
@@ -365,7 +365,7 @@ fn classify_as_written(
     // (`payload.rs` scans it below)
     text_operands
         .data
-        .extend(inline_flags(program).and_then(|flags| flag_payload_index(&argv, flags)));
+        .extend(inline_code::find(&argv, program).map(|(at, _)| at));
     super::path_options::classify(&argv, program, &mut text_operands, ctx, sink)?;
     classify_arguments(&argv, program, words, &text_operands, ctx, sink)?;
     for dir in extract::destinations(&argv, program) {
@@ -433,19 +433,7 @@ fn classify_as_written(
     if let Some(done) = wrappers::classify(cmd, &argv, program, ctx, sink, depth) {
         return done;
     }
-    let inline = inline_flags(program);
-    // a program that is only substitutions opens nothing, so it is not scanned
-    if let Some(flags) = inline
-        && substitution.is_none()
-        && let Some(payload) = flag_payload(&argv, flags)
-    {
-        payload::scan_payload(payload, program, ctx, sink, depth)?;
-    }
-    if inline.is_some() {
-        for text in cmd.stdin_texts() {
-            payload::scan_payload(text, program, ctx, sink, depth)?;
-        }
-    }
+    payload::classify(cmd, &argv, program, ctx, sink, depth)?;
     options::classify(&argv, &substituted, program, ctx, sink, depth)
 }
 

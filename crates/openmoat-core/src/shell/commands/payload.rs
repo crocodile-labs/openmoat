@@ -8,11 +8,44 @@ mod environ;
 mod opaque;
 mod writes;
 
+use super::SimpleCommand;
+use super::piped::Piped;
 use crate::action::AtomicAction;
 use crate::host;
 use crate::paths;
+use crate::shell::tables::inline_interpreter;
 use crate::shell::tokens::env_refs;
-use crate::shell::{ClassifyError, ShellContext, Sink, mailbox};
+use crate::shell::{ClassifyError, ShellContext, Sink, decoders, in_place, inline_code, mailbox};
+
+/// Scan the code `argv` gives the interpreter `program`: in a word
+/// (`inline_code.rs`), or as text on its stdin. A `perl -pi` program that is only
+/// substitutions opens nothing, so it is not scanned. Piped text is code only to
+/// an interpreter given no other program (`echo CODE | python3`, not `… | python3
+/// -m json.tool`).
+pub(super) fn classify(
+    cmd: &SimpleCommand,
+    argv: &[String],
+    program: &str,
+    ctx: &ShellContext<'_>,
+    sink: &mut Sink,
+    depth: u8,
+) -> Result<(), ClassifyError> {
+    if inline_interpreter(program).is_none() {
+        return Ok(());
+    }
+    if in_place::substitution(argv, program).is_none()
+        && let Some((_, code)) = inline_code::find(argv, program)
+    {
+        scan_payload(code, program, ctx, sink, depth)?;
+    }
+    let stage: Vec<&str> = argv.iter().map(String::as_str).collect();
+    let runs_stdin = decoders::stdin_interpreter(&stage).is_some();
+    let piped = cmd.piped.iter().filter_map(Piped::text);
+    for text in cmd.stdin_texts().chain(piped.filter(|_| runs_stdin)) {
+        scan_payload(text, program, ctx, sink, depth)?;
+    }
+    Ok(())
+}
 
 /// Mine inline interpreter code for the resources it names. The payload is
 /// not shell, so it is scanned rather than parsed. Code that writes a file
@@ -20,7 +53,7 @@ use crate::shell::{ClassifyError, ShellContext, Sink, mailbox};
 /// reaches files, the network, the environment or other programs through text
 /// it builds at run time is `@opaque-code <program>`, which `opaque-code` holds
 /// for: what it opens is not on the command line.
-pub(super) fn scan_payload(
+fn scan_payload(
     payload: &str,
     program: &str,
     ctx: &ShellContext<'_>,

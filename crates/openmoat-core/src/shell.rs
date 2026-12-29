@@ -67,6 +67,7 @@ mod fold;
 pub(crate) mod git;
 pub(crate) mod glued;
 mod in_place;
+mod inline_code;
 pub(crate) mod installs;
 mod invocation;
 mod kills;

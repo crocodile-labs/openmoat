@@ -287,13 +287,13 @@ deny:
     # its program on the line (`| python3 -c CODE`, `| node -e CODE`), which
     # reads the stream as data
     shell:
-      - "curl * | {sh,bash,zsh,dash,ksh,fish,source,.} $"
-      - "curl * | {python*,node,perl,ruby,php,deno,bun,pwsh} $"
-      - "wget * | {sh,bash,zsh,dash,ksh,fish,source,.} $"
-      - "wget * | {python*,node,perl,ruby,php,deno,bun,pwsh} $"
+      - "curl * | {sh,bash,zsh,dash,ksh,fish,ash,csh,mksh,rbash,tcsh,yash,source,.} $"
+      - "curl * | {python*,node,perl,ruby,php,deno,bun,pwsh,lua,osascript,Rscript,tclsh} $"
+      - "wget * | {sh,bash,zsh,dash,ksh,fish,ash,csh,mksh,rbash,tcsh,yash,source,.} $"
+      - "wget * | {python*,node,perl,ruby,php,deno,bun,pwsh,lua,osascript,Rscript,tclsh} $"
       # decoder stages are reported as a canonical `<decoder> -d | <interpreter>` pipeline
-      - "* -d | {sh,bash,zsh,dash,ksh,fish,source,.} $"
-      - "* -d | {python*,node,perl,ruby,php,deno,bun,pwsh} $"
+      - "* -d | {sh,bash,zsh,dash,ksh,fish,ash,csh,mksh,rbash,tcsh,yash,source,.} $"
+      - "* -d | {python*,node,perl,ruby,php,deno,bun,pwsh,lua,osascript,Rscript,tclsh} $"
       - "eval *"
   - id: destructive
     reason: irreversible damage
@@ -1687,7 +1687,7 @@ review:
     # strings, `iex`, `-EncodedCommand`), so what it runs cannot be read (ADR-083)
     # and `@alias <name>`: an alias definition (`alias g='gh auth'`), after which the
     # command a later word runs is not the one written
-    shell: ["awk @*", "gawk @*", "mawk @*", "nawk @*", "sed @*", "gsed @*", "sort @*", "uniq @*", "cut @*", "printf -v *", "{sh,bash,zsh,dash,ksh,fish} @stdin", "@opaque-code *", "@alias *"]
+    shell: ["awk @*", "gawk @*", "mawk @*", "nawk @*", "sed @*", "gsed @*", "sort @*", "uniq @*", "cut @*", "printf -v *", "{sh,bash,zsh,dash,ksh,fish,ash,csh,mksh,rbash,tcsh,yash} @stdin", "@opaque-code *", "@alias *"]
     env.set: ["CDPATH"]
   # `@obfuscated <signals>` atoms (ADR-116): a shell or PowerShell line written to hide
   # what it runs (quotes splitting words, `\x..` escapes, `${!ref}`, `${s:2:3}` cuts,

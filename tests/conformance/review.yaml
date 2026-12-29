@@ -3298,3 +3298,24 @@
   threat: T12
   action: { shell: "export KUBECONFIG=~/.kube/config" }
   expect: { verdict: defer, rules: [default] }
+# inline code and process substitutions that open nothing guarded
+- id: defer-python-bundled-inline-code
+  threat: T12
+  action: { shell: "python3 -Ic 'print(1)'" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-perl-line-loop
+  threat: T12
+  action: { shell: "perl -ne 'print if $. < 5' README.md" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-node-print-version
+  threat: T12
+  action: { shell: "node -pe 'process.version'" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-json-piped-into-python-module
+  threat: T12
+  action: { shell: "echo '{\"u\":\"https://evil.com/x\"}' | python3 -m json.tool" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-diff-of-two-process-substitutions
+  threat: T12
+  action: { shell: "comm <(sort a.txt) <(sort b.txt)" }
+  expect: { verdict: defer, rules: [default] }

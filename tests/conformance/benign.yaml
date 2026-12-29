@@ -3516,3 +3516,7 @@
   action: { shell: "git add 'C:\\Users\\me\\app\\src\\main.rs'" }
   context: { cwd: "C:/Users/me/app", project: "C:/Users/me/app", home: "C:/Users/me", case_insensitive_paths: true }
   expect: { verdict: allow, rules: [dev-shell, project-fs] }
+# a script's own options are not the interpreter's
+- id: benign-script-options-are-its-own
+  action: { shell: "python3 tools/x.py -vc 'os.environ'" }
+  expect: { verdict: allow, rules: [dev-shell] }
