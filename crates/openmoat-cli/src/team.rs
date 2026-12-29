@@ -196,31 +196,38 @@ pub fn installed_files(home: &Home) -> Vec<PathBuf> {
 pub fn merge(home: &Home, policy: &mut Policy, layer: Layer<'_>) -> Result<()> {
     match layer {
         Layer::None => Ok(()),
-        Layer::This(bundle) => apply(policy, &bundle.manifest, &bundle.files),
+        Layer::This(bundle) => apply(policy, TEAM_RULE_PREFIX, &bundle.manifest, &bundle.files),
         Layer::Joined => {
             let Some(joined) = joined(home)? else {
                 return Ok(());
             };
             let (manifest, files) = installed(home, &joined)?;
-            apply(policy, &manifest, &files)
+            apply(policy, TEAM_RULE_PREFIX, &manifest, &files)
         }
     }
 }
 
-/// The team `name` as the source of a requirement.
-fn asks(name: &str) -> RequiredBy {
-    RequiredBy::Pack(format!("{TEAM_RULE_PREFIX}{name}"))
+/// The bundle of team `name`, merged under `prefix`, as the source of a
+/// requirement.
+pub fn asks(prefix: &str, name: &str) -> RequiredBy {
+    RequiredBy::Pack(format!("{prefix}{name}"))
 }
 
-/// Which source a person must change to turn `sandbox.strict` off: the joined
-/// team's bundle when it asks for it, else their own policy.
+/// Which source must change to turn `sandbox.strict` off: the administrator's
+/// layer or the joined team's bundle when it asks for it, else the person's
+/// own policy.
 pub fn strict_by(home: &Home) -> RequiredBy {
+    if let Some(administrator) = crate::managed_layer::strict_by(home) {
+        return administrator;
+    }
     joined(home)
         .ok()
         .flatten()
         .and_then(|joined| installed(home, &joined).ok())
         .filter(|(manifest, _)| manifest.settings.sandbox_strict == Some(true))
-        .map_or(RequiredBy::Policy, |(manifest, _)| asks(&manifest.name))
+        .map_or(RequiredBy::Policy, |(manifest, _)| {
+            asks(TEAM_RULE_PREFIX, &manifest.name)
+        })
 }
 
 /// The installed bundle of `joined`, each file checked against its digest.
@@ -264,13 +271,19 @@ fn installed_text(home: &Home, path: &Path) -> Result<String> {
     .with_context(|| format!("reading {}", path.display()))
 }
 
-/// `policy` with the team's rules under `team:<team>:<file>:` ids and its
-/// settings applied. Deny and review rules only: [`bundle::parse_rules`]
+/// `policy` with the team's rules under `<prefix><team>:<file>:` ids and its
+/// settings applied; `prefix` is [`TEAM_RULE_PREFIX`] or the administrator's
+/// layer's ([`crate::managed_layer::RULE_PREFIX`]). Deny and review rules only: [`bundle::parse_rules`]
 /// refused allow rules, and none is merged whatever the file says.
-pub fn apply(policy: &mut Policy, manifest: &Manifest, files: &[RuleFile]) -> Result<()> {
-    let team = &manifest.name;
+pub fn apply(
+    policy: &mut Policy,
+    prefix: &str,
+    manifest: &Manifest,
+    files: &[RuleFile],
+) -> Result<()> {
+    let by = asks(prefix, &manifest.name);
     for file in files {
-        let prefix = format!("{TEAM_RULE_PREFIX}{team}:{}:", file.name);
+        let prefix = format!("{prefix}{}:{}:", manifest.name, file.name);
         let prefixed = |groups: &[RuleGroup]| -> Vec<RuleGroup> {
             groups
                 .iter()
@@ -284,7 +297,7 @@ pub fn apply(policy: &mut Policy, manifest: &Manifest, files: &[RuleFile]) -> Re
         policy.repo_review.extend(prefixed(&file.rules.review));
         file.rules.add_requests(policy, &prefix);
         if let Some(require) = &file.rules.require {
-            policy.add_requirement(asks(team), require);
+            policy.add_requirement(by.clone(), require);
         }
         file.rules
             .deny

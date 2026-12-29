@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use super::digest::ReadOnce;
 use super::{Drift, Lock, key, keys, keys_of};
 use crate::home::Home;
+use crate::managed_layer::Found;
 
 /// The pin of a state file that was missing when a person re-pinned: one
 /// that appears there later is drift, never a file read unpinned from disk.
@@ -25,9 +26,25 @@ pub struct Kept {
     /// top-level keys drifted and that is a regular
     /// file, under the path its drift names, with the bytes read.
     drifted: BTreeMap<PathBuf, Vec<u8>>,
+    /// The administrator's layer as it was read with the lock, a look that
+    /// found none included; `None` before one.
+    managed_layer: Option<Found>,
 }
 
 impl Kept {
+    /// These bytes, with `found` as the administrator's layer to decide by.
+    pub fn with_managed_layer(&self, found: Found) -> Self {
+        Self {
+            managed_layer: Some(found),
+            ..self.clone()
+        }
+    }
+
+    /// The administrator's layer as it was read with the lock.
+    pub fn managed_layer(&self) -> Option<&Found> {
+        self.managed_layer.as_ref()
+    }
+
     /// The bytes of the pinned file requested as `path` that matched its pin;
     /// `None` when it was not requested, is not pinned or drifted.
     pub fn get(&self, path: &Path) -> Option<&[u8]> {

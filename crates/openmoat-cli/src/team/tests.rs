@@ -70,7 +70,7 @@ use openmoat_hosts::Host;
 fn the_team_layer_holds_what_the_persons_own_allow_rules_allow() {
     let manifest = Manifest::parse(&manifest_text(1, RULES, "")).unwrap();
     let mut policy = Policy::parse(USER).unwrap();
-    apply(&mut policy, &manifest, &files(RULES)).unwrap();
+    apply(&mut policy, TEAM_RULE_PREFIX, &manifest, &files(RULES)).unwrap();
     assert_eq!(
         decide(&policy, "npm publish"),
         (Verdict::Deny, vec!["team:acme:policy:no-publish".into()])
@@ -89,7 +89,7 @@ fn the_team_settings_raise_the_persons_and_never_lower_them() {
     let manifest = Manifest::parse(&manifest_text(1, RULES, "")).unwrap();
     let mut policy = Policy::parse(USER).unwrap();
     assert_eq!(manifest.settings.unmet(&policy).len(), 6);
-    apply(&mut policy, &manifest, &files(RULES)).unwrap();
+    apply(&mut policy, TEAM_RULE_PREFIX, &manifest, &files(RULES)).unwrap();
     assert!(policy.sandbox_strict());
     assert_eq!(policy.foreign_hooks(), ForeignHooks::Hold);
     assert_eq!(policy.unattended(), Unattended::Review);
@@ -114,7 +114,7 @@ fn merging_the_team_layer_widens_nothing() {
     for base in [openmoat_core::DEFAULT_POLICY, USER] {
         let before = Policy::parse(base).unwrap();
         let mut after = before.clone();
-        apply(&mut after, &manifest, &files(RULES)).unwrap();
+        apply(&mut after, TEAM_RULE_PREFIX, &manifest, &files(RULES)).unwrap();
         let report = crate::widen::compare(&before, &after, &[]).unwrap();
         assert!(!report.widens(), "{:?}", report.widenings);
         assert!(!report.unchecked(), "{:?}", report.settings);
@@ -355,7 +355,7 @@ fn a_bundles_level_holds_and_an_unknown_one_refuses_the_bundle() {
         "version: 1\nrequire:\n  protection: hook-only\n  agents: {{ {agent}: hook-only }}\n"
     );
     let mut policy = Policy::parse(&own).unwrap();
-    apply(&mut policy, &manifest, &files(rules)).unwrap();
+    apply(&mut policy, TEAM_RULE_PREFIX, &manifest, &files(rules)).unwrap();
     let required = policy.required_for(Some(agent)).unwrap();
     assert_eq!(required.level, openmoat_core::RequiredLevel::OpenmoatRun);
     assert_eq!(required.by, RequiredBy::Pack("team:acme".into()));

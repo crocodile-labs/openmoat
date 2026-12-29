@@ -131,6 +131,11 @@ impl Sandbox {
         sb
     }
 
+    /// Where this home's commands read system-wide files.
+    pub fn system_root(&self) -> PathBuf {
+        self.home.with_file_name("system")
+    }
+
     /// A git project inside the home, created on first use.
     pub fn project(&self) -> PathBuf {
         let project = self.home.join("proj");
@@ -157,6 +162,9 @@ impl Sandbox {
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", &self.home)
             .env("USERPROFILE", &self.home)
+            // Debug builds read system-wide files below it, so what an
+            // administrator installed on this machine changes no test
+            .env("MOAT_TEST_SYSTEM_ROOT", self.system_root())
             .envs(flag_versions())
             // Debug builds take OpenCode's version from here instead of running the `opencode` on
             // `PATH` (`install/host_version.rs`); empty is none found

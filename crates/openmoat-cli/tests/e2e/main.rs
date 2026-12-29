@@ -69,6 +69,8 @@ mod listings;
 mod lock;
 mod lock_settings;
 mod lockfile_install;
+#[cfg(unix)]
+mod managed_layer;
 mod mcp;
 mod mcp_cloud;
 mod mcp_gateway;

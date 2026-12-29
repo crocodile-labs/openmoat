@@ -21,6 +21,7 @@ use serde::Serialize;
 use super::{Level, os_sandbox, os_sandboxed_by_lock};
 use crate::home::Home;
 use crate::integrity::Drift;
+use crate::managed_layer::RULE_PREFIX;
 use crate::sandbox::install as host_sandbox;
 use crate::team::TEAM_RULE_PREFIX;
 
@@ -114,10 +115,15 @@ pub fn by(by: &RequiredBy) -> String {
     match by {
         RequiredBy::Policy => "your policy".to_owned(),
         RequiredBy::Repository => "the repository policy".to_owned(),
-        RequiredBy::Pack(name) => match name.strip_prefix(TEAM_RULE_PREFIX) {
-            Some(team) => format!("the team bundle `{team}`"),
-            None => format!("the policy pack `{name}`"),
-        },
+        RequiredBy::Pack(name) => {
+            if let Some(team) = name.strip_prefix(TEAM_RULE_PREFIX) {
+                format!("the team bundle `{team}`")
+            } else if let Some(team) = name.strip_prefix(RULE_PREFIX) {
+                format!("the policy `{team}` this computer's administrator installed")
+            } else {
+                format!("the policy pack `{name}`")
+            }
+        }
     }
 }
 

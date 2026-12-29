@@ -14,7 +14,7 @@ use openmoat_hosts::Host;
 
 const NAMESPACE: &str = "openmoat-team-bundle";
 
-const RULES: &str = "version: 1\n\
+pub(crate) const RULES: &str = "version: 1\n\
     deny:\n  - id: no-deploy\n    shell: ['make deploy*']\n";
 
 const MORE_RULES: &str = "version: 1\n\
@@ -23,7 +23,7 @@ const MORE_RULES: &str = "version: 1\n\
 
 /// A fresh ed25519 key pair `<dir>/<name>`, or `None` where `ssh-keygen` is
 /// missing (CI runners have it).
-fn keypair(dir: &Path, name: &str) -> Option<PathBuf> {
+pub(crate) fn keypair(dir: &Path, name: &str) -> Option<PathBuf> {
     let key = dir.join(name);
     let status = Command::new("ssh-keygen")
         .args(["-q", "-t", "ed25519", "-N", "", "-C", name, "-f"])
@@ -42,7 +42,7 @@ fn keypair(dir: &Path, name: &str) -> Option<PathBuf> {
     }
 }
 
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     use std::fmt::Write as _;
     Sha256::digest(bytes)
         .iter()
@@ -54,7 +54,7 @@ fn hex(bytes: &[u8]) -> String {
 
 /// A bundle folder `<parent>/<name>` holding `rules` at `serial`, its
 /// manifest signed by `key` in `namespace`.
-fn publish(parent: &Path, name: &str, serial: u64, rules: &str, key: &Path) -> PathBuf {
+pub(crate) fn publish(parent: &Path, name: &str, serial: u64, rules: &str, key: &Path) -> PathBuf {
     publish_in(parent, name, serial, rules, key, NAMESPACE)
 }
 
@@ -94,13 +94,13 @@ fn publish_in(
 }
 
 /// The allowed-signers entry a team publishes for `key`.
-fn signer(key: &Path) -> String {
+pub(crate) fn signer(key: &Path) -> String {
     let public = std::fs::read_to_string(key.with_extension("pub")).unwrap();
     format!("security@acme.example {}", public.trim())
 }
 
 /// An installed sandbox and the team's key; `None` without ssh-keygen.
-fn team_key() -> Option<(Sandbox, PathBuf)> {
+pub(crate) fn team_key() -> Option<(Sandbox, PathBuf)> {
     let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);
     let keys = sb.home.join("keys");
     std::fs::create_dir_all(&keys).unwrap();
@@ -108,7 +108,7 @@ fn team_key() -> Option<(Sandbox, PathBuf)> {
     Some((sb, key))
 }
 
-fn join(sb: &Sandbox, folder: &Path, key: &Path) -> std::process::Output {
+pub(crate) fn join(sb: &Sandbox, folder: &Path, key: &Path) -> std::process::Output {
     sb.moat_as_person(&[
         "team",
         "join",
