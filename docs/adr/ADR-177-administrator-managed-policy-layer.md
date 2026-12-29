@@ -1,7 +1,8 @@
 # ADR-177: A policy layer the computer's administrator installs
 
 Status: proposed; built for macOS and Linux (decisions 1 to 11). Not built: Windows, and the
-system-wide hook (its own ADR) · Date: 2026-12-28 · Amends ADR-119 (§3 and its consequence
+system-wide hook ([ADR-178](ADR-178-system-wide-hook.md), proposed, which extends decisions 4,
+8 and 9) · Date: 2026-12-28 · Amends ADR-119 (§3 and its consequence
 "Updates wait for a person": still true of a joined team, not of this layer) and ADR-155
 (decision 3: the "own ADR" it asks for before anything installs unattended) · Adds to
 invariant 9 (AGENTS.md §3) · Builds on ADR-022, ADR-031, ADR-098, ADR-119

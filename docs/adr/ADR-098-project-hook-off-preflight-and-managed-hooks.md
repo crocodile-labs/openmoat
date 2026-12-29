@@ -1,6 +1,8 @@
 # ADR-098: A project that turns the hook off is refused before the agent starts; OpenMoat's hook where an administrator's hooks live
 
-Status: accepted · Date: 2026-11-14 · Builds on ADR-018 (`openmoat run`), ADR-034
+Status: accepted; its consequence that a managed hook serves one person amended by
+[ADR-178](ADR-178-system-wide-hook.md) (proposed: a hook for every account) · Date:
+2026-11-14 · Builds on ADR-018 (`openmoat run`), ADR-034
 (`hook_only`), ADR-072 (project settings writes), ADR-079 (hook-failure facts),
 ADR-090 (person-only `sandbox:` keys), ADR-091 (agent facts from host specs) · Numbered
 098: 095 to 097 are taken by branches open at the time of writing
