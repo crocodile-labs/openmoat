@@ -181,7 +181,8 @@ mod macos {
         let entitlements =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("macos/openmoat.entitlements");
         let sign = std::process::Command::new("codesign")
-            .args(["--force", "--sign", "-", "--entitlements"])
+            .args(["--force", "--sign", "-", "--options", "runtime"])
+            .arg("--entitlements")
             .arg(&entitlements)
             .arg(&signed)
             .output()

@@ -3,7 +3,9 @@
 # Virtualization.framework requires, `com.apple.security.virtualization`, so
 # `openmoat run --isolate` can start its Linux guest (ADR-146). The signature
 # is ad hoc (`-`): the entitlement is not one Apple restricts to identified
-# developers. Runs on the release's macOS runner after `dist build`, which has
+# developers. `--options runtime` turns on the hardened runtime: macOS then
+# ignores `DYLD_*` variables, which could load other code into the guard before
+# it decides (ADR-178). Runs on the release's macOS runner after `dist build`, which has
 # already archived the binaries: each `*apple-darwin.tar.xz` in
 # target/distrib is unpacked, signed, checked, packed again, and its
 # `.sha256` file rewritten. Exits non-zero on any failure, so an unsigned
@@ -21,11 +23,14 @@ for archive in "${archives[@]}"; do
     work="$(mktemp -d)"
     tar -xJf "$archive" -C "$work"
     top="$(basename "$archive" .tar.xz)"
+    # `grep -q` would stop reading at the first match, and `pipefail` then fails the
+    # script when codesign writes on.
     for binary in openmoat moat; do
         path="$work/$top/$binary"
-        codesign --force --sign - --entitlements "$entitlements" "$path"
+        codesign --force --sign - --options runtime --entitlements "$entitlements" "$path"
         codesign --verify --strict "$path"
-        codesign -d --entitlements - "$path" 2>/dev/null | grep -q "com.apple.security.virtualization"
+        codesign -d --entitlements - "$path" 2>/dev/null | grep "com.apple.security.virtualization" >/dev/null
+        codesign -d --verbose "$path" 2>&1 | grep -E '^CodeDirectory .*flags=0x[0-9a-f]+\([^)]*runtime' >/dev/null
     done
     tar -cJf "$archive" -C "$work" "$top"
     (cd target/distrib && shasum -a 256 "$(basename "$archive")" > "$(basename "$archive").sha256")

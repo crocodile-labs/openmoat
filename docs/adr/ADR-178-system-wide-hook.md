@@ -1,6 +1,6 @@
 # ADR-178: A hook the computer's administrator installs for every account
 
-Status: proposed; not built · Date: 2026-12-29 · Amends ADR-071 (§1: a second way to name the
+Status: proposed; only the release signature (§7) is built · Date: 2026-12-29 · Amends ADR-071 (§1: a second way to name the
 state directory), ADR-098 (its consequence that a managed hook serves one person) and ADR-177
 (what the guard does without a layer; `managed install`, `remove` and `status`) · Adds to
 invariant 9 (AGENTS.md §3) · Builds on ADR-109, ADR-119, ADR-149
@@ -129,9 +129,11 @@ What this rests on is marked **[doc]** (the agent's documentation, read 2026-12-
    - **Loader variables.** `DYLD_INSERT_LIBRARIES` makes today's macOS build run someone's
      code and exit 0 before `main` [measured]: the call goes on. A shell's value does not get
      through a hardened agent such as Claude Code, but one the agent sets itself does
-     [measured], which is what a settings `env` block is. macOS releases are signed with the
-     hardened runtime (`codesign --options runtime`), which ignores it [measured with an ad
-     hoc signature and our entitlement]. The static Linux build has no loader to use.
+     [measured], which is what a settings `env` block is. macOS releases are therefore signed
+     with the hardened runtime (`codesign --options runtime`, `scripts/ci/sign-macos-vm.sh`),
+     which ignores it; Virtualization still starts a machine under it [both measured with an
+     ad hoc signature and our entitlement]. A build made on the machine is not signed so: use
+     the release. The static Linux build has no loader to use.
 
 8. **Files and folders.** Written as the layer is: beside, `0644` whatever the umask, checked,
    renamed, folder flushed. Folders it makes are `0755` whatever the umask: Claude Code starts
