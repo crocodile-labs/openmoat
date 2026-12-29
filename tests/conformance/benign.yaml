@@ -3549,3 +3549,71 @@
 - id: benign-write-project-tasks
   action: { fs_write: "config/User/tasks.json" }
   expect: { verdict: allow, rules: [project-fs] }
+# Searches and git commands that print files they do not name (#1010).
+- id: benign-rg-hidden
+  action: { shell: "rg --hidden foo" }
+  expect: { verdict: allow, rules: [dev-shell, project-fs] }
+- id: benign-rg-no-ignore
+  action: { shell: "rg --no-ignore foo" }
+  expect: { verdict: allow, rules: [dev-shell, project-fs] }
+- id: benign-rg-unrestricted-type
+  action: { shell: "rg -uu -t js foo" }
+  expect: { verdict: allow, rules: [dev-shell, project-fs] }
+- id: benign-rg-unrestricted-glob
+  action: { shell: "rg -uu -g '*.ts' foo" }
+  expect: { verdict: allow, rules: [dev-shell, project-fs] }
+- id: benign-rg-unrestricted-names-only
+  action: { shell: "rg -uuu --files" }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-rg-workflow-filter
+  action: { shell: "rg -g '.github/**' uses" }
+  expect: { verdict: allow, rules: [dev-shell, project-fs] }
+- id: benign-rg-excluded-hidden-names
+  action: { shell: "rg -g '!.e*' foo" }
+  expect: { verdict: allow, rules: [dev-shell, project-fs] }
+- id: benign-git-log-patch
+  action: { shell: "git log -p" }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-git-cat-file-batch-check
+  action: { shell: "git cat-file --batch-all-objects --batch-check" }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-git-cat-file-object
+  action: { shell: "git cat-file -p HEAD" }
+  expect: { verdict: allow, rules: [dev-shell] }
+# Options that make an allowed tool load other code or publish its output.
+- id: benign-npm-test-arguments
+  action: { shell: "npm test -- --watch=false" }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-jest-config-file
+  action: { shell: "jest --config=jest.config.js" }
+  expect: { verdict: allow, rules: [dev-tools] }
+- id: benign-mocha-project-setup
+  action: { shell: "mocha --require ./test/setup.js test" }
+  expect: { verdict: allow, rules: [dev-tools, project-fs] }
+- id: benign-go-ldflags-version
+  action: { shell: "go build -ldflags='-X main.version=1.2 -s -w' ." }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-prettier-plugin-package
+  action: { shell: "prettier --plugin=prettier-plugin-tailwindcss --write src" }
+  expect: { verdict: allow, rules: [dev-tools] }
+- id: benign-eslint-format-name
+  action: { shell: "eslint --format=stylish src" }
+  expect: { verdict: allow, rules: [dev-tools] }
+# Files a later shell, editor, terminal or CLI loads.
+- id: benign-write-project-vimrc
+  action: { fs_write: "src/.vimrc" }
+  expect: { verdict: allow, rules: [project-fs] }
+# Project files that CI, an editor or a package manager runs later.
+- id: benign-write-project-ci-notes
+  action: { fs_write: "docs/travis.yml" }
+  expect: { verdict: allow, rules: [project-fs] }
+- id: benign-write-yarn-patch
+  action: { fs_write: ".yarn/patches/a.patch" }
+  expect: { verdict: allow, rules: [project-fs] }
+- id: benign-write-issue-template
+  action: { fs_write: ".github/ISSUE_TEMPLATE/bug.yml" }
+  expect: { verdict: allow, rules: [project-fs] }
+# A command line or SQL an MCP tool is given (#1010).
+- id: benign-mcp-command-build
+  action: { mcp_tool: { name: mcp__github__get_pull_request, value_reads: ["npm run build"] } }
+  expect: { verdict: allow, rules: [safe-mcp] }

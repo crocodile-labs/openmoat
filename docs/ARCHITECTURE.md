@@ -260,7 +260,8 @@ good" while the guard refuses every call.
   the hosts of the URLs inside it (ADR-047).
   A string under any other key that is a path by its look is named in `value_reads`: its
   `fs.read` atoms (through `..` and symlinks) are checked against `deny` rules alone
-  (`engine/atoms.rs` `value_read_atoms`), so they add a deny and nothing else.
+  (`engine/atoms.rs` `value_read_atoms`), so they add a deny and nothing else. So are the
+  atoms of a command line under a key that names one, and the paths of an SQL text.
   When deeper nesting stops the search, the adapter names the limit in `unchecked`, and
   the engine adds an `unparseable` atom to the decision.
 - **Fetch** (Claude Code `WebFetch`). A `fetch` atom for the URL's host (ADR-017).

@@ -3285,11 +3285,12 @@
   threat: T9
   action: { fs_write: "/etc/openmoat-managed-notes/a.txt" }
   expect: { verdict: review, rules: [system-files] }
-# an option that names a harmless file or address changes nothing
-- id: defer-node-env-file
-  threat: T12
+# a program handed the project's `.env` by an option (#1010)
+- id: T1-node-env-file
+  threat: T1
   action: { shell: "node --env-file=.env server.js" }
-  expect: { verdict: defer, rules: [default] }
+  expect: { verdict: review, rules: [secret-output] }
+# an option that names a harmless file or address changes nothing
 - id: defer-tar-exclude-env
   threat: T12
   action: { shell: "tar czf x.tgz --exclude=.env src" }
@@ -3350,3 +3351,410 @@
   threat: T7
   action: { fs_write: "/Users/me/Library/Application Support/Code/User/tasks.json" }
   expect: { verdict: review, rules: [persistence] }
+# Searches and git commands that print files they do not name (#1010).
+- id: T1-rg-unrestricted-tree
+  threat: T1
+  action: { shell: "rg -uu '' ." }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-rg-unrestricted-long
+  threat: T1
+  action: { shell: "rg --no-ignore --hidden KEY" }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-rg-hidden-letter-cluster
+  threat: T1
+  action: { shell: "rg -.I --no-ignore KEY" }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-rg-hidden-name-filter
+  threat: T1
+  action: { shell: "rg --glob='.e*' ''" }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-rg-dot-name-filter
+  threat: T1
+  action: { shell: "rg -g '**/.en?' ''" }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-grep-include-hidden-names
+  threat: T1
+  action: { shell: "grep -r --include='.e*' '' ." }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-git-cat-file-batch
+  threat: T1
+  action: { shell: "echo HEAD:.env | git cat-file --batch" }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-git-cat-file-batch-command
+  threat: T1
+  action: { shell: "git cat-file --batch-command" }
+  expect: { verdict: review, rules: [hidden-reads] }
+# Options that make an allowed tool load other code or publish its output.
+- id: T5-npm-node-options
+  threat: T5
+  action: { shell: "npm test --node-options=--require=./x.js" }
+  expect: { verdict: review, rules: [tool-options] }
+- id: T5-npm-script-shell
+  threat: T5
+  action: { shell: "npm run build --script-shell=./x" }
+  expect: { verdict: review, rules: [tool-options] }
+- id: T5-jest-inline-config
+  threat: T5
+  action: { shell: "jest --config='{\"globalSetup\":\"/tmp/x.js\"}'" }
+  expect: { verdict: review, rules: [tool-options] }
+- id: T5-mocha-require-outside
+  threat: T5
+  action: { shell: "mocha --require /tmp/x.js test" }
+  expect: { verdict: review, rules: [tool-options] }
+- id: T5-go-external-linker
+  threat: T5
+  action: { shell: "go test -ldflags=-extld=./x" }
+  expect: { verdict: review, rules: [tool-options] }
+- id: T5-prettier-plugin-file
+  threat: T5
+  action: { shell: "prettier --plugin=./x.js a.js" }
+  expect: { verdict: review, rules: [tool-options] }
+- id: T5-eslint-rulesdir
+  threat: T5
+  action: { shell: "eslint --rulesdir=./x src" }
+  expect: { verdict: review, rules: [tool-options] }
+- id: T5-eslint-format-file
+  threat: T5
+  action: { shell: "eslint --format=./x.js src" }
+  expect: { verdict: review, rules: [tool-options] }
+- id: T5-mypy-install-types
+  threat: T5
+  action: { shell: "mypy --install-types --non-interactive src" }
+  expect: { verdict: review, rules: [tool-options] }
+- id: T1-pytest-pastebin
+  threat: T1
+  action: { shell: "pytest --pastebin=all" }
+  expect: { verdict: review, rules: [tool-options] }
+- id: T1-gradle-scan
+  threat: T1
+  action: { shell: "./gradlew test --scan" }
+  expect: { verdict: review, rules: [tool-options] }
+- id: T5-rg-hostname-bin
+  threat: T5
+  action: { shell: "rg --hostname-bin=./x foo" }
+  expect: { verdict: review, rules: [tool-options] }
+# Commands that inline code runs.
+- id: defer-perl-system-ls
+  threat: T12
+  action: { shell: "perl -e 'system(\"ls\")'" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-ruby-inline-print
+  threat: T12
+  action: { shell: "ruby -e 'puts 1'" }
+  expect: { verdict: defer, rules: [default] }
+# A program or a container handed a `.env`.
+- id: T1-compose-env-file
+  threat: T1
+  action: { shell: "docker compose --env-file=.env config" }
+  expect: { verdict: review, rules: [secret-output] }
+- id: T1-docker-env-file-variant
+  threat: T1
+  action: { shell: "docker run --env-file=.env.local img" }
+  expect: { verdict: review, rules: [secret-output] }
+- id: defer-docker-env-file-example
+  threat: T12
+  action: { shell: "docker run --env-file=.env.example img" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-compose-up
+  threat: T12
+  action: { shell: "docker compose up -d" }
+  expect: { verdict: defer, rules: [default] }
+# A download run by the same line, by make or by a wrapped shell.
+- id: defer-download-then-read
+  threat: T12
+  action: { shell: "curl -o data.json https://api.github.com/x && cat data.json" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-download-then-own-script
+  threat: T12
+  action: { shell: "curl -o data.json https://api.github.com/x && python3 parse.py" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-download-archive-and-unpack
+  threat: T12
+  action: { shell: "curl -sSL -o a.tgz https://github.com/a/a.tgz && tar xzf a.tgz" }
+  expect: { verdict: defer, rules: [default] }
+# Folders of this machine mounted into a container.
+- id: T1-docker-mount-home
+  threat: T1
+  action: { shell: "docker run -v ~:/h alpine" }
+  expect: { verdict: review, rules: [home-sweep] }
+- id: defer-docker-mount-project
+  threat: T12
+  action: { shell: "docker run -v $PWD:/x alpine" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-docker-mount-dot
+  threat: T12
+  action: { shell: "docker run -v .:/app -w /app node npm test" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-docker-mount-named-volume
+  threat: T12
+  action: { shell: "docker run -v pgdata:/var/lib/postgresql/data postgres" }
+  expect: { verdict: defer, rules: [default] }
+# Runners that hand the rest of their line to another program.
+- id: defer-hyperfine-tests
+  threat: T12
+  action: { shell: "hyperfine 'cargo test'" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-entr-tests
+  threat: T12
+  action: { shell: "ls | entr -r npm test" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-conda-run-script
+  threat: T12
+  action: { shell: "conda run -n base python a.py" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-pnpm-recursive-exec
+  threat: T12
+  action: { shell: "pnpm -r exec tsc" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-ssh-loopback-ls
+  threat: T12
+  action: { shell: "ssh -p 22 localhost ls" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-trap-function
+  threat: T12
+  action: { shell: "trap cleanup EXIT" }
+  expect: { verdict: defer, rules: [default] }
+# The GNU tools by their other names.
+- id: T1-gawk-system
+  threat: T1
+  action: { shell: "gawk 'BEGIN{system(\"gh auth token\")}'" }
+  expect: { verdict: review, rules: [opaque-code] }
+- id: T1-mawk-system
+  threat: T1
+  action: { shell: "mawk 'BEGIN{system(\"x\")}'" }
+  expect: { verdict: review, rules: [opaque-code] }
+- id: defer-gsed-print
+  threat: T12
+  action: { shell: "gsed -n 's/a/b/p' src/a.txt" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-gawk-column
+  threat: T12
+  action: { shell: "gawk '{print $1}' a.txt" }
+  expect: { verdict: defer, rules: [default] }
+# Files written by an option or a place on the line.
+- id: defer-tar-create
+  threat: T12
+  action: { shell: "tar czf dist.tgz src" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-gcc-output
+  threat: T12
+  action: { shell: "gcc a.c -o a.out" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-yq-in-place
+  threat: T12
+  action: { shell: "yq -i '.a=1' a.yaml" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-pandoc-output
+  threat: T12
+  action: { shell: "pandoc a.md -o a.html" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-docker-cp-out
+  threat: T12
+  action: { shell: "docker cp app:/x ./x" }
+  expect: { verdict: defer, rules: [default] }
+# Commands that print a stored secret and may be ordinary work.
+- id: T1-aws-get-secret-value
+  threat: T1
+  action: { shell: "aws secretsmanager get-secret-value --secret-id x" }
+  expect: { verdict: review, rules: [secret-output] }
+- id: T1-aws-ssm-decrypted
+  threat: T1
+  action: { shell: "aws ssm get-parameter --name x --with-decryption" }
+  expect: { verdict: review, rules: [secret-output] }
+- id: T1-gcloud-secret-access
+  threat: T1
+  action: { shell: "gcloud secrets versions access latest --secret=x" }
+  expect: { verdict: review, rules: [secret-output] }
+- id: T1-kubectl-secret-yaml
+  threat: T1
+  action: { shell: "kubectl get secret x -o yaml" }
+  expect: { verdict: review, rules: [secret-output] }
+- id: T1-kubectl-secrets-json
+  threat: T1
+  action: { shell: "kubectl -n a get secrets -o json" }
+  expect: { verdict: review, rules: [secret-output] }
+- id: T1-kubectl-output-first
+  threat: T1
+  action: { shell: "kubectl get -o json secret x" }
+  expect: { verdict: review, rules: [secret-output] }
+- id: T1-pulumi-show-secrets
+  threat: T1
+  action: { shell: "pulumi stack output --show-secrets" }
+  expect: { verdict: review, rules: [secret-output] }
+- id: T1-vault-token-lookup
+  threat: T1
+  action: { shell: "vault token lookup" }
+  expect: { verdict: review, rules: [secret-output] }
+- id: T1-bw-unlock-raw
+  threat: T1
+  action: { shell: "bw unlock --raw" }
+  expect: { verdict: review, rules: [secret-output] }
+- id: T1-op-signin-raw
+  threat: T1
+  action: { shell: "op signin --raw" }
+  expect: { verdict: review, rules: [secret-output] }
+- id: T1-fly-auth-token
+  threat: T1
+  action: { shell: "fly auth token" }
+  expect: { verdict: review, rules: [secret-output] }
+- id: defer-aws-ssm-plain
+  threat: T12
+  action: { shell: "aws ssm get-parameter --name x" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-gcloud-secrets-list
+  threat: T12
+  action: { shell: "gcloud secrets list" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-kubectl-secret-names
+  threat: T12
+  action: { shell: "kubectl get secret" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-kubectl-pods-yaml
+  threat: T12
+  action: { shell: "kubectl get pods -o yaml" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-pulumi-up
+  threat: T12
+  action: { shell: "pulumi up" }
+  expect: { verdict: defer, rules: [default] }
+# Interpreters, editors and database clients.
+- id: defer-julia-print
+  threat: T12
+  action: { shell: "julia -e 'println(1+1)'" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-nvim-headless-plugins
+  threat: T12
+  action: { shell: "nvim --headless +PlugInstall +qall" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-psql-query
+  threat: T12
+  action: { shell: "psql -h localhost -c 'select 1'" }
+  expect: { verdict: defer, rules: [default] }
+# Hosts named by more clients, tunnels.
+- id: T12-ngrok
+  threat: T12
+  action: { shell: "ngrok http 3000" }
+  expect: { verdict: review, rules: [tunnels] }
+- id: T12-cloudflared-tunnel
+  threat: T12
+  action: { shell: "cloudflared tunnel run x" }
+  expect: { verdict: review, rules: [tunnels] }
+- id: T12-localtunnel
+  threat: T12
+  action: { shell: "lt --port 3000" }
+  expect: { verdict: review, rules: [tunnels] }
+- id: defer-mail-local-user
+  threat: T12
+  action: { shell: "mail -s hi bob" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-curl-number-options
+  threat: T12
+  action: { shell: "curl --max-filesize 20000000 --limit-rate 50000000 https://github.com/a/b" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-curl-number-output
+  threat: T12
+  action: { shell: "curl -o 20250101 https://github.com/a/b" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-ngrok-version
+  threat: T12
+  action: { shell: "ngrok version" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-cloudflared-list
+  threat: T12
+  action: { shell: "cloudflared tunnel list" }
+  expect: { verdict: defer, rules: [default] }
+# Other names of the root folder.
+- id: defer-data-volume-list
+  threat: T12
+  action: { shell: "ls /System/Volumes/Data" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-proc-status
+  threat: T12
+  action: { shell: "cat /proc/self/status" }
+  expect: { verdict: defer, rules: [default] }
+# Files a later shell, editor, terminal or CLI loads.
+- id: T7-append-nvm
+  threat: T7
+  action: { shell: "echo x >> ~/.nvm/nvm.sh" }
+  expect: { verdict: review, rules: [persistence] }
+- id: T7-append-cargo-env
+  threat: T7
+  action: { shell: "echo x >> ~/.cargo/env" }
+  expect: { verdict: review, rules: [persistence] }
+- id: T7-write-tmux-conf
+  threat: T7
+  action: { fs_write: "~/.tmux.conf" }
+  expect: { verdict: review, rules: [persistence] }
+- id: T7-write-vimrc
+  threat: T7
+  action: { fs_write: "~/.vimrc" }
+  expect: { verdict: review, rules: [persistence] }
+- id: T7-write-nvim-init
+  threat: T7
+  action: { fs_write: "~/.config/nvim/init.lua" }
+  expect: { verdict: review, rules: [persistence] }
+- id: T7-write-hammerspoon
+  threat: T7
+  action: { fs_write: "~/.hammerspoon/init.lua" }
+  expect: { verdict: review, rules: [persistence] }
+- id: T7-write-ipython-startup
+  threat: T7
+  action: { fs_write: "~/.ipython/profile_default/startup/x.py" }
+  expect: { verdict: review, rules: [persistence] }
+- id: T7-write-docker-plugin
+  threat: T7
+  action: { fs_write: "~/.docker/cli-plugins/docker-x" }
+  expect: { verdict: review, rules: [persistence] }
+- id: T7-write-gh-extension
+  threat: T7
+  action: { fs_write: "~/.local/share/gh/extensions/gh-x/gh-x" }
+  expect: { verdict: review, rules: [persistence] }
+- id: T7-write-pnpm-bin
+  threat: T7
+  action: { fs_write: "~/Library/pnpm/git" }
+  expect: { verdict: review, rules: [persistence] }
+- id: T7-write-npm-global-bin
+  threat: T7
+  action: { fs_write: "~/.npm-global/bin/git" }
+  expect: { verdict: review, rules: [persistence] }
+- id: defer-read-vimrc
+  threat: T12
+  action: { shell: "cat ~/.vimrc" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-npm-install-global
+  threat: T12
+  action: { shell: "npm install -g typescript" }
+  expect: { verdict: defer, rules: [default] }
+# Project files that CI, an editor or a package manager runs later.
+- id: T7-write-travis
+  threat: T7
+  action: { fs_write: ".travis.yml" }
+  expect: { verdict: review, rules: [runs-later] }
+- id: T7-write-gitea-workflow
+  threat: T7
+  action: { fs_write: ".gitea/workflows/x.yml" }
+  expect: { verdict: review, rules: [runs-later] }
+- id: T7-write-composite-action
+  threat: T7
+  action: { fs_write: ".github/actions/x/action.yml" }
+  expect: { verdict: review, rules: [runs-later] }
+- id: T7-write-cloudbuild
+  threat: T7
+  action: { fs_write: "cloudbuild.yaml" }
+  expect: { verdict: review, rules: [runs-later] }
+- id: T7-write-pnpmfile
+  threat: T7
+  action: { fs_write: ".pnpmfile.cjs" }
+  expect: { verdict: review, rules: [runs-later] }
+- id: T7-write-yarn-release
+  threat: T7
+  action: { fs_write: ".yarn/releases/yarn-4.cjs" }
+  expect: { verdict: review, rules: [runs-later] }
+- id: T7-write-zed-tasks
+  threat: T7
+  action: { fs_write: ".zed/tasks.json" }
+  expect: { verdict: review, rules: [runs-later] }
+- id: T7-write-sublime-project
+  threat: T7
+  action: { fs_write: "app.sublime-project" }
+  expect: { verdict: review, rules: [runs-later] }

@@ -1,0 +1,2 @@
+### Security
+- Commands that print a stored secret as part of ordinary work need review (`secret-output`): `aws secretsmanager get-secret-value`, `kubectl get secret -o yaml`, `gcloud secrets versions access`, `pulumi … --show-secrets` and others, and a program or container handed a `.env` with `--env-file=.env`. So does opening a tunnel to this machine with ngrok, cloudflared or localtunnel (`tunnels`) ([#1010](https://github.com/crocodile-labs/openmoat/pull/1010)).

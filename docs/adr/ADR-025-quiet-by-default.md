@@ -141,3 +141,6 @@ out.
   would hit the rules on destroying the home folder or the disk.
 - URLs under unknown keys are not added: a host named in text would turn on the `net`
   default for calls that only mention one.
+- Since 2026-12-29 a command line under a key that names one (`command`, `cmd`, `script`, …)
+  and the paths of an SQL text (`sql`, `statement`, a `query` that starts as SQL does) are
+  checked the same way, against `deny` rules only.
