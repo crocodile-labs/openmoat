@@ -330,11 +330,13 @@ pub(super) fn checked_atoms_and_globs(
 
 /// The read atoms of the paths an MCP call's values only look like
 /// ([`Action::McpTool`]'s `value_reads`), normalised, followed through `..`
-/// and symlinks like any other read. The engine checks them against `deny`
-/// rules alone; they are never writes.
+/// and symlinks like any other read, and the atoms of the command lines among
+/// them: a value with a space in it, or one that is no path. The engine checks
+/// them against `deny` rules alone; a path is never a write.
 pub(super) fn value_read_atoms(
     action: &Action,
     ctx: &EvalContext,
+    opens_as: Opens,
     paths: &dyn PathResolver,
 ) -> Vec<AtomicAction> {
     let Action::McpTool { value_reads, .. } = action.shown() else {
@@ -344,7 +346,16 @@ pub(super) fn value_read_atoms(
         .iter()
         .flat_map(|p| file_atoms(p, ctx, read))
         .collect();
-    with_environ_reads(with_resolved_paths(atoms, paths))
+    let lines = value_reads
+        .iter()
+        .filter(|v| v.contains(char::is_whitespace) || !paths::looks_like_path(v));
+    let run = lines.flat_map(|line| {
+        let command = line.clone();
+        checked_atoms(&Action::Shell { command }, ctx, opens_as, paths).0
+    });
+    let mut atoms = with_environ_reads(with_resolved_paths(atoms, paths));
+    atoms.extend(run);
+    atoms
 }
 
 /// Add `@proc-environ <path>` for every read of a process's environment

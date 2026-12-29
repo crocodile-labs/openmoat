@@ -511,8 +511,9 @@ impl CompiledPolicy<'_> {
             .filter(|hit| matches!(hit.verdict, Verdict::Deny | Verdict::Review));
         // A path only an MCP argument's value looks like, under a key the
         // adapter does not know, adds the deny its read would get and nothing
-        // else: no new review or defer for a value that is not a path.
-        let value_reads = value_read_atoms(action, &self.ctx, paths)
+        // else: no new review or defer for a value that is not a path. So does
+        // a command line under a key that names one.
+        let value_reads = value_read_atoms(action, &self.ctx, self.opens_as(), paths)
             .into_iter()
             .filter_map(|atom| Self::hit(&self.deny, Verdict::Deny, &atom));
         // A part that could not be parsed, or arguments the adapter did not
