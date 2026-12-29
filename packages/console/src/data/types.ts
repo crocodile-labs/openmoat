@@ -791,7 +791,24 @@ export type RuleEffect = 'narrow' | 'review' | 'deny';
 /** What a new rule matches calls by. */
 export type RuleMatchKind = 'command' | 'path' | 'host' | 'mcp-tool' | 'ai-service';
 
-export type RuleCategory = 'secrets' | 'supply-chain' | 'injected-input' | 'destructive' | 'data-leaving' | 'mcp' | 'openmoat';
+/**
+ * OpenMoat's rule categories, in the order the facts list them (`spec/facts/rules.json`
+ * `categories`, from openmoat-core's `rule_id::Category`). `RULE_CATEGORIES` in
+ * `lib/rules.ts` is the ordered list; a test keeps the two equal.
+ */
+export type RuleCategory =
+  | 'credentials'
+  | 'exfiltration'
+  | 'destruction'
+  | 'tampering'
+  | 'persistence'
+  | 'supply-chain'
+  | 'execution'
+  | 'network'
+  | 'privacy'
+  | 'workspace'
+  | 'policy'
+  | 'operations';
 
 /** A rule to add to the team bundle's draft. */
 export interface DraftRuleInput {

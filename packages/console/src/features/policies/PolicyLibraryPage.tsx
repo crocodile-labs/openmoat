@@ -1,5 +1,5 @@
 // The policy library: the default policy's rules and settings, and team rules to
-// start from, grouped as the new-rule form groups them. "Add" puts one into the team
+// start from, grouped by OpenMoat's rule categories, as the new-rule form groups them. "Add" puts one into the team
 // draft (the host carries it out, `library-add`); it needs `policies.edit`.
 
 import { useState } from 'react';
@@ -12,10 +12,10 @@ import { ErrorState } from '../../components/States';
 import { useLibrary } from '../../data/hooks';
 import type { LibraryEntry, RuleCategory } from '../../data/types';
 import { useCan, useConsoleConfig, usePath } from '../../lib/config';
+import { RULE_CATEGORIES } from '../../lib/rules';
 import { m as all } from './messages';
 
 const m = all.library;
-const GROUPS: readonly RuleCategory[] = ['secrets', 'supply-chain', 'injected-input', 'destructive', 'data-leaving', 'mcp', 'openmoat'];
 
 function matches(e: LibraryEntry, q: string): boolean {
   const n = q.trim().toLowerCase();
@@ -32,9 +32,11 @@ export default function PolicyLibraryPage() {
   const [search, setSearch] = useState('');
   const [added, setAdded] = useState<string | null>(null);
   const page = q.data;
-  const groupName = (g: RuleCategory): string => (g === 'openmoat' ? m.itself(product) : all.newRuleForm.categories[g]);
+  const groupName = (g: RuleCategory): string => all.newRuleForm.categories[g];
   const items = page?.items.filter((e) => (group === 'all' || e.category === group) && matches(e, search)) ?? [];
-  const shown = GROUPS.filter((g) => items.some((e) => e.category === g));
+  // A tab for each category the library has an entry in; a section for each the filters leave.
+  const tabs = RULE_CATEGORIES.filter((g) => page?.items.some((e) => e.category === g) ?? false);
+  const shown = RULE_CATEGORIES.filter((g) => items.some((e) => e.category === g));
   return (
     <div className="page">
       <TopBarActions>
@@ -55,7 +57,7 @@ export default function PolicyLibraryPage() {
         </Callout>
       )}
       <div className="bar-tools">
-        <Seg label={m.groupLabel} value={group} onChange={setGroup} choices={[{ value: 'all' as const, label: m.all }, ...GROUPS.map((g) => ({ value: g, label: groupName(g) }))]} />
+        <Seg label={m.groupLabel} value={group} onChange={setGroup} choices={[{ value: 'all' as const, label: m.all }, ...tabs.map((g) => ({ value: g, label: groupName(g) }))]} />
         <span className="grow" />
         <SearchBox label={m.search} placeholder={m.search} value={search} onChange={setSearch} />
       </div>

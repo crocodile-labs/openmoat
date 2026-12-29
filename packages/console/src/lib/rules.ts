@@ -2,6 +2,10 @@
 // default policy and the built-in rule ids): a rule id's title and why it exists, in a
 // sentence's case. A workspace's own rules are not listed: `null`.
 import facts from '@openmoat/facts/rules.json';
+import type { RuleCategory } from '../data/types';
+
+/** OpenMoat's rule categories in the facts' order: the Policy library's groups and the new-rule form's choices. */
+export const RULE_CATEGORIES: readonly RuleCategory[] = facts.categories as readonly RuleCategory[];
 
 const BY_ID = new Map(facts.rules.map((rule) => [rule.id, rule]));
 

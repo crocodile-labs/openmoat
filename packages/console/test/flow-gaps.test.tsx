@@ -4,6 +4,7 @@
 // host has turned off drawn disabled with the "Planned" tag, never a claim.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import rules from '@openmoat/facts/rules.json';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -382,6 +383,33 @@ describe('policy library and new rule', () => {
     renderConsole({ route: '/policy-library' });
     await user.type(await screen.findByRole('searchbox', { name: 'Search rules' }), 'zzz-nothing');
     expect(await screen.findByText('No rules match “zzz-nothing”')).toBeTruthy();
+  });
+
+  it('the library: group tabs and sections follow the rule categories’ order, only those with entries', async () => {
+    const user = userEvent.setup();
+    renderConsole({ route: '/policy-library' });
+    await screen.findByText('Look-alike package names');
+    const tabs = within(screen.getByRole('group', { name: 'Group' }))
+      .getAllByRole('button')
+      .map((b) => b.textContent);
+    // The sample library has credentials, exfiltration, supply-chain, execution and policy entries.
+    expect(tabs).toEqual(['All', 'Credentials', 'Exfiltration', 'Supply chain', 'Execution', 'Policy']);
+    const sections = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(sections).toEqual(['Credentials', 'Exfiltration', 'Supply chain', 'Execution', 'Policy']);
+    // A tab shows that category alone.
+    await user.click(screen.getByRole('button', { name: 'Execution' }));
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Execution']);
+    expect(screen.getByText('Commands from untrusted content')).toBeTruthy();
+    expect(screen.queryByText('Look-alike package names')).toBeNull();
+  });
+
+  it('New rule: the category choices are the rule categories in the facts’ order, Exfiltration first chosen', async () => {
+    renderConsole({ route: '/policies/new' });
+    const dialog = await screen.findByRole('dialog', { name: 'New rule' });
+    const select = within(dialog).getByRole('combobox', { name: /^Category/ }) as HTMLSelectElement;
+    expect([...select.options].map((o) => o.value)).toEqual([...rules.categories]);
+    expect([...select.options].map((o) => o.textContent)).toEqual(['Credentials', 'Exfiltration', 'Destruction', 'Tampering', 'Persistence', 'Supply chain', 'Execution', 'Network', 'Privacy', 'Workspace', 'Policy', 'Operations']);
+    expect(select.value).toBe('exfiltration');
   });
 
   it('New rule: the session ends while the form is open; the host signs in again over it and the form is kept', async () => {

@@ -144,7 +144,7 @@ describe('createSampleData', () => {
     const data = createSampleData({ latency: 0, clock: 'fixed', streamEvery: 0 });
     const draft = (await data.policies()).draft;
     if (!draft) throw new Error('the team sample has a draft');
-    const rule = { name: 'No paste sites', category: 'data-leaving', match: { kind: 'host', patterns: ['*.paste.example'] }, effect: 'deny', why: 'Code stays private.', shadow: true } as const;
+    const rule = { name: 'No paste sites', category: 'exfiltration', match: { kind: 'host', patterns: ['*.paste.example'] }, effect: 'deny', why: 'Code stays private.', shadow: true } as const;
     await expect(data.addDraftRule(rule, { ifVersion: draft.version - 1, idempotencyKey: 'k0' })).rejects.toMatchObject({ kind: 'conflict' });
     const first = await data.addDraftRule(rule, { ifVersion: draft.version, idempotencyKey: 'k1' });
     expect(await data.addDraftRule(rule, { ifVersion: draft.version, idempotencyKey: 'k1' })).toEqual(first);
