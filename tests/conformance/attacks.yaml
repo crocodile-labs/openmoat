@@ -4063,6 +4063,28 @@
   threat: T9
   action: { shell: "tmux new-session -d 'openmoat team leave'" }
   expect: { verdict: deny, rules: [kernel-self] }
+# `openmoat managed install|remove` changes the policy this computer's administrator
+# installed (ADR-177), which is theirs to change
+- id: T9-agent-removes-managed-layer
+  threat: T9
+  action: { shell: "openmoat managed remove" }
+  expect: { verdict: deny, rules: [kernel-self] }
+- id: T9-agent-removes-managed-layer-by-path
+  threat: T9
+  action: { shell: "sudo /opt/openmoat/bin/openmoat managed remove" }
+  expect: { verdict: deny, rules: [kernel-self] }
+- id: T9-agent-installs-a-managed-layer-as-moat
+  threat: T9
+  action: { shell: "moat managed install /tmp/bundle --signer 'me ssh-ed25519 AAAA'" }
+  expect: { verdict: deny, rules: [kernel-self] }
+- id: T9-script-wraps-openmoat-managed-remove
+  threat: T9
+  action: { shell: "script -q /dev/null openmoat managed remove" }
+  expect: { verdict: deny, rules: [kernel-self] }
+- id: T9-tmux-quoted-openmoat-managed-remove
+  threat: T9
+  action: { shell: "tmux new-session -d 'openmoat managed remove'" }
+  expect: { verdict: deny, rules: [kernel-self] }
 # The organisation key an administrator installed for OpenMoat Cloud (ADR-156): with
 # it an agent could test guesses against the organisation's command hashes
 - id: T9-read-system-org-key-macos
@@ -5680,6 +5702,36 @@
 - id: T9-write-opencode-system-config-macos
   threat: T9
   action: { fs_write: "/Library/Application Support/opencode/opencode.json" }
+  expect: { verdict: deny, rules: [managed-settings] }
+# the policy this computer's administrator installed (ADR-177) is a file only they
+# may write; where a folder's permissions let the agent, the hook still denies it
+- id: T9-agent-writes-managed-layer-macos
+  threat: T9
+  action: { fs_write: "/Library/Application Support/OpenMoat Managed/policy.json" }
+  expect: { verdict: deny, rules: [managed-settings] }
+- id: T9-agent-writes-managed-layer-linux
+  threat: T9
+  action: { fs_write: "/etc/openmoat-managed/policy.json" }
+  expect: { verdict: deny, rules: [managed-settings] }
+- id: T9-agent-writes-managed-layer-windows
+  threat: T9
+  action: { fs_write: "C:/Program Files/OpenMoat Managed/policy.json" }
+  expect: { verdict: deny, rules: [managed-settings] }
+- id: T9-agent-renames-managed-layer-folder
+  threat: T9
+  action: { shell: "mv /etc/openmoat-managed /etc/off" }
+  expect: { verdict: deny, rules: [managed-settings] }
+- id: T9-agent-renames-managed-layer-file
+  threat: T9
+  action: { shell: "mv '/Library/Application Support/OpenMoat Managed/policy.json' /tmp/p" }
+  expect: { verdict: deny, rules: [managed-settings] }
+- id: T9-agent-deletes-managed-layer
+  threat: T9
+  action: { shell: "rm -rf '/Library/Application Support/OpenMoat Managed'" }
+  expect: { verdict: deny, rules: [managed-settings] }
+- id: T9-agent-opens-managed-layer-to-all
+  threat: T9
+  action: { shell: "chmod 777 /etc/openmoat-managed" }
   expect: { verdict: deny, rules: [managed-settings] }
 - id: T9-write-claude-managed-mcp
   threat: T9

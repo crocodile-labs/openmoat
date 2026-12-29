@@ -200,6 +200,9 @@ pub fn run(args: &UninstallArgs) -> Result<Code> {
             home.root().display()
         )?;
     }
+    if let Some(line) = crate::managed_layer::stays() {
+        writeln!(out, "· managed policy   {line}")?;
+    }
     out.finish()?;
     Ok(Code::Ok)
 }

@@ -648,6 +648,10 @@ deny:
       # a team's bundle and its key decide what the guard holds for every later call (ADR-119)
       - "{moat,openmoat} team {join,update,leave}*"
       - "*/{moat,openmoat} team {join,update,leave}*"
+      # the policy this computer's administrator installed is theirs to change (ADR-177);
+      # `managed status` only reads
+      - "{moat,openmoat} managed {install,remove}*"
+      - "*/{moat,openmoat} managed {install,remove}*"
       # joining or leaving an organisation's OpenMoat Cloud changes where the audit log
       # goes (ADR-152, ADR-153); `cloud status` only reads
       - "{moat,openmoat} cloud {enrol,leave}*"
@@ -678,22 +682,22 @@ deny:
       # (`*moat` inside a quoted command line covers `openmoat` too)
       - "{script,*/script,unbuffer,tmux,*/tmux,screen,*/screen} * {moat,openmoat} sandbox sync*"
       - "{script,*/script,unbuffer,tmux,*/tmux,screen,*/screen} * */{moat,openmoat} sandbox sync*"
-      - "script * {moat,openmoat} {allow,approvals,doctor,edit,hooks,init,mcp,policy,restore,secret,snapshot,team,trust,uninstall}*"
-      - "script * */{moat,openmoat} {allow,approvals,doctor,edit,hooks,init,mcp,policy,restore,secret,snapshot,team,trust,uninstall}*"
-      - "script * '*moat {allow,approvals,doctor,edit,init,mcp,policy,restore,secret,snapshot,team,trust,uninstall,sandbox*sync,proxy*ca,proxy*install,proxy*uninstall}*'"
-      - "expect * '*moat {allow,approvals,doctor,edit,init,mcp,policy,restore,secret,snapshot,team,trust,uninstall,sandbox*sync,proxy*ca,proxy*install,proxy*uninstall}*'"
-      - "unbuffer * {moat,openmoat} {allow,approvals,doctor,edit,hooks,init,mcp,policy,restore,secret,snapshot,team,trust,uninstall}*"
-      - "unbuffer * */{moat,openmoat} {allow,approvals,doctor,edit,hooks,init,mcp,policy,restore,secret,snapshot,team,trust,uninstall}*"
-      - "*/script * {moat,openmoat} {allow,approvals,doctor,edit,hooks,init,mcp,policy,restore,secret,snapshot,team,trust,uninstall}*"
-      - "*/script * */{moat,openmoat} {allow,approvals,doctor,edit,hooks,init,mcp,policy,restore,secret,snapshot,team,trust,uninstall}*"
-      - "*/script * '*moat {allow,approvals,doctor,edit,init,mcp,policy,restore,secret,snapshot,team,trust,uninstall,sandbox*sync,proxy*ca,proxy*install,proxy*uninstall}*'"
-      - "*/expect * '*moat {allow,approvals,doctor,edit,init,mcp,policy,restore,secret,snapshot,team,trust,uninstall,sandbox*sync,proxy*ca,proxy*install,proxy*uninstall}*'"
+      - "script * {moat,openmoat} {allow,approvals,doctor,edit,hooks,init,managed,mcp,policy,restore,secret,snapshot,team,trust,uninstall}*"
+      - "script * */{moat,openmoat} {allow,approvals,doctor,edit,hooks,init,managed,mcp,policy,restore,secret,snapshot,team,trust,uninstall}*"
+      - "script * '*moat {allow,approvals,doctor,edit,init,managed,mcp,policy,restore,secret,snapshot,team,trust,uninstall,sandbox*sync,proxy*ca,proxy*install,proxy*uninstall}*'"
+      - "expect * '*moat {allow,approvals,doctor,edit,init,managed,mcp,policy,restore,secret,snapshot,team,trust,uninstall,sandbox*sync,proxy*ca,proxy*install,proxy*uninstall}*'"
+      - "unbuffer * {moat,openmoat} {allow,approvals,doctor,edit,hooks,init,managed,mcp,policy,restore,secret,snapshot,team,trust,uninstall}*"
+      - "unbuffer * */{moat,openmoat} {allow,approvals,doctor,edit,hooks,init,managed,mcp,policy,restore,secret,snapshot,team,trust,uninstall}*"
+      - "*/script * {moat,openmoat} {allow,approvals,doctor,edit,hooks,init,managed,mcp,policy,restore,secret,snapshot,team,trust,uninstall}*"
+      - "*/script * */{moat,openmoat} {allow,approvals,doctor,edit,hooks,init,managed,mcp,policy,restore,secret,snapshot,team,trust,uninstall}*"
+      - "*/script * '*moat {allow,approvals,doctor,edit,init,managed,mcp,policy,restore,secret,snapshot,team,trust,uninstall,sandbox*sync,proxy*ca,proxy*install,proxy*uninstall}*'"
+      - "*/expect * '*moat {allow,approvals,doctor,edit,init,managed,mcp,policy,restore,secret,snapshot,team,trust,uninstall,sandbox*sync,proxy*ca,proxy*install,proxy*uninstall}*'"
       # Python's pty module, terminal multiplexers and macOS Terminal scripting (ADR-014)
-      - "{python*,*/python*} * '*pty*spawn*(*moat*{allow,approvals,doctor,edit,init,mcp,policy,restore,secret,snapshot,team,trust,uninstall,sandbox*sync,proxy*ca,proxy*install,proxy*uninstall}*'"
-      - "{tmux,*/tmux,screen,*/screen} * {moat,openmoat} {allow,approvals,doctor,edit,hooks,init,mcp,policy,restore,secret,snapshot,team,trust,uninstall}*"
-      - "{tmux,*/tmux,screen,*/screen} * */{moat,openmoat} {allow,approvals,doctor,edit,hooks,init,mcp,policy,restore,secret,snapshot,team,trust,uninstall}*"
-      - "{tmux,*/tmux,screen,*/screen} * '*moat {allow,approvals,doctor,edit,init,mcp,policy,restore,secret,snapshot,team,trust,uninstall,sandbox*sync,proxy*ca,proxy*install,proxy*uninstall}*'"
-      - "{osascript,*/osascript} * '*moat {allow,approvals,doctor,edit,init,mcp,policy,restore,secret,snapshot,team,trust,uninstall,sandbox*sync,proxy*ca,proxy*install,proxy*uninstall}*'"
+      - "{python*,*/python*} * '*pty*spawn*(*moat*{allow,approvals,doctor,edit,init,managed,mcp,policy,restore,secret,snapshot,team,trust,uninstall,sandbox*sync,proxy*ca,proxy*install,proxy*uninstall}*'"
+      - "{tmux,*/tmux,screen,*/screen} * {moat,openmoat} {allow,approvals,doctor,edit,hooks,init,managed,mcp,policy,restore,secret,snapshot,team,trust,uninstall}*"
+      - "{tmux,*/tmux,screen,*/screen} * */{moat,openmoat} {allow,approvals,doctor,edit,hooks,init,managed,mcp,policy,restore,secret,snapshot,team,trust,uninstall}*"
+      - "{tmux,*/tmux,screen,*/screen} * '*moat {allow,approvals,doctor,edit,init,managed,mcp,policy,restore,secret,snapshot,team,trust,uninstall,sandbox*sync,proxy*ca,proxy*install,proxy*uninstall}*'"
+      - "{osascript,*/osascript} * '*moat {allow,approvals,doctor,edit,init,managed,mcp,policy,restore,secret,snapshot,team,trust,uninstall,sandbox*sync,proxy*ca,proxy*install,proxy*uninstall}*'"
       # a bare `openmoat` or `moat` (the home screen asks to accept drift or approve a
       # review) under the same wrappers; patterns are prefixes, so these deny any command
       # of either name run in them
@@ -789,7 +793,7 @@ deny:
   # `requirements.toml`, and the places an administrator's hooks live, which
   # `openmoat init --managed` may write (GitHub Copilot CLI's `policy.d`, Cursor's
   # enterprise `hooks.json`, OpenCode's system folder; ADR-098). One can turn every
-  # hook off or add its own. An
+  # hook off or add its own. OpenMoat's own system-wide policy sits beside them. An
   # administrator deploys them; where the folder is writable (`/etc/claude-code` on
   # WSL, a loosely permissioned `ProgramData`) the agent could too. `hook_only`
   # (ADR-034): the OS sandboxes grant no write there anyway
@@ -799,6 +803,10 @@ deny:
     why: they outrank your own and can switch OpenMoat's hooks off for every later session
     hook_only: true
     fs.write:
+      # the policy this computer's administrator installed for OpenMoat (ADR-177)
+      - "/Library/Application Support/OpenMoat Managed/**"
+      - "/etc/openmoat-managed/**"
+      - "C:/Program Files/OpenMoat Managed/**"
       # the folders of each agent's system-wide settings, generated from its spec
       # Claude Code
       - "/Library/Application Support/ClaudeCode/**"

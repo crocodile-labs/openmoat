@@ -71,6 +71,40 @@ pub fn read() -> Result<Found> {
         )
 }
 
+/// What is wrong, of an error of [`read`]: without the words every command
+/// that meets it says first.
+pub fn cause(error: &anyhow::Error) -> String {
+    let causes: Vec<String> = error.chain().skip(1).map(ToString::to_string).collect();
+    causes.join(": ")
+}
+
+/// The line `status` and `doctor` show for the layer: what is in force, or
+/// why every agent call is denied; `None` without one.
+pub fn line() -> Option<Result<String, String>> {
+    match read() {
+        Ok(found) => found.as_ref().as_ref().map(|layer| {
+            let (deny, review) = layer.rule_count();
+            Ok(format!(
+                "`{}` serial {} · {deny} deny · {review} review rules, installed by this \
+                 computer's administrator",
+                layer.manifest.name, layer.manifest.serial
+            ))
+        }),
+        Err(error) => Some(Err(format!(
+            "{}; every agent call is denied until this computer's administrator repairs it",
+            cause(&error)
+        ))),
+    }
+}
+
+/// What a command that takes the person's own setup away says of the layer it
+/// leaves in place; `None` without one.
+pub fn stays() -> Option<&'static str> {
+    line().map(
+        |_| "the policy this computer's administrator installed stays; only they can remove it",
+    )
+}
+
 /// The layer `home` decides by: as the lock check read it, else read now.
 fn of(home: &Home) -> Result<Found> {
     home.kept()

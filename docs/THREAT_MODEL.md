@@ -28,7 +28,9 @@ conformance fixtures.
 The attacker controls any text the agent reads: files, READMEs, issue titles, pull
 request bodies, web pages, MCP tool descriptions and results, dependencies. The
 attacker can publish packages and MCP servers. The attacker does not have root or
-the user's shell on the machine. The model is treated as untrusted: its tool calls
+the user's shell on the machine. One part assumes more: against the policy layer a
+computer's administrator installed (ADR-177) the attacker is anyone with the user's own
+shell, the user included, but not root. The model is treated as untrusted: its tool calls
 are requests, and a hallucinated destructive command is handled the same way as an
 injected one.
 
@@ -42,6 +44,7 @@ Trust zones:
 | Commands, MCP servers, project scripts | untrusted |
 | A repository policy (`<project>/.moat/policy.yaml`) | untrusted: it may add deny and review rules, which never weaken a verdict of the user policy (a default `deny` included); its allow rules apply only to the exact file a person trusted with `openmoat trust` (ADR-022) |
 | Policy and hook files | integrity-checked on every call |
+| The policy layer this computer's administrator installed (ADR-177) | trusted when root alone can write its file and every folder above it, asked on every call; it only narrows |
 
 ## 3. Threat classes
 
@@ -89,6 +92,20 @@ How a machine gets the binary that T10 then protects ([INSTALL.md](INSTALL.md#wh
 
 These hold for the current code. Each is a design consequence or a tracked gap, not
 something OpenMoat claims to stop.
+
+- **The administrator's policy layer binds the guard, not the machine (ADR-177).** The
+  guard obeys a layer in `/Library/Application Support/OpenMoat Managed/` or
+  `/etc/openmoat-managed/`, which an account without administrator rights cannot change,
+  and denies every call when the file is there and cannot be used. It holds an agent only
+  while the agent's hook runs a guard that reads it: a person can still take the hook out,
+  run another binary or an agent built without hooks, or start the agent in a container
+  with another `/etc`. Someone with root can edit or remove the layer, and nothing on the
+  machine stops that. A macOS access list that lets *another* account write the file is
+  seen by that account's guard, not by this one's. Where a folder above the layer was
+  opened to other accounts, one of them can move the layer away, and the guard then sees
+  none. A path only the layer denies is refused by the hook and by `openmoat run`, and not
+  by the sandbox settings in an agent's own files, so a program a command starts there can
+  still open it. Windows has no layer yet, and no command installs one yet.
 
 - **The guard's check of its own binary catches a file changed in place, not a binary
   built to skip it (ADR-071).** Each re-pin records the binary's SHA-256 and release;

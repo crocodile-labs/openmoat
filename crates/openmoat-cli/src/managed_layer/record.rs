@@ -44,6 +44,16 @@ pub struct Layer {
 }
 
 impl Layer {
+    /// How many deny and review rules it holds.
+    pub fn rule_count(&self) -> (usize, usize) {
+        self.files.iter().fold((0, 0), |(deny, review), file| {
+            (
+                deny + file.rules.deny.len(),
+                review + file.rules.review.len(),
+            )
+        })
+    }
+
     /// The layer in the file's `bytes`: every rule file the manifest names,
     /// and no other, with the digest it gives.
     pub fn parse(bytes: &[u8]) -> Result<Self> {

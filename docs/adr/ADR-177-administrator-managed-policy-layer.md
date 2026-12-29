@@ -1,6 +1,7 @@
 # ADR-177: A policy layer the computer's administrator installs
 
-Status: proposed, not built · Date: 2026-12-28 · Amends ADR-119 (§3 and its consequence
+Status: proposed; the guard reads and obeys the layer and `managed status` shows it (decisions 1,
+2, 7, 8, 11, part of 9); `managed install`, `remove` and `status --check` are not built · Date: 2026-12-28 · Amends ADR-119 (§3 and its consequence
 "Updates wait for a person": still true of a joined team, not of this layer) and ADR-155
 (decision 3: the "own ADR" it asks for before anything installs unattended) · Adds to
 invariant 9 (AGENTS.md §3) · Builds on ADR-022, ADR-031, ADR-098, ADR-119
@@ -172,12 +173,14 @@ folder, unchanged. **MDM**: the tool a company manages its computers with.
 
 9. **Seeing it and removing it.** `openmoat managed status` works for every account and for
    agents: state, team, serial, signer's fingerprint, digest, and whether the signature
-   verifies now. `openmoat status`, `doctor` and `inventory` show the same in a line.
+   verifies now. `openmoat status` and `doctor` show it in a line, and `inventory` will with
+   `managed install`.
    `openmoat managed status --check --signer "<entry>" --serial <n>` exits 1 when the layer
    is missing, unusable, below the serial or not signed by that key (a hand edit included),
    for the MDM tool to run as root on a schedule. Running `managed install` on the same schedule puts a removed layer
    back. `openmoat managed remove` needs an administrator and no agent among its parents.
-   `team leave`, `init` and `uninstall` never touch the layer, and say it stays.
+   `team leave`, `init` and `uninstall` never touch the layer; the two that take rules or hooks
+   away say it stays.
 
 10. **An interrupted write.** The new file is written beside the old one, made readable to
     all whatever the umask, flushed, checked, renamed over it, and the folder flushed. Cut

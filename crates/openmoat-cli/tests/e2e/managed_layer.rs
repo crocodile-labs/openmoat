@@ -77,7 +77,7 @@ fn todo(sb: &Sandbox) -> (String, String) {
         "session_id": "s1", "cwd": sb.project(), "hook_event_name": "PreToolUse",
         "tool_name": "TodoWrite", "tool_input": { "todos": [] }, "tool_use_id": "t1",
     });
-    let out = sb.guard("claude-code", &payload.to_string());
+    let out = sb.guard(Host::ClaudeCode.id(), &payload.to_string());
     if text(&out).trim().is_empty() {
         return ("none".into(), String::new());
     }
@@ -208,6 +208,11 @@ fn it_survives_a_personal_reset() {
     let layer = fs::read(layer_file(&sb)).unwrap();
     let out = sb.moat_as_person(&["uninstall"]);
     assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
+    assert!(
+        text(&out).contains("only they can remove it"),
+        "{}",
+        text(&out)
+    );
     fs::remove_dir_all(sb.home.join(".moat")).unwrap();
     let out = sb.moat(&["init", "--yes"]);
     assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
@@ -222,21 +227,25 @@ fn it_survives_a_personal_reset() {
     let out = moved(&["init", "--yes"], None);
     assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
     let call = crate::common::bash_payload("s1", &sb.project(), "make deploy prod");
-    let (verdict, reason) =
-        verdict_and_reason(&moved(&["guard", "--host", "claude-code"], Some(&call)));
+    let (verdict, reason) = verdict_and_reason(&moved(
+        &["guard", "--host", Host::ClaudeCode.id()],
+        Some(&call),
+    ));
     assert_eq!(verdict, "deny", "{reason}");
     assert!(reason.contains("managed:corp"), "{reason}");
 }
 
-/// The ways a layer file that is there cannot be used, each with words of
-/// the refusal.
-fn damages() -> Vec<(&'static str, fn(&Path))> {
+/// Words of the refusal, and what is done to the layer's file.
+type Damage = (&'static str, fn(&Path));
+
+/// The ways a layer file that is there cannot be used.
+fn damages() -> Vec<Damage> {
     fn rewrite(file: &Path, from: &str, to: &str) {
         let text = fs::read_to_string(file).unwrap();
         assert!(text.contains(from), "{text}");
         fs::write(file, text.replace(from, to)).unwrap();
     }
-    let mut damages: Vec<(&'static str, fn(&Path))> = vec![
+    let mut damages: Vec<Damage> = vec![
         ("mode 666", |f| set_mode(f, 0o666)),
         ("mode 775", |f| set_mode(f.parent().unwrap(), 0o775)),
         ("a link is not followed", |f| {
@@ -331,7 +340,10 @@ fn a_personal_policy_does_not_lower_the_layers_level() {
     let sb = installed();
     person_adds(
         &sb,
-        "require:\n  protection: hook-only\n  agents: { claude-code: hook-only }\n",
+        &format!(
+            "require:\n  protection: hook-only\n  agents: {{ {}: hook-only }}\n",
+            Host::ClaudeCode.id()
+        ),
     );
     assert_eq!(bash(&sb, "ls").0, "allow");
     put(&sb, "version: 1\nrequire:\n  protection: openmoat-run\n");
@@ -350,12 +362,15 @@ fn a_layer_update_does_not_lower_the_level() {
     let level = || {
         let status = crate::common::json(&sb.moat(&["status", "--format", "json"]));
         let agents = status["agents"].as_array().unwrap().clone();
-        let claude = agents.iter().find(|a| a["host"] == "claude-code").unwrap();
+        let claude = agents
+            .iter()
+            .find(|a| a["host"] == Host::ClaudeCode.id())
+            .unwrap();
         claude["level"].clone()
     };
     let before = level();
     if before != "hook-and-os-sandbox" {
-        eprintln!("skipped: no sandbox for Claude Code here ({before})");
+        eprintln!("skipped: no sandbox for the agent here ({before})");
         return;
     }
     let requiring = |denied: &str| {
@@ -394,5 +409,88 @@ fn runs_sandbox_has_the_layers_denies_and_the_agents_own_does_not() {
     let shown = crate::common::json(&shown);
     assert!(!shown["hosts"].to_string().contains("payroll"), "{shown}");
     let profile = shown["lightweight"]["seatbelt"]["profile"].to_string();
-    assert!(profile.contains("deny managed:corp:policy:files"), "{profile}");
+    assert!(
+        profile.contains("deny managed:corp:policy:files"),
+        "{profile}"
+    );
+}
+
+fn managed_status(sb: &Sandbox) -> serde_json::Value {
+    let out = sb.moat(&["managed", "status", "--format", "json"]);
+    assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
+    crate::common::json(&out)
+}
+
+/// It answers whatever the state of the person's own setup, none included.
+#[test]
+fn status_shows_the_layer_and_whether_its_signature_verifies() {
+    let sb = Sandbox::bare(&[&dir_of(Host::ClaudeCode)]);
+    assert_eq!(managed_status(&sb)["state"], "none");
+    let keys = sb.home.join("keys");
+    fs::create_dir_all(&keys).unwrap();
+    let Some(key) = team_mode::keypair(&keys, "acme") else {
+        return;
+    };
+    let bundle = team_mode::publish(&sb.home, "v7", 7, team_mode::RULES, &key);
+    let read = |name: &str| fs::read_to_string(bundle.join(name)).unwrap();
+    let (manifest, signature) = (read("openmoat-team.yaml"), read("openmoat-team.yaml.sig"));
+    let signer = team_mode::signer(&key);
+    write(&sb, &manifest, &signature, &signer, team_mode::RULES);
+
+    let status = managed_status(&sb);
+    assert_eq!(status["state"], "in-force", "{status}");
+    let layer = &status["layer"];
+    assert_eq!(layer["team"], "acme", "{status}");
+    assert_eq!(layer["serial"], 7, "{status}");
+    assert_eq!(layer["deny"], 1, "{status}");
+    assert_eq!(layer["signer"], "security@acme.example", "{status}");
+    if Path::new("/usr/bin/ssh-keygen").is_file() {
+        assert_eq!(layer["signature_verifies"], true, "{status}");
+        assert!(
+            layer["fingerprint"].to_string().contains("SHA256:"),
+            "{status}"
+        );
+        // Another serial under the old signature, as a hand edit leaves it.
+        let edited = manifest.replace("serial: 7", "serial: 8");
+        write(&sb, &edited, &signature, &signer, team_mode::RULES);
+        let status = managed_status(&sb);
+        assert_eq!(status["layer"]["signature_verifies"], false, "{status}");
+    }
+
+    fs::write(layer_file(&sb), "{").unwrap();
+    let status = managed_status(&sb);
+    assert_eq!(status["state"], "unusable", "{status}");
+    assert!(
+        status["problem"].to_string().contains("damaged"),
+        "{status}"
+    );
+}
+
+#[test]
+fn status_and_doctor_have_a_line_for_the_layer() {
+    let sb = installed();
+    let shown = |command: &str| {
+        let out = sb.moat(&[command]);
+        (out.status.code(), text(&out).to_lowercase())
+    };
+    for command in ["status", "doctor"] {
+        assert!(!shown(command).1.contains("managed policy"));
+    }
+    put(&sb, RULES);
+    let healthy: Vec<_> = ["status", "doctor"]
+        .into_iter()
+        .map(|command| {
+            let (code, said) = shown(command);
+            assert!(said.contains("managed policy"), "{said}");
+            assert!(said.contains("`corp` serial 3"), "{said}");
+            code
+        })
+        .collect();
+    fs::write(layer_file(&sb), "{").unwrap();
+    for (command, before) in ["status", "doctor"].into_iter().zip(healthy) {
+        let (code, said) = shown(command);
+        assert!(said.contains("the file is damaged"), "{said}");
+        assert!(said.contains("every agent call is denied"), "{said}");
+        assert_eq!(code, Some(USAGE), "{before:?} {said}");
+    }
 }

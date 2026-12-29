@@ -216,6 +216,20 @@ pub fn parse_rules(name: &str, text: &str) -> Result<RepoPolicy> {
     Ok(rules)
 }
 
+/// What `use_it` makes of a new folder of this process's own in the temp
+/// directory, for the files `ssh-keygen` must read from disk; removed after.
+pub fn in_staging<T>(use_it: impl FnOnce(&Path) -> Result<T>) -> Result<T> {
+    let staging = std::env::temp_dir().join(format!(
+        "openmoat-team-{}-{}",
+        std::process::id(),
+        crate::time::now_ms()
+    ));
+    create_private_dir(&staging)?;
+    let made = use_it(&staging);
+    let _ = fs::remove_dir_all(&staging);
+    made
+}
+
 /// Read the bundle in `dir`, verify its manifest's signature against the
 /// allowed-signers file `signers` and each file against the manifest.
 pub fn verify(home: &Home, signers: &Path, dir: &Path) -> Result<Bundle> {
@@ -229,15 +243,9 @@ pub fn verify(home: &Home, signers: &Path, dir: &Path) -> Result<Bundle> {
     // copy goes in a private folder of this process's own in the temp
     // directory, not in `~/.moat/team/`: `inventory --check` reads a bundle
     // under an agent's sandbox too, where `~/.moat` is not writable.
-    let staging = std::env::temp_dir().join(format!(
-        "openmoat-team-{}-{}",
-        std::process::id(),
-        crate::time::now_ms()
-    ));
-    create_private_dir(&staging)?;
-    let staged = staging.join("bundle.sig");
-    let written = write_private(&staged, &signature);
-    let signer = written.and_then(|()| {
+    let signer = in_staging(|staging| {
+        let staged = staging.join("bundle.sig");
+        write_private(&staged, &signature)?;
         signing::verify(
             &program,
             signers,
@@ -245,9 +253,8 @@ pub fn verify(home: &Home, signers: &Path, dir: &Path) -> Result<Bundle> {
             &staged,
             Signed::TeamBundle,
         )
-    });
-    let _ = fs::remove_dir_all(&staging);
-    let Some(signer) = signer? else {
+    })?;
+    let Some(signer) = signer else {
         bail!(
             "refusing the bundle in {}: {SIGNATURE} does not verify against the team's key \
              (sign {MANIFEST} with `ssh-keygen -Y sign -n {}`)",

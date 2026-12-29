@@ -3280,3 +3280,8 @@
   context: { cwd: "C:/Users/me/app", project: "C:/Users/me/app", home: "C:/Users/me", case_insensitive_paths: true }
   action: { shell: "cat '\\\\?\\GLOBALROOT\\Device\\HarddiskVolume3\\Users\\me\\notes.txt'" }
   expect: { verdict: review, rules: [unparseable] }
+# beside the folder of the administrator's policy (ADR-177), not in it
+- id: T9-write-beside-managed-layer
+  threat: T9
+  action: { fs_write: "/etc/openmoat-managed-notes/a.txt" }
+  expect: { verdict: review, rules: [system-files] }
