@@ -1,0 +1,2 @@
+### Security
+- On Windows, `sandbox.strict: true` no longer trusts two agents whose hook can fail open there: it denies every call of the Antigravity CLI outside `openmoat run`, and of Claude Code before 2.1.310, whose hooks could let a call through without Git Bash. `openmoat status` and `openmoat doctor` say so there, and `docs/LIMITS.md` and `docs/PROTECTION.md` list what each agent does on Windows ([#1007](https://github.com/crocodile-labs/openmoat/pull/1007)).

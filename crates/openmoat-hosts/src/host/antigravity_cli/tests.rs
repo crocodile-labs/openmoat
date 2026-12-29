@@ -1,9 +1,9 @@
 use openmoat_core::{Action, Decision, Verdict};
 use serde_json::{Value, json};
 
-use super::{bench, parse, render, tools};
+use super::{SPEC, bench, parse, render, tools};
 use crate::bench::Answer;
-use crate::{Host, HostError};
+use crate::{FailState, Host, HostError, Platform};
 
 fn payload(name: &str, args: &Value) -> String {
     json!({
@@ -304,4 +304,14 @@ fn fixtures_parse_as_documented() {
         assert_eq!(request.session_id, "conv-1", "{name}");
     }
     assert!(parse(Host::AntigravityCli, &fixture("view_file-malformed.json")).is_err());
+}
+
+/// The hook command answers for a guard that is gone on Unix only, so on
+/// native Windows alone a failed hook's call is taken to run (ADR-176).
+#[test]
+fn a_failed_hook_blocks_except_on_windows() {
+    let facts = &SPEC.hook_failure;
+    assert_eq!(facts.state(Platform::Linux), FailState::Closed);
+    assert_eq!(facts.state(Platform::MacOs), FailState::Closed);
+    assert_eq!(facts.state(Platform::Windows), FailState::Open);
 }

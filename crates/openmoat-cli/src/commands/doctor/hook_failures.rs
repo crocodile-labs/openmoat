@@ -12,6 +12,7 @@ use openmoat_hosts::{FailState, Host};
 use super::Area;
 use super::human::Place;
 use super::rows::Report;
+use crate::os_version::platform;
 use crate::protection::Protection;
 use crate::report::{Mark, Row};
 
@@ -24,7 +25,7 @@ pub(super) fn rows(report: &mut Report, agents: &[Protection], strict: bool) {
         let failure = agent.hook_failure.as_ref();
         let open_here = failure.is_some_and(|f| !f.fails_open.is_empty());
         if strict && open_here {
-            let fix = crate::protection::hook_failure::fix(host);
+            let fix = crate::protection::hook_failure::fix(host, platform());
             let detail = format!(
                 "strict mode denies every call of {} outside `openmoat run` \
                  ({HOOK_FAILS_OPEN}): its hook fails open here",
@@ -45,7 +46,7 @@ pub(super) fn rows(report: &mut Report, agents: &[Protection], strict: bool) {
 /// for an agent whose hook is in place, whether a failed hook's call runs
 /// here.
 fn table_row(host: Host, agent: &Protection, open_here: bool) -> String {
-    let state = host.spec().hook_failure.state();
+    let state = host.spec().hook_failure.state(platform());
     let here = match (&agent.hook_failure, open_here) {
         (None, _) => "hook not in place here".to_owned(),
         (Some(_), false) => "blocks here".to_owned(),

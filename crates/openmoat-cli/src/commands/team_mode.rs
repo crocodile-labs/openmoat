@@ -181,6 +181,9 @@ pub fn leave() -> Result<Code> {
     let left = format!("left team `{}`; its rules no longer apply", joined.name);
     writeln!(out, "{}", done(&left))?;
     writeln!(out, "{}", done(&format!("lock re-pinned ({pinned} files)")))?;
+    if let Some(line) = crate::managed_layer::stays() {
+        writeln!(out, "  {line}")?;
+    }
     out.finish()?;
     Ok(Code::Ok)
 }

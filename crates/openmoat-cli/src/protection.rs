@@ -156,10 +156,7 @@ impl Inputs {
         Self {
             run_here: std::cell::OnceCell::new(),
             started: std::cell::OnceCell::new(),
-            plan: home
-                .load_policy()
-                .ok()
-                .and_then(|p| Plan::new(home, &p).ok()),
+            plan: Plan::current(home).ok(),
             lock: Lock::load(&home.lock_path()).ok(),
             recorded: Recorded::load(home).unwrap_or_default(),
             policy: policy_here(home),
@@ -241,7 +238,12 @@ fn protection(home: &Home, binary: &Path, inputs: &Inputs, host: Host) -> Result
         .as_ref()
         .filter(|_| level != Level::NotFound)
         .and_then(|p| p.required_for(Some(host.id())))
-        .map(|requirement| Required::of(host, level, &requirement));
+        .map(|requirement| {
+            Required::of(host, level, &requirement, || {
+                let here = inputs.run_here.get_or_init(os_sandbox::RunHere::detect);
+                starts_by_shim(home, host, here)
+            })
+        });
     let os_sandbox = (level == Level::HookOnly && !writes_sandbox(host))
         .then(|| {
             let here = inputs.run_here.get_or_init(os_sandbox::RunHere::detect);
@@ -262,9 +264,7 @@ fn protection(home: &Home, binary: &Path, inputs: &Inputs, host: Host) -> Result
     // reads the flag that blocks a failed hook can take a `--version` run,
     // and the flag must be on OpenMoat's entry too, as the guard asks under
     // strict mode (`hook_failure::blocks_here`).
-    let hook_failure = level
-        .hooked()
-        .then(|| hook_failure::of(host, hook_failure::blocks_here(&config)));
+    let hook_failure = level.hooked().then(|| hook_failure::here(&config));
     Ok(Protection {
         host: host.id(),
         name: host.display_name(),
@@ -279,16 +279,21 @@ fn protection(home: &Home, binary: &Path, inputs: &Inputs, host: Host) -> Result
     })
 }
 
+/// Whether `host` has a sandboxed-start shim as the pinned record says, whose
+/// program is there and whose `openmoat run` can start here. Not whether this
+/// shell's `PATH` finds it: a scheduled job's differs from the person's.
+fn starts_by_shim(home: &Home, host: Host, here: &os_sandbox::RunHere) -> bool {
+    crate::start::sandboxed(home, &[crate::start::shim_dir(home)])
+        .iter()
+        .any(|id| id == host.id())
+        && os_sandbox::command(home, host, here).is_ok_and(|run| run.is_ok())
+}
+
 /// The planned score of a plain `openmoat run` here, and the ids of the
 /// agents whose sandboxed-start shim this shell's `PATH` finds first.
 fn started(home: &Home) -> (Option<u32>, Vec<String>) {
     let path = crate::environment::absolute_search_path();
-    let shimmed = crate::start::report(home, &path)
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|(_, starts)| *starts == crate::start::Starts::Sandboxed)
-        .map(|(shim, _)| shim.host)
-        .collect::<Vec<_>>();
+    let shimmed = crate::start::sandboxed(home, &path);
     let run = if shimmed.is_empty() {
         None
     } else {
@@ -409,10 +414,7 @@ pub fn os_sandboxed(home: &Home, host: Host) -> bool {
     if !writes_sandbox(host) {
         return false;
     }
-    let plan = home
-        .load_policy()
-        .ok()
-        .and_then(|p| Plan::new(home, &p).ok());
+    let plan = Plan::current(home).ok();
     let lock = Lock::load(&home.lock_path()).ok();
     sandbox(home, host, plan.as_ref(), lock.as_ref()).is_ok()
 }
@@ -426,11 +428,7 @@ fn sandbox(
     lock: Option<&Lock>,
 ) -> Result<(), String> {
     if host_sandbox::format(host).is_none() {
-        return Err(format!(
-            "no OS sandbox from OpenMoat; {} puts {} in one (docs/SANDBOX.md)",
-            crate::commands::sandboxing_command(),
-            host.display_name()
-        ));
+        return Err(os_sandbox::none_written(host));
     }
     if let Some(note) = host_sandbox::unavailable(host) {
         return Err(note.to_owned());

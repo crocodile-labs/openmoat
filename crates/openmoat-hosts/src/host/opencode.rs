@@ -137,6 +137,7 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         fails: crate::FailureOutcome::Blocks,
         times_out: crate::FailureOutcome::Blocks,
         timeout_s: Some(45),
+        windows: None,
         turned_off_by: "OpenCode 1's `--pure` or `OPENCODE_PURE`, OpenCode 2's `-openmoat` in \
                         `plugins` (a project's included), or an error loading the plugin",
         sources: &["https://opencode.ai/docs/build/plugins/server"],

@@ -9,21 +9,24 @@ use anyhow::{Context as _, Result, bail};
 
 mod win32;
 
-/// Where Windows is installed when `SystemRoot` does not say otherwise.
-const DEFAULT_ROOT: &str = r"C:\Windows";
+/// The system directory of a usual installation, for a Windows that does not
+/// name its own.
+const DEFAULT_SYSTEM: &str = r"C:\Windows\System32";
 
 /// What a failure to set the list most likely means.
 const NO_ACCESS_LISTS: &str =
     "the drive may not keep access lists (FAT or exFAT): put MOAT_HOME on an NTFS drive";
 
-/// The `icacls.exe` in `<SystemRoot>\System32`, for the fix `doctor` prints.
-/// `SystemRoot` is taken only when it is an absolute path.
+/// Where Windows keeps its own programs, as Windows says: neither
+/// `SystemRoot` nor `PATH`, which this process inherits, is read, so nobody
+/// who sets them picks the program (ADR-067). Always an absolute path.
+pub fn system_directory() -> PathBuf {
+    win32::system_directory().unwrap_or_else(|| PathBuf::from(DEFAULT_SYSTEM))
+}
+
+/// Windows' own `icacls.exe`, for the fix `doctor` prints.
 pub fn icacls() -> PathBuf {
-    let root = std::env::var_os("SystemRoot")
-        .map(PathBuf::from)
-        .filter(|root| root.is_absolute())
-        .unwrap_or_else(|| PathBuf::from(DEFAULT_ROOT));
-    root.join(r"System32\icacls.exe")
+    system_directory().join("icacls.exe")
 }
 
 /// `dir` as the NUL-terminated UTF-16 the Win32 calls take.

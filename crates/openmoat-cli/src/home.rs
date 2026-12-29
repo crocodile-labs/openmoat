@@ -274,8 +274,8 @@ impl Home {
         self.with_layers(context::load_policy(path)?, crate::team::Layer::Joined)
     }
 
-    /// `policy` with the `moat allow` rules in force now, installed packs and
-    /// the `team` layer merged in. A rule or directory grant whose `--for`
+    /// `policy` with the `moat allow` rules in force now, installed packs, the
+    /// administrator's layer and the `team` layer merged in. A rule or directory grant whose `--for`
     /// ended, or whose window cannot be read, is left out (ADR-007, amendment
     /// of 2026-11-08); the clock is the only thing this adds to a load, no file.
     fn with_layers(&self, mut policy: Policy, team: crate::team::Layer<'_>) -> Result<Policy> {
@@ -283,6 +283,8 @@ impl Home {
         let merging = || format!("merging {}", self.overlay_path().display());
         merge_allow(&mut policy, std::mem::take(&mut overlay.allow)).with_context(merging)?;
         crate::packs::merge_installed(self, &mut policy)?;
+        // The administrator's layer (ADR-177), which only narrows as well.
+        crate::managed_layer::merge(self, &mut policy)?;
         // The team's managed layer (ADR-119): deny and review rules and the
         // settings it requires, which only narrow; merged before the
         // directory grants, so a grant leaves out what the team holds.
@@ -518,8 +520,17 @@ const PRIVATE_DIR: u32 = 0o700;
 
 /// `create_dir_all` whose new directories are owner-only (Unix).
 pub fn create_private_dir(path: &Path) -> Result<()> {
+    make_private_dir(path, true)
+}
+
+/// [`create_private_dir`] for one folder that must not be there yet.
+pub fn create_new_private_dir(path: &Path) -> Result<()> {
+    make_private_dir(path, false)
+}
+
+fn make_private_dir(path: &Path, recursive: bool) -> Result<()> {
     let mut builder = fs::DirBuilder::new();
-    builder.recursive(true);
+    builder.recursive(recursive);
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, PRIVATE_DIR);
     builder

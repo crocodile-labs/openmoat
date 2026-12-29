@@ -8,7 +8,7 @@ use crate::common::{OK, Sandbox, USAGE, stdout, text};
 use crate::hosts::dir_of;
 use openmoat_hosts::Host;
 
-const PACK: &str = "version: 1\n\
+pub(crate) const PACK: &str = "version: 1\n\
     deny:\n  - id: no-deploy\n    shell: ['make deploy*']\n\
     allow:\n  - id: bundle\n    shell: ['make bundle']\n";
 
@@ -34,7 +34,7 @@ fn keypair(dir: &Path, name: &str) -> Option<PathBuf> {
 }
 
 /// Sign `file` with `key` in `namespace`; the signature is `<file>.sig`.
-fn sign(key: &Path, namespace: &str, file: &Path) {
+pub(crate) fn sign(key: &Path, namespace: &str, file: &Path) {
     let status = Command::new("ssh-keygen")
         .args(["-Y", "sign", "-n", namespace, "-f"])
         .arg(key)
@@ -47,7 +47,7 @@ fn sign(key: &Path, namespace: &str, file: &Path) {
 }
 
 /// An installed sandbox that trusts `alice`'s key; `None` without ssh-keygen.
-fn trusting_alice() -> Option<(Sandbox, PathBuf)> {
+pub(crate) fn trusting_alice() -> Option<(Sandbox, PathBuf)> {
     let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);
     let keys = sb.home.join("keys");
     std::fs::create_dir_all(&keys).unwrap();
@@ -67,7 +67,7 @@ fn trusting_alice() -> Option<(Sandbox, PathBuf)> {
     Some((sb, alice))
 }
 
-fn install(sb: &Sandbox, pack: &Path) -> std::process::Output {
+pub(crate) fn install(sb: &Sandbox, pack: &Path) -> std::process::Output {
     sb.moat_as_person(&["policy", "install", pack.to_str().unwrap()])
 }
 

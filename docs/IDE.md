@@ -78,7 +78,8 @@ openmoat policy check "$PWD/.vscode/tasks.json" --kind fs-read    # exit 0: allo
   in Claude Code's managed settings cannot be turned off from a project; put OpenMoat's
   entries there on a machine where that matters.
 - **Windows before Claude Code 2.1.310.** Without Git for Windows or Git Bash, a hook's
-  block could still let the call through; `status` and `doctor` warn about such a copy.
+  block could still let the call through; `status` and `doctor` warn about such a copy, and
+  `sandbox.strict: true` refuses it.
 
 ## Cursor's editor
 

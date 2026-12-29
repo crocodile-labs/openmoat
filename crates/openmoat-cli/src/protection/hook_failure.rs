@@ -4,11 +4,15 @@
 //! call then ("fails open") under its row, with what to do about it.
 
 use openmoat_core::rule_id::HOOK_FAILS_OPEN;
-use openmoat_core::{Decision, Verdict};
-use openmoat_hosts::{FailState, FailureOutcome, HookFailure, Host, RunFacts, Unanswered};
+use openmoat_core::{Decision, RequiredBy, Verdict};
+use openmoat_hosts::{
+    FailState, FailureOutcome, HookFailure, Host, Platform, RunFacts, Unanswered,
+};
 use serde::Serialize;
 
-use crate::install::HostConfig;
+use super::required::by;
+use crate::install::{HostConfig, every_copy_from};
+use crate::os_version::platform;
 
 /// What to do about an agent that fails open: the OS sandbox of `openmoat
 /// run` holds whether or not the hook answers, and `require.run:
@@ -17,13 +21,13 @@ pub const FIX: &str = "start it with `openmoat run`, whose OS sandbox holds when
                        does not (docs/SANDBOX.md), and add `require.run: full-boundary` to the \
                        policy so `openmoat run` refuses to start without it";
 
-/// The exact step that closes `host`'s fail-open cases: for an agent that
-/// blocks a failed hook's call from a version, updating it and running
+/// The exact step that closes `host`'s fail-open cases on `platform`: for an
+/// agent that blocks a failed hook's call from a version, updating it and running
 /// `openmoat init` (which then writes the flag); and [`FIX`] where `openmoat
 /// run` has a command for the agent. Where it has none (its spec's
 /// [`RunFacts::Unknown`]), the words say so and why, so no step is offered
 /// that cannot work.
-pub fn fix(host: Host) -> String {
+pub fn fix(host: Host, platform: Platform) -> String {
     let name = host.display_name();
     let run = match host.spec().run {
         RunFacts::Known { .. } => FIX.to_owned(),
@@ -32,7 +36,7 @@ pub fn fix(host: Host) -> String {
              that blocks a failed hook's call where that matters"
         ),
     };
-    match host.spec().hook_failure.state() {
+    match host.spec().hook_failure.state(platform) {
         FailState::ClosedFrom((major, minor, patch)) => format!(
             "update {name} to {major}.{minor}.{patch} or later (every copy: the one on PATH and \
              any an editor extension bundles), then run `openmoat init`, which writes the flag \
@@ -45,30 +49,38 @@ pub fn fix(host: Host) -> String {
 /// Whether a failed hook of `config`'s agent blocks the call on this
 /// machine, for an agent that does so only from a version
 /// ([`FailState::ClosedFrom`]): every copy found is that version or later
-/// (`blocks_on_failure`, which a copy whose version cannot be read fails),
-/// and OpenMoat's entry carries the flag. Meaningless for any other state.
+/// ([`every_copy_from`], which a copy whose version cannot be read fails),
+/// and OpenMoat's entry carries the flag. On Windows that version can be later
+/// than the one the flag is written from (ADR-176). `false` for any other state.
 pub fn blocks_here(config: &HostConfig) -> bool {
-    (config.blocks_on_failure)(config.host) && !config.runs_calls_when_hook_fails()
+    match config.host.spec().hook_failure.state(platform()) {
+        FailState::ClosedFrom(since) => {
+            every_copy_from(config.host, since) && !config.runs_calls_when_hook_fails()
+        }
+        FailState::Closed | FailState::Open => false,
+    }
 }
 
 /// Under `sandbox.strict: true` (ADR-149): the deny for a call of `host`
-/// outside `openmoat run` when the agent would run a call unchecked if
-/// OpenMoat's hook failed; `None` inside `openmoat run` (`within_run`, whose
+/// outside `openmoat run` when the agent would run a call unchecked on
+/// `platform` if OpenMoat's hook failed; `None` inside `openmoat run` (`within_run`, whose
 /// OS sandbox holds when the hook does not), for an agent that fails closed,
 /// and for one that fails closed from a version when `blocks_here` says this
 /// machine has it. `blocks_here` is asked only then. Whether strict mode is
-/// on is the caller's to check.
+/// on is the caller's to check; `asks`, read only for a deny, is who set it.
 pub fn strict_refusal(
     host: Host,
+    platform: Platform,
     within_run: bool,
     blocks_here: impl FnOnce() -> bool,
+    asks: impl FnOnce() -> RequiredBy,
 ) -> Option<Decision> {
     if within_run {
         return None;
     }
     let facts = &host.spec().hook_failure;
     let name = host.display_name();
-    let state = facts.state();
+    let state = facts.state(platform);
     if state == FailState::Closed || (matches!(state, FailState::ClosedFrom(_)) && blocks_here()) {
         return None;
     }
@@ -79,17 +91,25 @@ pub fn strict_refusal(
              the flag OpenMoat's entry carries then; here a copy of {name} is older, its \
              version could not be read, none was found, or the entry lacks the flag, so it \
              would run the call unchecked when OpenMoat's hook {}",
-            facts.open_cases(false).join(" or ")
+            facts.open_cases(platform, false).join(" or ")
         ),
         FailState::Open => format!(
             "{name} runs a call unchecked when OpenMoat's hook {}",
-            facts.open_cases(true).join(" or ")
+            facts.open_cases(platform, true).join(" or ")
         ),
     };
+    let asks = asks();
+    let off = match asks {
+        RequiredBy::Policy => "turn `sandbox.strict` off with `openmoat policy edit`",
+        RequiredBy::Repository | RequiredBy::Pack(_) => {
+            "ask whoever maintains it to turn `sandbox.strict` off, which your own policy cannot"
+        }
+    };
     let reason = format!(
-        "`sandbox.strict: true` in your policy refuses an agent whose hook fails open outside \
-         `openmoat run`: {why}; to fix it, {}, or turn `sandbox.strict` off with `openmoat policy edit`",
-        fix(host)
+        "`sandbox.strict: true` in {} refuses an agent whose hook fails open outside \
+         `openmoat run`: {why}; to fix it, {}, or {off}",
+        by(&asks),
+        fix(host, platform)
     );
     Some(Decision::single(Verdict::Deny, HOOK_FAILS_OPEN, reason))
 }
@@ -140,11 +160,16 @@ impl Failure {
     }
 }
 
-/// `host`'s facts, a [`FailureOutcome::BlocksFrom`] resolved by
+/// The facts of `config`'s agent as they hold on this machine.
+pub fn here(config: &HostConfig) -> Failure {
+    of(config.host, platform(), blocks_here(config))
+}
+
+/// `host`'s facts on `platform`, a [`FailureOutcome::BlocksFrom`] resolved by
 /// `blocks_from`: whether every copy of the host found reads the flag that
 /// asks for it, so that `openmoat init` wrote it.
-pub fn of(host: Host, blocks_from: bool) -> Failure {
-    let facts: &HookFailure = &host.spec().hook_failure;
+fn of(host: Host, platform: Platform, blocks_from: bool) -> Failure {
+    let facts: HookFailure = host.spec().hook_failure.on(platform);
     let word = |outcome: FailureOutcome| match outcome {
         FailureOutcome::Blocks | FailureOutcome::GuardDenies(_) => "blocks",
         FailureOutcome::BlocksFrom(_) if blocks_from => "blocks",
@@ -168,9 +193,9 @@ pub fn of(host: Host, blocks_from: bool) -> Failure {
             _ => None,
         },
         turned_off_by: facts.turned_off_by,
-        fails_open: facts.open_cases(blocks_from),
+        fails_open: facts.open_cases(platform, blocks_from),
         sources: facts.sources,
-        fix: fix(host),
+        fix: fix(host, platform),
     }
 }
 
@@ -178,16 +203,24 @@ pub fn of(host: Host, blocks_from: bool) -> Failure {
 mod tests {
     use super::*;
 
+    /// Every agent on each platform its facts are read for: they differ on
+    /// native Windows only.
+    fn everywhere() -> impl Iterator<Item = (Host, Platform)> {
+        Host::EVERY
+            .into_iter()
+            .flat_map(|host| [Platform::Linux, Platform::Windows].map(|p| (host, p)))
+    }
+
     /// Every agent's facts resolve, and an agent that fails open says so with
     /// the way out; one that blocks in every case has no row.
     #[test]
     fn an_agent_that_fails_open_gets_a_row_with_the_fix() {
-        for host in Host::EVERY {
+        for (host, platform) in everywhere() {
             for blocks_from in [true, false] {
-                let failure = of(host, blocks_from);
+                let failure = of(host, platform, blocks_from);
                 if let Some(line) = failure.line() {
                     assert!(line.starts_with("fails open: runs the call when the hook "));
-                    assert!(line.ends_with(&fix(host)), "{line}");
+                    assert!(line.ends_with(&fix(host, platform)), "{line}");
                     assert!(line.contains("`openmoat run`"), "{line}");
                     if matches!(host.spec().run, RunFacts::Known { .. }) {
                         assert!(line.contains("require.run: full-boundary"), "{line}");
@@ -204,24 +237,23 @@ mod tests {
     /// failing open where the version found does not read the flag.
     #[test]
     fn a_version_gated_block_holds_only_where_the_version_reads_it() {
-        let gated = Host::EVERY
-            .into_iter()
-            .find(|h| matches!(h.spec().hook_failure.fails, FailureOutcome::BlocksFrom(_)));
-        let Some(host) = gated else {
-            return;
-        };
-        assert_eq!(of(host, true).fails, "blocks");
-        assert_eq!(of(host, false).fails, "runs");
-        assert!(of(host, false).line().is_some());
+        for (host, platform) in everywhere() {
+            let FailureOutcome::BlocksFrom(_) = host.spec().hook_failure.on(platform).fails else {
+                continue;
+            };
+            assert_eq!(of(host, platform, true).fails, "blocks");
+            assert_eq!(of(host, platform, false).fails, "runs");
+            assert!(of(host, platform, false).line().is_some());
+        }
     }
 
     /// A host that blocks only a hook that cannot start reports that case as
     /// `blocks` and a crash as `runs`, which still fails open.
     #[test]
     fn a_block_when_missing_reports_each_case() {
-        for host in Host::EVERY {
-            let failure = of(host, true);
-            if host.spec().hook_failure.fails == FailureOutcome::BlocksWhenMissing {
+        for (host, platform) in everywhere() {
+            let failure = of(host, platform, true);
+            if host.spec().hook_failure.on(platform).fails == FailureOutcome::BlocksWhenMissing {
                 assert_eq!((failure.cannot_start, failure.fails), ("blocks", "runs"));
                 let line = failure.line().unwrap_or_default();
                 assert!(line.contains("crashes or exits non-zero"), "{line}");
@@ -236,9 +268,10 @@ mod tests {
     /// agent does when the guard cannot answer at all beside it.
     #[test]
     fn a_timeout_the_guard_answers_first_blocks_and_names_what_remains() {
-        for host in Host::EVERY {
-            let failure = of(host, true);
-            if let FailureOutcome::GuardDenies(_) = host.spec().hook_failure.times_out {
+        for (host, platform) in everywhere() {
+            let failure = of(host, platform, true);
+            if let FailureOutcome::GuardDenies(_) = host.spec().hook_failure.on(platform).times_out
+            {
                 assert_eq!(failure.times_out, "blocks", "{host:?}");
                 assert!(failure.unanswered.is_some(), "{host:?}");
                 assert!(!failure.fails_open.contains(&"times out"), "{host:?}");
@@ -259,22 +292,44 @@ mod tests {
     #[test]
     fn strict_refusal_follows_each_hosts_state() {
         let never = || -> bool { panic!("not asked for this state") };
-        for host in Host::EVERY {
-            assert_eq!(strict_refusal(host, true, never), None, "{host:?}");
-            match host.spec().hook_failure.state() {
-                FailState::Closed => assert_eq!(strict_refusal(host, false, never), None),
+        let own = || RequiredBy::Policy;
+        for (host, platform) in everywhere() {
+            assert_eq!(
+                strict_refusal(host, platform, true, never, own),
+                None,
+                "{host:?}"
+            );
+            match host.spec().hook_failure.state(platform) {
+                FailState::Closed => {
+                    assert_eq!(strict_refusal(host, platform, false, never, own), None);
+                }
                 FailState::Open => {
-                    let d = strict_refusal(host, false, never).unwrap();
+                    let d = strict_refusal(host, platform, false, never, own).unwrap();
                     assert_eq!(d.verdict, Verdict::Deny);
                     assert_eq!(d.rules, [HOOK_FAILS_OPEN]);
                     let reason = d.reasons.join(" ");
                     assert!(reason.contains("`sandbox.strict: true`"), "{reason}");
-                    assert!(reason.contains(&fix(host)), "{reason}");
-                    assert!(reason.contains("turn `sandbox.strict` off"), "{reason}");
+                    assert!(reason.contains(&fix(host, platform)), "{reason}");
+                    assert!(
+                        reason.contains("turn `sandbox.strict` off with"),
+                        "{reason}"
+                    );
+                    // Set by the team, only the team can turn it off.
+                    let team = || RequiredBy::Pack("team:acme".into());
+                    let d = strict_refusal(host, platform, false, never, team).unwrap();
+                    assert_eq!(d.verdict, Verdict::Deny);
+                    let reason = d.reasons.join(" ");
+                    assert!(reason.contains("in the team bundle `acme`"), "{reason}");
+                    assert!(reason.contains("ask whoever maintains it"), "{reason}");
+                    assert!(!reason.contains("openmoat policy edit"), "{reason}");
                 }
                 FailState::ClosedFrom((major, minor, patch)) => {
-                    assert_eq!(strict_refusal(host, false, || true), None, "{host:?}");
-                    let d = strict_refusal(host, false, || false).unwrap();
+                    assert_eq!(
+                        strict_refusal(host, platform, false, || true, own),
+                        None,
+                        "{host:?}"
+                    );
+                    let d = strict_refusal(host, platform, false, || false, own).unwrap();
                     assert_eq!(d.rules, [HOOK_FAILS_OPEN]);
                     let reason = d.reasons.join(" ");
                     assert!(
@@ -290,8 +345,8 @@ mod tests {
     /// Not documented is reported as such, and counted as failing open.
     #[test]
     fn not_documented_fails_open() {
-        for host in Host::EVERY {
-            let failure = of(host, true);
+        for (host, platform) in everywhere() {
+            let failure = of(host, platform, true);
             if failure.fails == "not-documented" {
                 assert!(!failure.fails_open.is_empty(), "{host:?}");
             }

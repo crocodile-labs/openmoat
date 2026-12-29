@@ -364,7 +364,7 @@ fn a_removal_nothing_covers_is_still_fewer_interruptions() {
 }
 
 /// 0.26.0 → 0.27.0 as the maintainer met it: 15 `kernel-self` lines gained
-/// `team` in their `{…}` list. That is one broadening, shown once under "New
+/// `team` in their `{…}` list, and `managed` (ADR-177) since. That is one broadening, shown once under "New
 /// protections", never as 15 patterns no longer denied.
 #[test]
 fn a_list_that_gained_an_entry_is_one_broadening_not_a_removal() {
@@ -383,17 +383,18 @@ fn a_list_that_gained_an_entry_is_one_broadening_not_a_removal() {
     assert!(
         summary
             .protections
-            .contains(&"`kernel-self`: 15 patterns now also cover `team`".to_owned()),
+            .contains(&"`kernel-self`: 15 patterns now also cover `managed`, `team`".to_owned()),
         "{shown}"
     );
     // The two `team join|update|leave` lines, the two for remote MCP
     // tokens (`~/.moat/mcp-remote/`), the two `cloud enrol|leave` lines, the
-    // two Unix system organisation key paths (ADR-156) and the two
-    // `cloud mcp connect` lines (ADR-170) are new, not broadenings.
+    // two Unix system organisation key paths (ADR-156), the two
+    // `cloud mcp connect` lines (ADR-170) and the two `managed
+    // install|remove` lines (ADR-177) are new, not broadenings.
     assert!(
         summary
             .protections
-            .contains(&"`kernel-self` now also denies 10 patterns".to_owned()),
+            .contains(&"`kernel-self` now also denies 12 patterns".to_owned()),
         "{shown}"
     );
 }

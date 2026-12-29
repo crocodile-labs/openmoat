@@ -28,7 +28,9 @@ conformance fixtures.
 The attacker controls any text the agent reads: files, READMEs, issue titles, pull
 request bodies, web pages, MCP tool descriptions and results, dependencies. The
 attacker can publish packages and MCP servers. The attacker does not have root or
-the user's shell on the machine. The model is treated as untrusted: its tool calls
+the user's shell on the machine. One part assumes more: against the policy layer a
+computer's administrator installed (ADR-177) the attacker is anyone with the user's own
+shell, the user included, but not root. The model is treated as untrusted: its tool calls
 are requests, and a hallucinated destructive command is handled the same way as an
 injected one.
 
@@ -42,6 +44,7 @@ Trust zones:
 | Commands, MCP servers, project scripts | untrusted |
 | A repository policy (`<project>/.moat/policy.yaml`) | untrusted: it may add deny and review rules, which never weaken a verdict of the user policy (a default `deny` included); its allow rules apply only to the exact file a person trusted with `openmoat trust` (ADR-022) |
 | Policy and hook files | integrity-checked on every call |
+| The policy layer this computer's administrator installed (ADR-177) | trusted when root alone can write its file and every folder above it, asked on every call; it only narrows |
 
 ## 3. Threat classes
 
@@ -89,6 +92,26 @@ How a machine gets the binary that T10 then protects ([INSTALL.md](INSTALL.md#wh
 
 These hold for the current code. Each is a design consequence or a tracked gap, not
 something OpenMoat claims to stop.
+
+- **The administrator's policy layer binds the guard, not the machine (ADR-177).** The
+  guard obeys a layer in `/Library/Application Support/OpenMoat Managed/` or
+  `/etc/openmoat-managed/`, which an account without administrator rights cannot change,
+  and denies every call when the file is there and cannot be used. It holds an agent only
+  while the agent's hook runs a guard that reads it: a person can still take the hook out,
+  run another binary or an agent built without hooks, or start the agent in a container
+  with another `/etc`. Someone with root can edit or remove the layer, and nothing on the
+  machine stops that. A macOS access list that lets *another* account write the file is
+  seen by that account's guard, not by this one's. Where a folder above the layer was
+  opened to other accounts, one of them can move the layer away, and the guard then sees
+  none. A path only the layer denies is refused by the hook and by `openmoat run`, and not
+  by the sandbox settings in an agent's own files, so a program a command starts there can
+  still open it. Windows has no layer yet. `managed install` refuses a folder above the
+  layer that others may write, by mode or by any access list entry, and a bundle that loosens
+  the installed one without that bundle's serial on its command line; `managed status --check`,
+  on the administrator's schedule, reports a layer that was removed, edited, held back or opened
+  to others. Both run as root and take nothing another account controls but the bundle's
+  folder, whose bytes count only once its signature and digests match. Neither protects
+  against a program root is told to run that someone else can write.
 
 - **The guard's check of its own binary catches a file changed in place, not a binary
   built to skip it (ADR-071).** Each re-pin records the binary's SHA-256 and release;
@@ -851,6 +874,13 @@ something OpenMoat claims to stop.
     the process (`Seccomp: 2`, which `openmoat run` always applies and no process can
     drop). Anywhere else it decides the call itself and records a `run-guard-outside`
     row beside it.
+  - *A required run (ADR-175).* Under the level `openmoat-run` a call counts as inside a run
+    only when the run's relay started its guard (`--relayed`) and named the run's session.
+    A session variable set outside a run changes nothing. A person's own program can start
+    a guard with both, but that guard answers only the program that started it: the agent's
+    hook entries are pinned, and one changed to claim the relay is lock drift, which denies
+    every call. An agent whose hook does not run is not refused
+    ([LIMITS.md](LIMITS.md#what-a-required-level-cannot-do)).
   - *The state directory, from the hook's command line (ADR-071).* `openmoat init`
     writes `--home <state directory>` into every hook it installs, and the lock pins
     the hook file. The guard decides with that directory whatever `MOAT_HOME` says,
@@ -1041,6 +1071,8 @@ something OpenMoat claims to stop.
 - **A miswired command can skip the guard.** Codex 0.160.1–0.166.0 ignores `args`
   in command hooks. OpenMoat writes the guard arguments in `command` and supplies
   `commandWindows`; `init`, `policy upgrade` and `sandbox sync` repair legacy entries.
+  `commandWindows` starts PowerShell by its full path in the system directory Windows
+  names, so a `powershell.exe` in the project Codex was started in never answers for it.
   Bare `openmoat` denies hook JSON on non-terminal stdin with exit 2 and stderr.
   This does not protect a missing binary or an untrusted hook: Codex skips those.
   `status` and `doctor` reject the legacy shape but only warn about the user's
@@ -1068,7 +1100,7 @@ something OpenMoat claims to stop.
 
   | Case | Claude Code | Codex | Cursor | OpenClaw | Gemini CLI | Hermes Agent | Cline CLI | goose | Antigravity CLI | Continue CLI | Qwen Code | Crush |
   |---|---|---|---|---|---|---|---|---| --- |---|---|---|
-  | Hook binary missing or cannot start | 2.1.295 and later: blocks, `openmoat init` sets `onFailure: "block"` on `PreToolUse`; before: runs the call | runs the call | blocks: `openmoat init` sets `failClosed` (*unverified* for a missing binary; Cursor runs a shell string, which exits 127) | blocks: the plugin blocks when `openmoat` is missing or cannot start | blocks: bash exits 127 with a message; on Windows the entry exits 2 when PowerShell cannot run `openmoat` (*unverified*) | blocks: `openmoat init` sets `fail_closed: true`, and a command that cannot start fails closed | blocks: OpenMoat's script prints a `cancel` when `openmoat` cannot start; runs the call when the script itself cannot start (no `sh`, as on native Windows) | blocks: `openmoat init` sets `on_failure: block`; goose runs the hook with `sh -c`, so a missing `openmoat` exits 127 | blocks on Linux and macOS: OpenMoat's hook command prints a deny when `openmoat` cannot run; may run the call on Windows, where the command has none | runs the call | runs the call: a hook that cannot start is a non-blocking error (Qwen Code has no fail-closed setting) | runs the call: a non-blocking error (Crush has no fail-closed setting) |
+  | Hook binary missing or cannot start | 2.1.295 and later: blocks, `openmoat init` sets `onFailure: "block"` on `PreToolUse`; before: runs the call | runs the call | blocks: `openmoat init` sets `failClosed` (*unverified* for a missing binary; Cursor runs a shell string, which exits 127) | blocks: the plugin blocks when `openmoat` is missing or cannot start | blocks: bash exits 127 with a message; on Windows the entry exits 2 with a reason when PowerShell cannot run `openmoat` (the command is tested, a real Gemini CLI there is not) | blocks: `openmoat init` sets `fail_closed: true`, and a command that cannot start fails closed | blocks: OpenMoat's script prints a `cancel` when `openmoat` cannot start; runs the call when the script itself cannot start (no `sh`, as on native Windows) | blocks: `openmoat init` sets `on_failure: block`; goose runs the hook with `sh -c`, so a missing `openmoat` exits 127 | blocks on Linux and macOS: OpenMoat's hook command prints a deny when `openmoat` cannot run; may run the call on Windows, where the command has none | runs the call | runs the call: a hook that cannot start is a non-blocking error (Qwen Code has no fail-closed setting) | runs the call: a non-blocking error (Crush has no fail-closed setting) |
   | Hook crashes or exits non-zero, not 2, without output | 2.1.295 and later: blocks (`onFailure`); before: runs the call | runs the call | blocks (`failClosed`) | blocks (the plugin); a plugin handler that throws is blocked by OpenClaw | runs the call; with output, any exit but 0 and 1 blocks, and a killed hook counts as exit 0 | blocks (`fail_closed`: a non-zero exit with no decision) | blocks: the script prints a `cancel` unless `guard` exits 0, or 2 with a reply (Cline never reads the exit code) | blocks (`on_failure: block`: a non-zero exit without a block) | runs the call; on Linux and macOS OpenMoat's hook command prints a deny first, on Windows it has none | runs the call | runs the call (a non-blocking error); a decision in JSON on stdout is read whatever the exit code | runs the call for any code but 0, 2 and 49 (a logged, non-blocking error); a JSON object on stdout is applied whatever the code |
   | Hook times out | 2.1.295 and later: blocks (`onFailure`); before: runs the call | runs the call | blocks (`failClosed`) | blocks: the plugin after 45 s without an answer, OpenClaw when the handler outlasts its timeout | runs the call: Gemini CLI has no fail-closed setting | blocks (`fail_closed`); so does `plugins.hook_callback_timeout` (30 s by default) running out | runs the call: Cline kills the script after 120 s and has no fail-closed setting | blocks (`on_failure: block`) | not documented (*unverified*): assumed to run the call | runs the call (a killed hook counts as exit 0) | runs the call (SIGTERM, then SIGKILL after 2 s) | runs the call ("no opinion") |
   | Timeout: host default / set by `openmoat init` | 600 s / 600 s (`ConfigChange` 60 s) | 600 s / 600 s | not documented (*unverified*) / 600 s | 15 s / 60 s (`plugins.entries.openmoat.hooks.timeouts.before_tool_call`; OpenClaw accepts up to 600 s) | 60 s / 600 s (in milliseconds in `settings.json`) | 60 s / 60 s (Hermes clamps a longer one to 300 s; `plugins.hook_callback_timeout` bounds it too) | 120 s / 120 s (Cline's own, not settable) | 30 s / 60 s | 30 s / 600 s | 600 s / 600 s (Claude Code's entry) | 60 s / 600 s (a value of 1000 or more is read as milliseconds) | 30 s / 600 s |
@@ -1084,16 +1116,18 @@ something OpenMoat claims to stop.
   and the hook command's own exit 2, or deny, where the guard could not run, ADR-109), each agent
   has one state, derived from its `HostSpec::hook_failure` (`HookFailure::state`):
   **fails closed**; **fails open**: the Cline CLI (its hook script cannot start on native
-  Windows, and Cline has no setting that blocks a failed hook) and the Continue CLI (it
-  runs no hooks); or **fails closed from a version**: Claude Code from 2.1.295, with
-  `onFailure: "block"` on OpenMoat's entry, and open before. The generated table in
+  Windows, and Cline has no setting that blocks a failed hook), the Continue CLI (it
+  runs no hooks) and, on native Windows, the Antigravity CLI (the hook command has no deny
+  of its own there); or **fails closed from a version**: Claude Code from 2.1.295 (on
+  native Windows from 2.1.310, ADR-176), with `onFailure: "block"` on OpenMoat's entry, and
+  open before. The generated table in
   [LIMITS.md](LIMITS.md#if-the-hook-fails) lists every agent's state. A hook that fails
   open is a gap only when the hook fails, but nothing then checks the call. Two ways close
   it: an agent version that blocks (update it, then run `openmoat init`, which writes the
   flag), or `openmoat run`, whose OS sandbox holds whether or not the hook answers. With
   `sandbox.strict: true` in the person's policy, `openmoat guard` denies every call of an
   agent whose hook fails open with `hook-fails-open`, outside `openmoat run`: for Claude
-  Code, unless every copy found on `PATH` and in an editor extension reports 2.1.295 or
+  Code, unless every copy found on `PATH` and in an editor extension reports that version or
   later and OpenMoat's entry carries the flag; a version that cannot be read is a refusal
   (ADR-149). `openmoat doctor` names each such agent with its fix, and `doctor --verbose`
   lists every agent's state.
@@ -1418,7 +1452,7 @@ something OpenMoat claims to stop.
   JetBrains plugin running a `claude` not on `PATH`), the key is left out and `openmoat
   doctor` warns. On Windows without Git for Windows or Git Bash, Claude Code before
   2.1.310 can let a call through that the hook blocked (exit 2 included); `status` and
-  `doctor` warn about such a version. A key already written is kept, also after a downgrade below 2.1.295, which then
+  `doctor` warn about such a version, and strict mode refuses it (ADR-176). A key already written is kept, also after a downgrade below 2.1.295, which then
   depends on that older version ignoring it. `ConfigChange` gets no `onFailure`: a broken
   `openmoat` would then block every settings reload. Before 2.1.295, Claude Code's own deny
   rules for secrets and OpenMoat's files, which `openmoat init` writes on every OS, still

@@ -1116,6 +1116,21 @@ A file that is missing, that this user cannot read (the agent, running as the sa
 user, cannot read it either) or that does not parse says nothing. Codex settings an MDM
 profile delivers on macOS are not read.
 
+## Teams: one policy for every account
+
+An administrator can install a team's signed rules for every account of a Mac or Linux
+computer, as root:
+
+```bash
+sudo /opt/openmoat/bin/openmoat managed install <bundle folder> --signer "<name> <type> <base64>"
+```
+
+Put the program where only root can write, such as `/opt/openmoat/bin`, and run that one: never
+a Homebrew, cargo or per-user `openmoat` as root. Each person still runs `openmoat init`, which
+puts the hook in their agents, and can still remove that hook.
+[TEAM.md](TEAM.md#rules-for-every-account-installed-as-root) has the schedule for a device
+management tool, a sample script and what this does not stop.
+
 ## Teams: request rules for allowed hosts
 
 The hosts the default policy allows (GitHub, the package registries) can receive data

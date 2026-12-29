@@ -267,6 +267,7 @@ fn the_upgrade_from_the_0_24_default_only_narrows() {
             ("deny", "destructive", "changed"),
             ("deny", "env-dump", "changed"),
             ("deny", "kernel-self", "changed"),
+            ("deny", "managed-settings", "changed"),
             ("review", "opaque-code", "changed"),
             ("review", "persistence", "changed"),
             ("review", "runs-later", "changed"),

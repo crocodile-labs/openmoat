@@ -31,7 +31,7 @@ struct Shown<'a> {
 pub fn show(args: &SandboxShowArgs) -> Result<Code> {
     let home = Home::locate()?;
     let policy = home.load_policy()?;
-    let plan = Plan::new(&home, &policy)?;
+    let plan = Plan::current(&home)?;
     let ctx = crate::context::eval_context(&home, None, None)?;
     let seatbelt = seatbelt_profile(&policy, &ctx, Grants::default())?;
     let landlock = landlock_rules(&policy, &ctx, Grants::default())?;
@@ -158,7 +158,7 @@ pub fn sync_checked(home: &Home, command: &str, out: &mut impl io::Write) -> Res
 /// Write every set-up host's sandbox settings and re-pin them, after the
 /// checks of [`sync_checked`].
 fn write_all(home: &Home, out: &mut impl io::Write) -> Result<Synced> {
-    let plan = Plan::new(home, &home.load_policy()?)?;
+    let plan = Plan::current(home)?;
     let binary = crate::install::hook_binary()?;
     let mut updated = 0;
     let (mut files, mut by_part) = (Vec::new(), Vec::new());

@@ -42,6 +42,30 @@ fn schema_has_only_codex_command_fields_and_round_trips_quoted_paths() {
     }
 }
 
+/// Windows' own PowerShell, never one a project holds: the command names it
+/// by the system directory it was given, quoted only where cmd would split it.
+#[test]
+fn the_windows_command_names_powershell_by_its_full_path() {
+    let command = |dir: &str| {
+        let guard = crate::GuardCommand::new(r"C:\om\openmoat.exe").with_system_dir(dir);
+        windows_command(&guard, "codex")
+    };
+    let plain = command(r"C:\Windows\system32");
+    assert!(
+        plain.starts_with(
+            r"C:\Windows\system32\WindowsPowerShell\v1.0\powershell.exe -NoProfile "
+        ),
+        "{plain}"
+    );
+    let spaced = command(r"D:\My Windows\system32");
+    assert!(
+        spaced.starts_with(
+            r#""D:\My Windows\system32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile "#
+        ),
+        "{spaced}"
+    );
+}
+
 #[test]
 fn windows_encoding_preserves_utf16_and_padding() {
     assert_eq!(base64(b""), "");

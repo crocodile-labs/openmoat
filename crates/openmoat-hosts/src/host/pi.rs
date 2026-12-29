@@ -94,6 +94,7 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         fails: crate::FailureOutcome::Blocks,
         times_out: crate::FailureOutcome::Blocks,
         timeout_s: Some(45),
+        windows: None,
         turned_off_by: "`pi --no-extensions`, or an `extensions` entry in pi's or a trusted \
                         project's settings that turns the extension off",
         sources: &[

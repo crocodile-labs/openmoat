@@ -29,7 +29,7 @@ pub(super) fn sandboxes(
     binary: &Path,
     verbose: bool,
 ) {
-    let plan = match Plan::new(home, policy) {
+    let plan = match Plan::current(home) {
         Ok(plan) => plan,
         Err(e) => {
             report.line(Area::Sandbox, false, format!("sandbox          {e:#}"));

@@ -26,7 +26,7 @@ use openmoat_hosts::{ExtraFile, Host, InstallSpec, Locate, Located};
 pub use binary::{alias_of, hook_binary, other_name, stale_hint};
 pub use dirs::{Recorded, also_dirs};
 pub use hook_file::{HookState, Outcome, read_or_empty};
-pub use on_failure::since_text as on_failure_since;
+pub use on_failure::{every_copy_from, since_text as on_failure_since};
 pub use openmoat_hosts::{GUARD_BUDGET_S, HookLayout, HookSpec};
 
 use crate::home::{Home, user_home};
@@ -215,8 +215,11 @@ impl HostConfig {
     /// What OpenMoat's hook runs: `binary guard --host <id> --home <state
     /// directory>`, the one place each layout's command comes from (ADR-071).
     pub fn guard(&self, binary: &Path) -> openmoat_hosts::GuardCommand {
-        openmoat_hosts::GuardCommand::new(binary.to_string_lossy())
-            .with_home(crate::home::arg_form(&self.state_dir))
+        let guard = openmoat_hosts::GuardCommand::new(binary.to_string_lossy())
+            .with_home(crate::home::arg_form(&self.state_dir));
+        #[cfg(windows)]
+        let guard = guard.with_system_dir(crate::state_acl::system_directory().to_string_lossy());
+        guard
     }
 
     /// The configuration directory, the one `hosts.json` records.

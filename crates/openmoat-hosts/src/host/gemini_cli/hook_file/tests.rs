@@ -18,7 +18,10 @@ fn the_binary_is_quoted_for_the_shell_and_read_back() {
     let windows = command_for(&crate::GuardCommand::new(r"C:\Program Files\it's\openmoat.exe"), id, true);
     assert_eq!(
         windows,
-        r"& 'C:\Program Files\it''s\openmoat.exe' guard --host gemini-cli; if (-not $?) { exit 2 }"
+        format!(
+            r"& 'C:\Program Files\it''s\openmoat.exe' guard --host gemini-cli{}",
+            crate::wire::guard_command::POWERSHELL_TAIL
+        )
     );
     assert_eq!(
         binary_of(&windows, id).as_deref(),

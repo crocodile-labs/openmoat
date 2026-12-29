@@ -8,13 +8,13 @@ use std::process::{Command, Stdio};
 
 use sha2::{Digest as _, Sha256};
 
-use crate::common::{FAILED, OK, Sandbox, USAGE, json, text};
-use crate::hosts::dir_of;
+use crate::common::{FAILED, OK, Sandbox, USAGE, host_fixture, json, output, text};
+use crate::hosts::{dir_of, mcp_user_file};
 use openmoat_hosts::Host;
 
-const NAMESPACE: &str = "openmoat-team-bundle";
+pub(crate) const NAMESPACE: &str = "openmoat-team-bundle";
 
-const RULES: &str = "version: 1\n\
+pub(crate) const RULES: &str = "version: 1\n\
     deny:\n  - id: no-deploy\n    shell: ['make deploy*']\n";
 
 const MORE_RULES: &str = "version: 1\n\
@@ -23,7 +23,7 @@ const MORE_RULES: &str = "version: 1\n\
 
 /// A fresh ed25519 key pair `<dir>/<name>`, or `None` where `ssh-keygen` is
 /// missing (CI runners have it).
-fn keypair(dir: &Path, name: &str) -> Option<PathBuf> {
+pub(crate) fn keypair(dir: &Path, name: &str) -> Option<PathBuf> {
     let key = dir.join(name);
     let status = Command::new("ssh-keygen")
         .args(["-q", "-t", "ed25519", "-N", "", "-C", name, "-f"])
@@ -42,7 +42,7 @@ fn keypair(dir: &Path, name: &str) -> Option<PathBuf> {
     }
 }
 
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     use std::fmt::Write as _;
     Sha256::digest(bytes)
         .iter()
@@ -54,7 +54,7 @@ fn hex(bytes: &[u8]) -> String {
 
 /// A bundle folder `<parent>/<name>` holding `rules` at `serial`, its
 /// manifest signed by `key` in `namespace`.
-fn publish(parent: &Path, name: &str, serial: u64, rules: &str, key: &Path) -> PathBuf {
+pub(crate) fn publish(parent: &Path, name: &str, serial: u64, rules: &str, key: &Path) -> PathBuf {
     publish_in(parent, name, serial, rules, key, NAMESPACE)
 }
 
@@ -80,6 +80,13 @@ fn publish_in(
         ),
     )
     .unwrap();
+    sign(&folder, key, namespace);
+    folder
+}
+
+/// Sign the manifest in `folder` as it is now.
+pub(crate) fn sign(folder: &Path, key: &Path, namespace: &str) {
+    let manifest = folder.join("openmoat-team.yaml");
     let _ = std::fs::remove_file(folder.join("openmoat-team.yaml.sig"));
     let status = Command::new("ssh-keygen")
         .args(["-Y", "sign", "-n", namespace, "-f"])
@@ -90,17 +97,16 @@ fn publish_in(
         .status()
         .unwrap();
     assert!(status.success());
-    folder
 }
 
 /// The allowed-signers entry a team publishes for `key`.
-fn signer(key: &Path) -> String {
+pub(crate) fn signer(key: &Path) -> String {
     let public = std::fs::read_to_string(key.with_extension("pub")).unwrap();
     format!("security@acme.example {}", public.trim())
 }
 
 /// An installed sandbox and the team's key; `None` without ssh-keygen.
-fn team_key() -> Option<(Sandbox, PathBuf)> {
+pub(crate) fn team_key() -> Option<(Sandbox, PathBuf)> {
     let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);
     let keys = sb.home.join("keys");
     std::fs::create_dir_all(&keys).unwrap();
@@ -108,7 +114,7 @@ fn team_key() -> Option<(Sandbox, PathBuf)> {
     Some((sb, key))
 }
 
-fn join(sb: &Sandbox, folder: &Path, key: &Path) -> std::process::Output {
+pub(crate) fn join(sb: &Sandbox, folder: &Path, key: &Path) -> std::process::Output {
     sb.moat_as_person(&[
         "team",
         "join",
@@ -116,6 +122,14 @@ fn join(sb: &Sandbox, folder: &Path, key: &Path) -> std::process::Output {
         "--signer",
         &signer(key),
     ])
+}
+
+/// [`join`] by a person who answers `y`: a bundle's `require:` is a change the
+/// never-widen check does not rank, so it asks.
+fn join_approving(sb: &Sandbox, folder: &Path, key: &Path) {
+    let folder = folder.to_str().unwrap();
+    let out = sb.moat_approving(&["team", "join", folder, "--signer", &signer(key)]);
+    assert_eq!(out.status.code(), Some(OK), "{}", text(&out));
 }
 
 #[test]
@@ -251,4 +265,118 @@ fn updates_refuse_a_replay_and_wait_for_a_person_to_widen() {
     assert_eq!(sb.guard_bash("s1", &project, "make deploy prod").0, "defer");
     let check = sb.moat(&["inventory", "--check", v3.to_str().unwrap()]);
     assert_eq!(check.status.code(), Some(FAILED), "{}", text(&check));
+}
+
+/// A bundle that requires `openmoat run`'s full boundary: a machine where part
+/// of it does not hold is drift, one line per part.
+#[test]
+fn a_machine_below_the_bundles_run_boundary_is_drift() {
+    let Some((sb, key)) = team_key() else {
+        return;
+    };
+    let rules = format!("{RULES}require:\n  run: full-boundary\n");
+    let folder = publish(&sb.home, "bundle", 1, &rules, &key);
+    join_approving(&sb, &folder, &key);
+    let servers = r#"{"mcpServers": {"gh": {"command": "npx", "args": ["-y", "gh-server"]}}}"#;
+    std::fs::write(mcp_user_file(&sb, Host::ClaudeCode), servers).unwrap();
+
+    let check = sb.moat(&[
+        "inventory",
+        "--check",
+        folder.to_str().unwrap(),
+        "--format",
+        "json",
+    ]);
+    assert_eq!(check.status.code(), Some(FAILED), "{}", text(&check));
+    let report = json(&check);
+    let boundary: Vec<&str> = report["drift"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|d| d["check"] == "run-boundary")
+        .filter_map(|d| d["detail"].as_str())
+        .collect();
+    assert!(
+        boundary
+            .iter()
+            .any(|d| d.contains("MCP server not protected") && d.contains("`gh`")),
+        "{report}"
+    );
+}
+
+/// A hook-only agent confined by its shim, under a bundle that requires an OS
+/// sandbox: `inventory --check` and `status` count it as met, from the pinned
+/// shim and not this shell's `PATH`, while a call from outside a run is still
+/// denied. Without the shim, or with a changed one, it is drift.
+#[cfg(unix)]
+#[test]
+fn an_agent_its_shim_confines_is_no_drift_and_its_other_starts_are_denied() {
+    let host = Host::GeminiCli;
+    let openmoat_hosts::RunFacts::Known { program, .. } = host.spec().run else {
+        panic!("{host:?} has an `openmoat run` command")
+    };
+    let sb = Sandbox::installed(&[&dir_of(host)]);
+    let keys = sb.home.join("keys");
+    std::fs::create_dir_all(&keys).unwrap();
+    let Some(key) = keypair(&keys, "acme") else {
+        return;
+    };
+    let rules = format!("{RULES}require:\n  protection: hook-and-os-sandbox\n");
+    let folder = publish(&sb.home, "bundle", 1, &rules, &key);
+    join_approving(&sb, &folder, &key);
+    let check = || sb.moat(&["inventory", "--check", folder.to_str().unwrap()]);
+    let before = check();
+    assert_eq!(before.status.code(), Some(FAILED), "{}", text(&before));
+    assert!(
+        text(&before).contains("required-level"),
+        "{}",
+        text(&before)
+    );
+
+    let bin = sb.home.join("tools");
+    std::fs::create_dir_all(&bin).unwrap();
+    let agent = bin.join(program);
+    std::fs::write(&agent, "#!/bin/sh\necho 0.40.0\n").unwrap();
+    let runnable = <std::fs::Permissions as std::os::unix::fs::PermissionsExt>::from_mode(0o755);
+    std::fs::set_permissions(&agent, runnable).unwrap();
+    let path = std::env::var("PATH").unwrap_or_default();
+    let confined = output(
+        sb.command()
+            .args(["confine", host.id()])
+            .env("PATH", format!("{}:{path}", bin.display()))
+            .env("SHELL", "/bin/zsh")
+            .env("MOAT_ASSUME_TTY", "1"),
+        None,
+    );
+    if text(&confined).contains("cannot be confined here") {
+        return;
+    }
+    assert_eq!(confined.status.code(), Some(OK), "{}", text(&confined));
+
+    // The check's `PATH` holds neither the shim nor the agent.
+    let after = check();
+    assert_eq!(after.status.code(), Some(OK), "{}", text(&after));
+    let status = text(&sb.moat(&["status"]));
+    assert!(
+        status.contains("met when it starts through its shim"),
+        "{status}"
+    );
+    let row = crate::hosts::row(host.id());
+    let call = sb.guard(row.hook, &host_fixture(host, "write_todos.json"));
+    assert_eq!(
+        crate::hosts::verdict(&row, &call),
+        "deny",
+        "{}",
+        text(&call)
+    );
+    crate::hosts::assert_reason(&row, &call, "protection-required", "outside its shim");
+
+    std::fs::write(sb.home.join(".moat/bin").join(program), "#!/bin/sh\n").unwrap();
+    let changed = check();
+    assert_eq!(changed.status.code(), Some(FAILED), "{}", text(&changed));
+    assert!(
+        text(&changed).contains("required-level"),
+        "{}",
+        text(&changed)
+    );
 }

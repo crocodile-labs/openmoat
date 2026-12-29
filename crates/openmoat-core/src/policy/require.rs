@@ -25,6 +25,9 @@ pub enum RequiredLevel {
     /// the agent runs (`hook-and-os-sandbox`): the host's own sandbox as
     /// OpenMoat configured it, or `openmoat run`.
     HookAndOsSandbox,
+    /// The call comes from inside `openmoat run`, whose sandbox holds the
+    /// whole agent; the host's own sandbox does not meet it (ADR-175).
+    OpenmoatRun,
 }
 
 impl RequiredLevel {
@@ -34,6 +37,7 @@ impl RequiredLevel {
         match self {
             Self::HookOnly => "hook-only",
             Self::HookAndOsSandbox => "hook-and-os-sandbox",
+            Self::OpenmoatRun => "openmoat-run",
         }
     }
 }

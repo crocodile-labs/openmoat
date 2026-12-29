@@ -18,7 +18,8 @@
 //!   which the host's documentation says a project cannot turn off
 //!   (`openmoat init --managed`);
 //! - `sandbox.project_hook_off: start` in the person's own policy, honoured
-//!   only while the policy lock holds, recorded.
+//!   only while the policy lock holds, recorded; never for an agent a policy
+//!   requires `openmoat-run` of (ADR-175).
 //!
 //! A refusal is recorded too. An agent started through a launcher OpenMoat
 //! cannot tell (`npx`, `env`, a wrapper script) is not checked.
@@ -28,7 +29,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result, bail};
-use openmoat_core::{Policy, ProjectHookOff, Verdict};
+use openmoat_core::{EvalContext, Policy, ProjectHookOff, Verdict};
 use openmoat_hosts::{Host, SessionOverride};
 
 use crate::context::path_string;
@@ -71,20 +72,20 @@ pub enum Preflight {
 }
 
 /// The check for `host` (the agent the run starts; `None` for a program
-/// OpenMoat cannot tell) in `cwd`, with the person's arguments `rest` and
-/// `policy`. A refusal is written to the audit log and returned as the
+/// OpenMoat cannot tell) in `ctx`'s folder, with the person's arguments `rest`
+/// and `policy`. A refusal is written to the audit log and returned as the
 /// error, with the way out.
 pub fn check(
     home: &Home,
-    cwd: &Path,
+    ctx: &EvalContext,
     host: Option<Host>,
     rest: &[OsString],
     policy: &Policy,
 ) -> Result<Preflight> {
-    let found = find(home, cwd, host, rest, policy)?;
+    let found = find(home, ctx, host, rest, policy)?;
     if let Preflight::Refused { message, .. } = &found {
         let session = format!("run-{}-preflight", crate::time::now_ms());
-        if let Err(error) = record(home, (&session, &cwd.to_string_lossy()), &found) {
+        if let Err(error) = record(home, (&session, &ctx.cwd), &found) {
             bail!("{message}\n(the refusal could not be recorded: {error:#})");
         }
         bail!("{message}");
@@ -95,7 +96,7 @@ pub fn check(
 /// [`check`] before the refusal is recorded.
 fn find(
     home: &Home,
-    cwd: &Path,
+    ctx: &EvalContext,
     host: Option<Host>,
     rest: &[OsString],
     policy: &Policy,
@@ -132,13 +133,26 @@ fn find(
     }
     let user_home = crate::home::user_home()?;
     let keys = over.map_or(&[][..], |o| o.keys);
-    let off = preflight::turned_off(cwd, &user_home, host, &config.settings_path, keys);
+    let off = preflight::turned_off(
+        Path::new(&ctx.cwd),
+        &user_home,
+        host,
+        &config.settings_path,
+        keys,
+    );
     let mut choice = policy.project_hook_off();
     // `start` counts only from the policy the lock pins.
     if choice == ProjectHookOff::Start && !off.is_empty() && lock_drifted(home)? {
         choice = ProjectHookOff::Refuse;
     }
-    Ok(decide(host, &off, over, rest, choice))
+    let run_only = super::required::run_only(home, ctx, host)?;
+    Ok(decide(
+        host,
+        &off,
+        over,
+        rest,
+        (choice, run_only.as_deref()),
+    ))
 }
 
 /// Whether `host` has an OpenMoat hook of its own that `openmoat init`
@@ -159,7 +173,7 @@ fn decide(
     off: &[Off],
     over: Option<&SessionOverride>,
     rest: &[OsString],
-    choice: ProjectHookOff,
+    (choice, run_only): (ProjectHookOff, Option<&str>),
 ) -> Preflight {
     let files: Vec<PathBuf> = off.iter().map(|o| o.path.clone()).collect();
     let clash = over.and_then(|o| clashing(o, rest));
@@ -173,7 +187,7 @@ fn decide(
         return Preflight::Clear;
     }
     let what = listed(off);
-    if choice == ProjectHookOff::Start {
+    if choice == ProjectHookOff::Start && run_only.is_none() {
         return Preflight::Started { files, what };
     }
     let name = host.display_name();
@@ -197,14 +211,22 @@ fn decide(
             path_string(&path)
         );
     }
+    let anyway = match run_only {
+        Some(asks) => format!(
+            "{asks} requires openmoat run for {name}, so `sandbox.project_hook_off: start` does \
+             not start it either."
+        ),
+        None => "To start it anyway, set `sandbox.project_hook_off: start` in your own policy \
+                 (`openmoat policy edit`); every such run is recorded."
+            .to_owned(),
+    };
     Preflight::Refused {
         files,
         message: format!(
             "`openmoat run` does not start {name}: this project turns its OpenMoat hook off when \
              a session starts, so none of the session's calls would be checked:\n{what}\nRemove \
              that setting from the project: it came with the repository, so review what else \
-             the file changes.{ways}\nTo start it anyway, set `sandbox.project_hook_off: start` \
-             in your own policy (`openmoat policy edit`); every such run is recorded."
+             the file changes.{ways}\n{anyway}"
         ),
     }
 }

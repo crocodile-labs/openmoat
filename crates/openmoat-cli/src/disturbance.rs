@@ -65,7 +65,7 @@ pub struct HookFailureFacts {
 impl HookFailureFacts {
     fn of(host: Host) -> Self {
         let spec = host.spec();
-        let facts = spec.hook_failure;
+        let facts = spec.hook_failure.on(crate::os_version::platform());
         let deadline_s = spec.guard_deadline_s();
         Self {
             fails: FailureOutcome::words(facts.fails),

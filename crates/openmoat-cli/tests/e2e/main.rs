@@ -42,6 +42,8 @@ mod escapes;
 mod export;
 #[cfg(unix)]
 mod fail_safe;
+#[cfg(windows)]
+mod fail_safe_windows;
 mod gate;
 mod gemini_cli;
 mod goose;
@@ -67,6 +69,8 @@ mod listings;
 mod lock;
 mod lock_settings;
 mod lockfile_install;
+#[cfg(unix)]
+mod managed_layer;
 mod mcp;
 mod mcp_cloud;
 mod mcp_gateway;

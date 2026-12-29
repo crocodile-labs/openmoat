@@ -70,7 +70,7 @@ use openmoat_hosts::Host;
 fn the_team_layer_holds_what_the_persons_own_allow_rules_allow() {
     let manifest = Manifest::parse(&manifest_text(1, RULES, "")).unwrap();
     let mut policy = Policy::parse(USER).unwrap();
-    apply(&mut policy, &manifest, &files(RULES)).unwrap();
+    apply(&mut policy, TEAM_RULE_PREFIX, &manifest, &files(RULES)).unwrap();
     assert_eq!(
         decide(&policy, "npm publish"),
         (Verdict::Deny, vec!["team:acme:policy:no-publish".into()])
@@ -89,7 +89,7 @@ fn the_team_settings_raise_the_persons_and_never_lower_them() {
     let manifest = Manifest::parse(&manifest_text(1, RULES, "")).unwrap();
     let mut policy = Policy::parse(USER).unwrap();
     assert_eq!(manifest.settings.unmet(&policy).len(), 6);
-    apply(&mut policy, &manifest, &files(RULES)).unwrap();
+    apply(&mut policy, TEAM_RULE_PREFIX, &manifest, &files(RULES)).unwrap();
     assert!(policy.sandbox_strict());
     assert_eq!(policy.foreign_hooks(), ForeignHooks::Hold);
     assert_eq!(policy.unattended(), Unattended::Review);
@@ -114,7 +114,7 @@ fn merging_the_team_layer_widens_nothing() {
     for base in [openmoat_core::DEFAULT_POLICY, USER] {
         let before = Policy::parse(base).unwrap();
         let mut after = before.clone();
-        apply(&mut after, &manifest, &files(RULES)).unwrap();
+        apply(&mut after, TEAM_RULE_PREFIX, &manifest, &files(RULES)).unwrap();
         let report = crate::widen::compare(&before, &after, &[]).unwrap();
         assert!(!report.widens(), "{:?}", report.widenings);
         assert!(!report.unchecked(), "{:?}", report.settings);
@@ -319,6 +319,7 @@ fn only_a_pinned_record_of_unchanged_team_files_is_merged() {
     let mut policy = Policy::parse(USER).unwrap();
     merge(&home, &mut policy, Layer::Joined).unwrap();
     assert_eq!(policy, Policy::parse(USER).unwrap(), "an unpinned record");
+    assert_eq!(strict_by(&home), RequiredBy::Policy);
 
     let mut pins = vec![home.team_path()];
     pins.extend(installed_files(&home));
@@ -332,6 +333,7 @@ fn only_a_pinned_record_of_unchanged_team_files_is_merged() {
             .iter()
             .any(|g| g.id == "team:acme:policy:no-publish")
     );
+    assert_eq!(strict_by(&home), RequiredBy::Pack("team:acme".into()));
     let mut none = Policy::parse(USER).unwrap();
     merge(&home, &mut none, Layer::None).unwrap();
     assert_eq!(none, Policy::parse(USER).unwrap());
@@ -339,4 +341,25 @@ fn only_a_pinned_record_of_unchanged_team_files_is_merged() {
     std::fs::write(rule_path(&home, "kube"), "version: 1\n").unwrap();
     let error = merge(&home, &mut Policy::parse(USER).unwrap(), Layer::Joined).unwrap_err();
     assert!(format!("{error:#}").contains("changed since"), "{error:#}");
+}
+
+/// A team bundle's `openmoat-run` stands over a person's own lower level, and
+/// a level this build does not know, as `openmoat-run` is to an older one,
+/// refuses the bundle rather than dropping its requirement (ADR-175).
+#[test]
+fn a_bundles_level_holds_and_an_unknown_one_refuses_the_bundle() {
+    let rules = "version: 1\nrequire:\n  protection: openmoat-run\n";
+    let manifest = Manifest::parse(&manifest_text(1, rules, "")).unwrap();
+    let agent = openmoat_hosts::Host::ALL[0].id();
+    let own = format!(
+        "version: 1\nrequire:\n  protection: hook-only\n  agents: {{ {agent}: hook-only }}\n"
+    );
+    let mut policy = Policy::parse(&own).unwrap();
+    apply(&mut policy, TEAM_RULE_PREFIX, &manifest, &files(rules)).unwrap();
+    let required = policy.required_for(Some(agent)).unwrap();
+    assert_eq!(required.level, openmoat_core::RequiredLevel::OpenmoatRun);
+    assert_eq!(required.by, RequiredBy::Pack("team:acme".into()));
+
+    let newer = rules.replace("openmoat-run", "a-later-level");
+    assert!(bundle::parse_rules("policy", &newer).is_err());
 }

@@ -200,10 +200,20 @@ fn signer_key(line: &str) -> Option<(&str, &str, &str)> {
     }
 }
 
+/// `program`, started with an empty environment on Unix: `ssh-keygen` needs
+/// nothing of it to verify, and the caller's may be someone else's.
+fn command(program: &Path) -> Command {
+    let mut command = Command::new(program);
+    if cfg!(unix) {
+        command.env_clear();
+    }
+    command
+}
+
 /// The key's fingerprint as `ssh-keygen -l` prints it; an error when
 /// `ssh-keygen` does not read the file as a public key.
 pub fn fingerprint(program: &Path, key: &Path) -> Result<String> {
-    let out = Command::new(program)
+    let out = command(program)
         .arg("-l")
         .arg("-f")
         .arg(key)
@@ -259,7 +269,7 @@ fn verify_as(
     data: &[u8],
     signature: &Path,
 ) -> Result<bool> {
-    let mut child = Command::new(program)
+    let mut child = command(program)
         .args(["-Y", "verify", "-n", namespace, "-I", principal, "-f"])
         .arg(signers)
         .arg("-s")

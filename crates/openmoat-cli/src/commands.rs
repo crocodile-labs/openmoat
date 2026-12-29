@@ -17,6 +17,7 @@ pub(crate) mod guard;
 mod hooks;
 mod init;
 pub(crate) mod inventory;
+mod managed_layer;
 mod mcp;
 mod miswired_hook;
 mod overview;
@@ -47,8 +48,9 @@ use anyhow::Result;
 
 use crate::cli::{
     AgentAccountCommand, ApprovalsCommand, AuditCommand, CaCommand, Cli, CloudCommand,
-    CloudMcpCommand, Command, DeliverCommand, GateCommand, HooksCommand, McpCommand, PolicyCommand,
-    ProxyCommand, SandboxCommand, SecretCommand, TeamCommand, WitnessCommand,
+    CloudMcpCommand, Command, DeliverCommand, GateCommand, HooksCommand, ManagedCommand,
+    McpCommand, PolicyCommand, ProxyCommand, SandboxCommand, SecretCommand, TeamCommand,
+    WitnessCommand,
 };
 use crate::exit::Code;
 
@@ -175,6 +177,11 @@ pub fn run(cli: Cli) -> Result<Code> {
             TeamCommand::Join(args) => team_mode::join(&args),
             TeamCommand::Update(args) => team_mode::update(&args),
             TeamCommand::Leave => team_mode::leave(),
+        },
+        Command::Managed { command } => match command {
+            ManagedCommand::Install(args) => managed_layer::install(&args),
+            ManagedCommand::Status(args) => managed_layer::status(&args),
+            ManagedCommand::Remove => managed_layer::remove(),
         },
         Command::Cloud { command } => match command {
             CloudCommand::Enrol(args) => cloud::enrol(&args),

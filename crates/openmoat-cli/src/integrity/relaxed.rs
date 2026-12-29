@@ -61,13 +61,24 @@ pub fn check(home: &Home) -> Result<Verified> {
         );
     }
     let lock = Lock::load(&lock_path)?;
-    let (drift, home) = super::verify_state(home, &lock);
+    let (drift, mut home) = super::verify_state(home, &lock);
     let mut checked = split(&home, &lock, drift);
     // The guard's own file, against the digest the lock recorded (ADR-071).
     if checked.deny.is_none()
         && let Some(reason) = super::binary::check(&home, &lock).deny_reason()
     {
         checked.deny = Some(Decision::single(Verdict::Deny, KERNEL_INTEGRITY, reason));
+    }
+    // The administrator's layer (ADR-177), which the lock does not pin: read
+    // here so that one that cannot be used denies the calls no policy decides
+    // too, and so that every caller decides by what was read here.
+    match crate::managed_layer::read() {
+        Ok(found) => home = home.keeping(home.kept().with_managed_layer(found)),
+        Err(error) => {
+            checked.deny.get_or_insert_with(|| {
+                Decision::single(Verdict::Deny, KERNEL_INTEGRITY, format!("{error:#}"))
+            });
+        }
     }
     Ok(Verified {
         lock,

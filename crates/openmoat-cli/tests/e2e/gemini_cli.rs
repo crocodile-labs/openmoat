@@ -62,7 +62,7 @@ fn init_adds_one_named_before_tool_entry() {
         hook["command"]
             .as_str()
             .unwrap()
-            // PowerShell adds `; if (-not $?) { exit 2 }` on Windows
+            // The fail-safe tail of the system's shell follows
             .contains(" guard --host gemini-cli"),
         "{hook}"
     );

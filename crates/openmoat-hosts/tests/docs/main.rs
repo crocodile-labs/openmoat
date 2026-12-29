@@ -15,7 +15,7 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use openmoat_hosts::{FailState, Host, HostSpec, SessionDir};
+use openmoat_hosts::{FailState, Host, HostSpec, Platform, SessionDir};
 
 mod cfg;
 mod features;
@@ -106,7 +106,8 @@ fn gaps_list() -> Vec<String> {
 
 /// `docs/LIMITS.md` "If the hook fails": what each agent does with a call when
 /// OpenMoat's hook cannot start, crashes or exits non-zero, times out, or is
-/// turned off, from its [`HostSpec::hook_failure`] (ADR-079), with the sources.
+/// turned off, from its [`HostSpec::hook_failure`] (ADR-079), with the sources;
+/// a second row for an agent that does something else on Windows (ADR-176).
 fn hook_failure_table() -> Vec<String> {
     let mut lines = vec![
         "| Agent | Hook cannot start, crashes, is killed or exits non-zero | Hook times out | \
@@ -115,23 +116,32 @@ fn hook_failure_table() -> Vec<String> {
             .to_owned(),
         "|---|---|---|---|---|---|---|---|".to_owned(),
     ];
-    for host in hosts() {
+    let rows = hosts().into_iter().flat_map(|host| {
         let spec = host.spec();
-        let facts = &spec.hook_failure;
+        let windows = spec.hook_failure.windows.map(|_| {
+            let name = format!("{} on Windows", spec.display_name);
+            (spec, name, Platform::Windows)
+        });
+        [(spec, spec.display_name.to_owned(), Platform::Linux)]
+            .into_iter()
+            .chain(windows)
+    });
+    for (spec, name, platform) in rows {
+        let facts = spec.hook_failure.on(platform);
         let limit = facts
             .timeout_s
             .map_or_else(|| "not documented".to_owned(), |s| format!("{s} s"));
         // Both columns come from the one state, so they cannot disagree.
-        let (open, strict) = match facts.state() {
+        let (open, strict) = match facts.state(platform) {
             FailState::Closed => ("no".to_owned(), "decided as usual".to_owned()),
             FailState::Open => (
-                format!("yes: {}", facts.open_cases(true).join("; ")),
+                format!("yes: {}", facts.open_cases(platform, true).join("; ")),
                 "every call denied outside `openmoat run` (`hook-fails-open`)".to_owned(),
             ),
             FailState::ClosedFrom((major, minor, patch)) => (
                 format!(
                     "before {major}.{minor}.{patch}: {}",
-                    facts.open_cases(false).join("; ")
+                    facts.open_cases(platform, false).join("; ")
                 ),
                 format!(
                     "every call denied outside `openmoat run` (`hook-fails-open`) unless every \
@@ -149,7 +159,7 @@ fn hook_failure_table() -> Vec<String> {
             .join(" ");
         lines.push(format!(
             "| {} | {} | {} | {limit} | {} | {open} | {strict} | {sources} |",
-            spec.display_name,
+            name,
             facts.fails.words(),
             facts.times_out.words_at(Some(spec.guard_deadline_s())),
             facts.turned_off_by

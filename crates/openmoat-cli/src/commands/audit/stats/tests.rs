@@ -73,7 +73,8 @@ fn the_text_has_a_row_per_agent_and_the_spec_facts() {
     println!("{out}");
     for host in hosts {
         assert!(out.contains(host.display_name()), "{out}");
-        let words = host.spec().hook_failure.fails.words();
+        let facts = host.spec().hook_failure.on(crate::os_version::platform());
+        let words = facts.fails.words();
         assert!(out.contains(&words), "{out}");
     }
     assert!(out.contains("all agents"), "{out}");

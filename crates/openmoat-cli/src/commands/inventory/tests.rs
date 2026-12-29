@@ -118,6 +118,12 @@ fn sample(lock_intact: bool) -> Inventory {
                 signer: "sec@acme.example".into(),
                 manifest_sha256: "cd".repeat(32),
             }),
+            managed: Some(Team {
+                name: "acme".into(),
+                serial: 4,
+                signer: "sec@acme.example".into(),
+                manifest_sha256: "ef".repeat(32),
+            }),
             packs: vec!["cloud".into()],
             deny_rules: 10,
             allow_rules: 4,
@@ -234,6 +240,11 @@ const SCHEMA: &[&str] = &[
     "policy.team.serial",
     "policy.team.signer",
     "policy.team.manifest_sha256",
+    "policy.managed",
+    "policy.managed.name",
+    "policy.managed.serial",
+    "policy.managed.signer",
+    "policy.managed.manifest_sha256",
     "policy.packs",
     "policy.deny_rules",
     "policy.allow_rules",
@@ -355,4 +366,30 @@ fn the_document_passes_the_audit_redaction() {
     let doc = json!({ "agents": [{ "protection": { "reason": format!("token {token}") } }] });
     let shown = collect::redacted(doc).to_string();
     assert!(!shown.contains(&token), "{shown}");
+}
+
+/// The two halves of an unmet run boundary are lines of their own: one is
+/// refused by `openmoat run`, the other by nothing.
+#[test]
+fn each_part_of_the_run_boundary_that_does_not_hold_is_a_drift() {
+    let state = |gaps: &[&str], mcp: &[&str]| {
+        let owned = |parts: &[&str]| parts.iter().map(|p| (*p).to_owned()).collect::<Vec<_>>();
+        crate::protection::required::Boundary {
+            by: "the team bundle `acme`".to_owned(),
+            met: gaps.is_empty() && mcp.is_empty(),
+            gaps: owned(gaps),
+            mcp: owned(mcp),
+        }
+    };
+    assert_eq!(check::boundary(state(&[], &[])), []);
+    let found = check::boundary(state(&["no bubblewrap"], &["`gh`: unprotected"]));
+    assert!(found.iter().all(|d| d.check == "run-boundary"), "{found:?}");
+    let details: Vec<&str> = found.iter().map(|d| d.detail.as_str()).collect();
+    assert_eq!(
+        details,
+        [
+            "`openmoat run` refuses to start here: no bubblewrap",
+            "MCP server not protected: `gh`: unprotected",
+        ]
+    );
 }

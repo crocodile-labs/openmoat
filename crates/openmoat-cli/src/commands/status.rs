@@ -91,7 +91,7 @@ pub fn run(args: &StatusArgs) -> Result<Code> {
             format!("git config {warning}"),
         );
     }
-    if let Ok(policy) = home.load_policy() {
+    if let Ok(policy) = crate::managed_layer::personal_policy(&home) {
         healthy &= agents::sandboxes(&mut shown, &home, &Plan::new(&home, &policy)?, &binary);
     }
     let audit = audit(&mut shown, &home)?;
@@ -338,7 +338,20 @@ fn mcp_line(shown: &mut Shown, home: &Home, binary: &Path) -> bool {
 fn policies(shown: &mut Shown, home: &Home) -> Result<bool> {
     let mut healthy = true;
     let policy_path = home.policy_path();
-    match home.load_policy() {
+    // One that cannot be used is said once: the person's own is shown alone.
+    let policy = match crate::managed_layer::line() {
+        None => home.load_policy(),
+        Some(Ok(line)) => {
+            shown.state(Mark::Ok, "Managed policy", line);
+            home.load_policy()
+        }
+        Some(Err(why)) => {
+            healthy = false;
+            shown.needs(Mark::Broken, "Managed policy", why);
+            crate::managed_layer::personal_policy(home)
+        }
+    };
+    match policy {
         Ok(policy) => {
             let bytes = fs::read(&policy_path)?;
             let digest = crate::integrity::sha256_hex(&bytes);

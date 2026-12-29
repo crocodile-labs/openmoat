@@ -113,6 +113,7 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         fails: crate::FailureOutcome::Runs,
         times_out: crate::FailureOutcome::GuardDenies(crate::Unanswered::Runs),
         timeout_s: Some(120),
+        windows: None,
         turned_off_by: "`--yolo`, or `--config`, `--hooks-dir` or a moved `CLINE_DIR` OpenMoat \
                         did not install into",
         sources: &[

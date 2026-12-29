@@ -31,9 +31,9 @@ mod mode_unix;
 mod tests;
 
 #[cfg(not(unix))]
-use mode_other as mode;
+pub use mode_other::write_readable;
 #[cfg(unix)]
-use mode_unix as mode;
+pub use mode_unix::write_readable;
 
 pub use command::install_command;
 
@@ -41,7 +41,11 @@ pub use command::install_command;
 /// so end-to-end tests never touch the real ones. Release builds do not
 /// contain the check.
 #[cfg(debug_assertions)]
-const TEST_ROOT: &str = "MOAT_TEST_SYSTEM_ROOT";
+pub fn test_root() -> Option<PathBuf> {
+    std::env::var_os("MOAT_TEST_SYSTEM_ROOT")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+}
 
 /// `host`'s managed hook facts, when OpenMoat writes them.
 #[must_use]
@@ -56,18 +60,18 @@ pub fn hooks_of(host: Host) -> Option<&'static ManagedHooks> {
 #[must_use]
 pub fn system_path(file: &SystemFile) -> PathBuf {
     #[cfg(debug_assertions)]
-    if let Some(root) = std::env::var_os(TEST_ROOT).filter(|v| !v.is_empty()) {
+    if let Some(root) = test_root() {
         let rel = file
             .path
             .split_once(":/")
             .map_or(file.path, |(_, rest)| rest);
-        return PathBuf::from(root).join(rel.trim_start_matches('/'));
+        return root.join(rel.trim_start_matches('/'));
     }
     PathBuf::from(file.path)
 }
 
 /// The first of `files` this platform reads, where it is read.
-fn on_this_platform(files: &[SystemFile], platform: Platform) -> Option<PathBuf> {
+pub fn on_this_platform(files: &[SystemFile], platform: Platform) -> Option<PathBuf> {
     files
         .iter()
         .find(|file| file.platforms.contains(&platform))
@@ -232,7 +236,7 @@ pub fn install(home: &Home, config: &HostConfig, binary: &Path, dry_run: bool) -
         return Ok(Done::Written(target));
     }
     let text = content(config, binary)?;
-    if !hooks.root_owned && mode::write_readable(&target, text.as_bytes()).is_ok() {
+    if !hooks.root_owned && write_readable(&target, text.as_bytes(), |_| Ok(())).is_ok() {
         return Ok(Done::Written(target));
     }
     let staged = staged_path(home, host);

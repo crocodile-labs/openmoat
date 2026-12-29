@@ -3,7 +3,9 @@
 //! feature works with which agent cannot claim more than the specs do. The
 //! evidence behind each claim, OS by OS, is `docs/PROTECTION.md`'s.
 
-use openmoat_hosts::{FailureOutcome, Host, HostSpec, Managed, McpSyntax, Plugin};
+use openmoat_hosts::{
+    FailState, FailureOutcome, Host, HostSpec, Managed, McpSyntax, Platform, Plugin,
+};
 
 use crate::cfg::Os;
 use crate::matrix::{anchor, runs};
@@ -133,8 +135,18 @@ fn hook_failure(spec: &HostSpec) -> String {
     if spec.install.is_none() {
         return NONE.to_owned();
     }
-    let facts = &spec.hook_failure;
-    let open = facts.open_cases(true);
+    let elsewhere = hook_failure_on(spec, Platform::Linux);
+    if spec.hook_failure.windows.is_none() {
+        return elsewhere;
+    }
+    let windows = hook_failure_on(spec, Platform::Windows);
+    format!("{elsewhere}; on Windows {windows}")
+}
+
+/// [`hook_failure`] on `platform`.
+fn hook_failure_on(spec: &HostSpec, platform: Platform) -> String {
+    let facts = spec.hook_failure.on(platform);
+    let open = facts.open_cases(platform, true);
     if !open.is_empty() {
         return format!("runs it when the hook {}", open.join("; or "));
     }
@@ -143,11 +155,11 @@ fn hook_failure(spec: &HostSpec) -> String {
     if let FailureOutcome::GuardDenies(_) = facts.times_out {
         return "blocks a slow check; runs it if the guard is stopped or killed".to_owned();
     }
-    match facts.flag_since() {
-        Some((major, minor, patch)) => {
+    match facts.state(platform) {
+        FailState::ClosedFrom((major, minor, patch)) => {
             format!("blocks it from {major}.{minor}.{patch}; earlier versions run it")
         }
-        None => "blocks it".to_owned(),
+        FailState::Closed | FailState::Open => "blocks it".to_owned(),
     }
 }
 

@@ -147,6 +147,9 @@ pub struct PolicyState {
     /// `team` when a team bundle is joined, else `local`.
     pub source: &'static str,
     pub team: Option<Team>,
+    /// The policy this computer's administrator installed (ADR-177). Not in
+    /// what Cloud is sent. One that cannot be used is in [`Self::error`].
+    pub managed: Option<Team>,
     pub packs: Vec<String>,
     pub deny_rules: usize,
     pub allow_rules: usize,
@@ -439,12 +442,24 @@ fn policy(home: &Home) -> PolicyState {
             signer: j.signer,
             manifest_sha256: j.manifest_sha256,
         }),
+        managed: managed(),
         packs,
         deny_rules: deny,
         allow_rules: allow,
         review_rules: review,
         error: loaded.err().map(|e| format!("{e:#}")),
     }
+}
+
+fn managed() -> Option<Team> {
+    let found = crate::managed_layer::read().ok()?;
+    let layer = found.as_ref().as_ref()?;
+    Some(Team {
+        name: layer.manifest.name.clone(),
+        serial: layer.manifest.serial,
+        signer: layer.signer_name().to_owned(),
+        manifest_sha256: layer.digest(),
+    })
 }
 
 fn lock_state(home: &Home, lock: Option<&Lock>) -> LockState {

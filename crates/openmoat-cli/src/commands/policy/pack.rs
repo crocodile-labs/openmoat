@@ -240,12 +240,16 @@ pub fn remove(args: &RemoveArgs) -> Result<Code> {
         packs::sig_path(&home, &args.name),
     ];
     // Taking out a pack's deny or review rules widens: the gate asks then.
-    let widened = home.load_policy().ok().and_then(|before| {
-        let mut after = before.clone();
-        take_out(&mut after, &args.name);
-        let report = crate::widen::compare(&before, &after, &[]).ok()?;
-        (report.widens() || report.unchecked()).then(|| crate::widen::ledger_lines(&report))
-    });
+    // Judged without the administrator's layer, so that one that cannot be
+    // used does not skip the question.
+    let widened = crate::managed_layer::personal_policy(&home)
+        .ok()
+        .and_then(|before| {
+            let mut after = before.clone();
+            take_out(&mut after, &args.name);
+            let report = crate::widen::compare(&before, &after, &[]).ok()?;
+            (report.widens() || report.unchecked()).then(|| crate::widen::ledger_lines(&report))
+        });
     let pass = match &widened {
         Some(_) => Some(crate::gate::pass(&home, "openmoat policy remove")?),
         None => None,

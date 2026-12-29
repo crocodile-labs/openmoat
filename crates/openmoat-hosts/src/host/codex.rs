@@ -96,6 +96,7 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         fails: crate::FailureOutcome::Blocks,
         times_out: crate::FailureOutcome::GuardDenies(crate::Unanswered::Runs),
         timeout_s: Some(600),
+        windows: None,
         turned_off_by: "`[features] hooks = false` in `config.toml` (or `requirements.toml`), \
                         turning the hook off in `/hooks`, or a hook Codex has not been told to \
                         trust",

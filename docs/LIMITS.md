@@ -192,8 +192,9 @@ Each agent's gaps and the reasons are in
   the level, and `openmoat run` refuses them, but an agent started on its own keeps
   running. `hook-and-os-sandbox` means OpenMoat's sandbox settings are in force, not that
   every call is confined (Claude Code's file tools, `WebFetch` and MCP servers run
-  outside its sandbox). The kept sandbox answer lives in `~/.moat`, so a program that runs
-  as you outside any sandbox can change it, as it can change the policy.
+  outside its sandbox). `openmoat-run` asks for the whole agent inside `openmoat run`.
+  The kept sandbox answer lives in `~/.moat`, so a program that runs as you outside any
+  sandbox can change it, as it can change the policy.
 - **Under `openmoat run`, the agent's own login is readable to the commands it runs.**
   Every OS sandbox denies the agents' login and key files (`agent-credentials`) to the
   commands an agent runs; Claude Code's, Codex's and Cursor's sandboxes confine only those
@@ -473,8 +474,8 @@ Each agent's gaps and the reasons are in
   run, no MCP ticket, no proxy credential). Read those rows as what was asked from inside
   the run (ADR-070, ADR-071, ADR-075).
 
-- **Some agents run a call when the hook fails.** Claude Code before 2.1.295 runs a
-  call unchecked if `openmoat` is missing. `sandbox.strict: true` refuses such an agent's
+- **Some agents run a call when the hook fails.** Claude Code before 2.1.295 (on Windows
+  before 2.1.310, ADR-176) runs a call unchecked if `openmoat` is missing. `sandbox.strict: true` refuses such an agent's
   calls outside `openmoat run` (`hook-fails-open`, ADR-149; "If the hook fails" below). Codex, Gemini CLI, Qwen Code and Crush block
   it then, because OpenMoat's hook command exits 2 itself when the guard could not run
   or was killed (ADR-109); under the Antigravity CLI on Linux and macOS the command
@@ -510,7 +511,8 @@ Each agent's gaps and the reasons are in
   documented setting that blocks then; since 1.5.31 at the latest it runs the call after a hook
   that exits non-zero without output, so OpenMoat's hook command prints a deny when the guard is
   missing, crashes or is killed. On Windows, where its hook shell is not documented, the command
-  has no such deny and the call may run. What it does when the hook cannot answer before its
+  has no such deny, so OpenMoat counts the call as run and strict mode refuses the agent there
+  (ADR-176). What it does when the hook cannot answer before its
   time limit or prints bad JSON is not known, so OpenMoat assumes the call runs then (a slow
   guard denies after 30 s, before the 600 s limit `openmoat init` writes);
   `--dangerously-skip-permissions` approves its requests unseen, which OpenMoat cannot see, and
@@ -544,6 +546,7 @@ that fails closed only from a version, unless every copy found reports that vers
 later and OpenMoat's entry carries the flag, and a version that cannot be read is a
 refusal ([POLICY.md](POLICY.md#97-strict-mode-sandboxstrict), ADR-149). `openmoat doctor
 --verbose` lists each agent's state and what holds on this machine.
+An agent that does something else on native Windows has a second row for it (ADR-176).
 The weekly latest-agent job runs the real agents with the hook made to fail and fails
 when an agent runs a call this table says it blocks (ADR-079). Generated from each host's
 `HostSpec::hook_failure` (`OPENMOAT_TEST_UPDATE_DOCS=1 cargo test -p openmoat-hosts --test
@@ -570,6 +573,7 @@ call.
 | Agent | Hook cannot start, crashes, is killed or exits non-zero | Hook times out | Time limit | Turned off (every call runs unchecked) | Fails open | Under `sandbox.strict: true` | Source |
 |---|---|---|---|---|---|---|---|
 | Claude Code | blocks the call from 2.1.295 (`openmoat init` asks for it); runs it before | blocks the call from 2.1.295 (`openmoat init` asks for it); runs it before | 600 s | `disableAllHooks: true` in a settings file (a project's included), `--settings '{"disableAllHooks": true}'`, or deleting the entry | before 2.1.295: cannot start, crashes or exits non-zero; times out | every call denied outside `openmoat run` (`hook-fails-open`) unless every copy found is 2.1.295 or later and OpenMoat's entry carries the flag | [1](https://code.claude.com/docs/en/hooks) |
+| Claude Code on Windows | blocks the call from 2.1.310 (`openmoat init` asks for it); runs it before | blocks the call from 2.1.310 (`openmoat init` asks for it); runs it before | 600 s | `disableAllHooks: true` in a settings file (a project's included), `--settings '{"disableAllHooks": true}'`, or deleting the entry | before 2.1.310: cannot start, crashes or exits non-zero; times out | every call denied outside `openmoat run` (`hook-fails-open`) unless every copy found is 2.1.310 or later and OpenMoat's entry carries the flag | [1](https://code.claude.com/docs/en/hooks) |
 | Codex | blocks the call | blocks the call: OpenMoat's guard answers deny at 30 s, before the agent's limit; runs it only when the guard cannot answer at all (stopped, or killed with the hook command) | 600 s | `[features] hooks = false` in `config.toml` (or `requirements.toml`), turning the hook off in `/hooks`, or a hook Codex has not been told to trust | no | decided as usual | [1](https://learn.chatgpt.com/docs/hooks) [2](https://github.com/openai/codex/blob/rust-v0.166.0/codex-rs/hooks/src/engine/command_runner.rs#L417) |
 | Cursor | blocks the call | blocks the call | 600 s | deleting the entry from `hooks.json`, or an entry without `failClosed: true` (`openmoat status` calls that not protected) | no | decided as usual | [1](https://cursor.com/docs/agent/hooks) |
 | OpenClaw | blocks the call | blocks the call | 45 s | a Gateway that does not load the plugin (disabled in `openclaw.json`, or a load error, which leaves the Gateway running) | no | decided as usual | [1](https://docs.openclaw.ai/plugins/hooks/reference) |
@@ -581,6 +585,7 @@ call.
 | Cline CLI | runs the call | blocks the call: OpenMoat's guard answers deny at 30 s, before the agent's limit; runs it only when the guard cannot answer at all (stopped, or killed with the hook command) | 120 s | `--yolo`, or `--config`, `--hooks-dir` or a moved `CLINE_DIR` OpenMoat did not install into | yes: cannot start, crashes or exits non-zero | every call denied outside `openmoat run` (`hook-fails-open`) | [1](https://github.com/cline/cline/blob/cli-v3.0.74/sdk/packages/core/src/hooks/hook-file-hooks.ts) [2](https://github.com/cline/cline/blob/cli-v3.0.74/sdk/packages/core/src/hooks/subprocess-runner.ts) |
 | goose | blocks the call | blocks the call | 60 s | `disabledPlugins` in a `settings.json`, `enabled: false` under `plugins` in `config.yaml`, a project plugin named `openmoat`, or a `hooks.json` goose cannot read | no | decided as usual | [1](https://github.com/aaif-goose/goose/blob/v1.57.0/crates/goose/src/hooks/mod.rs) |
 | Antigravity CLI | blocks the call | blocks the call: OpenMoat's guard answers deny at 30 s, before the agent's limit; not documented, assumed to run it only when the guard cannot answer at all (stopped, or killed with the hook command) | 600 s | `enabled: false` on the entry (a project's `.agents/hooks.json` included), or deleting it | no | decided as usual | [1](https://antigravity.google/docs/hooks?tab=cli) [2](https://github.com/crocodile-labs/openmoat/actions/runs/52354496729) |
+| Antigravity CLI on Windows | runs the call | blocks the call: OpenMoat's guard answers deny at 30 s, before the agent's limit; not documented, assumed to run it only when the guard cannot answer at all (stopped, or killed with the hook command) | 600 s | `enabled: false` on the entry (a project's `.agents/hooks.json` included), or deleting it | yes: cannot start, crashes or exits non-zero | every call denied outside `openmoat run` (`hook-fails-open`) | [1](https://antigravity.google/docs/hooks?tab=cli) [2](https://github.com/crocodile-labs/openmoat/actions/runs/52354496729) |
 | Qwen Code | blocks the call | blocks the call: OpenMoat's guard answers deny at 30 s, before the agent's limit; runs it only when the guard cannot answer at all (stopped, or killed with the hook command) | 600 s | `disableAllHooks: true` in a settings file (whether a project's turns the person's hooks off was not verified, so OpenMoat assumes it does), `--safe-mode`, `--bare`, or deleting the entry | no | decided as usual | [1](https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/) [2](https://github.com/QwenLM/qwen-code/blob/main/packages/core/src/hooks/hookRunner.ts) [3](https://github.com/QwenLM/qwen-code/blob/main/packages/core/src/core/toolHookTriggers.ts) |
 | Crush | blocks the call | blocks the call: OpenMoat's guard answers deny at 30 s, before the agent's limit; runs it only when the guard cannot answer at all (stopped, or killed with the hook command) | 600 s | deleting the entry: no setting turns hooks off, and the hooks of every configuration file are appended to one another | no | decided as usual | [1](https://github.com/charmbracelet/crush/blob/main/docs/hooks/README.md) [2](https://github.com/charmbracelet/crush/blob/main/internal/hooks/runner.go) |
 | Continue CLI | runs the call | runs the call | 600 s | always: the released Continue CLI fires no hook | yes: cannot start, crashes or exits non-zero; times out | every call denied outside `openmoat run` (`hook-fails-open`) | [1](https://github.com/continuedev/continue/blob/main/extensions/cli/src/hooks/hookRunner.ts) |
@@ -910,7 +915,7 @@ exits, and `openmoat restore` puts them back ([USAGE.md](USAGE.md#put-the-projec
 A team bundle and the inventory ([TEAM.md](TEAM.md), ADR-119) work without a server, and
 so without anything that can act on a machine from outside it.
 
-- **Updates wait for a person.** Only `openmoat team update`, from the person's terminal,
+- **Updates of a joined team wait for a person.** Only `openmoat team update`, from the person's terminal,
   installs a newer bundle: an MDM tool or a script that places one in the folder changes
   nothing until then, and `openmoat inventory --check` reports that it waits. A rule the
   team adds today reaches a machine when its person updates.
@@ -926,3 +931,61 @@ so without anything that can act on a machine from outside it.
 - **Versions are what the agents' programs report** on the search path of whoever runs
   the inventory; an agent installed elsewhere, or one whose program cannot be asked,
   reports `unknown`.
+
+### The administrator's layer
+
+What `openmoat managed install` puts in force for every account
+([TEAM.md](TEAM.md#rules-for-every-account-installed-as-root), ADR-177) binds OpenMoat's hook
+and `openmoat run`, not the machine.
+
+- **A developer can remove their own hook.** It is in their own files. There is no
+  system-wide hook yet: until there is, a developer can take the hook out, run another
+  `openmoat`, or run an agent built without hooks, and the layer then decides nothing.
+- **With sudo, a change is detected, not prevented.** Root can edit or remove the layer.
+  `openmoat managed status --check`, run by the administrator's own tool, reports it. A
+  developer who can also change that tool, or the program it runs, can make it report
+  anything.
+- **A container or namespace with its own `/etc` has no layer.** On WSL whoever runs the
+  distribution is root in it.
+- **A folder above the layer that others may write.** One of them can move the layer's folder
+  away, and the guard then sees no layer. `managed install` refuses such a folder; one opened
+  later is found by the scheduled check only.
+- **A macOS access list that grants another account a write** is refused by that account's
+  guard and reported by the scheduled check. This account's guard does not see it. Access
+  lists of network file systems are not looked at.
+- **An agent's own sandbox does not hold paths only the layer denies.** The hook and
+  `openmoat run` do.
+- **A withheld update is not refused.** The scheduled check reports a serial below the one it
+  is given.
+- **Whoever has the signing key** can add rules that stop every agent. Loosening needs the
+  bundle's serial in the root command as well.
+- **No layer on Windows yet.**
+
+### What a required level cannot do
+
+OpenMoat refuses the calls of any agent whose hook runs outside the required boundary. It
+reports, but cannot stop, an agent started without the hook. That holds for every level of `require:`
+([POLICY.md §9.2](POLICY.md#92-required-protection-level-require)), `openmoat-run` included.
+
+- **An agent that never calls OpenMoat is not refused.** A sandboxed-start shim is a
+  convenience: the agent's real program still starts by its own path. To block that, use
+  your organisation's own controls, such as application control in your MDM tool or a
+  managed image.
+- **The person owns the installation.** They can run `openmoat team leave` or `openmoat
+  uninstall`, and a program that runs as them outside any sandbox can rewrite `~/.moat`.
+- **A new requirement is not immediate.** It reaches a machine when its person runs
+  `openmoat team update`.
+- **Finding an agent that ran without the hook is late and incomplete.** It relies on the
+  machine's own report and on the session files an agent leaves. Which files those are is
+  not known for goose, Hermes Agent, the Antigravity CLI, Crush, Cursor's editor or the
+  Cline extension.
+- **The Continue CLI, and agents OpenMoat does not know, have no hook to deny with.**
+- **Native Windows has no full boundary today.** `require.run: full-boundary` refuses every
+  run there; use WSL2.
+- **A local MCP server cannot meet everything at once.** One wrapped with `openmoat mcp
+  proxy` does not start inside `openmoat run`, and `full-boundary` reports an unwrapped one
+  as not met (ADR-077).
+
+What helps most beside a required level is to keep valuable credentials out of the
+machine's normal environment and give them only to confined sessions, so an agent outside
+the boundary has less to reach. OpenMoat does not set that up for you.

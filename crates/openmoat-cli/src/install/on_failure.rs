@@ -24,32 +24,37 @@ use openmoat_hosts::Host;
 use super::host_version::parse;
 use super::host_version::{Version, version_at};
 
+/// The versions of the copies found so far in this process, by host: `None` for
+/// a copy that does not say its own.
+type Asked = Mutex<Vec<(Host, Vec<Option<Version>>)>>;
+
 /// Whether `host`'s entries that ask for it carry the flag that blocks a
-/// failed hook's call: every copy found reads it ([`all_read`]). `false` for
-/// a host whose spec names no such flag. Asked once per host and process.
+/// failed hook's call: every copy found reads it. `false` for a host whose
+/// spec names no such flag.
 pub fn blocks_on_failure(host: Host) -> bool {
-    static ASKED: OnceLock<Mutex<Vec<(Host, bool)>>> = OnceLock::new();
-    let Some(since) = since(host) else {
-        return false;
-    };
+    since(host).is_some_and(|since| every_copy_from(host, since))
+}
+
+/// Whether every copy of `host` found is `since` or later ([`all_from`]). The
+/// copies are asked once per host and process.
+pub fn every_copy_from(host: Host, since: Version) -> bool {
+    static ASKED: OnceLock<Asked> = OnceLock::new();
     let asked = ASKED.get_or_init(|| Mutex::new(Vec::new()));
-    if let Some((_, known)) = asked
-        .lock()
-        .ok()
-        .and_then(|a| a.iter().find(|(h, _)| *h == host).copied())
+    if let Ok(asked) = asked.lock()
+        && let Some((_, versions)) = asked.iter().find(|(h, _)| *h == host)
     {
-        return known;
+        return all_from(versions, since);
     }
     let mut versions: Vec<Option<Version>> = super::bundled::copies(host)
         .iter()
         .map(|c| Some(c.version))
         .collect();
     on_path(host, &mut versions);
-    let blocks = all_read(&versions, since);
+    let every = all_from(&versions, since);
     if let Ok(mut asked) = asked.lock() {
-        asked.push((host, blocks));
+        asked.push((host, versions));
     }
-    blocks
+    every
 }
 
 /// The version from which `host` reads the flag, when its entries ask for it.
@@ -76,7 +81,7 @@ pub fn reads_flag(host: Host, version: Version) -> bool {
 
 /// Whether the copies found, each with its version (`None` when it could not
 /// be read), all are `since` or later; `false` when none was found.
-fn all_read(versions: &[Option<Version>], since: Version) -> bool {
+fn all_from(versions: &[Option<Version>], since: Version) -> bool {
     !versions.is_empty() && versions.iter().all(|v| v.is_some_and(|v| v >= since))
 }
 
@@ -138,11 +143,11 @@ mod tests {
     fn every_copy_found_must_read_the_flag() {
         let since = (2, 1, 295);
         let new = Some((2, 1, 318));
-        assert!(all_read(&[new], since));
-        assert!(all_read(&[new, Some((2, 1, 295))], since));
-        assert!(!all_read(&[new, Some((2, 1, 200))], since));
-        assert!(!all_read(&[new, None], since));
-        assert!(!all_read(&[], since));
+        assert!(all_from(&[new], since));
+        assert!(all_from(&[new, Some((2, 1, 295))], since));
+        assert!(!all_from(&[new, Some((2, 1, 200))], since));
+        assert!(!all_from(&[new, None], since));
+        assert!(!all_from(&[], since));
     }
 
     /// A host whose spec names no flag is never asked, and never gets it.

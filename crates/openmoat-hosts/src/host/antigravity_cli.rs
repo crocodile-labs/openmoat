@@ -112,6 +112,13 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         fails: crate::FailureOutcome::Blocks,
         times_out: crate::FailureOutcome::GuardDenies(crate::Unanswered::NotDocumented),
         timeout_s: Some(600),
+        // The command has no deny of its own there (`hook_file.rs`), and no
+        // run has shown what `agy` does: taken to run the call, as it does
+        // elsewhere after a hook that fails without output.
+        windows: Some(crate::WindowsFailure {
+            fails: crate::FailureOutcome::Runs,
+            times_out: crate::FailureOutcome::GuardDenies(crate::Unanswered::NotDocumented),
+        }),
         turned_off_by: "`enabled: false` on the entry (a project's `.agents/hooks.json` \
                         included), or deleting it",
         sources: &[
@@ -226,11 +233,10 @@ pub(crate) static SPEC: HostSpec = HostSpec {
     // stdout, and no exit code; the build-plugins guide says a hook must "exit
     // with code `0` and write a JSON response object to `stdout`" and that "any
     // non-zero exit code is logged as a hook execution error and ignored
-    // (failing open)". The weekly run 43254846914 (2026-11-12) saw the opposite
-    // of that for a failing hook: exit 1 with no output, and a missing binary,
-    // blocked the call. Exit 0 with the deny on stdout blocks under both
-    // readings; exit 2 blocks only under the observed one. A deny the guard
-    // could not write still exits 2, the one signal left (`HOST.md`).
+    // (failing open)", which 1.5.31 and later do; the weekly run 43254846914
+    // (2026-11-12) had seen a failing hook block the call. Exit 0 with the deny
+    // on stdout blocks under both; exit 2 blocked only in that run. A deny the
+    // guard could not write still exits 2, the one signal left (`HOST.md`).
     deny_exit: 0,
     // The project's own files that hold hooks laid out as the hook file
     // (ADR-109).

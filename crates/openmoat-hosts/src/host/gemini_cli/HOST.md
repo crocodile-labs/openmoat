@@ -99,7 +99,8 @@ missing `openmoat` exits 127, a killed one 128 and the signal) into exit 2 with 
 on stderr (ADR-109), so those block the call. A slow hook never reaches the timeout: the
 guard answers deny on its own at its 30 s deadline, before the 600 s `openmoat init`
 writes (ADR-120). A timeout still runs the call when the guard cannot answer at all before
-it (stopped, or killed together with the hook command).
+it (stopped, or killed together with the hook command). On Windows the tail is
+PowerShell's and does the same; an exit 2 that prints nothing would run the call.
 
 ## Known gaps
 

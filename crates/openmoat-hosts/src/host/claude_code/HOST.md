@@ -91,7 +91,8 @@ non-zero other than 2, or times out (default 600 s); from 2.1.295 it blocks it
 (`openmoat init` sets `onFailure: "block"`). On Windows without Git for Windows or Git
 Bash, before 2.1.310 a hook's block, its exit 2 included, can still let the call through
 (changelog 2.1.299, 2.1.309, 2.1.310); `openmoat status` and `openmoat doctor` warn about
-such a version as an advisory.
+such a version as an advisory, and count it as running the call when the hook fails, and
+`sandbox.strict: true` trusts Claude Code there only from 2.1.310 (ADR-176).
 
 `openmoat init` writes `onFailure` only when every Claude Code it finds reads it (2.1.295
 or later), since a key an older version rejects can stop every hook in the file: the

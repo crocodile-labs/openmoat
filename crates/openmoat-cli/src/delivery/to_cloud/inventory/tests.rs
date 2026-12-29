@@ -127,6 +127,12 @@ fn inventory(agent: collect::Agent, servers: Vec<collect::McpServer>, error: Str
             version: None,
             source: "local",
             team: None,
+            managed: Some(collect::Team {
+                name: "layer-of-the-administrator".into(),
+                serial: 3,
+                signer: "layer-of-the-administrator".into(),
+                manifest_sha256: "cd".repeat(32),
+            }),
             packs: Vec::new(),
             deny_rules: 1,
             allow_rules: 0,
@@ -226,6 +232,7 @@ fn the_snapshot_carries_no_path_name_or_error_text() {
         "cannot parse",
         "has no hook",
         "npx",
+        "layer-of-the-administrator",
     ] {
         assert!(!json.contains(needle), "{needle} in {json}");
     }

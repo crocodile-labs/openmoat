@@ -10,7 +10,8 @@ pub enum Code {
     Ok = 0,
     /// The program `moat run` started exited with another status or was
     /// killed, or a layer `openmoat bench --report` exercised failed
-    /// (ADR-065). Never a verdict.
+    /// (ADR-065), or a scheduled check (`openmoat inventory --check`, `openmoat
+    /// managed status --check`) found a difference. Never a verdict.
     Failed = 1,
     /// Verdict `deny`. Claude Code and Codex treat exit 2 as a blocking hook result.
     Deny = 2,

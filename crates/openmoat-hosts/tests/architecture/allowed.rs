@@ -100,6 +100,9 @@ pub const ALLOWED_IN_SCRIPTS: &[(&str, usize)] = &[
     ("ci/latest-agents/fake_openai.py", 3),
     ("ci/latest-agents/test_after_call.py", 24),
     ("ci/latest-agents/test_check.py", 5),
+    // Not in the review: the guard needs one host to answer as, and the hook
+    // input the script writes is in that host's own format.
+    ("ci/managed-layer-root.sh", 1),
     ("smoke-real-agents.sh", 96),
     // Not in the review: text for people (a label's description, the demo
     // recording, the "how it works" picture).

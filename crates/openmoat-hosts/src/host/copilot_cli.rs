@@ -107,6 +107,7 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         fails: crate::FailureOutcome::Blocks,
         times_out: crate::FailureOutcome::GuardDenies(crate::Unanswered::Runs),
         timeout_s: Some(600),
+        windows: None,
         turned_off_by: "`disableAllHooks: true` in a hook file or in a repository's \
                         `settings.json`, or deleting the hook file",
         sources: &[

@@ -28,8 +28,8 @@ disagree, the code wins.
 
 The entry is Claude Code's nested layout with one command hook named `openmoat`; its
 `command` is a shell string, the binary quoted for `sh`. On Windows the entry sets
-`shell: powershell` and ends with `if (-not $?) { exit 2 }`, so a guard that cannot start
-still blocks; this was not tried. `*` matches every tool: a regular expression would not
+`shell: powershell` and ends in the same tail for PowerShell, so a guard that cannot start or
+was killed still blocks; no real Qwen Code was run there. `*` matches every tool: a regular expression would not
 reach the Claude Code names (`Bash`, `Write|Edit`) Qwen Code also accepts. A timeout of
 1000 or more would be read as milliseconds.
 

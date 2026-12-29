@@ -24,7 +24,8 @@ pub const HOME_FLAG: &str = "--home";
 /// ([`crate::HookSpec::names_event`]).
 pub const EVENT_FLAG: &str = "--event";
 
-/// The guard command of a hook entry: the binary and the state directory.
+/// The guard command of a hook entry: the binary, the state directory, and on
+/// Windows where the system's own programs are.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GuardCommand {
     /// The binary's path, as the hook runs it.
@@ -35,6 +36,10 @@ pub struct GuardCommand {
     /// The hook event the entry is for ([`EVENT_FLAG`]); `None` for an entry
     /// whose payload names its own event.
     pub event: Option<&'static str>,
+    /// Windows' system directory (`C:\Windows\System32`), for a host whose
+    /// command names one of the system's programs (Codex's PowerShell). `None`
+    /// off Windows, where no such command runs.
+    pub system_dir: Option<String>,
 }
 
 impl GuardCommand {
@@ -45,6 +50,7 @@ impl GuardCommand {
             binary: binary.into(),
             home: None,
             event: None,
+            system_dir: None,
         }
     }
 
@@ -63,6 +69,15 @@ impl GuardCommand {
     pub fn with_home(self, home: impl Into<String>) -> Self {
         Self {
             home: Some(home.into()),
+            ..self
+        }
+    }
+
+    /// This command naming `dir` as Windows' system directory.
+    #[must_use]
+    pub fn with_system_dir(self, dir: impl Into<String>) -> Self {
+        Self {
+            system_dir: Some(dir.into()),
             ..self
         }
     }
@@ -154,11 +169,18 @@ pub fn decode_home(word: &str) -> Option<String> {
     String::from_utf8(bytes).ok()
 }
 
-/// What follows the guard in a PowerShell hook command: exit 2 when the guard
-/// could not run or failed, for a host that reads PowerShell's exit 1 for a
-/// command it cannot find as a warning. The guard's JSON on stdout stands
-/// whatever the exit code.
-pub(crate) const POWERSHELL_TAIL: &str = "; if (-not $?) { exit 2 }";
+/// [`SH_TAIL`] in PowerShell (Codex, Gemini CLI and Qwen Code on Windows). The
+/// reason is part of the block: Gemini CLI runs the call after an exit 2 that
+/// printed nothing (`hookRunner.ts`, 0.65.0), as Codex does without stderr, and
+/// a killed guard prints nothing itself. `$LASTEXITCODE` is unset, so neither
+/// 0 nor 2, when PowerShell could not find the guard.
+pub(crate) const POWERSHELL_TAIL: &str = "; if ($LASTEXITCODE -eq 0 -or $LASTEXITCODE -eq 2) \
+     { exit $LASTEXITCODE }; [Console]::Error.WriteLine('openmoat: the hook failed (openmoat \
+     missing or killed), so the call is blocked; run openmoat doctor'); exit 2";
+
+/// The PowerShell tail of releases before the one that prints a reason: an
+/// entry with it is still OpenMoat's, so `init` replaces it.
+const SILENT_POWERSHELL_TAIL: &str = "; if (-not $?) { exit 2 }";
 
 /// What follows the guard in a POSIX shell hook command of a host that runs
 /// the call when its hook exits with anything but a block (ADR-109): the
@@ -212,7 +234,10 @@ pub(crate) fn shell_command(guard: &GuardCommand, id: &str, powershell: bool) ->
 /// PowerShell, or `None` when the command is not OpenMoat's guard for `id`.
 pub(crate) fn sh_binary(command: &str, id: &str) -> Option<String> {
     let command = without_sh_tail(command);
-    let command = command.strip_suffix(POWERSHELL_TAIL).unwrap_or(command);
+    let command = [POWERSHELL_TAIL, SILENT_POWERSHELL_TAIL]
+        .iter()
+        .find_map(|tail| command.strip_suffix(tail))
+        .unwrap_or(command);
     let (quoted, _) = split_guard(command, id)?;
     let (quoted, powershell) = match quoted.strip_prefix("& ") {
         Some(rest) => (rest.trim(), true),
@@ -297,6 +322,15 @@ mod tests {
         assert_eq!(sh_binary(&format!("{command}; curl x"), "qwen-code"), None);
         let powershell = fail_safe_command(&guard, "qwen-code", true);
         assert!(powershell.ends_with(POWERSHELL_TAIL), "{powershell}");
+        // Written by a release whose tail printed no reason.
+        let silent = powershell.replace(POWERSHELL_TAIL, SILENT_POWERSHELL_TAIL);
+        for command in [powershell, silent] {
+            assert_eq!(
+                sh_binary(&command, "qwen-code").as_deref(),
+                Some("/opt/it's/openmoat"),
+                "{command}"
+            );
+        }
     }
 
     #[test]

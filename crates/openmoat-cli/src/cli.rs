@@ -10,7 +10,9 @@ mod approvals;
 mod audit;
 mod cloud;
 mod credential;
+mod guard;
 mod init;
+mod managed;
 mod mcp;
 mod policy;
 mod provenance;
@@ -33,7 +35,9 @@ pub use cloud::{
     CloudCommand, CloudEnrolArgs, CloudMcpCommand, CloudMcpConnectArgs, CloudStatusArgs,
 };
 pub use credential::CredentialCommand;
+pub use guard::GuardArgs;
 pub use init::{InitExtraArgs, InitManagedArgs, InitMcpArgs};
+pub use managed::{ManagedCommand, ManagedInstallArgs, ManagedStatusArgs};
 pub use mcp::{
     McpAcceptArgs, McpCommand, McpLoginArgs, McpProxyArgs, McpRemoteArgs, McpUnwrapArgs,
     McpWrapArgs,
@@ -218,6 +222,12 @@ start on this machine is named with why. Guide: docs/USAGE.md, \"How each agent 
     Team {
         #[command(subcommand)]
         command: TeamCommand,
+    },
+    /// The policy this computer's administrator installed for every account (ADR-177):
+    /// it adds to your own and only narrows it.
+    Managed {
+        #[command(subcommand)]
+        command: ManagedCommand,
     },
     /// Your organisation's OpenMoat Cloud (ADR-152): enrol this machine, see what it
     /// shares, leave. Metadata only unless you turn more on; nothing is sent until you
@@ -816,38 +826,6 @@ pub enum BenchFormat {
     Text,
     Json,
     Markdown,
-}
-
-#[derive(Debug, Args)]
-pub struct GuardArgs {
-    /// Host whose hook payload is on stdin.
-    #[arg(long, value_parser = parse_host())]
-    pub host: Host,
-
-    /// Set only by `openmoat run` for a call it relays from inside its sandbox
-    /// (ADR-028): the command runs in that sandbox (ADR-039). Not for hooks.
-    #[arg(long, hide = true)]
-    pub relayed: bool,
-    /// Record that the host loaded OpenMoat's plugin, and read no payload
-    /// (run by the plugin as it loads; `openmoat status` reports it).
-    #[arg(long)]
-    pub heartbeat: bool,
-    /// Run from an OpenMoat package installed through the agent's own plugin
-    /// channel (ADR-099): decide the call, or give no decision where `openmoat
-    /// init`'s own hook for the agent is installed and pinned, so each call is
-    /// decided once. `openmoat doctor` reports what it did last.
-    #[arg(long, conflicts_with = "home")]
-    pub plugin: bool,
-    /// The state directory to decide with, as `openmoat init` writes it into
-    /// the hook (ADR-071). It wins over `MOAT_HOME`, and a `MOAT_HOME` that
-    /// names another directory makes the guard deny.
-    #[arg(long, value_name = "DIR")]
-    pub home: Option<String>,
-    /// The hook event the entry was installed for, as `openmoat init` writes
-    /// it for an agent whose payloads name none (GitHub Copilot CLI): the
-    /// payload is read as that event's, never as another's.
-    #[arg(long, value_name = "EVENT")]
-    pub event: Option<String>,
 }
 
 #[derive(Debug, Args)]

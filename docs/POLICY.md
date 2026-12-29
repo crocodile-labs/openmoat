@@ -72,7 +72,7 @@ require_signed_repo_policy: false   # optional: trust a repository policy only w
 
 require:                            # optional: the least protection level of each agent; below it every call is denied (§9.2)
   run: full-boundary                #   `openmoat run` starts only with its full boundary (§9.3)
-  protection: hook-and-os-sandbox   #   every agent: hook-only or hook-and-os-sandbox
+  protection: hook-and-os-sandbox   #   every agent: hook-only, hook-and-os-sandbox or openmoat-run
   agents:                           #   per agent, by host id, in place of `protection` for it
     gemini-cli: hook-only
 
@@ -2022,7 +2022,7 @@ hooks:
 | deny | `org-key-windows` | read **and** write of `C:/ProgramData/OpenMoat/` on Windows, where an administrator installs OpenMoat Cloud's organisation key (`org.key`, ADR-156): with it a process can test guesses against the organisation's command hashes. `kernel-self` denies the same folder on macOS (`/Library/Application Support/OpenMoat/`) and Linux (`/etc/openmoat/`). `hook_only` (§2): the agents' OS sandbox rules are made from `kernel-self`'s reads and take absolute Unix paths only, so the Windows path is a group of its own that the hook applies (a shell command naming it, with `\` or `/` and in any case where file names ignore case, the file tools, MCP arguments) and no OS sandbox applies |
 | allow | `openmoat-readonly` | OpenMoat's own commands that read no state and change nothing, by either name and by path (`target/debug/openmoat`): `--help`, `-h`, `help`, `--version`, `-V`, `<command> --help` (one subcommand word, or `policy`/`mcp`/`proxy`/`sandbox`/`audit` and one), `policy lint FILE` (the file is an `fs.read`, decided by the path rules), `policy check …` and `demo`. `kernel-self` takes exactly these forms out of its denies; `openmoat allow -- --help`, a wrapped command (`script … openmoat allow --help`) and a second command on the line (`openmoat --help; openmoat allow --last`) stay denied |
 | deny | `agent-folders` | writes to the folders `.github` and `.github/copilot` themselves, at any depth, so they cannot be renamed away and back around `.github/copilot/settings.json` (`mv .github g`). `hook_only` (§2): the host sandboxes and `openmoat run` do not deny them, so a sandboxed command may still create a `.github` (a clone, a package that ships one) |
-| deny | `managed-settings` | since 0.17.0: writes to the agents' system-wide settings, which outrank the user's and the project's and can turn every hook off: Claude Code's managed settings folder (`/Library/Application Support/ClaudeCode/`, `/etc/claude-code/`, `C:/Program Files/ClaudeCode/`: `managed-settings.json`, `managed-settings.d/`, `managed-mcp.json`), Gemini CLI's system settings and defaults (`/Library/Application Support/GeminiCli/`, `/etc/gemini-cli/`, `C:/ProgramData/gemini-cli/`) and Codex's (`/etc/codex/`, `C:/ProgramData/OpenAI/Codex/`); the folders are generated from each host spec's `system_settings`. An administrator deploys them; on WSL `/etc/claude-code` is writable by the user. `hook_only` (§2): the host sandboxes grant no write there |
+| deny | `managed-settings` | writes to the folder of the policy this computer's administrator installed for OpenMoat (§13); since 0.17.0: writes to the agents' system-wide settings, which outrank the user's and the project's and can turn every hook off: Claude Code's managed settings folder (`/Library/Application Support/ClaudeCode/`, `/etc/claude-code/`, `C:/Program Files/ClaudeCode/`: `managed-settings.json`, `managed-settings.d/`, `managed-mcp.json`), Gemini CLI's system settings and defaults (`/Library/Application Support/GeminiCli/`, `/etc/gemini-cli/`, `C:/ProgramData/gemini-cli/`) and Codex's (`/etc/codex/`, `C:/ProgramData/OpenAI/Codex/`); the folders are generated from each host spec's `system_settings`. An administrator deploys them; on WSL `/etc/claude-code` is writable by the user. `hook_only` (§2): the host sandboxes grant no write there |
 | deny | `wsl-crossing` | Windows: work handed to the Windows Subsystem for Linux, whose files and commands no Windows path rule names (ADR-083). Words are read as Win32 reads a path (either slash, any case, trailing dots and spaces, an NTFS stream, `.` and empty parts, with or without `.exe`). `@wsl <launcher>`: a command whose program is `wsl`, `wslg`, `wslconfig` (`wslcon~N`), `bash.exe` in `System32`, `Sysnative`, `SysWOW64` or under `WinSxS`, or a listed Store distribution's launcher (`ubuntu`, `ubuntu2204`, `debian`, `kali`, …); also the program word of each `cmd`, `powershell` or `pwsh` segment after the shell's options (read from tables: PowerShell's values skipped, `cmd`'s `/cwsl` and `//c`; a bare `bash` there too), the program a launching program names (`start`, `Start-Process`, `saps`, `explorer`, `wt`, `runas`, `conhost`, `Invoke-Item`), `./bash.exe` run in a system folder, and a hard link to a launcher (`fsutil hardlink`, `mklink /H`, `New-Item -ItemType HardLink`); `@wsl share`: a word starting with `\\` or `//` with `wsl$` or `wsl.localhost` as a component (`net use Z: \\wsl$\Ubuntu`, `-Path:\\wsl$\x`, the `\\?\UNC\` and `GLOBALROOT` forms, a `file:` URL); reads and writes of those paths (case-insensitive where paths are), and reads of the launchers in `C:/Windows` and `C:/Program Files/WSL`, so a renamed copy is denied too. A runner line that is not simple (PowerShell: any `$` outside single quotes, parenthesis, bracket, brace, `::`, `@`, backquote, call operator, `-join`/`-replace`/`-split`/`-f` operator, `New-Object`, `Add-Type`; `cmd`: `^`, `%`, `!`, a block, `for`, `call`) or built at run time (`^`, `%x%`, `!x!`, joined strings, a `$` or `(` after `&`, `$( … )` in a double-quoted string, `iex`, `gcm`, `icm`, `[scriptblock]`, `-EncodedCommand`, an unknown PowerShell option, any `wt` line, a `>` into a script file, `forfiles` with `/m` or `@path`, a launching program's `$` or `(` program, a `*` or `?` in a program word or a path under `Windows\` or `Program Files\WSL\`), one that names `wsl`, `wslg`, `wslconfig` or `bash` anywhere, and `./bash.exe` in a folder not known are `@opaque-code <runner>`, which `opaque-code` holds for review. A bare `bash` elsewhere (Git Bash's) is not a launcher. `hook_only` (§2) |
 | deny | `shell-rc` | writes to `~/.zshrc`, `~/.bashrc`, `~/.profile` and friends, to the login and logout files (`~/.zlogin`, `~/.zlogout`, `~/.bash_login`, `~/.bash_logout`, `~/.login`), the other shells' startup files (fish's `~/.config/fish/config.fish`, `conf.d/` and `functions/`, `~/.cshrc`, `~/.tcshrc`, `~/.kshrc`, `~/.mkshrc`) and the drop-in folders `~/.bashrc.d/` and `~/.zshrc.d/`, and to the files curl and wget read on every run (`~/.curlrc`, `~/_curlrc`, `~/.config/curlrc`, `~/.wgetrc`, `~/.config/wget/`) |
 | deny | `cloud-metadata` | network to instance metadata and link-local services (`169.254.*`, `fe80:*`, `fd00:ec2::254`, `100.100.100.200`, `metadata.google.internal`, `metadata.goog`), for shell network and for a host fetch tool alike |
@@ -2835,10 +2835,31 @@ require:
 |---|---|
 | `hook-only` | OpenMoat's hook decides the agent's calls |
 | `hook-and-os-sandbox` | the hook decides, and an OS sandbox from OpenMoat holds the commands the agent runs: the agent's own sandbox as OpenMoat set it up (Claude Code, Codex and Cursor; not on native Windows), or `openmoat run` |
+| `openmoat-run` | the call comes from inside `openmoat run`, whose sandbox holds the whole agent; an agent's own sandbox does not count (ADR-175) |
 
 An entry in `agents` (a host id, as `openmoat status --format json` names it) takes the
 place of `protection` for that agent; an id OpenMoat does not know is an error, so a typo
 cannot drop an agent's level.
+
+`openmoat-run` is for an agent that must never work outside `openmoat run`. Before you ask
+for it:
+
+- **Pair it with `run: full-boundary`** (§9.3). Alone it accepts any run that starts, the
+  weaker Linux and Windows tiers included.
+- **Ask for it per agent.** Claude Code, Codex and Cursor must then start with `openmoat
+  run` and their own sandbox off, because sandboxes do not nest ([SANDBOX.md](SANDBOX.md)),
+  and `openmoat confine` writes no shim for them. The Cline CLI, OpenCode and the
+  Antigravity CLI cannot start in a run yet, so every call of theirs is denied.
+- **Update OpenMoat on every machine first.** An older release does not know the level, so
+  the policy does not load there: governed calls are denied, and a team bundle that names it
+  is not installed.
+
+```yaml
+require:
+  run: full-boundary
+  agents:
+    gemini-cli: openmoat-run
+```
 
 What happens below the level:
 
@@ -2853,19 +2874,27 @@ What happens below the level:
 
   The step is `openmoat sandbox sync` when OpenMoat's sandbox settings for the agent are
   missing or differ from the policy, `openmoat run` for an agent OpenMoat writes no
-  sandbox for, and `openmoat policy edit` (lower that agent's line) where no OS sandbox exists
-  on this system.
+  sandbox for, and lowering that agent's level where `openmoat run` cannot start it: no OS
+  sandbox exists on this system, or OpenMoat has no `openmoat run` command for the agent
+  (the message says why). The message names who can lower it: you, with `openmoat policy
+  edit`, for your own policy; whoever maintains the repository policy, the pack or the team
+  bundle for a level that came from there, which an edit of your own policy does not change.
 - **`openmoat run` refuses to start** a program it cannot bring to the level: any program
-  when it has no sandbox on this system and `hook-and-os-sandbox` is required, a program
+  when it has no sandbox on this system and `hook-and-os-sandbox` or `openmoat-run` is
+  required, a program
   that is no agent OpenMoat knows (no hook of OpenMoat's would check its calls; only
   `protection` applies to it), and an agent whose hook does not run. Calls inside the run
-  meet `hook-and-os-sandbox`.
+  meet every level.
 - **`openmoat status` and `openmoat doctor`** add a row under the agent:
   `required: hook + OS sandbox (your policy), met` or `…, not met, so every call is
   denied: <what is missing>; to meet it, <step>`. An unmet level is a problem (exit 64),
   the home screen says `below the required …`, and `--format json` has a `required`
   object per agent (`level`, `by`, `met`, `missing`, `fix`). They show the level in force
-  in the current directory, the repository policy's included.
+  in the current directory, the repository policy's included. An agent whose
+  sandboxed-start shim is in place and unchanged, and can start `openmoat run` here, is
+  shown as `met when it starts through its shim; every call of any other start is denied`
+  (`by_shim` in the JSON). That is a report only: the guard still decides each call by
+  where it comes from.
 
 Where it comes from: your policy, the project's repository policy (§10) and the installed
 packs (§11) can each have a `require:` section. An agent must be at the highest level any
@@ -2910,8 +2939,8 @@ policy, a repository policy (§10) and a pack (§11) can each turn it on; none c
 off. It applies to every program `openmoat run` starts. `openmoat status` and `openmoat
 doctor` say whether it holds here, and an unmet requirement is a problem (exit 64).
 
-It is about `openmoat run`, so an agent started without it is not refused: use
-`require.protection` for that (§9.2).
+It is about `openmoat run`, so an agent started without it is not refused: use the level
+`openmoat-run` for that (§9.2).
 
 **Environment.** Under the setting only an allowlist of inherited variables reaches the
 program, so a cloud credential in your shell does not reach the agent:
@@ -2997,7 +3026,8 @@ sandbox:
 ```
 
 With `start`, the agent starts without OpenMoat's hook: only `openmoat run`'s sandbox
-holds that session. The key counts only while the policy lock matches the policy. `openmoat run` warns before the agent starts, writes
+holds that session. It does nothing for an agent some policy requires `openmoat-run` of
+(§9.2): that run still does not start. The key counts only while the policy lock matches the policy. `openmoat run` warns before the agent starts, writes
 `run-project-hook-off` to the audit log on every such run (`run-project-hook-off-overridden`
 when the agent's option kept the hook on), and `openmoat policy check` warns while the
 key is set. Only your own policy can set it: a repository policy or a pack has no
@@ -3085,11 +3115,14 @@ cannot start, crashes or exits non-zero; to fix it, …, or turn `sandbox.strict
 `openmoat policy edit`
 ```
 
-- **An agent that fails open** (the Cline CLI, the Continue CLI) is refused outside
-  `openmoat run`. OpenMoat has no `openmoat run` command for either yet, and the reason
-  says so.
-- **An agent that fails closed from a version** (Claude Code from 2.1.295, with
-  `onFailure: "block"` on OpenMoat's entry) is decided as usual when every copy found, the
+When a team bundle set `sandbox.strict`, the message names the bundle and says to ask whoever
+maintains it, since an edit of your own policy does not turn it off.
+
+- **An agent that fails open** (the Cline CLI, the Continue CLI, and on native Windows the
+  Antigravity CLI, ADR-176) is refused outside `openmoat run`. OpenMoat has no `openmoat
+  run` command for any of them yet, and the reason says so.
+- **An agent that fails closed from a version** (Claude Code from 2.1.295, on native
+  Windows from 2.1.310, with `onFailure: "block"` on OpenMoat's entry) is decided as usual when every copy found, the
   one on `PATH` and each an editor extension bundles, reports that version or later and
   the entry carries the flag. Its hook payload names no version, so the guard asks the
   programs, as `openmoat init` does, and keeps each answer by the program file's path,
@@ -3289,12 +3322,13 @@ Every load of the policy merges the layers in this order:
 1. your `policy.yaml`;
 2. your `openmoat allow` rules in force;
 3. installed packs (§11);
-4. the team's layer: its deny rules join yours, its review rules join the list tried
+4. the layer this computer's administrator installed, when there is one (§13);
+5. the team's layer: its deny rules join yours, its review rules join the list tried
    before every allow rule (`team:<team>:<file>:<id>`), its `require:` raises the
    level (§9.2), its `requests:` deny lists join yours (§2.3), and its `settings:`
    raise yours to the stricter value;
-5. your directory grants, which leave out what any of the above holds for review;
-6. in a project, its repository policy (§10).
+6. your directory grants, which leave out what any of the above holds for review;
+7. in a project, its repository policy (§10).
 
 So nothing in your own policy widens past the team's layer: a deny is absolute (§4),
 a team review is tried before your allow rules, `openmoat allow` rules and directory
@@ -3317,3 +3351,39 @@ update` refuses a bundle whose `serial` is not above the installed one, and wait
 your answer when the new bundle widens your policy (§8.3). Team deny rules reach the
 host sandboxes at the next `openmoat sandbox sync`, as a pack's do; review rules are
 hook only.
+
+## 13. The administrator's layer
+
+The administrator of a computer can put a team's signed bundle in force for every account
+on it (ADR-177). It is one file only root can write, outside `~/.moat` and outside the
+lock:
+
+| System | File |
+|---|---|
+| macOS | `/Library/Application Support/OpenMoat Managed/policy.json` |
+| Linux, WSL | `/etc/openmoat-managed/policy.json` |
+| Windows | none yet |
+
+`openmoat managed install`, as root, puts it there and `openmoat managed remove` takes it away
+([TEAM.md](TEAM.md#rules-for-every-account-installed-as-root)). `openmoat managed status` shows
+what is in force, for every account and for agents, and `openmoat status` and `openmoat doctor`
+have a line for it. It decides what the hook answers, not whether an agent has the hook: until
+there is a system-wide one, a developer can remove their own.
+
+It holds what a team's bundle holds (§12) and joins your policy the same way, under
+`managed:<team>:<file>:<id>`: its deny rules are absolute, its review rules stand over your
+allow rules, and each setting and required level is the stricter one. `openmoat allow` for
+one session answers its reviews and never a deny. `openmoat uninstall`, `openmoat team
+leave` and a new `openmoat init` leave it in place.
+
+The guard reads it right after the lock, on every call, and decides by what it read, so an
+update applies to the next call and needs no re-pin. When the file is there but another
+account could have written it (it or a folder above it is not root's, others may write one,
+a macOS access list lets you change one, or one is a link), or it cannot be read, is
+damaged or was made for a newer OpenMoat, every call is denied (`kernel-integrity`) and
+`openmoat run` does not start. With no file nothing changes. `managed install` repairs the
+file; it needs no state of yours and changes none.
+
+The sandbox settings OpenMoat writes into the agents' own files hold nothing of this
+layer, so that an update never leaves them out of date: the hook and `openmoat run` hold
+its paths, and an agent's own sandbox does not.

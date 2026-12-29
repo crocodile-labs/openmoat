@@ -294,7 +294,11 @@ fn protections(report: &mut Report, home: &Home, binary: &Path, strict: bool) ->
                     let text = format!("{:<16} {detail}", agent.name);
                     report.line_as(Area::Hook, false, text, Place::Details, row);
                 }
-                _ => report.note(&format!("{:<16} {head}, met", agent.name)),
+                _ => report.note(&format!(
+                    "{:<16} {head}, {}",
+                    agent.name,
+                    required.met_words()
+                )),
             }
         }
     }
@@ -305,7 +309,18 @@ fn protections(report: &mut Report, home: &Home, binary: &Path, strict: bool) ->
 /// The policy line and, in a project with one, the repository policy line;
 /// the policy when it lints.
 fn policies(report: &mut Report, home: &Home) -> Option<Policy> {
-    let policy = match home.load_policy() {
+    let loaded = match crate::managed_layer::line() {
+        None => home.load_policy(),
+        Some(Ok(line)) => {
+            report.note_at(&format!("managed policy   {line}"), Place::OpenMoat);
+            home.load_policy()
+        }
+        Some(Err(why)) => {
+            report.line(Area::Policy, false, format!("managed policy   {why}"));
+            crate::managed_layer::personal_policy(home)
+        }
+    };
+    let policy = match loaded {
         Ok(policy) => {
             let (deny, allow, review) = policy.rule_count();
             report.line_as(

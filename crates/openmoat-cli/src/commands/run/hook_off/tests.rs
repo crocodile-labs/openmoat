@@ -66,7 +66,7 @@ fn message(found: &Preflight) -> String {
 #[test]
 fn nothing_found_is_clear_for_a_host_without_an_override() {
     let host = without_override();
-    let found = decide(host, &[], None, &[], ProjectHookOff::Refuse);
+    let found = decide(host, &[], None, &[], (ProjectHookOff::Refuse, None));
     assert_eq!(found, Preflight::Clear);
     assert_eq!(notice(Some(host), &found), None);
 }
@@ -79,7 +79,7 @@ fn a_file_that_turns_the_hook_off_is_refused_with_the_way_out() {
         &[off(false)],
         None,
         &[],
-        ProjectHookOff::Refuse,
+        (ProjectHookOff::Refuse, None),
     ));
     assert!(shown.contains("does not start"), "{shown}");
     assert!(
@@ -93,7 +93,13 @@ fn a_file_that_turns_the_hook_off_is_refused_with_the_way_out() {
 #[test]
 fn the_persons_policy_starts_it_anyway_and_says_so() {
     let host = without_override();
-    let found = decide(host, &[off(false)], None, &[], ProjectHookOff::Start);
+    let found = decide(
+        host,
+        &[off(false)],
+        None,
+        &[],
+        (ProjectHookOff::Start, None),
+    );
     assert!(matches!(found, Preflight::Started { .. }), "{found:?}");
     let said = notice(Some(host), &found).unwrap();
     assert!(said.contains("without OpenMoat's hook"), "{said}");
@@ -105,7 +111,13 @@ fn the_persons_policy_starts_it_anyway_and_says_so() {
 fn the_hosts_own_option_goes_on_every_run() {
     let (host, over) = with_override();
     for files in [vec![], vec![off(true)]] {
-        let found = decide(host, &files, Some(over), &[], ProjectHookOff::Refuse);
+        let found = decide(
+            host,
+            &files,
+            Some(over),
+            &[],
+            (ProjectHookOff::Refuse, None),
+        );
         let Preflight::Override { args, .. } = &found else {
             panic!("{found:?}");
         };
@@ -118,7 +130,7 @@ fn the_hosts_own_option_goes_on_every_run() {
         &[off(true), off(false)],
         Some(over),
         &[],
-        ProjectHookOff::Refuse,
+        (ProjectHookOff::Refuse, None),
     );
     assert!(matches!(refused, Preflight::Refused { .. }), "{refused:?}");
 }
@@ -139,10 +151,16 @@ fn a_persons_own_clashing_option_is_never_overridden() {
             &[off(true)],
             Some(over),
             &given,
-            ProjectHookOff::Refuse,
+            (ProjectHookOff::Refuse, None),
         ));
         assert!(shown.contains(&format!("your own `{clash}`")), "{shown}");
-        let clear = decide(host, &[], Some(over), &given, ProjectHookOff::Refuse);
+        let clear = decide(
+            host,
+            &[],
+            Some(over),
+            &given,
+            (ProjectHookOff::Refuse, None),
+        );
         assert_eq!(clear, Preflight::Clear);
     }
     let started = decide(
@@ -150,7 +168,7 @@ fn a_persons_own_clashing_option_is_never_overridden() {
         &[off(true)],
         Some(over),
         &args(&[clash, "{}"]),
-        ProjectHookOff::Start,
+        (ProjectHookOff::Start, None),
     );
     assert!(matches!(started, Preflight::Started { .. }), "{started:?}");
 }
