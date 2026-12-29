@@ -93,6 +93,48 @@ impl Settings {
         Ok(())
     }
 
+    /// The settings this bundle requires that `now` does not, or requires less
+    /// of; each has one strict value ([`Self::check`]), but for the days.
+    pub fn lost_in(&self, now: &Self) -> Vec<&'static str> {
+        let Self {
+            sandbox_strict,
+            package_min_release_age_days,
+            hooks_foreign,
+            unattended,
+            mcp_trust_first_sight,
+            mcp_allow_sampling,
+        } = self;
+        let lost = [
+            (
+                "sandbox.strict",
+                sandbox_strict.is_some() && now.sandbox_strict.is_none(),
+            ),
+            (
+                "sandbox.package_min_release_age_days",
+                now.package_min_release_age_days < *package_min_release_age_days,
+            ),
+            (
+                "hooks.foreign",
+                hooks_foreign.is_some() && now.hooks_foreign.is_none(),
+            ),
+            (
+                openmoat_core::rule_id::UNATTENDED,
+                unattended.is_some() && now.unattended.is_none(),
+            ),
+            (
+                "mcp.trust_first_sight",
+                mcp_trust_first_sight.is_some() && now.mcp_trust_first_sight.is_none(),
+            ),
+            (
+                "mcp.allow_sampling",
+                mcp_allow_sampling.is_some() && now.mcp_allow_sampling.is_none(),
+            ),
+        ];
+        lost.into_iter()
+            .filter_map(|(key, lost)| lost.then_some(key))
+            .collect()
+    }
+
     /// `policy` with every required setting at least as strict as required.
     pub fn apply(&self, policy: &mut Policy) {
         if self.sandbox_strict == Some(true) {

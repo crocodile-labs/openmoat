@@ -20,6 +20,8 @@ use crate::team;
 
 mod record;
 mod trust;
+#[cfg_attr(not(test), expect(dead_code, reason = "`managed install` uses it"))]
+mod widening;
 
 pub use record::Layer;
 
