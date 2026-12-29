@@ -7,7 +7,7 @@
 //! for every decoder stage that feeds an interpreter reading its program from
 //! stdin. Policy rules such as `* -d | sh` then match every spelling.
 
-use super::tables::{SHELLS, SOURCE_BUILTINS, STREAM_SOURCES};
+use super::tables::{MAKES, SHELLS, SOURCE_BUILTINS, STREAM_SOURCES, WRAPPERS};
 use super::tokens::basename;
 use super::{ClassifyError, Sink, inline_code, invocation};
 use crate::action::AtomicAction;
@@ -182,6 +182,20 @@ pub(super) fn stdin_interpreter<'a>(stage: &[&'a str]) -> Option<&'a str> {
         let interpreter = SHELLS.contains(&inner) || is_stdin_interpreter(inner);
         return interpreter.then_some(inner);
     }
+    if MAKES.contains(&program) {
+        // `make -f -` runs the recipes it reads through a shell
+        let stdin = |i: usize| {
+            matches!(stage[i], "-f-" | "--file=-" | "--makefile=-")
+                || (stage[i] == "-" && matches!(stage[i - 1], "-f" | "--file" | "--makefile"))
+        };
+        return (1..stage.len()).any(stdin).then_some("sh");
+    }
+    if WRAPPERS.contains(&program) {
+        // `env bash`, `timeout 5 python3`: what the wrapper runs reads the stream
+        let owned: Vec<String> = stage.iter().map(|w| (*w).to_owned()).collect();
+        let inner = super::commands::wrapped_command(&owned, program)?.len();
+        return stdin_interpreter(&stage[stage.len() - inner..]);
+    }
     if SHELLS.contains(&program) {
         // Options the parser cannot read make the whole command unparseable
         // before this runs, so `Err` never decides a verdict here.
@@ -249,6 +263,10 @@ mod tests {
             &["source", "/dev/stdin"],
             &[".", "/dev/fd/0"],
             &["xargs", "sh"],
+            &["env", "A=1", "bash"],
+            &["timeout", "5", "nice", "python3", "-"],
+            &["make", "-f", "-"],
+            &["make", "-f-", "all"],
             &["xargs", "-0", "-n", "1", "python3"],
             &["xargs", "-I", "{}", "sh", "-c", "{}"],
         ] {
@@ -270,6 +288,8 @@ mod tests {
             &["xargs", "cat"],
             &["xargs", "-n", "1", "grep", "sh"],
             &["tar", "x"],
+            &["env", "bash", "x.sh"],
+            &["make", "-f", "x.mk"],
             &["grep", "sh"],
         ] {
             assert!(stdin_interpreter(stage).is_none(), "{stage:?}");

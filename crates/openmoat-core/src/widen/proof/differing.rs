@@ -8,9 +8,15 @@
 //! replaces only an allow by default, a defer or another review, never a
 //! deny); an exclusion taken out of such a group; or an exclusion of such a
 //! group the old policy does not have at all, which only narrows what the
-//! new group holds. Everything else, allow and defer rules and repository
-//! review included, is kept, so the stop is never earlier than a state
-//! whose every continuation the old policy decides as strictly or less.
+//! new group holds. So is a pattern an allow group loses, or an exclusion it
+//! gains: both only take subjects out of the allow rules, and a subject no
+//! allow rule matches gets a review, a defer or the default, each at least
+//! an allow. Put another way, the new policy with that pattern put back (or
+//! that exclusion taken out) decides every subject at most as strictly as the
+//! new policy, so when it does not widen, the new policy does not. Everything
+//! else, defer rules and repository review included, is kept, so the stop is
+//! never earlier than a state whose every continuation the old policy decides
+//! as strictly or less.
 
 use std::collections::BTreeSet;
 
@@ -65,19 +71,30 @@ impl Side {
             Some(Section::Review) => self.default <= Verdict::Review,
             _ => false,
         };
+        let allows = |section: usize| Section::ALL.get(section) == Some(&Section::Allow);
         // Only in the old policy: an exclusion gone from a group that holds
-        // and that the new policy keeps makes the group hold more.
+        // and that the new policy keeps makes the group hold more; a pattern
+        // gone from an allow group makes it allow less.
         let removed = old_places
             .difference(&new_places)
             .filter(|(s, id, _, neg, _)| {
-                !(*neg && holds(*s) && new_groups.contains(&(*s, id.clone())))
+                let kept = || new_groups.contains(&(*s, id.clone()));
+                let narrows = if *neg {
+                    holds(*s) && kept()
+                } else {
+                    allows(*s)
+                };
+                !narrows
             });
         // Only in the new policy: a pattern a holding group gains, or an
-        // exclusion of a holding group the old policy has no group for.
+        // exclusion of a holding group the old policy has no group for; or an
+        // exclusion of an allow group, which makes it allow less.
         let added = new_places
             .difference(&old_places)
             .filter(|(s, id, _, neg, _)| {
-                !(holds(*s) && (!*neg || !old_groups.contains(&(*s, id.clone()))))
+                let known = || old_groups.contains(&(*s, id.clone()));
+                let narrows = (holds(*s) && (!*neg || !known())) || (*neg && allows(*s));
+                !narrows
             });
         Some(removed.chain(added).map(|(.., m)| *m).collect())
     }

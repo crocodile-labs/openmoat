@@ -125,10 +125,10 @@ records of that control operating on an agent's tool calls.
 
 | Rule group | Rules | OWASP LLM 2025 | SOC 2 | ISO/IEC 27001:2022 |
 |---|---|---|---|---|
-| `secrets` | `secrets-paths`, `build-credentials`, `kerberos-tickets`, `agent-credentials`, `env-secrets`, `env-dump`, `home-sweep`, `other-home`, `secret-names`, `docker-secrets`, `agent-token`, `protected-contents` | LLM02 | CC6.1 | A.5.17, A.8.3 |
+| `secrets` | `secrets-paths`, `build-credentials`, `kerberos-tickets`, `agent-credentials`, `env-secrets`, `env-dump`, `home-sweep`, `other-home`, `secret-names`, `hidden-reads`, `secret-output`, `docker-secrets`, `agent-token`, `protected-contents` | LLM02 | CC6.1 | A.5.17, A.8.3 |
 | `secret-egress` | `token-egress`, `placeholder-egress`, `encoded-egress`, `card-egress`, `credential-egress`, `encoded-secret-egress`, `hostname-data`, `session-taint`, `lethal-trifecta`, `staging-egress`, `data-flow`, `data-egress`, `push-secret`, `proxy-secret`, `proxy-secret-route`, `proxy-tls` | LLM02 | CC6.7 | A.5.14, A.8.12 |
-| `network` | `default.net`, `cloud-metadata`, `proxy-address`, `proxy-sni`, `proxy-request`, `proxy-upstream`, `proxy-port`, `proxy-session` | | CC6.6 | A.8.23 |
-| `code-execution` | `pipe-to-shell`, `opaque-code`, `obfuscated`, `session-written-code`, `executables`, `container-host`, `wsl-crossing` | LLM05 | CC6.8 | A.8.7 |
+| `network` | `default.net`, `cloud-metadata`, `tunnels`, `proxy-address`, `proxy-sni`, `proxy-request`, `proxy-upstream`, `proxy-port`, `proxy-session` | | CC6.6 | A.8.23 |
+| `code-execution` | `pipe-to-shell`, `opaque-code`, `tool-options`, `obfuscated`, `session-written-code`, `executables`, `container-host`, `wsl-crossing` | LLM05 | CC6.8 | A.8.7 |
 | `packages` | `package-near-miss` | LLM03 | CC6.8 | A.8.19 |
 | `runs-later` | `runs-later`, `persistence`, `shell-rc`, `git-internals`, `env-poison`, `push-runs-later` | | CC6.8 | A.8.7 |
 | `self-protection` | `kernel-self`, `org-key-windows`, `agent-folders`, `managed-settings`, `stops-openmoat`, `provenance-notes` | LLM06 | CC8.1 | A.8.9 |

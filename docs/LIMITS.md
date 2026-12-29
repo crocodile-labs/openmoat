@@ -816,8 +816,8 @@ call.
   `mywrap run bash -lc 'cmd'`) is checked as `cmd`, but not one handed to `docker`,
   `podman`, `nerdctl`, `kubectl` or `oc`: it runs inside the container or pod, where
   `~/.ssh` is not yours. What the container is given of this machine (`--privileged`,
-  `-v /:/host`, the Docker socket) is checked by `container-host`; a folder mounted
-  some other way is not.
+  `-v /:/host`, the Docker socket) is checked by `container-host`, and a folder mounted
+  with `-v` or `--mount` by its path; a folder mounted some other way is not.
 - **The MCP flow check sees servers that go through the gateway, and exact text only.**
   Results of a server that runs neither through `openmoat mcp proxy` nor, for a remote
   HTTP server, through `openmoat mcp remote` (plugin or managed servers, or a remote server

@@ -246,6 +246,30 @@ fn shell_narrowings_are_proven() {
     }
 }
 
+/// An exclusion an allow rule gains, or a pattern it loses, is proven to narrow
+/// and hides nothing: another change beside it that widens is still found.
+#[test]
+fn an_allow_rule_made_smaller_is_proven_and_hides_no_widening() {
+    let excluded = BASE.replace("['${project}/**']", "['${project}/**', '!**/.travis.yml']");
+    let lost = BASE.replace("net: ['github.com']", "net: []");
+    for new in [&excluded, &lost] {
+        let report = compare_yaml(BASE, new);
+        assert!(!report.widens(), "{new}\n{:#?}", report.widenings);
+        for p in &report.proof {
+            assert_eq!(p.outcome, Outcome::Proven, "{new}\n{p:?}");
+        }
+        // the other way round, the same change allows more
+        assert!(compare_yaml(new, BASE).widens(), "{new}");
+    }
+    for (from, to) in [
+        ("'~/.ssh/**'", "'~/.ssh/id_*'"),
+        ("'!**/.travis.yml'", "'!**/.travis.yml', '/srv/**'"),
+    ] {
+        let report = compare_yaml(BASE, &excluded.replace(from, to));
+        assert_eq!(outcome(&report, "fs.read"), Outcome::Widens, "{to}");
+    }
+}
+
 #[test]
 fn request_rules_are_checked_over_methods_and_paths() {
     let with = |rules: &str| {

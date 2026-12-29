@@ -21,7 +21,7 @@ use super::tokens::{
 };
 use super::{ClassifyError, MAX_DEPTH, ShellContext, Sink};
 use super::{
-    copy, cwd, database, decoders, embedded, extract, git, glued, in_place, inline_code,
+    copy, cwd, database, decoders, embedded, extract, git, glued, held, in_place, inline_code,
     invocation, jq, kills, mailbox, make, operands, options, process_env, text, wsl,
 };
 use crate::action::AtomicAction;
@@ -123,9 +123,11 @@ pub(super) fn classify_into(
             },
             Item::Command(cmd) => {
                 let here = ShellContext { cwd: &dirs, ..*ctx };
+                let run_before = sink.executed.len();
                 if let Err(e) = classify_simple(&cmd, &here, sink, depth) {
                     sink.skip(e);
                 }
+                pipelines::push_run_downloads(&cmd, &here, run_before, sink)?;
                 let moved = cwd::targets(&cmd.words, &here);
                 cwd::merge(&mut dirs, moved)?;
             }
@@ -316,6 +318,8 @@ fn classify_as_written(
     kills::note(&argv, program, words, sink)?;
     process_env::note(&argv, program, sink)?;
     jq::classify(&argv, program, sink)?;
+    held::note(&argv, program, sink)?;
+    options::opened_by_commands(&argv, program, ctx, sink)?;
     wsl::note(&argv, ctx, sink)?;
     push_aliases(&argv, program, ctx, sink, depth)?;
 
@@ -519,7 +523,7 @@ fn classify_arguments(
         if mailbox::names_no_host(argv, i) {
             continue;
         }
-        let tok = glued::address(tok).unwrap_or(tok);
+        let tok = glued::address(program, tok).unwrap_or(tok);
         // `curl file:///etc/passwd` reads the file, whatever the program
         if let Some(path) = host::file_url_path(tok) {
             sink.read(ctx, &path)?;

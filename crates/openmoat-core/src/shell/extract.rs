@@ -4,8 +4,10 @@
 //! the `fs.write`: the names inside the archive are not on the command line, so
 //! a deny on the folder (`kernel-self` on `~/.claude`) or on paths inside it
 //! (the folder rule, ADR-038) decides. `ditto SRC DST` is a copy (`copy.rs`).
-//! The archive and a `-C` folder stay reads as well (`operands.rs`).
+//! The archive and a `-C` folder stay reads as well (`operands.rs`). An archive
+//! `tar -c`, `-r` or `-u` makes or adds to is written ([`tar_archive`]).
 
+use super::tables::{CONTAINER_RUNNERS, STREAM_SINKS};
 use crate::paths;
 
 const TARS: &[&str] = &["tar", "gtar", "bsdtar"];
@@ -17,12 +19,32 @@ const UNZIP_NO_EXTRACT: &[char] = &['l', 't', 'v', 'p', 'c', 'z', 'Z'];
 /// when it does not extract.
 pub(super) fn destinations(argv: &[String], program: &str) -> Vec<String> {
     if TARS.contains(&program) {
+        let archive = tar_archive(argv).filter(|file| *file != "-");
         tar(argv)
+            .into_iter()
+            .chain(archive.map(str::to_owned))
+            .collect()
     } else if program == "unzip" {
         unzip(argv)
     } else {
-        Vec::new()
+        output(argv, program)
+            .map(str::to_owned)
+            .into_iter()
+            .collect()
     }
+}
+
+/// The file a recorder, an archiver or a container copy writes by its place
+/// on the line: `script [-q] FILE`, `zip [-r] FILE src`, `docker cp ctr:/x FILE`.
+fn output<'a>(argv: &'a [String], program: &str) -> Option<&'a str> {
+    let file = match program {
+        "script" | "zip" => argv[1..].iter().find(|a| !a.starts_with('-'))?,
+        _ if CONTAINER_RUNNERS.contains(&program) && argv.get(1)? == "cp" => argv
+            .last()
+            .filter(|dest| argv.len() > 3 && *dest != "-" && paths::looks_like_path(dest))?,
+        _ => return None,
+    };
+    (!STREAM_SINKS.contains(&file.as_str())).then_some(file)
 }
 
 /// Extract mode is `-x`, an `x` in a short-option cluster or in the bundled
@@ -65,6 +87,43 @@ fn tar(argv: &[String]) -> Vec<String> {
         (true, true) => vec![".".to_owned()],
         (true, false) => dirs,
     }
+}
+
+/// The archive a create, append or update mode of tar writes: `tar czf FILE`,
+/// `tar -c -f FILE`, `tar --create --file=FILE`.
+fn tar_archive(argv: &[String]) -> Option<&str> {
+    let mut writes = false;
+    let mut file = None;
+    for (i, word) in argv.iter().enumerate().skip(1) {
+        let next = argv.get(i + 1).map(String::as_str);
+        if let Some(long) = word.strip_prefix("--") {
+            if long.is_empty() {
+                break;
+            }
+            writes |= matches!(long, "create" | "append" | "update");
+            file = file.or(match long {
+                "file" => next,
+                _ => long.strip_prefix("file="),
+            });
+            continue;
+        }
+        let bundled = i == 1 && word.chars().all(|c| c.is_ascii_alphabetic());
+        let Some(cluster) = word.strip_prefix('-').or(bundled.then_some(word)) else {
+            continue;
+        };
+        // the letters after `f` are its value, unless the first word bundles them
+        let (letters, attached) = match cluster.split_once('f') {
+            Some((letters, rest)) if !rest.is_empty() && !bundled => (letters, Some(rest)),
+            Some(_) => {
+                file = file.or(next);
+                (cluster, None)
+            }
+            None => (cluster, None),
+        };
+        file = file.or(attached);
+        writes |= !letters.starts_with('C') && letters.contains(['c', 'r', 'u']);
+    }
+    file.filter(|_| writes)
 }
 
 /// Add `dir`, inside the folder before it when relative.
@@ -147,9 +206,32 @@ mod tests {
             "tar -tvf vendor.tar",
             "tar --create -f a.tar --exclude x src",
             "tar -cf a.tar -- -x",
-            "cp -x a b",
         ] {
-            assert!(of(cmd).is_empty(), "{cmd}");
+            let argv: Vec<String> = cmd.split(' ').map(str::to_owned).collect();
+            assert!(super::tar(&argv).is_empty(), "{cmd}");
+        }
+        assert_eq!(of("cp -x a b"), Vec::<String>::new());
+    }
+
+    #[test]
+    fn archives_recordings_and_container_copies_are_written() {
+        for (cmd, file) in [
+            ("tar cf a.tar src", Some("a.tar")),
+            ("tar -czf a.tgz src", Some("a.tgz")),
+            ("tar -c -v -f a.tar src", Some("a.tar")),
+            ("tar -cfa.tar src", Some("a.tar")),
+            ("tar --create --file=a.tar src", Some("a.tar")),
+            ("tar -rf a.tar src", Some("a.tar")),
+            ("tar tf a.tar", None),
+            ("tar cf - src", None),
+            ("zip -r a.zip src", Some("a.zip")),
+            ("script -q log ls", Some("log")),
+            ("script -q /dev/null ls", None),
+            ("docker cp c:/x ~/x", Some("~/x")),
+            ("docker cp ./x app:/x", None),
+            ("docker cp c:/x -", None),
+        ] {
+            assert_eq!(of(cmd).first().map(String::as_str), file, "{cmd}");
         }
     }
 

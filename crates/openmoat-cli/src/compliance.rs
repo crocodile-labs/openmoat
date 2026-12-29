@@ -180,6 +180,8 @@ pub const GROUPS: &[Group] = &[
             "home-sweep",
             "other-home",
             "secret-names",
+            "hidden-reads",
+            "secret-output",
             "docker-secrets",
             "agent-token",
             PROTECTED_CONTENTS,
@@ -221,10 +223,12 @@ pub const GROUPS: &[Group] = &[
         id: "network",
         title: "Network egress",
         does: "deny outbound connections to hosts the policy does not list, cloud metadata \
-               addresses, and connections `openmoat proxy` refuses",
+               addresses, and connections `openmoat proxy` refuses, and hold for review a \
+               tunnel that opens a port of this machine to the internet",
         covers: Covers::Rules(&[
             DEFAULT_NET,
             "cloud-metadata",
+            "tunnels",
             PROXY_ADDRESS,
             PROXY_SNI,
             PROXY_REQUEST,
@@ -244,6 +248,7 @@ pub const GROUPS: &[Group] = &[
         covers: Covers::Rules(&[
             "pipe-to-shell",
             "opaque-code",
+            "tool-options",
             "obfuscated",
             SESSION_WRITTEN_CODE,
             EXECUTABLES,

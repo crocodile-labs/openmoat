@@ -5,11 +5,14 @@
 //! (`sh -c "$(curl URL)"`, `eval "$(curl URL)"` → `curl URL | sh`).
 
 use super::super::decoders::{self, pipe_chains, stdin_interpreter};
+use super::SimpleCommand;
 use super::recover::lex_like_bash;
 use crate::action::AtomicAction;
 use crate::lexer::{Operator, Token, Word};
+use crate::shell::options::transfer::{self, Client};
 use crate::shell::tables::SOURCE_BUILTINS;
-use crate::shell::{ClassifyError, Sink};
+use crate::shell::tokens::program_name;
+use crate::shell::{ClassifyError, ShellContext, Sink};
 
 /// The atoms of `<inner> | <interpreter>` for every command substitution in
 /// `code`, those of the words a shell runs as its program: the outer shell replaces
@@ -155,6 +158,38 @@ pub(super) fn push(tokens: &[Token], sink: &mut Sink) -> Result<(), ClassifyErro
         }
     }
     push_stdin_consumers(tokens, sink)
+}
+
+/// `curl -o x.sh URL; bash x.sh`, `wget URL/x && ./x`: a file downloaded
+/// earlier on the line and run (`executes.rs` lists the files run, those from
+/// `run_before` on by `cmd`) is what `curl URL | sh` runs, and gets its atom.
+pub(super) fn push_run_downloads(
+    cmd: &SimpleCommand,
+    ctx: &ShellContext<'_>,
+    run_before: usize,
+    sink: &mut Sink,
+) -> Result<(), ClassifyError> {
+    let run = &sink.executed[run_before.min(sink.executed.len())..];
+    let downloaded: Vec<Vec<String>> = sink
+        .downloads
+        .iter()
+        .filter(|(_, files)| run.iter().any(|(file, _)| files.contains(file)))
+        .map(|(argv, _)| argv.clone())
+        .collect();
+    for mut argv in downloaded {
+        argv.extend(["|".to_owned(), "sh".to_owned()]);
+        sink.push(AtomicAction::Pipeline { argv })?;
+    }
+    let argv: Vec<String> = cmd.words.iter().map(|w| w.text.clone()).collect();
+    if let Some(client) = argv.first().and_then(|p| Client::of(program_name(p))) {
+        let files = transfer::written(&argv, client)
+            .iter()
+            .chain(&cmd.writes)
+            .flat_map(|file| ctx.paths(file).unwrap_or_default())
+            .collect();
+        sink.downloads.push((argv, files));
+    }
+    Ok(())
 }
 
 /// `bash <(curl URL)`, `source <(curl URL)` and `python3 < <(curl URL)` run what

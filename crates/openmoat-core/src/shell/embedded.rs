@@ -7,7 +7,9 @@
 //! `rsync -e 'cmd'`, GNU tar's `--to-command`, `-I`/`--use-compress-program`,
 //! `--checkpoint-action=exec=`, `-F`/`--info-script`/`--new-volume-script` and
 //! remote-tape `--rsh-command`/`--rmt-command`, `su`/`runuser -c 'cmd'` and
-//! `flock FILE -c 'cmd'`.
+//! `flock FILE -c 'cmd'`; and what `parallel`, `entr`, `hyperfine`, `trap`,
+//! `script -c`, `ssh localhost`, an editor's `:!cmd` and a database client's
+//! `\! cmd` run.
 //! Each one is classified as a command line of its own. A program none of
 //! these tables names that is handed a shell with a command string
 //! (`mywrap sh -c 'cmd'`, `mywrap run bash -lc 'cmd'`) runs that string too, so
@@ -15,7 +17,7 @@
 
 use super::tables::{CONTAINER_RUNNERS, NO_FILE_OPERANDS, SHELLS};
 use super::tokens::basename;
-use super::{git, invocation};
+use super::{editors, git, invocation};
 
 /// `watch` options that take a value.
 const WATCH_VALUES: &[&str] = &["-n", "--interval", "-q", "--equexit"];
@@ -77,6 +79,23 @@ pub(super) fn commands(argv: &[String], program: &str, data: &[usize]) -> Vec<St
         "su" | "runuser" => all_values(argv, SU_COMMAND_OPTIONS),
         "flock" => option_values(argv, "-c", "--command", "--c"),
         p if SSH_PROGRAMS.contains(&p) => ssh(argv),
+        "script" => option_values(argv, "-c", "--command", "--c"),
+        "parallel" => parallel(argv),
+        "entr" => operands(argv).into_iter().collect(),
+        "hyperfine" => argv[1..]
+            .iter()
+            .filter(|a| !a.starts_with('-'))
+            .cloned()
+            .collect(),
+        // `trap 'cmd' EXIT`; `trap - EXIT` and `trap '' INT` run nothing
+        "trap" => argv
+            .get(1)
+            .filter(|a| argv.len() > 2 && !a.is_empty() && !a.starts_with('-'))
+            .cloned()
+            .into_iter()
+            .collect(),
+        "psql" | "mysql" | "mariadb" => super::database::shell_commands(argv, program),
+        p if editors::takes_commands(p) => editors::shell_commands(argv, p),
         _ => unlisted(argv, program, data),
     }
 }
@@ -249,7 +268,80 @@ fn ssh(argv: &[String]) -> Vec<String> {
             (SSH_COMMAND_KEYS.contains(&key.as_str()) && !value.eq_ignore_ascii_case("none"))
                 .then(|| value.to_owned())
         })
+        .chain(ssh_to_this_machine(argv))
         .collect()
+}
+
+/// ssh's options that take a value.
+const SSH_VALUED: &str = "BbcDEeFIiJLlmOoPpQRSWw";
+
+/// `ssh localhost cmd…` runs `cmd…` here, in the person's own login shell.
+fn ssh_to_this_machine(argv: &[String]) -> Option<String> {
+    let mut i = 1;
+    while let Some(option) = argv.get(i).and_then(|a| a.strip_prefix('-')) {
+        let valued = option.find(|c| SSH_VALUED.contains(c));
+        i += if valued.is_some_and(|at| at + 1 == option.len()) {
+            2
+        } else {
+            1
+        };
+    }
+    let host = argv.get(i)?;
+    let host = host.rsplit('@').next().unwrap_or(host);
+    let command = argv.get(i + 1..).filter(|rest| !rest.is_empty())?;
+    crate::host::is_loopback(host).then(|| command.join(" "))
+}
+
+/// The words after the options, as one shell line (`ls | entr -s 'cmd'`).
+fn operands(argv: &[String]) -> Option<String> {
+    let at = argv.iter().skip(1).position(|a| !a.starts_with('-'))? + 1;
+    Some(argv[at..].join(" "))
+}
+
+/// GNU parallel options that take the next word.
+const PARALLEL_VALUED: &[&str] = &[
+    "-j",
+    "--jobs",
+    "-n",
+    "-N",
+    "-L",
+    "-I",
+    "-a",
+    "-d",
+    "-C",
+    "-S",
+    "--colsep",
+    "--delay",
+    "--timeout",
+    "--retries",
+    "--results",
+    "--joblog",
+    "--tmpdir",
+];
+
+/// `parallel cmd {} ::: args` runs `cmd` with each argument; without a
+/// command, `parallel ::: 'cmd' …` runs each argument.
+fn parallel(argv: &[String]) -> Vec<String> {
+    let mut i = 1;
+    while let Some(arg) = argv.get(i).filter(|a| a.starts_with('-')) {
+        i += if PARALLEL_VALUED.contains(&arg.as_str()) {
+            2
+        } else {
+            1
+        };
+    }
+    let rest = argv.get(i..).unwrap_or_default();
+    let end = rest.iter().position(|a| a.starts_with(":::"));
+    match end {
+        Some(0) => rest[1..].to_vec(),
+        end => {
+            let command = rest[..end.unwrap_or(rest.len())].join(" ");
+            Some(command)
+                .filter(|c| !c.is_empty())
+                .into_iter()
+                .collect()
+        }
+    }
 }
 
 #[cfg(test)]
@@ -289,6 +381,28 @@ mod tests {
         assert_eq!(run("rsync -av a b"), Vec::<String>::new());
         assert_eq!(run("git rebase main"), Vec::<String>::new());
         assert_eq!(run("git bisect start"), Vec::<String>::new());
+    }
+
+    #[test]
+    fn finds_the_command_a_runner_or_a_local_login_runs() {
+        for (line, found) in [
+            ("parallel -j 4 gzip {} ::: a b", &["gzip {}"][..]),
+            ("parallel ::: ls pwd", &["ls", "pwd"]),
+            ("parallel --will-cite make", &["make"]),
+            ("entr -rs make", &["make"]),
+            ("entr -c go test", &["go test"]),
+            ("hyperfine -N make", &["make"]),
+            ("trap cleanup EXIT", &["cleanup"]),
+            ("trap - EXIT", &[]),
+            ("trap -p", &[]),
+            ("script -qc make /dev/null", &["make"]),
+            ("ssh localhost make test", &["make test"]),
+            ("ssh -p 22 -vi k me@127.0.0.1 make", &["make"]),
+            ("ssh localhost", &[]),
+            ("ssh host make", &[]),
+        ] {
+            assert_eq!(run(line), found, "{line}");
+        }
     }
 
     #[test]

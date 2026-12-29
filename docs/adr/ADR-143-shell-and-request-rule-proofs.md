@@ -61,6 +61,12 @@ Both kinds of rule are regular, so the technique ADR-111 already uses decides th
    patterns name no path of the evaluation context, so the search runs once, not per
    context.
 
+   Nor is a pattern an allow group loses, or an exclusion it gains, counted
+   (`proof/differing.rs`, since 2026-12-29, for every kind). Both only take subjects out of
+   the allow rules, and what no allow rule matches gets a review, a defer or the default,
+   each at least an allow. So `project-fs` can leave more files out without the search
+   walking every path the exclusions tell apart.
+
    One shape is not read: a word token between two `*`s whose glob can be a list
    separator (`* ? * $`). The engine's matcher lets only the last `*` give a word
    back (`pattern/sequence.rs`), so on such a pattern it answers no where the

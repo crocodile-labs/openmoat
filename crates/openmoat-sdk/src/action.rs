@@ -110,7 +110,8 @@ pub struct McpCall {
     /// an argument key you do not understand that starts at a root, a drive or
     /// `~` (`{"input": "~/.ssh/id_rsa"}`). Checked as reads against the
     /// policy's `deny` rules only, so a value no deny rule names changes
-    /// nothing.
+    /// nothing. A value with a space in it, or one that is no path, is also
+    /// read as a command line, by the same rules.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub value_reads: Vec<String>,
     /// Why the arguments were not searched in full (a depth or size limit);

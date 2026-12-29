@@ -145,6 +145,23 @@ pub fn is_absolute(path: &str) -> bool {
     path.starts_with('/') || drive_prefix(path).is_some()
 }
 
+/// The path `path` names below another name of the root directory: macOS's
+/// data volume (`/System/Volumes/Data/Users/x`, joined to `/` by links that are
+/// no symlinks) and Linux's `/proc/<pid>/root/x`. `None` for any other path.
+#[must_use]
+pub(crate) fn below_root_alias(path: &str) -> Option<&str> {
+    const DATA_VOLUME: &str = "/System/Volumes/Data";
+    let data = path
+        .get(..DATA_VOLUME.len())
+        .filter(|head| head.eq_ignore_ascii_case(DATA_VOLUME))
+        .map(|_| &path[DATA_VOLUME.len()..]);
+    let rest = data.or_else(|| {
+        let (_pid, rest) = path.strip_prefix("/proc/")?.split_once('/')?;
+        rest.strip_prefix("root")
+    })?;
+    (rest.len() > 1 && rest.starts_with('/')).then_some(rest)
+}
+
 /// `C:` for `C:/x`, `C:x` or `c:\x`; `None` otherwise.
 fn drive_prefix(path: &str) -> Option<&str> {
     let bytes = path.as_bytes();

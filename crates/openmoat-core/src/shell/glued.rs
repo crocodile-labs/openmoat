@@ -4,9 +4,9 @@
 //! (`HEAD:.env`). The word as a whole is no path, but the program opens the
 //! file as surely as when it is a word of its own.
 
-use super::tables::{CONTAINER_RUNNERS, ENV_BUILTINS, NO_FILE_OPERANDS};
+use super::tables::{CONTAINER_RUNNERS, ENV_BUILTINS, NO_FILE_OPERANDS, SEARCHERS};
 use super::{ClassifyError, ShellContext, Sink};
-use crate::paths::looks_like_path;
+use crate::paths::{is_absolute, looks_like_path};
 
 /// Long options, without `--`, whose value is a pattern, a message or a name
 /// the program never opens; `exclude-from`, `ignore-path` and the like, which
@@ -37,8 +37,6 @@ const TEXT_OPTIONS: &[&str] = &[
 ];
 /// Search options whose value limits a search to the file names it matches.
 const NAME_FILTERS: &[&str] = &["--include", "--glob", "--iglob", "-g"];
-/// Programs [`NAME_FILTERS`] are read for.
-const SEARCHERS: &[&str] = &["grep", "egrep", "fgrep", "rg"];
 /// Options whose value is an address the program downloads from or sends
 /// through, in the package managers and in curl.
 const ADDRESS_OPTIONS: &[&str] = &[
@@ -106,9 +104,7 @@ fn path<'w>(word: &'w str, program: &str) -> Option<(&'w str, bool)> {
     };
     // `gh api -F body=@PATH`
     let file = value.strip_prefix('@').unwrap_or(value);
-    // `node --env-file=.env` starts the project's program with the project's own
-    // `.env`, as its developer does: the agent's prompt decides, as for the program
-    if option == "env-file" && !file.starts_with(['/', '~', '$']) {
+    if project_env_file(word).is_some() {
         return None;
     }
     // a bare `make ENV=.env` only passes the name on
@@ -116,8 +112,20 @@ fn path<'w>(word: &'w str, program: &str) -> Option<(&'w str, bool)> {
     (names_a_file && looks_like_path(file)).then(|| (file, dashed && option.starts_with("out")))
 }
 
-/// The address glued to an option that takes one (`--registry=https://…`).
-pub(super) fn address(word: &str) -> Option<&str> {
+/// The file of `--env-file=.env`, when it is the project's own: `node` and
+/// `docker compose` start the project's program with it, as its developer
+/// does, so it is held for review (`held.rs`), not read as a secret.
+pub(super) fn project_env_file(word: &str) -> Option<&str> {
+    word.strip_prefix("--env-file=")
+        .filter(|file| !is_absolute(file) && !file.starts_with(['~', '$']))
+}
+
+/// The address glued to an option that takes one (`--registry=https://…`), or
+/// that of a share (`smbclient //host/share`), which looks like a path.
+pub(super) fn address<'a>(program: &str, word: &'a str) -> Option<&'a str> {
+    if program == "smbclient" {
+        return word.strip_prefix("//");
+    }
     let (option, value) = word.split_once('=')?;
     ADDRESS_OPTIONS.contains(&option).then_some(value)
 }
@@ -129,12 +137,16 @@ fn searched<'a>(argv: &'a [String], i: usize, program: &str) -> Vec<&'a str> {
     if !SEARCHERS.contains(&program) {
         return Vec::new();
     }
-    let glob = match argv[i].split_once('=') {
-        Some((option, glob)) if NAME_FILTERS.contains(&option) => glob,
-        _ if NAME_FILTERS.contains(&argv[i - 1].as_str()) => argv[i].as_str(),
-        _ => return Vec::new(),
-    };
-    names_in_glob(glob)
+    name_filter(argv, i).map(names_in_glob).unwrap_or_default()
+}
+
+/// The glob the search filter at `argv[i]` gives, when it is one.
+pub(super) fn name_filter(argv: &[String], i: usize) -> Option<&str> {
+    match argv[i].split_once('=') {
+        Some((option, glob)) if NAME_FILTERS.contains(&option) => Some(glob),
+        _ if NAME_FILTERS.contains(&argv[i - 1].as_str()) => Some(argv[i].as_str()),
+        _ => None,
+    }
 }
 
 /// The hidden file names `glob` asks for, each up to its first wildcard:

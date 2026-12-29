@@ -272,6 +272,7 @@ fn the_upgrade_from_the_0_24_default_only_narrows() {
             ("review", "opaque-code", "changed"),
             ("review", "persistence", "changed"),
             ("deny", "pipe-to-shell", "changed"),
+            ("allow", "project-fs", "changed"),
             ("review", "runs-later", "changed"),
             ("deny", "secrets-paths", "changed"),
             ("deny", "shell-rc", "changed"),
@@ -279,12 +280,16 @@ fn the_upgrade_from_the_0_24_default_only_narrows() {
             ("review", "data-egress", "added"),
             ("review", "data-flow", "added"),
             ("review", "encoded-secret-egress", "added"),
+            ("review", "hidden-reads", "added"),
             ("review", "hostname-data", "added"),
             ("review", "obfuscated", "added"),
             ("deny", "org-key-windows", "added"),
+            ("review", "secret-output", "added"),
             ("review", "staging-egress", "added"),
             ("review", "stops-system", "added"),
-            ("review", "system-files", "added")
+            ("review", "system-files", "added"),
+            ("review", "tool-options", "added"),
+            ("review", "tunnels", "added")
         ]
     );
     for p in &report.proof {

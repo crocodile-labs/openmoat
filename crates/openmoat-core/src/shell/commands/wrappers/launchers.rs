@@ -174,13 +174,18 @@ const LAUNCHERS: &[(&str, &[&str])] = &[
     ("proxychains", &["-f"]),
     ("proxychains4", &["-f"]),
     ("daemonize", &["-c", "-e", "-o", "-p", "-l", "-u", "-E"]),
+    // runs the command in a terminal it records to a file
+    (
+        "script",
+        &["-t", "-T", "-m", "-I", "-O", "-B", "-E", "-o", "-c"],
+    ),
     ("busybox", &[]),
     ("toybox", &[]),
 ];
 
 /// Launchers that take one positional value before the command
 /// (`taskset MASK cmd`, `chrt PRIORITY cmd`, `faketime TIME cmd`).
-const WITH_VALUE: &[&str] = &["taskset", "chrt", "faketime"];
+const WITH_VALUE: &[&str] = &["taskset", "chrt", "faketime", "script"];
 
 /// `start-stop-daemon` options whose value is the program it starts.
 const DAEMON_PROGRAMS: &[(&str, &str)] = &[("-x", "--exec"), ("-a", "--startas")];

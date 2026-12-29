@@ -260,7 +260,7 @@ pub(crate) static SPEC: HostSpec = HostSpec {
             "Claude Code: the memory file it loads into every session, its directory\n\
              (settings, hooks, skills, agents, memory) and a project's, the person's MCP\n\
              servers and a project's",
-            &["**/CLAUDE.md", "**/.claude/**", "**/.claude.json", "**/.mcp.json"],
+            &["**/CLAUDE.md", "**/CLAUDE.local.md", "**/.claude/**", "**/.claude.json", "**/.mcp.json"],
         )],
         temp_dirs: &[crate::contract::Paths::new(
             "Claude Code: the output of its background commands, which it reads back\n\

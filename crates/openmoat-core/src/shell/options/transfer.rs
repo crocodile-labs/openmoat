@@ -360,7 +360,10 @@ pub(in crate::shell) fn names_its_file(url: &str) -> bool {
 /// write no file, as for a redirection (`tables::STREAM_SINKS`).
 pub(in crate::shell) fn written(argv: &[String], client: Client) -> Vec<String> {
     let parsed = parse(argv, client);
-    let roles: Vec<Role<'_>> = parsed.iter().map(|a| role(a, client)).collect();
+    let mut roles: Vec<Role<'_>> = parsed.iter().map(|a| role(a, client)).collect();
+    if client == Client::Curl {
+        roles.extend(curl_logs(argv).map(Role::Output));
+    }
     let dirs: Vec<&str> = roles
         .iter()
         .filter_map(|r| match r {
@@ -408,6 +411,54 @@ pub(in crate::shell) fn written(argv: &[String], client: Client) -> Vec<String> 
         }
     }
     files
+}
+
+/// The addresses among the URLs of `argv` written as one number (`16909060`,
+/// `0x01020304`), which no other reading takes for a host.
+pub(in crate::shell) fn numbered_hosts(argv: &[String], client: Client) -> Vec<String> {
+    let parsed = parse(argv, client);
+    let urls = parsed.iter().filter_map(|a| match role(a, client) {
+        Role::Url(url) => url.split([':', '/', '?', '#']).next(),
+        _ => None,
+    });
+    urls.filter(|word| is_ip_number(word))
+        .map(str::to_ascii_lowercase)
+        .collect()
+}
+
+/// Whether `word` is an IPv4 address written as one number. A smaller one, such
+/// as the value of an option no list here knows, would be in `0.0.0.0/8`.
+fn is_ip_number(word: &str) -> bool {
+    let hex = word.strip_prefix("0x").or_else(|| word.strip_prefix("0X"));
+    let number = hex.map_or_else(|| word.parse(), |digits| u32::from_str_radix(digits, 16));
+    number.is_ok_and(|n| n > u32::MAX >> 8)
+}
+
+/// curl options whose value is a file it writes besides the download. Their
+/// names stay out of the lists above, so a command with one is no plain fetch.
+const CURL_LOGS: &[&str] = &[
+    "-D",
+    "--dump-header",
+    "-c",
+    "--cookie-jar",
+    "--trace",
+    "--trace-ascii",
+    "--stderr",
+    "--libcurl",
+    "--hsts",
+    "--alt-svc",
+    "--etag-save",
+];
+
+/// The values of [`CURL_LOGS`] options in `argv`.
+fn curl_logs(argv: &[String]) -> impl Iterator<Item = &str> {
+    (1..argv.len()).filter_map(|i| match argv[i].split_once('=') {
+        Some((option, file)) if option.starts_with("--") && CURL_LOGS.contains(&option) => {
+            Some(file)
+        }
+        _ if CURL_LOGS.contains(&argv[i - 1].as_str()) => Some(argv[i].as_str()),
+        _ => None,
+    })
 }
 
 fn under(dirs: &[&str], file: &str, also_plain: bool, files: &mut Vec<String>) {

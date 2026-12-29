@@ -181,6 +181,7 @@ pub(crate) const PROTECTED_WRITES: &[&str] = &[
     // (settings, hooks, skills, agents, memory) and a project's, the person's MCP
     // servers and a project's
     "**/CLAUDE.md",
+    "**/CLAUDE.local.md",
     "**/.claude/**",
     "**/.claude.json",
     "**/.mcp.json",

@@ -9,7 +9,7 @@
 //! path attached (`-X/…`, `-X~/…`, `-X./…`, `-X../…`) is read and written, since
 //! the classifier cannot tell which.
 
-use super::tables::{MAKES, NO_FILE_OPERANDS};
+use super::tables::{CONTAINER_RUNNERS, MAKES, NO_FILE_OPERANDS};
 use super::text::Operands;
 use super::tokens::basename;
 use super::{ClassifyError, ShellContext, Sink};
@@ -165,6 +165,17 @@ const TOOLS: &[Tool] = &[
         writes: "--cache-dir",
         ..NONE
     },
+    // the compilers' and the document converter's one output
+    Tool {
+        programs: &["cc", "gcc", "g++", "c++", "clang", "clang++", "rustc", "ld"],
+        writes: "-o",
+        ..NONE
+    },
+    Tool {
+        programs: &["pandoc"],
+        writes: "-o --output",
+        ..NONE
+    },
     Tool {
         programs: &["rake"],
         reads: "-f --rakefile -I --libdir -R --rakelibdir -C --directory",
@@ -205,6 +216,7 @@ pub(super) fn classify(
     ctx: &ShellContext<'_>,
     sink: &mut Sink,
 ) -> Result<(), ClassifyError> {
+    mounts(argv, program, ctx, sink)?;
     let end = argv.iter().position(|a| a == "--").unwrap_or(argv.len());
     let (name, start) = subject(argv, program);
     let tool = TOOLS.iter().find(|t| t.programs.contains(&name));
@@ -240,9 +252,72 @@ pub(super) fn classify(
     Ok(())
 }
 
+/// Push the host's side of each folder or file a container command mounts
+/// (`-v SRC:DST`, `--mount type=bind,source=SRC,…`): the container reads it, and
+/// writes it unless it is mounted read-only. The folder the command runs in,
+/// the home folder and those above them are only reads: what the project's own
+/// container does there is the person's to know. A named volume (`-v data:/x`) is no path.
+fn mounts(
+    argv: &[String],
+    program: &str,
+    ctx: &ShellContext<'_>,
+    sink: &mut Sink,
+) -> Result<(), ClassifyError> {
+    if !CONTAINER_RUNNERS.contains(&program) {
+        return Ok(());
+    }
+    for i in 1..argv.len() {
+        let (option, value) = match argv[i].split_once('=') {
+            Some((option, value)) if option.starts_with("--") => (option, value),
+            _ => match argv[i].strip_prefix("-v") {
+                Some(value) if !value.is_empty() => ("-v", value),
+                _ => (argv[i - 1].as_str(), argv[i].as_str()),
+            },
+        };
+        let source = match option {
+            "-v" | "--volume" => Some(volume_source(value)),
+            "--mount" => value
+                .split(',')
+                .filter_map(|field| field.split_once('='))
+                .find(|(key, _)| matches!(*key, "source" | "src"))
+                .map(|(_, source)| source),
+            _ => None,
+        };
+        if let Some(source) = source.filter(|s| paths::looks_like_path(s)) {
+            sink.read(ctx, source)?;
+            let holds_cwd = |path: &String| {
+                let dirs = ctx.cwd.iter().flatten().map(String::as_str);
+                dirs.chain([ctx.home])
+                    .any(|dir| std::path::Path::new(dir).starts_with(path))
+            };
+            let own = ctx.paths(source).is_ok_and(|p| p.iter().any(holds_cwd));
+            let read_only = value
+                .split([':', ','])
+                .any(|w| matches!(w, "ro" | "readonly"));
+            if !own && !read_only {
+                sink.write(ctx, source)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The host path of `SRC:DST[:opts]`; the `:` of a drive (`C:\x:/x`) is its own.
+fn volume_source(value: &str) -> &str {
+    let drive = if paths::is_absolute(value) && !value.starts_with('/') {
+        2
+    } else {
+        0
+    };
+    let end = value[drive..]
+        .find(':')
+        .map_or(value.len(), |at| at + drive);
+    &value[..end]
+}
+
 /// The tool whose options the words from the returned index on are:
 /// `python -m pytest …` is `pytest`, `bundle exec rspec …` is `rspec`.
-fn subject<'a>(argv: &'a [String], program: &'a str) -> (&'a str, usize) {
+pub(super) fn subject<'a>(argv: &'a [String], program: &'a str) -> (&'a str, usize) {
     match (argv.get(1).map(String::as_str), argv.get(2)) {
         (Some("-m"), Some(module)) if program.starts_with("python") => (module, 3),
         (Some("exec"), Some(inner)) if program == "bundle" => (basename(inner), 3),

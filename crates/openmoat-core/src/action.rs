@@ -140,7 +140,9 @@ pub enum Action {
         /// "~/.ssh/id_rsa"}`) that starts at a root, a drive or `~`. Checked
         /// as reads against the policy's `deny` rules only, so a path no deny
         /// rule names changes nothing (no new `review` or `defer`), and never
-        /// as writes (a bare `~` or `/` would hit destructive rules).
+        /// as writes (a bare `~` or `/` would hit destructive rules). A value
+        /// with a space in it, or one that is no path (`{"command": "cat
+        /// ~/.ssh/id_rsa"}`), is also read as a command line, by the same rules.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         value_reads: Vec<String>,
         /// The limit that stopped the adapter searching the arguments (nesting
