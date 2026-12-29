@@ -151,7 +151,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm -w check
 
-  # The one required check: fails when any job failed or was cancelled; skipped is fine.
+  # The one required check: every job succeeded or was skipped. Anything else fails it:
+  # a job no runner took ends as `abandoned`.
   required:
     needs: [changes, facts, dco, lint, test, js]
     if: always()
@@ -162,6 +163,9 @@ jobs:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           echo "results: $RESULTS"
-          case " $RESULTS " in
-            *" failure "* | *" cancelled "*) exit 1 ;;
-          esac
+          for result in $RESULTS; do
+            case "$result" in
+              success | skipped) ;;
+              *) exit 1 ;;
+            esac
+          done
