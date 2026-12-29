@@ -126,6 +126,10 @@ jobs:
           bash scripts/ci/apt-install.sh bubblewrap
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: cargo test --workspace --all-features --locked
+      # The administrator's policy layer with real root, its real path and a second account (ADR-177).
+      - if: runner.os != 'Windows'
+        timeout-minutes: 10
+        run: bash scripts/ci/managed-layer-root.sh
 
   # The JavaScript packages (pnpm workspace, ADR-151): the locked install and every package's checks.
   js:
