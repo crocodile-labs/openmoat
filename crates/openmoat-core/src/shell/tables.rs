@@ -33,6 +33,9 @@ pub const WRAPPERS: &[&str] = &[
     "setsid",
     // `flock FILE cmd…`: runs the command holding a lock on FILE
     "flock",
+    // Apple's launcher of developer tools, and npm's setter of variables
+    "xcrun",
+    "cross-env",
     "npx",
     "bunx",
 ];
@@ -49,6 +52,20 @@ pub const WRAPPER_SUBCOMMANDS: &[(&str, &[&str])] = &[
     ("npm", &["exec", "x"]),
     ("bun", &["x"]),
     ("uv", &["run"]),
+    ("poetry", &["run"]),
+    ("pipenv", &["run"]),
+    ("pdm", &["run"]),
+    ("rye", &["run"]),
+    ("hatch", &["run"]),
+    ("bundle", &["exec"]),
+    ("mise", &["exec", "x"]),
+    ("rbenv", &["exec"]),
+    ("pyenv", &["exec"]),
+    ("nodenv", &["exec"]),
+    ("asdf", &["exec"]),
+    ("op", &["run"]),
+    ("doppler", &["run"]),
+    ("infisical", &["run"]),
 ];
 
 /// Package runners that accept a shell string via `-c`/`--call`.
@@ -182,11 +199,13 @@ pub const NO_CONTENT_WRITES: &[&str] = &[
 /// `pax -rw SRC… DIR` copy (`shell/copy.rs`).
 pub const WRITE_LAST_PATH: &[&str] = &["cp", "ln", "link", "rsync", "scp", "ditto", "pax"];
 
-/// The tools of the two tables above that GNU coreutils also installs with a
+/// The tools the tables name that the GNU packages also install with a
 /// `g` in front (Homebrew's `gcp`, `gln`, `grm`): `gcp` is read as `cp`.
 pub const GNU_PREFIXED: &[&str] = &[
     "cp", "mv", "ln", "link", "rm", "rmdir", "touch", "mkdir", "chmod", "chown", "chgrp",
     "truncate", "unlink", "shred", "tee", "install", "mkfifo", "mknod",
+    // and those that run or read what they are given
+    "env", "find", "nice", "nohup", "stdbuf", "time", "timeout", "xargs", "cat", "head", "tail",
 ];
 
 /// Programs whose operands are files they read, so a plain name (`cat s`) is a
@@ -368,6 +387,13 @@ pub const HOST_PROGRAMS: &[&str] = &[
     "whois",
     "traceroute",
     "mtr",
+    "ping6",
+    "traceroute6",
+    "dscacheutil",
+    "ntpdate",
+    "sntp",
+    "grpcurl",
+    "websocat",
 ];
 
 /// `git` subcommands whose arguments name a remote host ([`HOST_PROGRAMS`]).

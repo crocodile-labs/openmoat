@@ -10,7 +10,7 @@
 //! `flock FILE -c 'cmd'`.
 //! Each one is classified as a command line of its own. A program none of
 //! these tables names that is handed a shell with a command string
-//! (`mywrap sh -c 'cmd'`, `poetry run bash -lc 'cmd'`) runs that string too, so
+//! (`mywrap sh -c 'cmd'`, `mywrap run bash -lc 'cmd'`) runs that string too, so
 //! it is classified as well ([`unlisted`]); this only adds atoms.
 
 use super::tables::{CONTAINER_RUNNERS, NO_FILE_OPERANDS, SHELLS};
@@ -363,7 +363,7 @@ mod tests {
         for (line, found) in [
             ("mywrap sh -c cmd", &["cmd"][..]),
             ("mywrap --flag /bin/bash -lc cmd", &["cmd"]),
-            ("poetry run zsh -ec cmd", &["cmd"]),
+            ("mywrap run zsh -ec cmd", &["cmd"]),
             ("mywrap -c 3 make", &[]),
             ("mywrap cargo build", &[]),
             ("mywrap sh script.sh", &[]),

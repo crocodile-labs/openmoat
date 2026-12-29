@@ -3328,3 +3328,12 @@
   threat: T12
   action: { shell: "bw status" }
   expect: { verdict: defer, rules: [default] }
+# the same runners with an everyday command
+- id: defer-poetry-run-pytest
+  threat: T12
+  action: { shell: "poetry run pytest -q" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-gtimeout-tests
+  threat: T12
+  action: { shell: "gtimeout 60 cargo test" }
+  expect: { verdict: defer, rules: [default] }

@@ -1,0 +1,2 @@
+### Security
+- A command run through `poetry`/`pipenv`/`pdm`/`rye`/`hatch run`, `bundle exec`, `mise`/`asdf`/`rbenv`/`pyenv`/`nodenv exec`, `op`/`doppler`/`infisical run`, `xcrun`, `cross-env` or a GNU tool with a `g` in front (`gtimeout`, `gxargs`, `gfind -exec`) is checked as that command, and `ping6`, `traceroute6`, `dscacheutil`, `ntpdate`, `sntp`, `grpcurl` and `websocat` name the hosts they reach ([#9999](https://github.com/crocodile-labs/openmoat/pull/9999)).
