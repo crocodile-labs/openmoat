@@ -19,6 +19,10 @@ const ROOT: u32 = 0;
 
 /// On Linux an access list that grants a write shows in the group bits.
 #[cfg(not(target_os = "macos"))]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "macOS's asks the system, which can fail"
+)]
 fn granted(_path: &Path) -> Result<Option<String>> {
     Ok(None)
 }
