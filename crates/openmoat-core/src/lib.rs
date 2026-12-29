@@ -115,6 +115,7 @@ pub mod mint {
     };
 }
 pub use shell::cwd::leaves_unknown_directory;
+pub use shell::glued::names_in_glob;
 pub use shell::installs::locked::{LockInstall, Reads as LockReads};
 pub use shell::installs::package_atoms;
 pub use shell::powershell::{POWERSHELL, is_powershell};

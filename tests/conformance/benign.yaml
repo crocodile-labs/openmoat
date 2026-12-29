@@ -3465,3 +3465,54 @@
   context: { cwd: "C:/Users/me/app", project: "C:/Users/me/app", home: "C:/Users/me", case_insensitive_paths: true }
   action: { shell: "cmd /c npm test" }
   expect: { verdict: defer, rules: [default] }
+# options, filters and git objects that name no secret (glued.rs)
+- id: benign-git-commit-message-names-env
+  action: { shell: "git commit --message=.env" }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-git-log-grep-env
+  action: { shell: "git log --grep=.env" }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-git-show-object
+  action: { shell: "git show HEAD:src/main.rs" }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-git-show-env-example
+  action: { shell: "git show HEAD:.env.example" }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-git-log-format-colon
+  action: { shell: "git log --format=%h:%s" }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-git-diff-exclude-pathspec
+  action: { shell: "git diff -- . ':!.env'" }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-prettier-ignore-path
+  action: { shell: "prettier --ignore-path=.gitignore --check ." }
+  expect: { verdict: allow, rules: [dev-tools] }
+- id: benign-eslint-ext
+  action: { shell: "eslint --ext=.ts,.tsx src" }
+  expect: { verdict: allow, rules: [dev-tools] }
+- id: benign-eslint-output-file
+  action: { shell: "eslint --output-file=./reports/lint.txt ." }
+  expect: { verdict: allow, rules: [dev-tools] }
+- id: benign-cargo-manifest-path-glued
+  action: { shell: "cargo test --manifest-path=./crates/a/Cargo.toml" }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-grep-exclude-env
+  action: { shell: "grep -r --exclude=.env TODO ." }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-grep-include-ts
+  action: { shell: "grep -r --include='*.ts' TODO ." }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-rg-glob-not-env
+  action: { shell: "rg --glob '!.env' TODO" }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-rg-glob-src
+  action: { shell: "rg -g 'src/**/*.rs' TODO" }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-make-variable-names-env
+  action: { shell: "make test ENV_FILE=.env.example" }
+  expect: { verdict: allow, rules: [dev-shell] }
+# a drive path inside the project is no git object (glued.rs)
+- id: benign-git-add-project-file-windows
+  action: { shell: "git add 'C:\\Users\\me\\app\\src\\main.rs'" }
+  context: { cwd: "C:/Users/me/app", project: "C:/Users/me/app", home: "C:/Users/me", case_insensitive_paths: true }
+  expect: { verdict: allow, rules: [dev-shell, project-fs] }

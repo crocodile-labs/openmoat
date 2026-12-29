@@ -21,8 +21,8 @@ use super::tokens::{
 };
 use super::{ClassifyError, MAX_DEPTH, ShellContext, Sink};
 use super::{
-    copy, cwd, database, decoders, embedded, extract, git, in_place, invocation, kills, mailbox,
-    make, operands, options, process_env, text, wsl,
+    copy, cwd, database, decoders, embedded, extract, git, glued, in_place, invocation, kills,
+    mailbox, make, operands, options, process_env, text, wsl,
 };
 use crate::action::AtomicAction;
 use crate::host;
@@ -514,8 +514,8 @@ fn classify_arguments(
         if program == "env" && i > 0 {
             push_env_set(word, sink)?;
         }
-        let skip = copy.as_ref().is_some_and(|d| d.index == i) || mailbox::names_no_host(argv, i);
-        if i == 0 || text_operands.data.contains(&i) || skip {
+        let copied = copy.as_ref().is_some_and(|d| d.index == i);
+        if i == 0 || text_operands.data.contains(&i) || copied {
             continue;
         }
         // `df -h ~` names the file system holding a path and opens nothing under it
@@ -526,6 +526,11 @@ fn classify_arguments(
         if options_ended || !tok.starts_with('-') {
             sources.push(tok.as_str());
         }
+        glued::classify(argv, i, (program, names_hosts), ctx, sink)?;
+        if mailbox::names_no_host(argv, i) {
+            continue;
+        }
+        let tok = glued::address(tok).unwrap_or(tok);
         // `curl file:///etc/passwd` reads the file, whatever the program
         if let Some(path) = host::file_url_path(tok) {
             sink.read(ctx, &path)?;

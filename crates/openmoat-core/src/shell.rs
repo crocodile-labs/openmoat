@@ -65,6 +65,7 @@ pub(crate) mod executes;
 mod extract;
 mod fold;
 pub(crate) mod git;
+pub(crate) mod glued;
 mod in_place;
 pub(crate) mod installs;
 mod invocation;

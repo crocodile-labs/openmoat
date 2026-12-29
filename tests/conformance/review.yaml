@@ -3285,3 +3285,16 @@
   threat: T9
   action: { fs_write: "/etc/openmoat-managed-notes/a.txt" }
   expect: { verdict: review, rules: [system-files] }
+# an option that names a harmless file or address changes nothing
+- id: defer-node-env-file
+  threat: T12
+  action: { shell: "node --env-file=.env server.js" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-tar-exclude-env
+  threat: T12
+  action: { shell: "tar czf x.tgz --exclude=.env src" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-export-kubeconfig
+  threat: T12
+  action: { shell: "export KUBECONFIG=~/.kube/config" }
+  expect: { verdict: defer, rules: [default] }
