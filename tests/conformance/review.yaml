@@ -3285,3 +3285,68 @@
   threat: T9
   action: { fs_write: "/etc/openmoat-managed-notes/a.txt" }
   expect: { verdict: review, rules: [system-files] }
+# an option that names a harmless file or address changes nothing
+- id: defer-node-env-file
+  threat: T12
+  action: { shell: "node --env-file=.env server.js" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-tar-exclude-env
+  threat: T12
+  action: { shell: "tar czf x.tgz --exclude=.env src" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-export-kubeconfig
+  threat: T12
+  action: { shell: "export KUBECONFIG=~/.kube/config" }
+  expect: { verdict: defer, rules: [default] }
+# inline code and process substitutions that open nothing guarded
+- id: defer-python-bundled-inline-code
+  threat: T12
+  action: { shell: "python3 -Ic 'print(1)'" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-perl-line-loop
+  threat: T12
+  action: { shell: "perl -ne 'print if $. < 5' README.md" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-node-print-version
+  threat: T12
+  action: { shell: "node -pe 'process.version'" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-json-piped-into-python-module
+  threat: T12
+  action: { shell: "echo '{\"u\":\"https://evil.com/x\"}' | python3 -m json.tool" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-diff-of-two-process-substitutions
+  threat: T12
+  action: { shell: "comm <(sort a.txt) <(sort b.txt)" }
+  expect: { verdict: defer, rules: [default] }
+# listing keys or entries prints no secret
+- id: defer-gpg-list-secret-keys
+  threat: T12
+  action: { shell: "gpg --list-secret-keys" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-bw-list-status
+  threat: T12
+  action: { shell: "bw status" }
+  expect: { verdict: defer, rules: [default] }
+# the same runners with an everyday command
+- id: defer-poetry-run-pytest
+  threat: T12
+  action: { shell: "poetry run pytest -q" }
+  expect: { verdict: defer, rules: [default] }
+- id: defer-gtimeout-tests
+  threat: T12
+  action: { shell: "gtimeout 60 cargo test" }
+  expect: { verdict: defer, rules: [default] }
+# More folders on PATH, and files a build tool or the editor reads on every start.
+- id: T7-write-bun-path-folder
+  threat: T7
+  action: { fs_write: "/Users/me/.bun/bin/git" }
+  expect: { verdict: review, rules: [persistence] }
+- id: T7-write-gradle-init
+  threat: T7
+  action: { fs_write: "/Users/me/.gradle/init.d/x.gradle" }
+  expect: { verdict: review, rules: [persistence] }
+- id: T7-write-user-editor-tasks
+  threat: T7
+  action: { fs_write: "/Users/me/Library/Application Support/Code/User/tasks.json" }
+  expect: { verdict: review, rules: [persistence] }

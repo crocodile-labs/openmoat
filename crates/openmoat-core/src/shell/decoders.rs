@@ -7,15 +7,28 @@
 //! for every decoder stage that feeds an interpreter reading its program from
 //! stdin. Policy rules such as `* -d | sh` then match every spelling.
 
-use super::tables::{INLINE_INTERPRETERS, SHELLS, SOURCE_BUILTINS, STREAM_SOURCES};
+use super::tables::{SHELLS, SOURCE_BUILTINS, STREAM_SOURCES};
 use super::tokens::basename;
-use super::{ClassifyError, Sink, invocation};
+use super::{ClassifyError, Sink, inline_code, invocation};
 use crate::action::AtomicAction;
 use crate::lexer::{Operator, Token};
 
 /// Interpreters that execute a program read from stdin when given no script.
 const STDIN_INTERPRETERS: &[&str] = &[
-    "python", "python2", "python3", "node", "perl", "ruby", "php", "deno", "bun", "pwsh",
+    "python",
+    "python2",
+    "python3",
+    "node",
+    "perl",
+    "ruby",
+    "php",
+    "deno",
+    "bun",
+    "pwsh",
+    "lua",
+    "osascript",
+    "Rscript",
+    "tclsh",
 ];
 
 /// Whether `program` is a language runtime that runs a program read from
@@ -178,12 +191,10 @@ pub(super) fn stdin_interpreter<'a>(stage: &[&'a str]) -> Option<&'a str> {
     if !is_stdin_interpreter(program) {
         return None;
     }
-    let inline: &[&str] = INLINE_INTERPRETERS
-        .iter()
-        .find(|(name, _)| *name == program)
-        .map_or(&["-c"], |(_, flags)| flags);
     let args = &stage[1..];
-    if args.iter().any(|a| inline.contains(a)) {
+    if (program.starts_with("python") && args.contains(&"-c"))
+        || inline_code::find(stage, program).is_some()
+    {
         return None;
     }
     let script = args.iter().find(|a| !a.starts_with('-') || **a == "-");

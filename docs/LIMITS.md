@@ -813,7 +813,7 @@ call.
   ([POLICY.md §6](POLICY.md#6-the-default-policy-in-one-table)).
 - **A command a container runs is not checked as a command on this machine.** A
   `sh -c 'cmd'` handed to a program OpenMoat does not know (`mywrap sh -c 'cmd'`,
-  `poetry run bash -lc 'cmd'`) is checked as `cmd`, but not one handed to `docker`,
+  `mywrap run bash -lc 'cmd'`) is checked as `cmd`, but not one handed to `docker`,
   `podman`, `nerdctl`, `kubectl` or `oc`: it runs inside the container or pod, where
   `~/.ssh` is not yours. What the container is given of this machine (`--privileged`,
   `-v /:/host`, the Docker socket) is checked by `container-host`; a folder mounted

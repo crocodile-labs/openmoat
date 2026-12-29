@@ -8,6 +8,7 @@ use super::super::decoders::{self, pipe_chains, stdin_interpreter};
 use super::recover::lex_like_bash;
 use crate::action::AtomicAction;
 use crate::lexer::{Operator, Token, Word};
+use crate::shell::tables::SOURCE_BUILTINS;
 use crate::shell::{ClassifyError, Sink};
 
 /// The atoms of `<inner> | <interpreter>` for every command substitution in
@@ -50,9 +51,7 @@ pub(super) fn push_substituted_programs(
     sink: &mut Sink,
 ) -> Result<(), ClassifyError> {
     push_substituted_code(substituted.first().copied(), "sh", sink)?;
-    if let Some(index) = crate::shell::tables::inline_flags(program)
-        .and_then(|flags| crate::shell::tokens::flag_payload_index(argv, flags))
-    {
+    if let Some((index, _)) = crate::shell::inline_code::find(argv, program) {
         push_substituted_code(substituted.get(index).copied(), program, sink)?;
     }
     Ok(())
@@ -133,6 +132,7 @@ pub(super) fn push(tokens: &[Token], sink: &mut Sink) -> Result<(), ClassifyErro
         }
     }
     flat.truncate(flat.len() - trailing_separators);
+    push_process_substitutions(tokens, sink)?;
     if starts.len() < 2 {
         return Ok(());
     }
@@ -155,6 +155,52 @@ pub(super) fn push(tokens: &[Token], sink: &mut Sink) -> Result<(), ClassifyErro
         }
     }
     push_stdin_consumers(tokens, sink)
+}
+
+/// `bash <(curl URL)`, `source <(curl URL)` and `python3 < <(curl URL)` run what
+/// the substituted process prints, as `curl URL | bash` does, and get its atoms.
+fn push_process_substitutions(tokens: &[Token], sink: &mut Sink) -> Result<(), ClassifyError> {
+    let is =
+        |at: usize, op: Operator| matches!(tokens.get(at), Some(Token::Operator(o)) if *o == op);
+    for at in
+        (0..tokens.len()).filter(|&i| is(i, Operator::RedirectIn) && is(i + 1, Operator::OpenParen))
+    {
+        let start = tokens[..at]
+            .iter()
+            .rposition(
+                |t| matches!(t, Token::Operator(op) if op.is_separator() || op.is_grouping()),
+            )
+            .map_or(0, |i| i + 1);
+        let stage: Vec<&str> = tokens[start..at]
+            .iter()
+            .filter_map(|t| match t {
+                Token::Word(w) => Some(w.text.as_str()),
+                _ => None,
+            })
+            .collect();
+        let interpreter = match stage.as_slice() {
+            // `source` runs it as the shell itself would
+            [source] if SOURCE_BUILTINS.contains(source) => Some("sh"),
+            [] => None,
+            _ => stdin_interpreter(&stage),
+        };
+        let Some(interpreter) = interpreter else {
+            continue;
+        };
+        let mut open = 0usize;
+        let inner = tokens[at + 1..].iter().take_while(|t| {
+            match t {
+                Token::Operator(Operator::OpenParen) => open += 1,
+                Token::Operator(Operator::CloseParen) => open -= 1,
+                _ => {}
+            }
+            open > 0
+        });
+        let piped = piped_into(inner.skip(1).cloned().collect(), interpreter);
+        push_stdin_consumers(&piped, sink)?;
+        decoders::push(&piped, sink)?;
+    }
+    Ok(())
 }
 
 /// A stage that runs its stdin as its program, after each run of the stages

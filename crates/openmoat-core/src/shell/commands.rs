@@ -13,16 +13,16 @@ mod wrappers;
 
 use super::tables::{
     ENV_BUILTINS, FILESYSTEM_QUERIES, HOST_PROGRAMS, MAKES, NO_CONTENT_WRITES, PACKAGE_RUNNERS,
-    RESERVED_CLOSERS, SHELLS, SOURCE_BUILTINS, WRITE_ALL_PATHS, inline_flags,
+    RESERVED_CLOSERS, SHELLS, SOURCE_BUILTINS, WRITE_ALL_PATHS,
 };
 use super::tokens::{
-    assignment_name, flag_payload, flag_payload_index, for_variable, program_name, strip_at,
-    tests_presence, word_env_refs,
+    assignment_name, flag_payload, for_variable, program_name, strip_at, tests_presence,
+    word_env_refs,
 };
 use super::{ClassifyError, MAX_DEPTH, ShellContext, Sink};
 use super::{
-    copy, cwd, database, decoders, embedded, extract, git, in_place, invocation, kills, mailbox,
-    make, operands, options, process_env, text, wsl,
+    copy, cwd, database, decoders, embedded, extract, git, glued, in_place, inline_code,
+    invocation, jq, kills, mailbox, make, operands, options, process_env, text, wsl,
 };
 use crate::action::AtomicAction;
 use crate::host;
@@ -315,6 +315,7 @@ fn classify_as_written(
     push_kill_substituted(program, words, sink)?;
     kills::note(&argv, program, words, sink)?;
     process_env::note(&argv, program, sink)?;
+    jq::classify(&argv, program, sink)?;
     wsl::note(&argv, ctx, sink)?;
     push_aliases(&argv, program, ctx, sink, depth)?;
 
@@ -365,7 +366,7 @@ fn classify_as_written(
     // (`payload.rs` scans it below)
     text_operands
         .data
-        .extend(inline_flags(program).and_then(|flags| flag_payload_index(&argv, flags)));
+        .extend(inline_code::find(&argv, program).map(|(at, _)| at));
     super::path_options::classify(&argv, program, &mut text_operands, ctx, sink)?;
     classify_arguments(&argv, program, words, &text_operands, ctx, sink)?;
     for dir in extract::destinations(&argv, program) {
@@ -433,19 +434,7 @@ fn classify_as_written(
     if let Some(done) = wrappers::classify(cmd, &argv, program, ctx, sink, depth) {
         return done;
     }
-    let inline = inline_flags(program);
-    // a program that is only substitutions opens nothing, so it is not scanned
-    if let Some(flags) = inline
-        && substitution.is_none()
-        && let Some(payload) = flag_payload(&argv, flags)
-    {
-        payload::scan_payload(payload, program, ctx, sink, depth)?;
-    }
-    if inline.is_some() {
-        for text in cmd.stdin_texts() {
-            payload::scan_payload(text, program, ctx, sink, depth)?;
-        }
-    }
+    payload::classify(cmd, &argv, program, ctx, sink, depth)?;
     options::classify(&argv, &substituted, program, ctx, sink, depth)
 }
 
@@ -514,8 +503,8 @@ fn classify_arguments(
         if program == "env" && i > 0 {
             push_env_set(word, sink)?;
         }
-        let skip = copy.as_ref().is_some_and(|d| d.index == i) || mailbox::names_no_host(argv, i);
-        if i == 0 || text_operands.data.contains(&i) || skip {
+        let copied = copy.as_ref().is_some_and(|d| d.index == i);
+        if i == 0 || text_operands.data.contains(&i) || copied {
             continue;
         }
         // `df -h ~` names the file system holding a path and opens nothing under it
@@ -526,6 +515,11 @@ fn classify_arguments(
         if options_ended || !tok.starts_with('-') {
             sources.push(tok.as_str());
         }
+        glued::classify(argv, i, (program, names_hosts), ctx, sink)?;
+        if mailbox::names_no_host(argv, i) {
+            continue;
+        }
+        let tok = glued::address(tok).unwrap_or(tok);
         // `curl file:///etc/passwd` reads the file, whatever the program
         if let Some(path) = host::file_url_path(tok) {
             sink.read(ctx, &path)?;

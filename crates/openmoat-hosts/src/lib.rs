@@ -118,12 +118,22 @@ fn input_str(input: &Value, tool: &str, field: &'static str) -> Result<String, H
         })
 }
 
-/// The directory a search tool (`Glob`, `Grep`) reads: its `path`, else the
-/// working directory.
+/// What a search tool (`Glob`, `Grep`) reads: its `path`, else the working
+/// directory, and in it each hidden file its name filter (`glob`, `include`)
+/// asks for (`.env`, `**/.env*`), which the search opens whatever git ignores.
 fn search_root(input: &Value, cwd: Option<&str>) -> Action {
-    let path = search_path(input).or(cwd).unwrap_or(".");
-    Action::FsRead {
-        path: path.to_owned(),
+    let root = search_path(input).or(cwd).unwrap_or(".");
+    let mut paths = vec![root.to_owned()];
+    for filter in ["glob", "include"] {
+        let glob = input.get(filter).and_then(Value::as_str).unwrap_or("");
+        let names = openmoat_core::names_in_glob(glob);
+        paths.extend(names.iter().map(|name| format!("{root}/{name}")));
+    }
+    match paths.len() {
+        1 => Action::FsRead {
+            path: paths.remove(0),
+        },
+        _ => Action::ReadFiles { paths },
     }
 }
 

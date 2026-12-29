@@ -253,7 +253,8 @@ pub(crate) fn wrapped_command<'a>(argv: &'a [String], program: &str) -> Option<&
             i += 2;
             continue;
         }
-        let is_env_assignment = program == "env" && assignment_name(arg).is_some();
+        let is_env_assignment =
+            matches!(program, "env" | "cross-env") && assignment_name(arg).is_some();
         if arg.starts_with('-') || is_env_assignment {
             i += 1;
             continue;

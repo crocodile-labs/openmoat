@@ -1745,8 +1745,8 @@ something OpenMoat claims to stop.
   `<1-9>` ranges are not modelled. Brace expansion follows `bash`, also for shells
   that do not expand braces (`sh` as `dash`), where the literal word is not checked. Claude Code
   `Glob` and `Grep` are checked as reads of their search directory, as before:
-  `Glob` returns names, not contents, and `Grep` searches the whole directory
-  whatever its `glob` filter.
+  `Glob` returns names, not contents, and `Grep` searches the whole directory,
+  and reads each hidden file its `glob` filter asks for by name (`.env`, `**/.env*`).
 - **The terminal check is not a boundary.** `openmoat allow`, `openmoat policy edit`, `openmoat secret`, `openmoat trust`, `openmoat uninstall`,
   `openmoat sandbox sync`, `openmoat mcp accept`/`wrap`/`unwrap`, `openmoat proxy ca init` and `openmoat doctor --accept` check
   for a TTY, and refuse when an

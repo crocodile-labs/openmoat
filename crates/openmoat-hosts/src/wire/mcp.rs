@@ -212,7 +212,9 @@ impl Resources {
             } else {
                 &mut self.reads
             };
-            sink.extend(strings(value));
+            // a server given `file:///x` opens `/x`
+            let path = |s: String| openmoat_core::file_url_path(&s).unwrap_or(s);
+            sink.extend(strings(value).into_iter().map(path));
             true
         } else {
             false

@@ -71,6 +71,10 @@ pub(crate) const PROTECTED_WRITES: &[&str] = &[
     "**/.idea/**",
     "**/.idea",
     "**/*.run.xml",
+    // more CI services, editors, commit-hook and package managers
+    "**/{.travis,.drone,.woodpecker,bitbucket-pipelines,appveyor,buildspec}.yml",
+    "**/{cloudbuild.yaml,.overcommit.yml,.simple-git-hooks.json,.pnpmfile.cjs,*.sublime-project}",
+    "**/{.woodpecker,.zed,.fleet,.helix,.github/actions,.gitea/workflows,.forgejo/workflows,.yarn/releases,.yarn/plugins}/**",
     // JavaScript: scripts, and package-manager settings that pick the script shell
     "**/package.json",
     "**/.npmrc",
@@ -582,7 +586,7 @@ mod tests {
     /// host specs (which `openmoat-hosts` `tests/protect.rs` checks against
     /// them). A path removed or added by hand changes this count, so the
     /// change is made on purpose, here too.
-    const HAND_WRITTEN: usize = 109;
+    const HAND_WRITTEN: usize = 112;
 
     #[test]
     fn the_hand_written_protected_writes_keep_their_count() {

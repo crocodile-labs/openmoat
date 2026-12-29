@@ -974,7 +974,7 @@ agent's settings and its OpenMoat hook, kept read-only as on Linux); where your 
 settings name the host's `openmoat` by its path, that path leads to the guest's build.
 The macOS binary must carry the `com.apple.security.virtualization` entitlement. The
 release binaries do not carry it yet, so sign the binary you run yourself:
-`codesign --force --sign - --entitlements
+`codesign --force --sign - --options runtime --entitlements
 crates/openmoat-cli/macos/openmoat.entitlements <binary>` (the same step
 `scripts/ci/sign-macos-vm.sh` runs).
 

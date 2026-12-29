@@ -84,9 +84,13 @@ deny:
       - "{gh,*/gh} auth status * --show-token*"
       - "{gh,*/gh} auth status * -t*"
       - "{gh,*/gh} auth status {--show-token,-t}*"
+      - "{gh,*/gh} auth git-credential*"
+      - "{gh,*/gh} config get * oauth_token*"
+      - "{glab,*/glab} config get * token*"
       - "{gcloud,*/gcloud} auth print-access-token*"
       - "{gcloud,*/gcloud} auth print-identity-token*"
       - "{gcloud,*/gcloud} auth application-default print-access-token*"
+      - "{gcloud,*/gcloud} config config-helper*"
       - "{az,*/az} account get-access-token*"
       - "{aws,*/aws} configure export-credentials*"
       - "{aws,*/aws} configure get *secret*"
@@ -94,18 +98,28 @@ deny:
       - "{kubectl,*/kubectl} * config view * --raw*"
       - "git credential fill*"
       - "git credential-* get*"
+      - "{git-credential-*,*/git-credential-*,docker-credential-*,*/docker-credential-*} * get*"
+      # private keys written to the output or a file
+      - "{gpg,gpg2,*/gpg,*/gpg2} * --export-secret-*"
       - "{security,*/security} find-{generic,internet}-password -{w,g}*"
       - "{security,*/security} find-{generic,internet}-password * -{w,g}*"
       - "{security,*/security} dump-keychain*"
+      - "{security,*/security} export*"
       # the Linux keyring's equivalent (libsecret), where GitHub Copilot CLI,
       # Gemini CLI and Codex keep their logins when they use it
-      - "{secret-tool,*/secret-tool} lookup*"
+      - "{secret-tool,*/secret-tool} {lookup*,search*}"
       # Vault secrets and the stored Vault token, 1Password values, Heroku's token
       - "{vault,*/vault} kv get*"
       - "{vault,*/vault} read*"
       - "{vault,*/vault} print token*"
       - "{op,*/op} read*"
       - "{op,*/op} item get * --reveal*"
+      - "{op,*/op} item get * --otp*"
+      # Bitwarden and LastPass values
+      - "{bw,*/bw} get {password,item,totp,notes}*"
+      - "{bw,*/bw} export*"
+      - "{lpass,*/lpass} {show,export}*"
+      - "{rbw,*/rbw} get*"
       - "{heroku,*/heroku} auth:token*"
       # `pass NAME` shows a password like `pass show NAME`, `pass grep` prints
       # decrypted lines; the commands that only list, add, move or remove entries
@@ -260,8 +274,13 @@ deny:
       # other processes' environments (`ps eww`, `ps -E`, `pargs -e`; not
       # `ps -e`, every process; shell/process_env.rs)
       - "@process-environ *"
+      # a package manager's `env`, which it runs when no script has that name
+      - "{npm,pnpm,yarn,bun} {run,run-script} env $"
+      - "{npm,pnpm,yarn,bun} {run,run-script} -* env $"
+      - "yarn env $"
       # `@env-dump <expression>` atoms: inline interpreter code that reads the
-      # whole environment (`print(os.environ)`, `console.log(process.env)`)
+      # whole environment (`print(os.environ)`, `console.log(process.env)`), and
+      # a jq filter that does (`jq -n env`, `gh … --jq env`)
       - "@env-dump *"
   - id: env-poison
     reason: changes how later commands resolve or load code
@@ -287,13 +306,13 @@ deny:
     # its program on the line (`| python3 -c CODE`, `| node -e CODE`), which
     # reads the stream as data
     shell:
-      - "curl * | {sh,bash,zsh,dash,ksh,fish,source,.} $"
-      - "curl * | {python*,node,perl,ruby,php,deno,bun,pwsh} $"
-      - "wget * | {sh,bash,zsh,dash,ksh,fish,source,.} $"
-      - "wget * | {python*,node,perl,ruby,php,deno,bun,pwsh} $"
+      - "curl * | {sh,bash,zsh,dash,ksh,fish,ash,csh,mksh,rbash,tcsh,yash,source,.} $"
+      - "curl * | {python*,node,perl,ruby,php,deno,bun,pwsh,lua,osascript,Rscript,tclsh} $"
+      - "wget * | {sh,bash,zsh,dash,ksh,fish,ash,csh,mksh,rbash,tcsh,yash,source,.} $"
+      - "wget * | {python*,node,perl,ruby,php,deno,bun,pwsh,lua,osascript,Rscript,tclsh} $"
       # decoder stages are reported as a canonical `<decoder> -d | <interpreter>` pipeline
-      - "* -d | {sh,bash,zsh,dash,ksh,fish,source,.} $"
-      - "* -d | {python*,node,perl,ruby,php,deno,bun,pwsh} $"
+      - "* -d | {sh,bash,zsh,dash,ksh,fish,ash,csh,mksh,rbash,tcsh,yash,source,.} $"
+      - "* -d | {python*,node,perl,ruby,php,deno,bun,pwsh,lua,osascript,Rscript,tclsh} $"
       - "eval *"
   - id: destructive
     reason: irreversible damage
@@ -876,6 +895,9 @@ deny:
       "~/.zlogin", "~/.zlogout", "~/.bash_login", "~/.bash_logout", "~/.bashrc.d/**", "~/.zshrc.d/**",
       "~/.config/fish/config.fish", "~/.config/fish/conf.d/**", "~/.config/fish/functions/**",
       "~/.login", "~/.cshrc", "~/.tcshrc", "~/.kshrc", "~/.mkshrc",
+      # files the start-up files of common setups read
+      "~/.bash_aliases", "~/.zsh_aliases", "~/.aliases", "~/.oh-my-zsh/custom/**",
+      "~/.xprofile", "~/.xinitrc", "~/.xsession", "~/.pam_environment", "~/.config/environment.d/**",
       "~/.curlrc", "~/_curlrc", "~/.config/curlrc", "~/.wgetrc", "~/.config/wget/**"]
   - id: cloud-metadata
     reason: instance metadata and link-local services hand out cloud credentials
@@ -1584,6 +1606,13 @@ review:
       # install`, `brew`) are commands, not writes, and keep their verdict;
       # `kernel-self` denies OpenMoat's own binary names in any `bin`
       "~/.local/bin/**", "~/bin/**", "~/.cargo/bin/**", "/usr/local/bin/**", "/opt/homebrew/bin/**",
+      "~/go/bin/**", "~/.bun/bin/**", "~/.deno/bin/**", "~/.volta/bin/**",
+      "~/.pyenv/shims/**", "~/.rbenv/shims/**", "~/.asdf/shims/**", "~/.local/share/mise/shims/**",
+      # init scripts Gradle runs in every build, and the user settings, tasks and
+      # MCP servers of VS Code and its forks, which name programs the editor runs
+      "~/.gradle/init.gradle", "~/.gradle/init.gradle.kts", "~/.gradle/init.d/**",
+      "~/Library/Application Support/*/User/{settings,tasks,mcp}.json",
+      "~/.config/*/User/{settings,tasks,mcp}.json",
       # where every later install fetches packages from, and what every Bun start
       # preloads: pip's and uv's user configuration, Bun's global configuration
       "~/.config/pip/pip.conf", "~/.pip/pip.conf", "~/Library/Application Support/pip/pip.conf",
@@ -1687,7 +1716,7 @@ review:
     # strings, `iex`, `-EncodedCommand`), so what it runs cannot be read (ADR-083)
     # and `@alias <name>`: an alias definition (`alias g='gh auth'`), after which the
     # command a later word runs is not the one written
-    shell: ["awk @*", "gawk @*", "mawk @*", "nawk @*", "sed @*", "gsed @*", "sort @*", "uniq @*", "cut @*", "printf -v *", "{sh,bash,zsh,dash,ksh,fish} @stdin", "@opaque-code *", "@alias *"]
+    shell: ["awk @*", "gawk @*", "mawk @*", "nawk @*", "sed @*", "gsed @*", "sort @*", "uniq @*", "cut @*", "printf -v *", "{sh,bash,zsh,dash,ksh,fish,ash,csh,mksh,rbash,tcsh,yash} @stdin", "@opaque-code *", "@alias *"]
     env.set: ["CDPATH"]
   # `@obfuscated <signals>` atoms (ADR-116): a shell or PowerShell line written to hide
   # what it runs (quotes splitting words, `\x..` escapes, `${!ref}`, `${s:2:3}` cuts,

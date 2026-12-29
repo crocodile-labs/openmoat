@@ -55,7 +55,7 @@ cargo build -p openmoat --bin openmoat
 mkdir -p "$images/bin"
 signed="$images/bin/openmoat"
 cp "$repo/target/debug/openmoat" "$signed"
-codesign --force --sign - --entitlements "$entitlements" "$signed"
+codesign --force --sign - --options runtime --entitlements "$entitlements" "$signed"
 codesign --verify --strict "$signed"
 codesign -d --entitlements - "$signed" 2>/dev/null | grep -q "com.apple.security.virtualization" ||
     die "the signed copy does not carry com.apple.security.virtualization"

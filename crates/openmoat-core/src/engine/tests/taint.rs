@@ -265,6 +265,15 @@ fn untrusted_content_makes_build_definitions_of_every_ecosystem_need_review() {
         "/p/justfile",
         "/p/.npmrc",
         "/p/.yarnrc.yml",
+        "/p/.travis.yml",
+        "/p/bitbucket-pipelines.yml",
+        "/p/.github/actions/setup/action.yml",
+        "/p/.gitea/workflows/ci.yml",
+        "/p/.zed/tasks.json",
+        "/p/app.sublime-project",
+        "/p/.simple-git-hooks.json",
+        "/p/.pnpmfile.cjs",
+        "/p/.yarn/releases/yarn.cjs",
     ] {
         let d = decide_after(&history, &write(path));
         assert_eq!(d.verdict, Verdict::Review, "{path}");

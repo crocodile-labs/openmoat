@@ -234,7 +234,8 @@ fn a_narrowed_request_rule_is_caught_with_a_request() {
 /// `agent-credentials` names the Cursor CLI's login file (ADR-141), and
 /// `opaque-code` holds an alias definition, and `destructive` denies a write of
 /// every entry of the home or the root, and `org-key-windows` denies Windows'
-/// organisation key (ADR-156). Every change holds more, nothing else.
+/// organisation key (ADR-156), and `pipe-to-shell` and
+/// `shell-rc` name more shells and start-up files. Every change holds more, nothing else.
 #[test]
 fn the_upgrade_from_the_0_24_default_only_narrows() {
     let old = Policy::parse(DEFAULT_V0_24_0).unwrap();
@@ -270,8 +271,10 @@ fn the_upgrade_from_the_0_24_default_only_narrows() {
             ("deny", "managed-settings", "changed"),
             ("review", "opaque-code", "changed"),
             ("review", "persistence", "changed"),
+            ("deny", "pipe-to-shell", "changed"),
             ("review", "runs-later", "changed"),
             ("deny", "secrets-paths", "changed"),
+            ("deny", "shell-rc", "changed"),
             ("review", "credential-egress", "added"),
             ("review", "data-egress", "added"),
             ("review", "data-flow", "added"),
