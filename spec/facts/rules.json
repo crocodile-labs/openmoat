@@ -1,5 +1,19 @@
 {
-  "$comment": "Generated from the default policy (loaded through openmoat-core), the built-in rule ids, policy check-diff's and policy check-repo's checks by `OPENMOAT_WRITE_FACTS=1 cargo test -p openmoat-core --test facts`; do not edit (ADR-160). group: policy (default-v1.yaml; verdict is its list), default (no rule matched: `defaults:` per kind), builtin (decided by OpenMoat's own code), check-diff (the merge check), check-repo (a repository's posture; `fix` says how to fix what a rule finds). severity (info, low, medium, high, critical) and category are each rule's reviewed entry in openmoat-core's rule_id/meta.rs (ADR-171); a rule not listed here (a person's own) is medium for a deny, low for a review, info otherwise, category policy.",
+  "$comment": "Generated from the default policy (loaded through openmoat-core), the built-in rule ids, policy check-diff's and policy check-repo's checks by `OPENMOAT_WRITE_FACTS=1 cargo test -p openmoat-core --test facts`; do not edit (ADR-160). group: policy (default-v1.yaml; verdict is its list), default (no rule matched: `defaults:` per kind), builtin (decided by OpenMoat's own code), check-diff (the merge check), check-repo (a repository's posture; `fix` says how to fix what a rule finds). severity (info, low, medium, high, critical) and category are each rule's reviewed entry in openmoat-core's rule_id/meta.rs (ADR-171); a rule not listed here (a person's own) is medium for a deny, low for a review, info otherwise, category policy. categories: every category, in rule_id::Category::ALL's order, so a page groups rules by this list instead of its own.",
+  "categories": [
+    "credentials",
+    "exfiltration",
+    "destruction",
+    "tampering",
+    "persistence",
+    "supply-chain",
+    "execution",
+    "network",
+    "privacy",
+    "workspace",
+    "policy",
+    "operations"
+  ],
   "rules": [
     {
       "category": "credentials",

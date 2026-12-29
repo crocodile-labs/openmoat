@@ -116,7 +116,9 @@ fn document() -> Value {
                      medium, high, critical) and category are each rule's reviewed entry in \
                      openmoat-core's rule_id/meta.rs (ADR-171); a rule not listed here (a \
                      person's own) is medium for a deny, low for a review, info otherwise, \
-                     category policy.",
+                     category policy. categories: every category, in rule_id::Category::ALL's \
+                     order, so a page groups rules by this list instead of its own.",
+        "categories": rule_id::Category::ALL.map(rule_id::Category::as_str),
         "rules": rules,
     })
 }

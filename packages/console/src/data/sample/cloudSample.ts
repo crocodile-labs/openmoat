@@ -301,15 +301,15 @@ export function createCloudSample(ctx: CloudSampleContext) {
     policyVersion: 1,
     teamSettings: 6,
     items: [
-      { id: 'secrets-paths', title: 'No reading keys or credential files', text: 'Credential folders and .env files, however the command spells the path.', category: 'secrets', kind: 'rule', ref: 'secrets-paths', verdict: 'deny', state: 'default' },
-      { id: 'canary', title: 'Decoy keys', text: 'Fake keys beside the real ones; reading or sending one is denied and flagged.', category: 'secrets', kind: 'rule', ref: 'canary', verdict: 'deny', state: 'where-planted' },
-      { id: 'sandbox-strict', title: 'Full OS sandbox or nothing', text: 'openmoat run starts an agent only with its whole protection score.', category: 'secrets', kind: 'setting', ref: 'sandbox.strict: true', verdict: null, state: null },
+      { id: 'secrets-paths', title: 'No reading keys or credential files', text: 'Credential folders and .env files, however the command spells the path.', category: 'credentials', kind: 'rule', ref: 'secrets-paths', verdict: 'deny', state: 'default' },
+      { id: 'canary', title: 'Decoy keys', text: 'Fake keys beside the real ones; reading or sending one is denied and flagged.', category: 'credentials', kind: 'rule', ref: 'canary', verdict: 'deny', state: 'where-planted' },
+      { id: 'sandbox-strict', title: 'Full OS sandbox or nothing', text: 'openmoat run starts an agent only with its whole protection score.', category: 'policy', kind: 'setting', ref: 'sandbox.strict: true', verdict: null, state: null },
       { id: 'package-near-miss', title: 'Look-alike package names', text: 'One letter from a popular name: how malicious packages get in.', category: 'supply-chain', kind: 'rule', ref: 'package-near-miss', verdict: 'review', state: 'default' },
       { id: 'min-release-age', title: 'Only packages a week old', text: 'Hold installs of releases younger than 7 days on every machine.', category: 'supply-chain', kind: 'setting', ref: 'package_min_release_age_days', verdict: null, state: null },
       { id: 'no-publish', title: 'No package publishing from agents', text: 'npm publish, cargo publish and twine upload are denied.', category: 'supply-chain', kind: 'template', ref: 'template', verdict: 'deny', state: null },
-      { id: 'injected-input', title: 'Commands from untrusted content', text: 'A host, path or command that came from a page, issue or MCP result.', category: 'injected-input', kind: 'rule', ref: 'injected-input', verdict: 'review', state: 'default' },
-      { id: 'lethal-trifecta', title: 'Private data, untrusted content, a way out', text: 'All three in one session: every send needs review.', category: 'injected-input', kind: 'rule', ref: 'lethal-trifecta', verdict: 'review', state: 'default' },
-      { id: 'staging-egress', title: 'Data packed before it is sent', text: 'Files from outside the project archived, then sent anywhere.', category: 'injected-input', kind: 'rule', ref: 'staging-egress', verdict: 'review', state: 'default' },
+      { id: 'injected-input', title: 'Commands from untrusted content', text: 'A host, path or command that came from a page, issue or MCP result.', category: 'execution', kind: 'rule', ref: 'injected-input', verdict: 'review', state: 'default' },
+      { id: 'lethal-trifecta', title: 'Private data, untrusted content, a way out', text: 'All three in one session: every send needs review.', category: 'exfiltration', kind: 'rule', ref: 'lethal-trifecta', verdict: 'review', state: 'default' },
+      { id: 'staging-egress', title: 'Data packed before it is sent', text: 'Files from outside the project archived, then sent anywhere.', category: 'exfiltration', kind: 'rule', ref: 'staging-egress', verdict: 'review', state: 'default' },
     ],
   });
 

@@ -8,7 +8,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { useProduct } from '../../brand';
 import { Button } from '../../components/Button';
 import { ConflictNotice } from '../../components/ConflictNotice';
 import { Callout, Seg, Select } from '../../components/Parts';
@@ -16,10 +15,10 @@ import { conflictOf, errorKind } from '../../data/ConsoleData';
 import { newIdempotencyKey, useAddDraftRule, useReloadPolicies } from '../../data/hooks';
 import type { DraftRuleInput, Policies, RuleCategory, RuleEffect, RuleMatchKind } from '../../data/types';
 import { useConsoleConfig, useNow, usePath } from '../../lib/config';
+import { RULE_CATEGORIES } from '../../lib/rules';
 import { m } from './messages';
 
 const f = m.newRuleForm;
-const CATEGORIES: readonly RuleCategory[] = ['secrets', 'supply-chain', 'injected-input', 'destructive', 'data-leaving', 'mcp', 'openmoat'];
 const MATCHES: readonly RuleMatchKind[] = ['command', 'path', 'host', 'mcp-tool', 'ai-service'];
 /** What a matching call gets. Deliberately no allow: a draft rule only makes machines stricter. */
 export const EFFECTS: readonly RuleEffect[] = ['narrow', 'review', 'deny'];
@@ -35,7 +34,6 @@ export function missingOf(name: string, patterns: readonly string[], why: string
 
 export function RuleNewDialog({ draft, bundle }: { readonly draft: NonNullable<Policies['draft']>; readonly bundle: string }) {
   const navigate = useNavigate();
-  const product = useProduct();
   const to = usePath();
   const now = useNow(30_000);
   const add = useAddDraftRule();
@@ -43,7 +41,7 @@ export function RuleNewDialog({ draft, bundle }: { readonly draft: NonNullable<P
   const titleId = useId();
   const nameRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState('');
-  const [category, setCategory] = useState<RuleCategory>('data-leaving');
+  const [category, setCategory] = useState<RuleCategory>('exfiltration');
   const [matchKind, setMatchKind] = useState<RuleMatchKind>('host');
   const [patterns, setPatterns] = useState('');
   const [effect, setEffect] = useState<RuleEffect>('deny');
@@ -118,9 +116,9 @@ export function RuleNewDialog({ draft, bundle }: { readonly draft: NonNullable<P
         <label className="field">
           <span className="l">{f.category}</span>
           <Select value={category} onChange={(e) => setCategory(e.target.value as RuleCategory)}>
-            {CATEGORIES.map((c) => (
+            {RULE_CATEGORIES.map((c) => (
               <option key={c} value={c}>
-                {c === 'openmoat' ? `${product} itself` : f.categories[c]}
+                {f.categories[c]}
               </option>
             ))}
           </Select>

@@ -289,7 +289,7 @@ describe('a new rule can only make machines stricter', () => {
     await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
     expect(add.mock.calls[0]?.[0]).toEqual({
       name: 'No uploads to paste sites',
-      category: 'data-leaving',
+      category: 'exfiltration',
       match: { kind: 'host', patterns: ['*.paste.example.dev', 'pastebin.example'] },
       effect: 'deny',
       why: 'Paste sites make code public.',
