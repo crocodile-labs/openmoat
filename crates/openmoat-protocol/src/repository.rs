@@ -79,6 +79,16 @@ impl RepositoryKey {
     pub fn from_bytes(bytes: &[u8; 32]) -> Self {
         Self(hmac::Key::new(hmac::HMAC_SHA256, bytes))
     }
+
+    /// A derived key written as 64 hex digits, as a CI secret store holds
+    /// it (`openmoat policy check-diff --deliver`, ADR-153 decision 9).
+    pub fn from_hex(text: &str) -> Result<Self, ProtocolError> {
+        let bytes = unhex::<32>(text.trim()).ok_or(ProtocolError::Invalid {
+            what: "RepositoryKey",
+            why: "64 hex digits",
+        })?;
+        Ok(Self::from_bytes(&bytes))
+    }
 }
 
 impl std::fmt::Debug for RepositoryKey {

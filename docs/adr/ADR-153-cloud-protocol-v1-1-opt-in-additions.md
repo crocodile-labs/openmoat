@@ -238,12 +238,24 @@ Terms used below:
    policy's SHA-256, and the count of findings per verdict (`deny`, `review`) and of
    widenings (`diff-widens`), with the rule ids that fired and how often. No file name,
    line or reason. A CI job is not an enrolled machine and has no `~/.moat`, so this
-   message has its own path, to be built: `check-diff --deliver <file>` reads a
-   delivery file of the same shape from the repository, its token and the repository
-   key (decision 6) from the CI's secret store, and sends only when that file lists
-   `check_diff`. CI never holds the organisation key: the repository key makes the same
-   repository hash a machine makes, and nothing else. The file is reviewed as any change
-   to the workflow is; there is no `doctor --accept` in CI.
+   message has its own path, built in `commands/policy/diff/deliver.rs`:
+   `check-diff --deliver <file>` reads a delivery file of the same shape from the
+   repository, its token from `OPENMOAT_CLOUD_TOKEN` and the repository key (decision 6,
+   64 hex digits) from `OPENMOAT_CLOUD_REPOSITORY_KEY`, both set from the CI's secret
+   store, and sends only when that file's Cloud sink lists `check_diff` in `share:`.
+   With `--base`, a relative path is read as the base revision has it, as the policy
+   files are, so the change under review cannot turn sending on or move the sink's URL.
+   The repository hash is made from the `origin` remote by the code a machine uses
+   (`RepositoryHash::of_remote`). The policy's SHA-256 is that of the policy file's
+   text (the shipped default's without `--policy`). The request is `POST <sink
+   url>/v1/ci/check-diff` with `Authorization: Bearer <token>` and the message as its
+   JSON body, through the client every Cloud request uses (https only, plain http to
+   the machine itself only in a debug build); Cloud answers `202` with
+   `{ "accepted": true }`, for a duplicate too. Delivery never changes check-diff's exit
+   code: a result sent or not sent is one line on stderr. CI never holds the
+   organisation key: the repository key makes the same repository hash a machine
+   makes, and nothing else. The file is reviewed as any change to the workflow is;
+   there is no `doctor --accept` in CI.
 
 10. **`cloud leave`.** A new message, `MachineLeave`: the machine and the time, sent
     with the machine's token. Cloud revokes that token on receipt. `openmoat cloud leave`

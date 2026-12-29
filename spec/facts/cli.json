@@ -1253,6 +1253,7 @@
       "aliases": [],
       "flags": [
         "--base",
+        "--deliver",
         "--format",
         "--head",
         "--help",

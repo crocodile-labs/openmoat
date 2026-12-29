@@ -296,6 +296,55 @@ check_diff:
 each rule set to `off`. A repository's `.moat/policy.yaml` cannot set levels: it only
 adds rules (ADR-022).
 
+## Sending the result to OpenMoat Cloud
+
+`--deliver <file>` sends the check's result to your organisation's OpenMoat Cloud, so
+its console can show what the merge check found across repositories (ADR-153 decision
+9). What is sent: the number of findings denied and held for review, the number of
+policy widenings (`diff-widens`), each rule id with how many findings it is on, the
+SHA-256 of the policy file the check ran under (the shipped default's when there is no
+`--policy`), the time, and the repository as a keyed hash. Never a file name, a line or
+a reason.
+
+The file has the shape of `delivery.yaml` ([DELIVERY.md](DELIVERY.md)) and lives in
+the repository, so a change to it is reviewed as any change to the workflow is. With
+`--base`, a relative path is read as the base revision has it, like the policy files:
+a pull request cannot add the file, turn sending on or send the token to another
+address. The result is sent only when its Cloud sink lists `check_diff` in `share:`:
+
+```yaml
+# ci/openmoat-delivery.yaml
+version: 1
+machine: ci
+sinks:
+  - id: cloud
+    cloud: https://api.openmoat.dev
+    org: acme-labs
+    share: [check_diff]
+```
+
+Two values come from the CI's secret store as environment variables:
+
+| Variable | What it holds |
+|---|---|
+| `OPENMOAT_CLOUD_TOKEN` | the CI token your organisation made for this in Cloud, sent as `Authorization: Bearer` |
+| `OPENMOAT_CLOUD_REPOSITORY_KEY` | the repository key, 64 hex digits: derived from the organisation key and its repository salt, it makes the same repository hash an enrolled machine makes for this repository's `origin` remote, and nothing else. CI never holds the organisation key |
+
+```yaml
+      - run: openmoat policy check-diff --base "$BASE" --deliver ci/openmoat-delivery.yaml
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          OPENMOAT_CLOUD_TOKEN: ${{ secrets.OPENMOAT_CLOUD_TOKEN }}
+          OPENMOAT_CLOUD_REPOSITORY_KEY: ${{ secrets.OPENMOAT_CLOUD_REPOSITORY_KEY }}
+```
+
+The request is `POST <cloud>/v1/ci/check-diff` with the `check-diff-report` message of
+[spec/protocol/v1](../spec/protocol/v1/check-diff-report.schema.json), over https
+only. Delivery never changes the exit code: the result sent, or why it was not (the
+file lists no `check_diff`, a variable is missing, no `origin` remote, Cloud refused or
+could not be reached), is one line on stderr. A pull request from a fork gets no
+secrets on GitHub, so its check runs and says the token is missing.
+
 ## Checking a whole repository
 
 `openmoat policy check-repo [<dir>]` (ADR-165) checks what a working tree already holds
