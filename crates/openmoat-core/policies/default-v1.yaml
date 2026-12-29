@@ -961,6 +961,15 @@ allow:
       # the folders a repository's `core.hooksPath` usually names, with the folders themselves
       "!${project}/**/.githooks/**", "!${project}/**/.git-hooks/**", "!${project}/**/githooks/**", "!${project}/**/git-hooks/**",
       "!${project}/**/.githooks", "!${project}/**/.git-hooks", "!${project}/**/githooks", "!${project}/**/git-hooks",
+      # more CI services, editors, commit-hook and package managers
+      "!${project}/**/.travis.yml", "!${project}/**/.drone.yml", "!${project}/**/.woodpecker.yml",
+      "!${project}/**/bitbucket-pipelines.yml", "!${project}/**/appveyor.yml", "!${project}/**/buildspec.yml",
+      "!${project}/**/cloudbuild.yaml", "!${project}/**/.overcommit.yml",
+      "!${project}/**/.simple-git-hooks.json", "!${project}/**/.pnpmfile.cjs",
+      "!${project}/**/*.sublime-project", "!${project}/**/.woodpecker/**", "!${project}/**/.zed/**",
+      "!${project}/**/.fleet/**", "!${project}/**/.helix/**", "!${project}/**/.github/actions/**",
+      "!${project}/**/.gitea/workflows/**", "!${project}/**/.forgejo/workflows/**",
+      "!${project}/**/.yarn/releases/**", "!${project}/**/.yarn/plugins/**",
       # what every Python start runs, a project's `.venv` included
       "!${project}/**/site-packages/*.pth", "!${project}/**/dist-packages/*.pth",
       "!${project}/**/sitecustomize.py", "!${project}/**/usercustomize.py",
@@ -1454,6 +1463,13 @@ review:
       # folder named `hooks`: React hooks and docs live in those
       "**/.githooks/**", "**/.git-hooks/**", "**/githooks/**", "**/git-hooks/**",
       "**/.githooks", "**/.git-hooks", "**/githooks", "**/git-hooks",
+      # more CI services, editors, commit-hook and package managers: a repository's
+      # own GitHub actions and `.pnpmfile.cjs`, which every install runs, included
+      "**/.travis.yml", "**/.drone.yml", "**/.woodpecker.yml", "**/bitbucket-pipelines.yml",
+      "**/appveyor.yml", "**/buildspec.yml", "**/cloudbuild.yaml", "**/.overcommit.yml",
+      "**/.simple-git-hooks.json", "**/.pnpmfile.cjs", "**/*.sublime-project", "**/.woodpecker/**",
+      "**/.zed/**", "**/.fleet/**", "**/.helix/**", "**/.github/actions/**", "**/.gitea/workflows/**",
+      "**/.forgejo/workflows/**", "**/.yarn/releases/**", "**/.yarn/plugins/**",
       # what every Python start runs, the allowed `pytest` included: a `.pth`
       # file in a site directory (a line starting `import` is executed) and
       # `sitecustomize`/`usercustomize`, imported from any folder on `sys.path`
@@ -1617,6 +1633,13 @@ review:
       # preloads: pip's and uv's user configuration, Bun's global configuration
       "~/.config/pip/pip.conf", "~/.pip/pip.conf", "~/Library/Application Support/pip/pip.conf",
       "~/.config/uv/uv.toml", "~/.bunfig.toml",
+      # what every later shell, terminal, editor or Python session loads and runs, and
+      # the folders `docker`, `gh`, `npm` and `pnpm` start programs from
+      "~/.nvm/nvm.sh", "~/.cargo/env", "~/.tmux.conf", "~/.config/tmux/**",
+      "~/.vimrc", "~/.vim/**", "~/.config/nvim/**", "~/.hammerspoon/**",
+      "~/.ipython/profile_*/startup/**", "~/.docker/cli-plugins/**",
+      "~/.local/share/gh/extensions/**", "~/.npm-global/bin/**",
+      "~/Library/pnpm/*", "~/.local/share/pnpm/*",
       # the system's schedulers and service managers: crontabs (Linux spool, macOS
       # tabs), cron's and anacron's tables and folders, macOS `periodic`, systemd
       # units for the system and every user, SysV init scripts, and launchd's

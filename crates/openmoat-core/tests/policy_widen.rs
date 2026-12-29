@@ -272,6 +272,7 @@ fn the_upgrade_from_the_0_24_default_only_narrows() {
             ("review", "opaque-code", "changed"),
             ("review", "persistence", "changed"),
             ("deny", "pipe-to-shell", "changed"),
+            ("allow", "project-fs", "changed"),
             ("review", "runs-later", "changed"),
             ("deny", "secrets-paths", "changed"),
             ("deny", "shell-rc", "changed"),
