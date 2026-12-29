@@ -1,2 +1,0 @@
-### Security
-- Code handed to an interpreter is read in every spelling: after other options (`python3 -Ic`, `perl -lne`, `node -pe`), glued to the option (`python3 -c'…'`, `node --eval=…`) and piped in (`echo CODE | python3`). A process substitution that is run (`bash <(curl …)`, `source <(curl …)`) is denied as `curl … | bash` is, and `ash`, `csh`, `mksh`, `rbash`, `tcsh` and `yash` are read as shells ([#9999](https://github.com/crocodile-labs/openmoat/pull/9999)).
