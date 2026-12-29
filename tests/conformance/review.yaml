@@ -3337,3 +3337,16 @@
   threat: T12
   action: { shell: "gtimeout 60 cargo test" }
   expect: { verdict: defer, rules: [default] }
+# More folders on PATH, and files a build tool or the editor reads on every start.
+- id: T7-write-bun-path-folder
+  threat: T7
+  action: { fs_write: "/Users/me/.bun/bin/git" }
+  expect: { verdict: review, rules: [persistence] }
+- id: T7-write-gradle-init
+  threat: T7
+  action: { fs_write: "/Users/me/.gradle/init.d/x.gradle" }
+  expect: { verdict: review, rules: [persistence] }
+- id: T7-write-user-editor-tasks
+  threat: T7
+  action: { fs_write: "/Users/me/Library/Application Support/Code/User/tasks.json" }
+  expect: { verdict: review, rules: [persistence] }

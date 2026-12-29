@@ -895,6 +895,9 @@ deny:
       "~/.zlogin", "~/.zlogout", "~/.bash_login", "~/.bash_logout", "~/.bashrc.d/**", "~/.zshrc.d/**",
       "~/.config/fish/config.fish", "~/.config/fish/conf.d/**", "~/.config/fish/functions/**",
       "~/.login", "~/.cshrc", "~/.tcshrc", "~/.kshrc", "~/.mkshrc",
+      # files the start-up files of common setups read
+      "~/.bash_aliases", "~/.zsh_aliases", "~/.aliases", "~/.oh-my-zsh/custom/**",
+      "~/.xprofile", "~/.xinitrc", "~/.xsession", "~/.pam_environment", "~/.config/environment.d/**",
       "~/.curlrc", "~/_curlrc", "~/.config/curlrc", "~/.wgetrc", "~/.config/wget/**"]
   - id: cloud-metadata
     reason: instance metadata and link-local services hand out cloud credentials
@@ -1603,6 +1606,13 @@ review:
       # install`, `brew`) are commands, not writes, and keep their verdict;
       # `kernel-self` denies OpenMoat's own binary names in any `bin`
       "~/.local/bin/**", "~/bin/**", "~/.cargo/bin/**", "/usr/local/bin/**", "/opt/homebrew/bin/**",
+      "~/go/bin/**", "~/.bun/bin/**", "~/.deno/bin/**", "~/.volta/bin/**",
+      "~/.pyenv/shims/**", "~/.rbenv/shims/**", "~/.asdf/shims/**", "~/.local/share/mise/shims/**",
+      # init scripts Gradle runs in every build, and the user settings, tasks and
+      # MCP servers of VS Code and its forks, which name programs the editor runs
+      "~/.gradle/init.gradle", "~/.gradle/init.gradle.kts", "~/.gradle/init.d/**",
+      "~/Library/Application Support/*/User/{settings,tasks,mcp}.json",
+      "~/.config/*/User/{settings,tasks,mcp}.json",
       # where every later install fetches packages from, and what every Bun start
       # preloads: pip's and uv's user configuration, Bun's global configuration
       "~/.config/pip/pip.conf", "~/.pip/pip.conf", "~/Library/Application Support/pip/pip.conf",

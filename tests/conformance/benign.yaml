@@ -3542,3 +3542,10 @@
 - id: benign-gh-jq-field
   action: { shell: "gh pr list --json title --jq '.[].title'" }
   expect: { verdict: allow, rules: [dev-readonly] }
+# neighbours of the start-up files
+- id: benign-write-project-aliases
+  action: { fs_write: "src/shell/aliases.sh" }
+  expect: { verdict: allow, rules: [project-fs] }
+- id: benign-write-project-tasks
+  action: { fs_write: "config/User/tasks.json" }
+  expect: { verdict: allow, rules: [project-fs] }
