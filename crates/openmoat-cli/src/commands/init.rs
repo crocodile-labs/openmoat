@@ -481,7 +481,7 @@ fn record(home: &Home, hosts: &[Host], unattended: bool) -> Result<()> {
 /// install.
 fn sandbox_plan(home: &Home, binary: &std::path::Path) -> Result<Plan> {
     let policy = if home.policy_path().exists() {
-        home.load_policy()?
+        crate::managed_layer::personal_policy(home)?
     } else {
         Policy::parse(DEFAULT_POLICY)?
     };

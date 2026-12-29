@@ -95,6 +95,16 @@ pub fn merge(home: &Home, policy: &mut Policy) -> Result<()> {
     Ok(())
 }
 
+/// The policy in force but for the layer: what the sandbox settings in the
+/// agents' own files are made from. Each person's lock pins those files, and
+/// an update of the layer re-pins nothing: made with it, they would be out of
+/// date after every update, and a required level would deny every call.
+/// `openmoat run` builds its sandbox from the whole policy.
+pub fn personal_policy(home: &Home) -> Result<Policy> {
+    home.keeping(home.kept().with_managed_layer(Found::default()))
+        .load_policy()
+}
+
 /// The layer as the source of `sandbox.strict`, when it asks for it.
 pub fn strict_by(home: &Home) -> Option<RequiredBy> {
     let found = of(home).ok()?;

@@ -111,7 +111,7 @@ pub(super) fn refuse_repin(
 /// sandboxes' writable directories come from the policy `init` will apply.
 pub(super) fn refuse_writable_binary(home: &Home, binary: &std::path::Path) -> Result<()> {
     let policy = if home.policy_path().exists() {
-        home.load_policy()
+        crate::managed_layer::personal_policy(home)
     } else {
         Ok(Policy::parse(DEFAULT_POLICY)?)
     };

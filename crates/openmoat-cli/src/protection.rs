@@ -156,10 +156,7 @@ impl Inputs {
         Self {
             run_here: std::cell::OnceCell::new(),
             started: std::cell::OnceCell::new(),
-            plan: home
-                .load_policy()
-                .ok()
-                .and_then(|p| Plan::new(home, &p).ok()),
+            plan: Plan::current(home).ok(),
             lock: Lock::load(&home.lock_path()).ok(),
             recorded: Recorded::load(home).unwrap_or_default(),
             policy: policy_here(home),
@@ -417,10 +414,7 @@ pub fn os_sandboxed(home: &Home, host: Host) -> bool {
     if !writes_sandbox(host) {
         return false;
     }
-    let plan = home
-        .load_policy()
-        .ok()
-        .and_then(|p| Plan::new(home, &p).ok());
+    let plan = Plan::current(home).ok();
     let lock = Lock::load(&home.lock_path()).ok();
     sandbox(home, host, plan.as_ref(), lock.as_ref()).is_ok()
 }

@@ -206,11 +206,7 @@ pub(super) fn own_sandbox_linux(home: &Home, binary: &Path) -> Vec<linux_needs::
     let Some(facts) = linux_needs::Facts::here() else {
         return Vec::new();
     };
-    let Some(plan) = home
-        .load_policy()
-        .ok()
-        .and_then(|policy| Plan::new(home, &policy).ok())
-    else {
+    let Some(plan) = Plan::current(home).ok() else {
         return Vec::new();
     };
     let lock = Lock::load(&home.lock_path()).ok();

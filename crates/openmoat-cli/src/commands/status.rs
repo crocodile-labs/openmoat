@@ -91,7 +91,7 @@ pub fn run(args: &StatusArgs) -> Result<Code> {
             format!("git config {warning}"),
         );
     }
-    if let Ok(policy) = home.load_policy() {
+    if let Ok(policy) = crate::managed_layer::personal_policy(&home) {
         healthy &= agents::sandboxes(&mut shown, &home, &Plan::new(&home, &policy)?, &binary);
     }
     let audit = audit(&mut shown, &home)?;

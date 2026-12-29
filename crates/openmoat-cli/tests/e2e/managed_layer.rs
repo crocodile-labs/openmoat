@@ -341,3 +341,58 @@ fn a_personal_policy_does_not_lower_the_layers_level() {
     assert_eq!(verdict, "deny", "{reason}");
     assert!(reason.contains("protection-required"), "{reason}");
 }
+
+/// The sandbox settings in an agent's own files hold nothing of the layer, so
+/// an update leaves them in date and the agent at its level.
+#[test]
+fn a_layer_update_does_not_lower_the_level() {
+    let sb = installed();
+    let level = || {
+        let status = crate::common::json(&sb.moat(&["status", "--format", "json"]));
+        let agents = status["agents"].as_array().unwrap().clone();
+        let claude = agents.iter().find(|a| a["host"] == "claude-code").unwrap();
+        claude["level"].clone()
+    };
+    let before = level();
+    if before != "hook-and-os-sandbox" {
+        eprintln!("skipped: no sandbox for Claude Code here ({before})");
+        return;
+    }
+    let requiring = |denied: &str| {
+        format!(
+            "version: 1\nrequire:\n  protection: hook-and-os-sandbox\n\
+             deny:\n  - id: files\n    fs.read: ['~/{denied}/**']\n    fs.write: ['~/{denied}/**']\n"
+        )
+    };
+    for denied in ["payroll", "contracts"] {
+        put(&sb, &requiring(denied));
+        assert_eq!(bash(&sb, "ls").0, "allow");
+        assert_denied(
+            &sb,
+            &format!("cat ~/{denied}/x"),
+            "managed:corp:policy:files",
+        );
+        assert_eq!(level(), before);
+        let sync = sb.moat_as_person(&["sandbox", "sync"]);
+        assert_eq!(sync.status.code(), Some(OK), "{}", text(&sync));
+    }
+}
+
+#[test]
+fn runs_sandbox_has_the_layers_denies_and_the_agents_own_does_not() {
+    let sb = installed();
+    put(
+        &sb,
+        "version: 1\ndeny:\n  - id: files\n    fs.read: ['${project}/payroll/**']\n",
+    );
+    let shown = output(
+        sb.command()
+            .current_dir(sb.project())
+            .args(["sandbox", "show", "--format", "json"]),
+        None,
+    );
+    let shown = crate::common::json(&shown);
+    assert!(!shown["hosts"].to_string().contains("payroll"), "{shown}");
+    let profile = shown["lightweight"]["seatbelt"]["profile"].to_string();
+    assert!(profile.contains("deny managed:corp:policy:files"), "{profile}");
+}

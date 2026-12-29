@@ -41,6 +41,13 @@ impl Plan {
         Self::for_binary(home, policy, &binary)
     }
 
+    /// The plan of the settings OpenMoat writes into the agents' own files,
+    /// and compares them with: the policy without the administrator's layer
+    /// ([`crate::managed_layer::personal_policy`]).
+    pub fn current(home: &Home) -> Result<Self> {
+        Self::new(home, &crate::managed_layer::personal_policy(home)?)
+    }
+
     /// [`Plan::new`] for hooks that run `binary`, whose paths every backend
     /// keeps from writes (`moat init` passes the binary it is about to record).
     pub fn for_binary(state: &Home, policy: &Policy, binary: &std::path::Path) -> Result<Self> {
