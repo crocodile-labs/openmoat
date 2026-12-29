@@ -1885,12 +1885,40 @@
     {
       "aliases": [],
       "flags": [
+        "--allow-widening",
+        "--help",
+        "--replace-signer",
+        "--signer",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat managed install",
+      "positionals": [
+        "bundle"
+      ]
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--check",
         "--format",
         "--help",
+        "--serial",
+        "--signer",
         "-h"
       ],
       "hidden": false,
       "path": "openmoat managed status",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [
+        "--help",
+        "-h"
+      ],
+      "hidden": false,
+      "path": "openmoat managed remove",
       "positionals": []
     },
     {
@@ -1904,7 +1932,21 @@
       "aliases": [],
       "flags": [],
       "hidden": false,
+      "path": "openmoat managed help install",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
       "path": "openmoat managed help status",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat managed help remove",
       "positionals": []
     },
     {
@@ -2917,7 +2959,21 @@
       "aliases": [],
       "flags": [],
       "hidden": false,
+      "path": "openmoat help managed install",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
       "path": "openmoat help managed status",
+      "positionals": []
+    },
+    {
+      "aliases": [],
+      "flags": [],
+      "hidden": false,
+      "path": "openmoat help managed remove",
       "positionals": []
     },
     {

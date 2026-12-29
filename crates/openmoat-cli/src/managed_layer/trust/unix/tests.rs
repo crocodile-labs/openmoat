@@ -1,6 +1,8 @@
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::PathBuf;
 
+use std::fs::File;
+
 use super::*;
 
 /// `<top>/etc/layer/policy.json`, all this account's and only its to write.
@@ -39,7 +41,13 @@ impl Tree {
     }
 
     fn read_as(&self, owner: u32) -> Result<Option<Vec<u8>>> {
-        read_below(self.dir.path(), &self.file(), owner, |_| Ok(None))
+        let (top, granted): (_, Granted) = (self.dir.path(), |_| Ok(None));
+        Judge {
+            top,
+            owner,
+            granted,
+        }
+        .read(&self.file())
     }
 
     fn refused(&self, why: &str) {
@@ -106,12 +114,57 @@ fn group_or_world_writable() {
 #[test]
 fn access_list() {
     let tree = Tree::new();
-    let owner = rustix::process::geteuid().as_raw();
-    for listed in [tree.folder(), tree.file()] {
-        let granted = |path: &Path| Ok((path == listed).then_some("add to it"));
-        let error = read_below(tree.dir.path(), &tree.file(), owner, granted).unwrap_err();
-        assert!(error.to_string().contains("add to it"), "{error}");
+    let steps: [Granted; 2] = [
+        |path| Ok(path.ends_with("layer").then(|| "bob add to it".to_owned())),
+        |path| {
+            Ok(path
+                .ends_with("policy.json")
+                .then(|| "bob add to it".to_owned()))
+        },
+    ];
+    for granted in steps {
+        let judge = Judge {
+            top: tree.dir.path(),
+            owner: rustix::process::geteuid().as_raw(),
+            granted,
+        };
+        for error in [
+            judge.read(&tree.file()).unwrap_err(),
+            judge.path(&tree.file()).unwrap_err(),
+        ] {
+            assert!(error.to_string().contains("lets bob add to it"), "{error}");
+        }
     }
+}
+
+/// A program or folder is judged as the layer is, and must be named by its
+/// own full path.
+#[test]
+fn a_program_or_folder() {
+    let judged = |tree: &Tree, path: &Path| {
+        let judge = Judge {
+            top: tree.dir.path(),
+            owner: rustix::process::geteuid().as_raw(),
+            granted: |_| Ok(None),
+        };
+        judge.path(path).map_err(|e| format!("{e:#}"))
+    };
+    let tree = Tree::new();
+    judged(&tree, &tree.file()).unwrap();
+    judged(&tree, &tree.folder()).unwrap();
+    let linked = tree.folder().join("linked");
+    symlink(tree.file(), &linked).unwrap();
+    for (path, why) in [
+        (linked, "is a link"),
+        (tree.folder().join("none"), "reading"),
+        (PathBuf::from("etc/layer/policy.json"), "not a full path"),
+    ] {
+        let error = judged(&tree, &path).unwrap_err();
+        assert!(error.contains(why), "{error}");
+    }
+    set_mode(&tree.dir.path().join("etc"), 0o775);
+    let error = judged(&tree, &tree.file()).unwrap_err();
+    assert!(error.contains("mode 775"), "{error}");
 }
 
 #[test]

@@ -179,7 +179,9 @@ pub fn run(cli: Cli) -> Result<Code> {
             TeamCommand::Leave => team_mode::leave(),
         },
         Command::Managed { command } => match command {
+            ManagedCommand::Install(args) => managed_layer::install(&args),
             ManagedCommand::Status(args) => managed_layer::status(&args),
+            ManagedCommand::Remove => managed_layer::remove(),
         },
         Command::Cloud { command } => match command {
             CloudCommand::Enrol(args) => cloud::enrol(&args),

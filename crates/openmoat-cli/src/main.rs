@@ -60,6 +60,7 @@ mod proxy_ca;
 mod proxy_session;
 mod push;
 mod realpath;
+mod regular_file;
 mod remote;
 mod render;
 mod repo;

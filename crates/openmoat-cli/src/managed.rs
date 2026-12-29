@@ -31,9 +31,9 @@ mod mode_unix;
 mod tests;
 
 #[cfg(not(unix))]
-use mode_other as mode;
+pub use mode_other::write_readable;
 #[cfg(unix)]
-use mode_unix as mode;
+pub use mode_unix::write_readable;
 
 pub use command::install_command;
 
@@ -236,7 +236,7 @@ pub fn install(home: &Home, config: &HostConfig, binary: &Path, dry_run: bool) -
         return Ok(Done::Written(target));
     }
     let text = content(config, binary)?;
-    if !hooks.root_owned && mode::write_readable(&target, text.as_bytes()).is_ok() {
+    if !hooks.root_owned && write_readable(&target, text.as_bytes(), |_| Ok(())).is_ok() {
         return Ok(Done::Written(target));
     }
     let staged = staged_path(home, host);

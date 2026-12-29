@@ -36,6 +36,12 @@ pub(super) struct Process {
 /// (`HostSpec::process`).
 const OPENMOAT: &[&str] = &["openmoat", "moat"];
 
+/// Programs that start another and wait for it: the `openmoat` such a command
+/// line names is a process of its own below it, this one or one the walk has
+/// judged already. Without this, `sudo openmoat managed install` would be
+/// taken for one started by OpenMoat.
+const LAUNCHERS: &[&str] = &["sudo", "doas"];
+
 /// Each host's process facts, in the host list's order.
 fn processes() -> impl Iterator<Item = &'static ProcessSpec> {
     Host::EVERY.iter().map(|host| &host.spec().process)
@@ -97,6 +103,10 @@ fn agent_name(argv: &[String]) -> Option<String> {
     {
         return Some(helper.name.to_owned());
     }
+    let launcher = argv.first().is_some_and(|program| {
+        let base = program.rsplit('/').next().unwrap_or(program);
+        LAUNCHERS.contains(&base)
+    });
     let (mut program_words, mut paths) = candidates(argv);
     program_words
         .find_map(|word| {
@@ -104,7 +114,7 @@ fn agent_name(argv: &[String]) -> Option<String> {
             let lower = word.trim_start_matches('-').to_ascii_lowercase();
             let base = lower.rsplit(['/', '\\']).find(|s| !s.is_empty())?;
             let stem = base.strip_suffix(".exe").unwrap_or(base);
-            if let Some(name) = OPENMOAT.iter().find(|name| **name == stem) {
+            if !launcher && let Some(name) = OPENMOAT.iter().find(|name| **name == stem) {
                 return Some((*name).to_owned());
             }
             Host::by_program(word).map(|(_, name)| name.to_owned())

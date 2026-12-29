@@ -14,8 +14,13 @@ use anyhow::{Context as _, Result};
 const FILE_MODE: u32 = 0o644;
 
 /// Write `bytes` to `path`, readable by every account, creating its folders
-/// as the system creates them; an error where this account may not.
-pub(super) fn write_readable(path: &Path, bytes: &[u8]) -> Result<()> {
+/// as the system creates them; an error where this account may not. `check`
+/// sees the new file before it takes the name `path`, and can refuse it.
+pub fn write_readable(
+    path: &Path,
+    bytes: &[u8],
+    check: impl FnOnce(&Path) -> Result<()>,
+) -> Result<()> {
     let parent = path.parent().context("path has no parent")?;
     fs::create_dir_all(parent).with_context(|| format!("creating {}", parent.display()))?;
     let name = path
@@ -37,6 +42,7 @@ pub(super) fn write_readable(path: &Path, bytes: &[u8]) -> Result<()> {
         // The umask may have taken bits the host's other accounts need.
         fs::set_permissions(&tmp, fs::Permissions::from_mode(FILE_MODE))
             .with_context(|| format!("setting the mode of {}", tmp.display()))?;
+        check(&tmp)?;
         fs::rename(&tmp, path).with_context(|| format!("replacing {}", path.display()))
     })();
     if written.is_err() {

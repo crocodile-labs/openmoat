@@ -14,6 +14,9 @@ use crate::hosts::dir_of;
 use crate::{packs, team_mode};
 use openmoat_hosts::Host;
 
+mod check;
+mod install;
+
 const RULES: &str = "version: 1\n\
     deny:\n  - id: no-deploy\n    shell: ['make deploy*']\n\
     review:\n  - id: release\n    shell: ['make release*']\n";

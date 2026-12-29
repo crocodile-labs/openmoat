@@ -1,6 +1,7 @@
-//! `openmoat managed status` (ADR-177): the policy this computer's
-//! administrator installed, as the guard finds it. It reads that file and
-//! nothing of the person's, so it answers whatever state theirs are in.
+//! `openmoat managed` (ADR-177): the policy this computer's administrator
+//! installed, as the guard finds it, and installing and removing it
+//! ([`crate::managed_layer::admin`]). Nothing here reads a person's own files,
+//! so it answers whatever state theirs are in.
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -8,17 +9,12 @@ use std::path::{Path, PathBuf};
 use anyhow::Result;
 use serde::Serialize;
 
-use crate::cli::{Format, ManagedStatusArgs};
+use crate::cli::{Format, ManagedInstallArgs, ManagedStatusArgs};
 use crate::exit::Code;
-use crate::home::write_private;
-use crate::integrity::sha256_hex;
-use crate::managed_layer::{self, Layer};
+use crate::managed_layer::admin::{self, Change, Request};
+use crate::managed_layer::{self, Found, Layer, only_administrators, signature};
 use crate::render::{self, Deferred};
 use crate::report::{Mark, Style};
-use crate::signing::{self, Signed};
-
-/// The system's `ssh-keygen`: this command reads no person's snapshot.
-const SSH_KEYGEN: &str = "/usr/bin/ssh-keygen";
 
 /// What the guard finds at the layer's place.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -40,6 +36,18 @@ struct Status {
     /// Why it cannot be used.
     problem: Option<String>,
     layer: Option<Shown>,
+    /// What `--check` found wrong; absent without it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    findings: Option<Vec<Finding>>,
+}
+
+/// One reason `--check` exits 1.
+#[derive(Debug, Serialize)]
+struct Finding {
+    /// `unsupported`, `missing`, `unusable`, `writable`, `program`, `serial`
+    /// or `signature`.
+    check: &'static str,
+    detail: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -63,76 +71,159 @@ struct Shown {
 impl Shown {
     fn of(layer: &Layer) -> Self {
         let (deny, review) = layer.rule_count();
-        let signer = layer.record.signer.split_whitespace().next();
-        let (fingerprint, signature_verifies) = signature(layer);
         Self {
             team: layer.manifest.name.clone(),
             serial: layer.manifest.serial,
             deny,
             review,
-            signer: signer.unwrap_or_default().to_owned(),
-            fingerprint,
-            signature_verifies,
-            manifest_sha256: sha256_hex(layer.record.manifest.as_bytes()),
+            signer: layer.signer_name().to_owned(),
+            fingerprint: signature::fingerprint(layer).ok(),
+            signature_verifies: signature::verifies(layer, &layer.record.signer).ok(),
+            manifest_sha256: layer.digest(),
             installed_at_ms: layer.record.installed_at_ms,
         }
     }
 }
 
-/// The signing key's fingerprint and whether the signature verifies with it,
-/// each `None` where it cannot be asked.
-fn signature(layer: &Layer) -> (Option<String>, Option<bool>) {
-    let program = Path::new(SSH_KEYGEN);
-    if !program.is_file() {
-        return (None, None);
-    }
-    let Ok(line) = signing::team_signer_line(&layer.record.signer) else {
-        return (None, Some(false));
-    };
-    let asked = crate::team::bundle::in_staging(|dir| {
-        let (signers, sig, key) = (dir.join("signers"), dir.join("sig"), dir.join("key.pub"));
-        write_private(&signers, format!("{line}\n").as_bytes())?;
-        write_private(&sig, layer.record.signature.as_bytes())?;
-        // `<name> <options> <type> <base64>`: a `.pub` file is the last two.
-        let public = line.splitn(3, ' ').last().unwrap_or_default();
-        write_private(&key, format!("{public}\n").as_bytes())?;
-        let manifest = layer.record.manifest.as_bytes();
-        let signed = signing::verify(program, &signers, manifest, &sig, Signed::TeamBundle)?;
-        Ok((signing::fingerprint(program, &key).ok(), signed.is_some()))
-    });
-    asked.map_or((None, None), |(key, verifies)| (key, Some(verifies)))
-}
-
 pub fn status(args: &ManagedStatusArgs) -> Result<Code> {
     let path = managed_layer::path();
     let found = managed_layer::read();
-    let status = match &found {
-        _ if path.is_none() => Status {
-            state: State::Unsupported,
-            path,
-            problem: None,
-            layer: None,
+    let findings = args
+        .signer
+        .as_deref()
+        .zip(args.serial)
+        .filter(|_| args.check)
+        .map(|(signer, serial)| check(path.as_deref(), &found, signer, serial));
+    let (state, layer) = match &found {
+        _ if path.is_none() => (State::Unsupported, None),
+        Ok(found) => match found.as_ref() {
+            Some(layer) => (State::InForce, Some(Shown::of(layer))),
+            None => (State::None, None),
         },
-        Ok(found) => Status {
-            state: match found.as_ref() {
-                Some(_) => State::InForce,
-                None => State::None,
-            },
-            path,
-            problem: None,
-            layer: found.as_ref().as_ref().map(Shown::of),
-        },
-        Err(error) => Status {
-            state: State::Unusable,
-            path,
-            problem: Some(managed_layer::cause(error)),
-            layer: None,
-        },
+        Err(_) => (State::Unusable, None),
+    };
+    let status = Status {
+        state,
+        path,
+        problem: found.as_ref().err().map(managed_layer::cause),
+        layer,
+        findings,
     };
     match args.format {
         Format::Json => render::json(&status)?,
         Format::Text => text(&status)?,
     }
+    Ok(match &status.findings {
+        Some(findings) if !findings.is_empty() => Code::Failed,
+        _ => Code::Ok,
+    })
+}
+
+/// What keeps the layer `found` at `path` from being the one signed by
+/// `signer`, at `serial` or above, that no other account can change.
+fn check(path: Option<&Path>, found: &Result<Found>, signer: &str, serial: u64) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    let mut add = |check, detail: String| findings.push(Finding { check, detail });
+    let Some(path) = path else {
+        add(
+            "unsupported",
+            "OpenMoat reads no policy here yet".to_owned(),
+        );
+        return findings;
+    };
+    // The guard tells a removed file from one that never was by nothing, and
+    // asks of its own account only: a parent another account may write is
+    // looked for here, with or without the file (decision 2).
+    let there = path
+        .ancestors()
+        .find(|step| step.symlink_metadata().is_ok())
+        .unwrap_or(path);
+    let writable = only_administrators(there).err().map(|e| format!("{e:#}"));
+    match found {
+        Err(error) => add("unusable", managed_layer::cause(error)),
+        Ok(found) => match found.as_ref() {
+            None => add("missing", format!("there is no {}", path.display())),
+            Some(layer) => {
+                if let Err(error) = admin::everyone_reads(path) {
+                    add("unusable", format!("{error:#}"));
+                }
+                let installed = layer.manifest.serial;
+                if installed < serial {
+                    let detail = format!("serial {installed} is installed, below {serial}");
+                    add("serial", detail);
+                }
+                match signature::verifies(layer, signer) {
+                    Ok(true) => {}
+                    Ok(false) => add(
+                        "signature",
+                        "that key did not sign it: it was changed, or another key signed it".into(),
+                    ),
+                    Err(error) => add("signature", format!("cannot be checked: {error:#}")),
+                }
+            }
+        },
+    }
+    if let Some(detail) = writable {
+        add("writable", detail);
+    }
+    if admin::is_administrator()
+        && let Err(error) = admin::own_program()
+    {
+        add("program", format!("{error:#}"));
+    }
+    findings
+}
+
+pub fn install(args: &ManagedInstallArgs) -> Result<Code> {
+    let done = admin::install(&Request {
+        bundle: &args.bundle,
+        signer: &args.signer,
+        replace_signer: args.replace_signer,
+        allow_widening: args.allow_widening,
+    })?;
+    let style = Style::detect();
+    let mut out = Deferred::default();
+    let (name, serial) = (&done.layer.manifest.name, done.layer.manifest.serial);
+    if let Change::ReplacedUnverified(why) = &done.change {
+        let line = format!(
+            "the file that was there is no signed policy ({why}), so neither its serial nor its \
+             rules were compared with the new ones"
+        );
+        writeln!(
+            out,
+            "{}",
+            style.line(Mark::Attention, &render::clean(&line))
+        )?;
+    }
+    let what = match &done.change {
+        Change::Unchanged => "is in force already".to_owned(),
+        Change::Repaired => "was put back as it was installed".to_owned(),
+        Change::Updated(from) => format!("replaces serial {from}"),
+        Change::First | Change::ReplacedUnverified(_) => "is installed".to_owned(),
+    };
+    let (deny, review) = done.layer.rule_count();
+    let line = format!(
+        "policy of `{name}`, serial {serial}, {what}: {deny} deny, {review} review rules for \
+         every account"
+    );
+    writeln!(out, "{}", style.line(Mark::Ok, &render::clean(&line)))?;
+    for lost in &done.loosened {
+        writeln!(out, "  no longer held: {}", render::clean(lost))?;
+    }
+    out.finish()?;
+    Ok(Code::Ok)
+}
+
+pub fn remove() -> Result<Code> {
+    let removed = admin::remove()?;
+    let line = if removed.was_there {
+        "the administrator's policy is removed; every account is under its own again".to_owned()
+    } else {
+        format!("there is no policy to remove ({})", removed.file.display())
+    };
+    let mut out = Deferred::default();
+    writeln!(out, "{}", Style::detect().line(Mark::Ok, &line))?;
+    out.finish()?;
     Ok(Code::Ok)
 }
 
@@ -187,6 +278,14 @@ fn text(status: &Status) -> Result<()> {
             out,
             "It adds to your own policy and only narrows it. Only the administrator changes it."
         )?;
+    }
+    for finding in status.findings.iter().flatten() {
+        let line = format!("{}: {}", finding.check, finding.detail);
+        writeln!(out, "{}", style.line(Mark::Broken, &render::clean(&line)))?;
+    }
+    if status.findings.as_ref().is_some_and(Vec::is_empty) {
+        let line = "the check passes: signed by that key, and at that serial or above";
+        writeln!(out, "{}", style.line(Mark::Ok, line))?;
     }
     out.finish()
 }

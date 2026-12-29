@@ -2183,7 +2183,8 @@ hook file was moved, for an agent that runs one file. A dry run has
 
 Exit codes: 0 allow or success, 1 the program `openmoat run` or `openmoat mcp proxy` started
 exited non-zero, or `openmoat mcp proxy` refused to start the server, or a layer `openmoat bench
---report` exercised failed, 2 deny, a change or a repository the policy denies (`policy check-diff`, `diff-widens`
+--report` exercised failed, or a scheduled check found a difference (`inventory --check`, `managed
+status --check`), 2 deny, a change or a repository the policy denies (`policy check-diff`, `diff-widens`
 among them, `policy check-repo`) or a widening (`policy diff --widen`),
 3 unresolved review (`policy check`), a change or a repository for review (`policy check-diff`, `policy check-repo`), a widening
 upgrade without `--accept-widening` or a setting change not ranked (`policy diff --widen`), 64 usage or

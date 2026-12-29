@@ -201,3 +201,23 @@ fn ps_lines_are_read() {
     assert_eq!(t[&420].argv, ["/bin/zsh", "-l"]);
     assert_eq!(t.len(), 2);
 }
+
+/// `sudo` waits above the command it started with that command on its own
+/// line; an `openmoat run` or an agent it started is still a process below.
+#[test]
+fn sudo_above_a_command_is_not_what_it_started() {
+    let line = "sudo /opt/openmoat/bin/openmoat managed install /srv/bundle";
+    assert_eq!(agent_name(&argv(line)), None);
+    assert_eq!(agent_name(&argv("sudo claude")).as_deref(), Some("claude"));
+    let run = "/opt/openmoat/bin/openmoat run -- claude";
+    let above = table(&[
+        (1, 0, "/sbin/launchd"),
+        (10, 1, "-zsh"),
+        (20, 10, "sudo openmoat run -- claude"),
+        (30, 20, run),
+        (40, 30, "/bin/sh"),
+        (50, 40, line),
+    ]);
+    assert_eq!(walk_in(&above, 20).unwrap(), None);
+    assert_eq!(walk_in(&above, 50).unwrap().as_deref(), Some("openmoat"));
+}

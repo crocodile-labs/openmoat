@@ -12,7 +12,7 @@ use crate::common::{FAILED, OK, Sandbox, USAGE, host_fixture, json, output, text
 use crate::hosts::{dir_of, mcp_user_file};
 use openmoat_hosts::Host;
 
-const NAMESPACE: &str = "openmoat-team-bundle";
+pub(crate) const NAMESPACE: &str = "openmoat-team-bundle";
 
 pub(crate) const RULES: &str = "version: 1\n\
     deny:\n  - id: no-deploy\n    shell: ['make deploy*']\n";
@@ -80,6 +80,13 @@ fn publish_in(
         ),
     )
     .unwrap();
+    sign(&folder, key, namespace);
+    folder
+}
+
+/// Sign the manifest in `folder` as it is now.
+pub(crate) fn sign(folder: &Path, key: &Path, namespace: &str) {
+    let manifest = folder.join("openmoat-team.yaml");
     let _ = std::fs::remove_file(folder.join("openmoat-team.yaml.sig"));
     let status = Command::new("ssh-keygen")
         .args(["-Y", "sign", "-n", namespace, "-f"])
@@ -90,7 +97,6 @@ fn publish_in(
         .status()
         .unwrap();
     assert!(status.success());
-    folder
 }
 
 /// The allowed-signers entry a team publishes for `key`.

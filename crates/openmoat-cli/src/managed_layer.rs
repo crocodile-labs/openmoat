@@ -18,12 +18,14 @@ use openmoat_hosts::{Platform, SystemFile};
 use crate::home::Home;
 use crate::team;
 
+pub mod admin;
 mod record;
+pub mod signature;
 mod trust;
-#[cfg_attr(not(test), expect(dead_code, reason = "`managed install` uses it"))]
 mod widening;
 
 pub use record::Layer;
+pub use trust::only_administrators;
 
 /// Prefix of every rule id the layer contributes, before the team's name and
 /// the rule file's: `managed:<team>:<file>:<id>`.

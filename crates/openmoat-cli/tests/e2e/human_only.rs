@@ -13,7 +13,7 @@ use openmoat_hosts::Host;
 /// whose second word names the agent). A script, not a copy of the system
 /// shell: macOS 26 kills a copy of one of its own binaries run from outside
 /// the system volume (exit 137).
-fn stand_in(home: &Path, name: &str) -> PathBuf {
+pub(crate) fn stand_in(home: &Path, name: &str) -> PathBuf {
     let path = home.join(name);
     std::fs::write(&path, "#!/bin/sh\n\"$@\"\nexit $?\n").unwrap();
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -64,6 +64,14 @@ fn a_human_only_command_started_by_an_agent_is_refused() {
         &["cloud", "enrol", "acme-labs", "--pair", "7KQM-4TXD"],
         &["cloud", "leave"],
         &["cloud", "mcp", "connect"],
+        &[
+            "managed",
+            "install",
+            "bundle",
+            "--signer",
+            "a ssh-ed25519 AA",
+        ],
+        &["managed", "remove"],
     ] {
         // The script's `exit $?` keeps it from replacing itself with `moat`.
         let mut cmd = sb.configure(Command::new(&agent));

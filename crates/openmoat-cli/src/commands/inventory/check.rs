@@ -38,10 +38,13 @@ fn drift(check: &'static str, detail: impl Into<String>) -> Drift {
 /// The differences between this machine and the bundle in `dir`.
 pub fn run(home: &Home, binary: &Path, dir: &Path) -> Result<Vec<Drift>> {
     let Some(joined) = team::joined(home)? else {
-        return Ok(vec![drift(
-            "team",
-            "this machine is in no team: `openmoat team join <folder> --signer <entry>`",
-        )]);
+        let detail = if crate::managed_layer::line().is_some() {
+            "this machine is in no team; the policy its administrator installed is checked with \
+             `openmoat managed status --check`"
+        } else {
+            "this machine is in no team: `openmoat team join <folder> --signer <entry>`"
+        };
+        return Ok(vec![drift("team", detail)]);
     };
     let signers = team::trusted_signers(home).context(
         "the team's signing key is not pinned by the lock, so the bundle cannot be checked",

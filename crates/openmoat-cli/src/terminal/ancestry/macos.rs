@@ -15,6 +15,7 @@ const PS: &str = "/bin/ps";
 
 pub(super) fn agent_ancestor() -> io::Result<Option<String>> {
     let out = Command::new(PS)
+        .env_clear()
         .args(["-A", "-ww", "-o", "pid=,ppid=,args="])
         .output()?;
     if !out.status.success() {

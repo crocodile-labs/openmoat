@@ -7,7 +7,7 @@ use anyhow::{Context as _, Result, ensure};
 use serde::{Deserialize, Serialize};
 
 use crate::integrity::sha256_hex;
-use crate::team::{Manifest, RuleFile, bundle};
+use crate::team::{Bundle, Manifest, RuleFile, bundle};
 
 const VERSION: u32 = 1;
 
@@ -28,6 +28,33 @@ pub struct Record {
     pub installed_at_ms: i64,
 }
 
+/// Whether `bytes` are a layer's file from a newer OpenMoat.
+pub fn is_newer(bytes: &[u8]) -> bool {
+    serde_json::from_slice(bytes).is_ok_and(|Version { version }| version > VERSION)
+}
+
+impl Record {
+    /// The record of `bundle`, verified with the key of `signer`.
+    pub fn of(bundle: &Bundle, signer: &str) -> Self {
+        let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
+        let files = bundle.files.iter();
+        Self {
+            version: VERSION,
+            signer: signer.to_owned(),
+            manifest: text(&bundle.manifest_bytes),
+            signature: text(&bundle.signature),
+            files: files.map(|f| (f.name.clone(), f.text.clone())).collect(),
+            installed_at_ms: crate::time::now_ms(),
+        }
+    }
+
+    pub fn to_bytes(&self) -> Result<Vec<u8>> {
+        let mut bytes = serde_json::to_vec(self).context("writing the layer")?;
+        bytes.push(b'\n');
+        Ok(bytes)
+    }
+}
+
 /// The version alone, so a file from a newer OpenMoat is named as one and
 /// not by the first field this build does not know.
 #[derive(Deserialize)]
@@ -44,6 +71,17 @@ pub struct Layer {
 }
 
 impl Layer {
+    /// The name its signing key was installed under.
+    pub fn signer_name(&self) -> &str {
+        let words = self.record.signer.split_whitespace();
+        words.into_iter().next().unwrap_or_default()
+    }
+
+    /// The SHA-256 of its manifest: the whole bundle's identity.
+    pub fn digest(&self) -> String {
+        sha256_hex(self.record.manifest.as_bytes())
+    }
+
     /// How many deny and review rules it holds.
     pub fn rule_count(&self) -> (usize, usize) {
         self.files.iter().fold((0, 0), |(deny, review), file| {

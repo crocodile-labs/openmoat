@@ -520,8 +520,17 @@ const PRIVATE_DIR: u32 = 0o700;
 
 /// `create_dir_all` whose new directories are owner-only (Unix).
 pub fn create_private_dir(path: &Path) -> Result<()> {
+    make_private_dir(path, true)
+}
+
+/// [`create_private_dir`] for one folder that must not be there yet.
+pub fn create_new_private_dir(path: &Path) -> Result<()> {
+    make_private_dir(path, false)
+}
+
+fn make_private_dir(path: &Path, recursive: bool) -> Result<()> {
     let mut builder = fs::DirBuilder::new();
-    builder.recursive(true);
+    builder.recursive(recursive);
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, PRIVATE_DIR);
     builder

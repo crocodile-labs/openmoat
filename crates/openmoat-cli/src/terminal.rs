@@ -72,6 +72,16 @@ pub fn refuse_agent(command: &str) -> Result<()> {
     if checks_binary(command) {
         own_binary::refuse_copy(command)?;
     }
+    refuse_agent_parent(command)
+}
+
+/// The part of [`refuse_agent`] that looks at the processes above this one
+/// and at nothing of a person's setup: an administrator's tool has no policy
+/// lock and no terminal (`openmoat managed install`, ADR-177).
+pub fn refuse_agent_parent(command: &str) -> Result<()> {
+    if assumed() {
+        return Ok(());
+    }
     match ancestry::agent_ancestor() {
         Ok(None) => Ok(()),
         Ok(Some(agent)) => bail!(

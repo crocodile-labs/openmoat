@@ -20,8 +20,9 @@ use openmoat_hosts::Host;
 use serde::{Deserialize, Serialize};
 
 use super::settings::Settings;
-use crate::home::{Home, create_private_dir, write_private};
+use crate::home::{Home, create_new_private_dir, write_private};
 use crate::integrity::sha256_hex;
+use crate::regular_file;
 use crate::signing::{self, Signed};
 
 /// The manifest's `format`, its file name and its signature's: a bundle is
@@ -219,12 +220,20 @@ pub fn parse_rules(name: &str, text: &str) -> Result<RepoPolicy> {
 /// What `use_it` makes of a new folder of this process's own in the temp
 /// directory, for the files `ssh-keygen` must read from disk; removed after.
 pub fn in_staging<T>(use_it: impl FnOnce(&Path) -> Result<T>) -> Result<T> {
-    let staging = std::env::temp_dir().join(format!(
-        "openmoat-team-{}-{}",
-        std::process::id(),
-        crate::time::now_ms()
-    ));
-    create_private_dir(&staging)?;
+    staging_in(&std::env::temp_dir(), use_it)
+}
+
+/// The names [`staging_in`] gives its folders.
+pub const STAGING: &str = ".openmoat-staging-";
+
+/// [`in_staging`] in the folder `parent`. A folder that is there already is
+/// never taken: someone else made it.
+pub fn staging_in<T>(parent: &Path, use_it: impl FnOnce(&Path) -> Result<T>) -> Result<T> {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    let staging = parent.join(format!("{STAGING}{}-{nanos}", std::process::id()));
+    create_new_private_dir(&staging)?;
     let made = use_it(&staging);
     let _ = fs::remove_dir_all(&staging);
     made
@@ -233,21 +242,31 @@ pub fn in_staging<T>(use_it: impl FnOnce(&Path) -> Result<T>) -> Result<T> {
 /// Read the bundle in `dir`, verify its manifest's signature against the
 /// allowed-signers file `signers` and each file against the manifest.
 pub fn verify(home: &Home, signers: &Path, dir: &Path) -> Result<Bundle> {
-    let program = signing::require(home)?;
+    // In the temp directory, not in `~/.moat/team/`: `inventory --check` reads
+    // a bundle under an agent's sandbox too, where `~/.moat` is not writable.
+    verify_with(
+        &signing::require(home)?,
+        &std::env::temp_dir(),
+        signers,
+        dir,
+    )
+}
+
+/// [`verify`] with the `ssh-keygen` `program`, its files staged in the folder
+/// `staging`.
+pub fn verify_with(program: &Path, staging: &Path, signers: &Path, dir: &Path) -> Result<Bundle> {
     let dir = fs::canonicalize(dir).with_context(|| format!("reading {}", dir.display()))?;
     ensure!(dir.is_dir(), "{} is not a folder", dir.display());
     let manifest_bytes = read_inside(&dir, MANIFEST)?;
     let signature = read_inside(&dir, SIGNATURE)?;
     // The bytes that verify are the bytes installed: `ssh-keygen` reads the
     // signature from a file, so it gets a private copy of these bytes. The
-    // copy goes in a private folder of this process's own in the temp
-    // directory, not in `~/.moat/team/`: `inventory --check` reads a bundle
-    // under an agent's sandbox too, where `~/.moat` is not writable.
-    let signer = in_staging(|staging| {
+    // copy goes in a private folder of this process's own.
+    let signer = staging_in(staging, |staging| {
         let staged = staging.join("bundle.sig");
         write_private(&staged, &signature)?;
         signing::verify(
-            &program,
+            program,
             signers,
             &manifest_bytes,
             &staged,
@@ -300,11 +319,6 @@ fn read_inside(dir: &Path, rel: &str) -> Result<Vec<u8>> {
         "{} is not a regular file",
         path.display()
     );
-    ensure!(
-        meta.len() <= MAX_FILE_BYTES,
-        "{} is larger than {MAX_FILE_BYTES} bytes",
-        path.display()
-    );
     let resolved =
         fs::canonicalize(&path).with_context(|| format!("reading {}", path.display()))?;
     ensure!(
@@ -312,5 +326,8 @@ fn read_inside(dir: &Path, rel: &str) -> Result<Vec<u8>> {
         "{} is outside the bundle's folder",
         path.display()
     );
-    fs::read(&resolved).with_context(|| format!("reading {}", path.display()))
+    // Checked again as opened: whoever owns the folder may swap the file for a
+    // link, a FIFO or an endless one meanwhile. What is read is verified after.
+    let (file, _) = regular_file::open(&resolved)?;
+    regular_file::read(file, &resolved, MAX_FILE_BYTES)
 }
