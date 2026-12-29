@@ -82,7 +82,12 @@ fn a_change_after_the_check_is_not_used() {
     let (_dir, with) = home("version: 1\n", Some(RULES));
     let policy = with.load_policy().unwrap();
     let ids: Vec<&str> = policy.deny.iter().map(|g| g.id.as_str()).collect();
-    assert_eq!(ids, ["managed:acme:policy:no-publish", "kernel-self"]);
+    // Its folder is held where the layer has one: not on Windows yet.
+    let held = path().map(|_| "kernel-self");
+    let expected: Vec<&str> = std::iter::once("managed:acme:policy:no-publish")
+        .chain(held)
+        .collect();
+    assert_eq!(ids, expected);
     assert_eq!(policy.repo_review[0].id, "managed:acme:policy:infra");
     assert!(policy.sandbox_strict());
     assert_eq!(
