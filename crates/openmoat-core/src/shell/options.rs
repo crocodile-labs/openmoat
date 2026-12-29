@@ -10,6 +10,7 @@ pub(super) mod transfer;
 
 use super::commands::classify_wrapped;
 use super::{ClassifyError, ShellContext, Sink};
+use crate::action::AtomicAction;
 
 /// `find` actions whose arguments, up to `;` or `+`, are a command to run.
 const FIND_EXEC: &[&str] = &["-exec", "-execdir", "-ok", "-okdir"];
@@ -37,6 +38,12 @@ pub(super) fn classify(
     if program == "gofmt" {
         gofmt(argv, ctx, sink)?;
     }
+    // `yq -i EXPR FILE` rewrites `FILE`
+    if program == "yq" && argv[1..].iter().any(|a| in_place_flag(a)) {
+        for file in argv[1..].iter().filter(|a| !a.starts_with('-')) {
+            sink.write(ctx, file)?;
+        }
+    }
     super::upload::classify(argv, program, ctx, sink)?;
     super::in_place::classify(argv, program, ctx, sink)?;
     // curl and wget: every spelling of an output (`-sSo f`, `-oF`, `wget -qO f`),
@@ -45,6 +52,9 @@ pub(super) fn classify(
     if let Some(client) = client {
         for file in transfer::written(argv, client) {
             sink.write(ctx, &file)?;
+        }
+        for host in transfer::numbered_hosts(argv, client) {
+            sink.push(AtomicAction::Net { host })?;
         }
     }
     let mut i = 1;
@@ -83,6 +93,24 @@ pub(super) fn classify(
         }
     }
     Ok(())
+}
+
+/// `-i`, alone or in a cluster of flags, or `--inplace`.
+fn in_place_flag(arg: &str) -> bool {
+    let cluster = arg.strip_prefix('-').filter(|c| !c.starts_with('-'));
+    matches!(arg, "--inplace" | "--in-place") || cluster.is_some_and(|c| c.contains('i'))
+}
+
+/// Push the files that commands of an editor (`vim -c 'r FILE'`) or of a
+/// database client (`psql -c '\\copy … FILE'`) open.
+pub(super) fn opened_by_commands(
+    argv: &[String],
+    program: &str,
+    ctx: &ShellContext<'_>,
+    sink: &mut Sink,
+) -> Result<(), ClassifyError> {
+    super::editors::classify(argv, program, ctx, sink)?;
+    super::database::client_files(argv, program, ctx, sink)
 }
 
 /// `fd` flags that take no value, so the word after them is still the pattern.

@@ -59,6 +59,9 @@ pub const WRAPPER_SUBCOMMANDS: &[(&str, &[&str])] = &[
     ("hatch", &["run"]),
     ("bundle", &["exec"]),
     ("mise", &["exec", "x"]),
+    ("conda", &["run"]),
+    ("mamba", &["run"]),
+    ("micromamba", &["run"]),
     ("rbenv", &["exec"]),
     ("pyenv", &["exec"]),
     ("nodenv", &["exec"]),
@@ -86,6 +89,13 @@ pub const WRAPPER_OPTIONS_WITH_VALUE: &[(&str, &[&str])] = &[
     ("env", &["-u", "-C", "-S", "--unset", "--chdir"]),
     ("nice", &["-n"]),
     ("npx", &["-p", "--package"]),
+    // before the subcommand (`pnpm --filter a exec cmd`)
+    ("pnpm", &["--filter", "-F", "-C", "--dir"]),
+    ("yarn", &["--cwd"]),
+    ("npm", &["-w", "--workspace", "-C", "--prefix"]),
+    ("conda", CONDA_VALUES),
+    ("mamba", CONDA_VALUES),
+    ("micromamba", CONDA_VALUES),
     ("bunx", &["-p", "--package"]),
     ("ionice", &["-c", "-n", "-p"]),
     ("xargs", &["-I", "-L", "-n", "-P", "-s", "-d", "-E", "-a"]),
@@ -106,6 +116,8 @@ pub const WRAPPER_OPTIONS_WITH_VALUE: &[(&str, &[&str])] = &[
         ],
     ),
 ];
+
+const CONDA_VALUES: &[&str] = &["-n", "--name", "-p", "--prefix", "--cwd"];
 
 pub const ENV_BUILTINS: &[&str] = &["export", "declare", "typeset", "local", "readonly", "set"];
 
@@ -134,6 +146,13 @@ const INLINE_INTERPRETERS: &[(&str, &[&str], &str)] = &[
     ("lua", &["-e"], ""),
     ("luajit", &["-e"], ""),
     ("Rscript", &["-e"], ""),
+    ("julia", &["-e", "-E", "--eval", "--print"], ""),
+    ("swift", &["-e"], ""),
+    ("elixir", &["-e", "--eval"], ""),
+    ("iex", &["-e", "--eval"], ""),
+    ("erl", &["-eval"], ""),
+    ("groovy", &["-e"], ""),
+    ("emacs", &["--eval", "-eval", "--execute", "-execute"], ""),
 ];
 const NODE_INLINE: &[&str] = &["-e", "--eval", "-p", "--print"];
 const PYTHON_BUNDLED: &str = "bBdEhiIOPqRsSuvVx";
@@ -174,6 +193,7 @@ pub const WRITE_ALL_PATHS: &[&str] = &[
     "unlink",
     "shred",
     "tee",
+    "sponge",
     "install",
     "mkfifo",
     "mknod",
@@ -206,7 +226,14 @@ pub const GNU_PREFIXED: &[&str] = &[
     "truncate", "unlink", "shred", "tee", "install", "mkfifo", "mknod",
     // and those that run or read what they are given
     "env", "find", "nice", "nohup", "stdbuf", "time", "timeout", "xargs", "cat", "head", "tail",
+    "awk", "sed", "sort", "uniq", "cut", "tr", "tar", "grep", "egrep", "fgrep", "dd",
 ];
+
+/// Other builds of `awk`, read as it is.
+pub const AWKS: &[&str] = &["mawk", "nawk", "original-awk"];
+
+/// Programs that search files, whose options may filter the files by name.
+pub const SEARCHERS: &[&str] = &["grep", "egrep", "fgrep", "rg"];
 
 /// Programs whose operands are files they read, so a plain name (`cat s`) is a
 /// file read (`operands.rs`). Pattern operands (`grep foo .`) become reads of
@@ -288,7 +315,7 @@ pub const FILE_OPERANDS: &[&str] = &[
 /// Editors among [`FILE_OPERANDS`]: they read the file they open and save it
 /// back, so each file operand is a write as well (`vim ~/.zshrc` meets the
 /// rule a write of it does, `nano ~/.moat/policy.yaml` `kernel-self`).
-pub const EDITORS: &[&str] = &["vi", "vim", "nvim", "nano", "emacs", "code"];
+pub const EDITORS: &[&str] = &["vi", "vim", "nvim", "nano", "emacs", "code", "ed", "ex"];
 
 /// Programs whose arguments are never files: `echo` and `printf` print them,
 /// `tr` takes character sets. A `/` in them is text.
@@ -394,6 +421,22 @@ pub const HOST_PROGRAMS: &[&str] = &[
     "sntp",
     "grpcurl",
     "websocat",
+    "elinks",
+    "lynx",
+    "links",
+    "w3m",
+    "finger",
+    "smbclient",
+    "snmpget",
+    "snmpwalk",
+    // the domain of an address is where the mail goes
+    "mail",
+    "mailx",
+    "mutt",
+    "neomutt",
+    "sendmail",
+    "msmtp",
+    "swaks",
 ];
 
 /// `git` subcommands whose arguments name a remote host ([`HOST_PROGRAMS`]).

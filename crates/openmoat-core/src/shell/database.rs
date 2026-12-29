@@ -95,6 +95,53 @@ pub(super) fn classify<'a>(
     Ok((1..argv.len()).collect())
 }
 
+/// Clients of a database server, with the options whose value is SQL and the
+/// client's own commands.
+const CLIENTS: &[(&str, &[&str])] = &[
+    ("psql", &["-c", "--command"]),
+    ("mysql", &["-e", "--execute"]),
+    ("mariadb", &["-e", "--execute"]),
+];
+
+/// The SQL and client commands `argv` gives a [`CLIENTS`] program.
+fn client_text<'a>(argv: &'a [String], program: &str) -> Vec<&'a str> {
+    let Some((_, options)) = CLIENTS.iter().find(|(name, _)| *name == program) else {
+        return Vec::new();
+    };
+    (1..argv.len())
+        .filter_map(|i| match argv[i].split_once('=') {
+            Some((option, text)) if options.contains(&option) => Some(text),
+            _ if options.contains(&argv[i - 1].as_str()) => Some(argv[i].as_str()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The shell commands a client runs here (`psql -c '\! cmd'`).
+pub(super) fn shell_commands(argv: &[String], program: &str) -> Vec<String> {
+    client_text(argv, program)
+        .into_iter()
+        .filter_map(|text| text.split_once("\\!"))
+        .map(|(_, command)| command.trim().to_owned())
+        .filter(|command| !command.is_empty())
+        .collect()
+}
+
+/// Push the files a client's text names (`\copy t from 'FILE'`, `\o FILE`):
+/// read and written, as for the database shells above.
+pub(super) fn client_files(
+    argv: &[String],
+    program: &str,
+    ctx: &ShellContext<'_>,
+    sink: &mut Sink,
+) -> Result<(), ClassifyError> {
+    for file in client_text(argv, program).into_iter().flat_map(sql_paths) {
+        sink.read(ctx, file)?;
+        sink.write(ctx, file)?;
+    }
+    Ok(())
+}
+
 /// `name` of `-name` or `--name`.
 fn option_name(arg: &str) -> Option<&str> {
     let name = arg.strip_prefix('-')?;
@@ -105,6 +152,14 @@ fn option_name(arg: &str) -> Option<&str> {
 fn file_of(arg: &str) -> &str {
     arg.strip_prefix("file:")
         .map_or(arg, |uri| uri.split('?').next().unwrap_or(uri))
+}
+
+/// The paths SQL names from a root, a drive or the home directory (`COPY t FROM
+/// '/x'`, `pg_read_file('/x')`), for a tool that is given the text itself.
+#[must_use]
+pub fn paths_in_sql(text: &str) -> Vec<&str> {
+    let rooted = |word: &&str| word.starts_with("~/") || paths::is_absolute(word);
+    sql_paths(text).filter(rooted).collect()
 }
 
 /// Words of SQL or dot-command text that look like paths. A lone `/` is

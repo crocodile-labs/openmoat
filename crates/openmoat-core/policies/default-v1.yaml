@@ -1741,6 +1741,54 @@ review:
     # command a later word runs is not the one written
     shell: ["awk @*", "gawk @*", "mawk @*", "nawk @*", "sed @*", "gsed @*", "sort @*", "uniq @*", "cut @*", "printf -v *", "{sh,bash,zsh,dash,ksh,fish,ash,csh,mksh,rbash,tcsh,yash} @stdin", "@opaque-code *", "@alias *"]
     env.set: ["CDPATH"]
+  # `@hidden-reads <program>` atoms: a search told to open ignored files and hidden ones
+  # alike (`rg -uu`, `rg --no-ignore --hidden`) without a file type or name to narrow it,
+  # one whose name filter matches `.env` (`-g '.e*'`), or `git cat-file --batch`, which
+  # takes the names of what it prints on its stdin
+  - id: hidden-reads
+    reason: reads ignored and hidden files, where secrets such as .env are kept
+    title: searching ignored and hidden files
+    why: these files are where a project keeps its secrets, and what the search finds is printed
+    shell: ["@hidden-reads *"]
+  # `@tool-option <tool> <option>` atoms: an option of a tool `dev-shell` or `dev-tools`
+  # allows that loads code from a file or the command line (`npm test --node-options=…`,
+  # `eslint --rulesdir`), installs packages or publishes the output (`pytest --pastebin`)
+  - id: tool-options
+    reason: the option makes this tool load other code or publish its output
+    title: a tool option that loads other code or publishes output
+    why: the command looks like a test or a build, and the option makes it do something else
+    shell: ["@tool-option *"]
+  # commands that print a stored secret and are also ordinary work for whoever runs the
+  # service; and a program or a container handed a `.env` (`@env-file <program> <file>`)
+  - id: secret-output
+    reason: prints or hands on a stored secret
+    title: printing a stored secret
+    why: once printed, the value stays in the agent's context
+    shell:
+      - "{aws,*/aws} * secretsmanager {get-secret-value,batch-get-secret-value}"
+      - "{aws,*/aws} * ssm {get-parameter,get-parameters,get-parameters-by-path,get-parameter-history} * --with-decryption"
+      - "{gcloud,*/gcloud} * secrets versions access"
+      - "{kubectl,oc,*/kubectl,*/oc} * get * {secret,secrets,secret/*,secrets/*} * {-o,--output} {yaml,json*,go-template*,template*}"
+      - "{kubectl,oc,*/kubectl,*/oc} * get * {secret,secrets,secret/*,secrets/*} * {-oyaml,-ojson*,-ogo-template*,-o=yaml,-o=json*,-o=go-template*}"
+      - "{kubectl,oc,*/kubectl,*/oc} * get * {secret,secrets,secret/*,secrets/*} * --output={yaml,json*,go-template*,template*}"
+      - "{kubectl,oc,*/kubectl,*/oc} * get * {-o,--output} {yaml,json*,go-template*,template*} * {secret,secrets,secret/*,secrets/*}"
+      - "{kubectl,oc,*/kubectl,*/oc} * get * {-oyaml,-ojson*,-ogo-template*,-o=yaml,-o=json*,--output=yaml,--output=json*} * {secret,secrets,secret/*,secrets/*}"
+      - "{pulumi,*/pulumi} * --show-secrets"
+      - "{vault,*/vault} token lookup"
+      - "{bw,*/bw} * unlock * --raw"
+      - "{op,*/op} * signin * --raw"
+      - "{fly,flyctl,*/fly,*/flyctl} * auth token"
+      - "@env-file * {.env,.env.*,*/.env,*/.env.*}"
+      - "!@env-file * {*.example,*.sample,*.template,*.dist}"
+  # a public address for a port of this machine
+  - id: tunnels
+    reason: gives the internet a way in to a port of this machine
+    title: opening a tunnel from the internet to this machine
+    why: anyone who learns the address reaches what listens on that port
+    shell:
+      - "{ngrok,*/ngrok} {http,tcp,tls,start,tunnel,service}"
+      - "{cloudflared,*/cloudflared} * tunnel * {run,--url,--url=*,--hello-world}"
+      - "{lt,localtunnel,*/lt,*/localtunnel} * {--port,--port=*,-p}"
   # `@obfuscated <signals>` atoms (ADR-116): a shell or PowerShell line written to hide
   # what it runs (quotes splitting words, `\x..` escapes, `${!ref}`, `${s:2:3}` cuts,
   # `IFS` games, `tr` rotations, `` I`nv`oke ``, `[char]` codes, joined strings), scored

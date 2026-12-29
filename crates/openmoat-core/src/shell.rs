@@ -57,8 +57,9 @@ mod awk;
 mod commands;
 mod copy;
 pub(crate) mod cwd;
-mod database;
+pub(crate) mod database;
 mod decoders;
+mod editors;
 mod embedded;
 mod error;
 pub(crate) mod executes;
@@ -66,6 +67,7 @@ mod extract;
 mod fold;
 pub(crate) mod git;
 pub(crate) mod glued;
+mod held;
 mod in_place;
 mod inline_code;
 pub(crate) mod installs;
@@ -347,6 +349,8 @@ pub(crate) struct Sink {
     /// The command being classified refuses `.` and `..` as operands (`rm`,
     /// `rmdir`), so a glob of its own does not name them.
     no_dot_dirs: bool,
+    /// Each `curl` or `wget` command so far, with the files it downloads to.
+    downloads: Vec<(Vec<String>, Vec<String>)>,
     /// Words of the command line with a `$` the shell expands (not one from
     /// single quotes): a path taken from one is not known as written.
     dollar_words: Vec<String>,

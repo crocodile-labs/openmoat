@@ -478,6 +478,50 @@
       "why": "it may open any file or variable"
     },
     {
+      "category": "privacy",
+      "fix": null,
+      "group": "policy",
+      "id": "hidden-reads",
+      "reason": "reads ignored and hidden files, where secrets such as .env are kept",
+      "severity": "medium",
+      "title": "searching ignored and hidden files",
+      "verdict": "review",
+      "why": "these files are where a project keeps its secrets, and what the search finds is printed"
+    },
+    {
+      "category": "execution",
+      "fix": null,
+      "group": "policy",
+      "id": "tool-options",
+      "reason": "the option makes this tool load other code or publish its output",
+      "severity": "medium",
+      "title": "a tool option that loads other code or publishes output",
+      "verdict": "review",
+      "why": "the command looks like a test or a build, and the option makes it do something else"
+    },
+    {
+      "category": "credentials",
+      "fix": null,
+      "group": "policy",
+      "id": "secret-output",
+      "reason": "prints or hands on a stored secret",
+      "severity": "high",
+      "title": "printing a stored secret",
+      "verdict": "review",
+      "why": "once printed, the value stays in the agent's context"
+    },
+    {
+      "category": "network",
+      "fix": null,
+      "group": "policy",
+      "id": "tunnels",
+      "reason": "gives the internet a way in to a port of this machine",
+      "severity": "high",
+      "title": "opening a tunnel from the internet to this machine",
+      "verdict": "review",
+      "why": "anyone who learns the address reaches what listens on that port"
+    },
+    {
       "category": "execution",
       "fix": null,
       "group": "policy",

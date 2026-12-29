@@ -210,21 +210,21 @@ pub(crate) fn wrapped_command<'a>(argv: &'a [String], program: &str) -> Option<&
         .iter()
         .find(|(name, _)| *name == program)
     {
-        if !subcommands.contains(&argv.get(1)?.as_str()) {
+        let at = after_options(argv, 1, options_with_value(program));
+        if !subcommands.contains(&argv.get(at)?.as_str()) {
             return None;
         }
-        let mut i = 2;
-        while let Some(arg) = argv.get(i) {
-            if arg == "--" {
-                i += 1;
-                break;
-            }
-            if !arg.starts_with('-') {
-                break;
-            }
-            i += 1;
-        }
+        // conda's own options follow `run`; the others' are read as flags there
+        let valued = if CONDAS.contains(&program) {
+            options_with_value(program)
+        } else {
+            &[]
+        };
+        let i = after_options(argv, at + 1, valued);
         return argv.get(i..).filter(|rest| !rest.is_empty());
+    }
+    if program == "cmake" {
+        return cmake_command(argv);
     }
     let launcher = launchers::options(program);
     let wrapper = WRAPPERS.contains(&program) || launcher.is_some();
@@ -235,12 +235,7 @@ pub(crate) fn wrapped_command<'a>(argv: &'a [String], program: &str) -> Option<&
     if program == "runuser" && !argv.iter().any(|a| a == "-u" || a.starts_with("--user")) {
         return None;
     }
-    let options_with_value = WRAPPER_OPTIONS_WITH_VALUE
-        .iter()
-        .find(|(name, _)| *name == program)
-        .map(|(_, opts)| *opts)
-        .or(launcher)
-        .unwrap_or_default();
+    let options_with_value = launcher.unwrap_or_else(|| options_with_value(program));
     let mut i = 1;
     let mut value_pending =
         WRAPPERS_WITH_VALUE.contains(&program) || launchers::takes_value(program);
@@ -267,4 +262,47 @@ pub(crate) fn wrapped_command<'a>(argv: &'a [String], program: &str) -> Option<&
         break;
     }
     argv.get(i..).filter(|rest| !rest.is_empty())
+}
+
+/// Runners whose own options, values included, follow the subcommand
+/// (`conda run -n env cmd`).
+const CONDAS: &[&str] = &["conda", "mamba", "micromamba"];
+
+/// The options of the wrapper `program` that take the next word.
+fn options_with_value(program: &str) -> &'static [&'static str] {
+    WRAPPER_OPTIONS_WITH_VALUE
+        .iter()
+        .find(|(name, _)| *name == program)
+        .map(|(_, options)| *options)
+        .unwrap_or_default()
+}
+
+/// The index of the first word of `argv` from `i` on that is no option, nor
+/// the value of one of `valued`; a `--` ends them.
+fn after_options(argv: &[String], mut i: usize, valued: &[&str]) -> usize {
+    while let Some(arg) = argv.get(i).filter(|a| a.starts_with('-')) {
+        i += if valued.contains(&arg.as_str()) { 2 } else { 1 };
+        if arg == "--" {
+            break;
+        }
+    }
+    i
+}
+
+/// `cmake -E env [NAME=VALUE]… cmd…`, `cmake -E time cmd…` and `cmake -E
+/// chdir DIR cmd…` run `cmd…`.
+fn cmake_command(argv: &[String]) -> Option<&[String]> {
+    if argv.get(1)? != "-E" {
+        return None;
+    }
+    let start = match argv.get(2)?.as_str() {
+        "time" => 3,
+        "chdir" => 4,
+        "env" => {
+            let set = |a: &String| a.starts_with('-') || assignment_name(a).is_some();
+            3 + argv.get(3..)?.iter().take_while(|a| set(a)).count()
+        }
+        _ => return None,
+    };
+    argv.get(start..).filter(|rest| !rest.is_empty())
 }

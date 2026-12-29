@@ -5,7 +5,8 @@ use std::fmt::Write as _;
 use std::ops::Range;
 
 use super::tables::{
-    EDITOR_VARS, GNU_PREFIXED, IGNORED_VARS, INERT_EDITOR_VALUES, SPECIAL_PARAMS, SYSTEM_PATH_DIRS,
+    AWKS, EDITOR_VARS, GNU_PREFIXED, IGNORED_VARS, INERT_EDITOR_VALUES, SPECIAL_PARAMS,
+    SYSTEM_PATH_DIRS,
 };
 use crate::lexer::Word;
 
@@ -168,6 +169,9 @@ pub fn basename(program: &str) -> &str {
 /// (`/opt/homebrew/bin/gcp` is `cp`, [`GNU_PREFIXED`]).
 pub fn program_name(word: &str) -> &str {
     let name = basename(word);
+    if AWKS.contains(&name) {
+        return "awk";
+    }
     name.strip_prefix('g')
         .filter(|tool| GNU_PREFIXED.contains(tool))
         .unwrap_or(name)

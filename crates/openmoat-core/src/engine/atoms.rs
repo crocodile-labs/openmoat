@@ -446,6 +446,11 @@ fn with_resolved_paths(atoms: Vec<AtomicAction>, paths: &dyn PathResolver) -> Ve
             atom.with_path(paths.resolve(path).filter(|real| real != path)?)
         })
         .collect();
+    let same_file: Vec<AtomicAction> = atoms
+        .iter()
+        .filter_map(|atom| atom.with_path(paths::below_root_alias(file_path(atom)?)?.to_owned()))
+        .collect();
+    let resolved = resolved.into_iter().chain(same_file);
     atoms.into_iter().chain(resolved).collect()
 }
 

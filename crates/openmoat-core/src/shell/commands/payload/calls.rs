@@ -32,6 +32,38 @@ const NODE: &[&str] = &[
     "execFile(",
 ];
 
+/// The calls of other languages that run a command line, or a program and its
+/// arguments (`exec("git", "push")`); most take them without parentheses too.
+const OTHERS: &[(&str, &[&str])] = &[
+    ("perl", &["system", "exec"]),
+    ("ruby", &["system", "exec", "spawn", "IO.popen"]),
+    (
+        "php",
+        &[
+            "system",
+            "exec",
+            "shell_exec",
+            "passthru",
+            "popen",
+            "proc_open",
+        ],
+    ),
+    ("lua", &["os.execute", "io.popen"]),
+    ("luajit", &["os.execute", "io.popen"]),
+    ("Rscript", &["system", "system2"]),
+    ("osascript", &["do shell script"]),
+    ("julia", &["run", "read", "readchomp"]),
+    ("elixir", &["System.cmd", "System.shell", ":os.cmd"]),
+    ("iex", &["System.cmd", "System.shell", ":os.cmd"]),
+    ("erl", &["os:cmd"]),
+    (
+        "emacs",
+        &["shell-command", "shell-command-to-string", "call-process"],
+    ),
+];
+/// Languages in which text between backticks is a command line.
+const BACKTICKS: &[&str] = &["perl", "ruby", "php"];
+
 /// Most commands read from one payload.
 const MAX: usize = 16;
 
@@ -41,7 +73,7 @@ pub(super) fn commands(code: &str, program: &str) -> Vec<String> {
     let calls = match family {
         "python" | "pypy" => PYTHON,
         "node" | "nodejs" | "bun" | "deno" if code.contains("child_process") => NODE,
-        _ => return Vec::new(),
+        _ => return other_commands(code, family),
     };
     let mut out = Vec::new();
     for call in calls {
@@ -62,22 +94,68 @@ pub(super) fn commands(code: &str, program: &str) -> Vec<String> {
     out
 }
 
+/// [`commands`] for the languages of [`OTHERS`].
+fn other_commands(code: &str, family: &str) -> Vec<String> {
+    let calls = OTHERS.iter().find(|(name, _)| *name == family);
+    let mut out: Vec<String> = Vec::new();
+    for call in calls.into_iter().flat_map(|(_, calls)| *calls) {
+        for (at, _) in code.match_indices(call) {
+            let before = code[..at].chars().last();
+            if before.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_') {
+                continue;
+            }
+            let args = code[at + call.len()..].trim_start();
+            out.extend(line(args.strip_prefix('(').unwrap_or(args).trim_start()));
+        }
+    }
+    if BACKTICKS.contains(&family) {
+        out.extend(code.split('`').skip(1).step_by(2).map(str::to_owned));
+        out.extend(quoted_commands(code));
+    }
+    out.truncate(MAX);
+    out
+}
+
+/// The command lines of `qx(cmd)`, `qx{cmd}`, `%x(cmd)` and the like.
+fn quoted_commands(code: &str) -> impl Iterator<Item = String> {
+    ["qx", "%x"].into_iter().flat_map(|quote| {
+        code.split(quote).skip(1).filter_map(|rest| {
+            let open = rest.chars().next().filter(char::is_ascii_punctuation)?;
+            let close = match open {
+                '(' => ')',
+                '{' => '}',
+                '[' => ']',
+                '<' => '>',
+                same => same,
+            };
+            let (command, _) = rest[1..].split_once(close)?;
+            Some(command.to_owned())
+        })
+    })
+}
+
 /// The shell line of a call's arguments `args`: a string (`'cmd'`), a list
-/// (`['a', 'b']`), or a string and a list (`'a', ['b']`).
+/// (`['a', 'b']`), a string and a list (`'a', ['b']`), or strings (`'a', 'b'`).
 fn line(args: &str) -> Option<String> {
     if args.starts_with('[') {
         return list(args).map(|(words, _)| join(&words));
     }
-    let (first, rest) = string(args)?;
-    let rest = rest.trim_start();
-    match rest.strip_prefix(',').map(str::trim_start) {
-        Some(more) if more.starts_with('[') => {
-            let (words, _) = list(more)?;
-            Some(join(
-                &std::iter::once(first).chain(words).collect::<Vec<_>>(),
-            ))
+    let (first, mut rest) = string(args)?;
+    let mut words = vec![first];
+    while let Some(more) = rest.trim_start().strip_prefix(',').map(str::trim_start) {
+        if more.starts_with('[') {
+            words.extend(list(more)?.0);
+            break;
         }
-        _ => Some(first),
+        let Some((word, after)) = string(more) else {
+            break;
+        };
+        words.push(word);
+        rest = after;
+    }
+    match words.as_slice() {
+        [line] => Some(line.clone()),
+        words => Some(join(words)),
     }
 }
 
@@ -164,6 +242,29 @@ mod tests {
     }
 
     #[test]
+    fn calls_of_other_languages_are_read_too() {
+        for (program, code, found) in [
+            ("perl", "system(\"cat x\")", &["cat x"][..]),
+            ("perl", "exec 'git', 'push'", &["'git' 'push'"]),
+            ("perl", "print `cat x`; print qx{id}", &["cat x", "id"]),
+            ("ruby", "puts %x(cat x)", &["cat x"]),
+            ("ruby3.3", "system 'cat x'", &["cat x"]),
+            ("php", "echo shell_exec('cat x');", &["cat x"]),
+            ("lua5.4", "os.execute('cat x')", &["cat x"]),
+            ("osascript", "do shell script \"cat x\"", &["cat x"]),
+            ("julia", "run(`cat x`)", &["cat x"]),
+            (
+                "elixir",
+                "System.cmd(\"git\", [\"push\"])",
+                &["'git' 'push'"],
+            ),
+            ("emacs", "(call-process \"id\" nil)", &["id"]),
+        ] {
+            assert_eq!(commands(code, program), found, "{program} {code}");
+        }
+    }
+
+    #[test]
     fn other_calls_are_not() {
         for (code, program) in [
             ("os.system(cmd)", "python3"),
@@ -172,7 +273,10 @@ mod tests {
             ("execSync(`rm ${dir}`)", "node"),
             ("re.exec('x')", "node"),
             ("myos.system('x')", "python3"),
-            ("system('ls')", "ruby"),
+            ("mysystem('ls')", "ruby"),
+            ("system($cmd)", "perl"),
+            ("print 'system'", "perl"),
+            ("s/`//", "awk"),
         ] {
             assert!(commands(code, program).is_empty(), "{code}");
         }
