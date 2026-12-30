@@ -31,6 +31,7 @@ mod proof;
 mod tests;
 mod witness;
 
+#[cfg(feature = "store")]
 pub use merkle::Frontier;
 pub use note::{Checkpoint, ORIGIN_PREFIX, SigningKey, VerifierKey};
 pub use proof::{MAX_PROOF, consistency_proof, root_of, verify_consistency};
@@ -41,6 +42,7 @@ pub use witness::{
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) use {encoding::unbase64, witness::cosignature_line};
 
+#[cfg(feature = "store")]
 use crate::store::{ExportedEvent, GENESIS};
 
 /// Why a checkpoint, its key or its signature cannot be used. No message
@@ -142,17 +144,20 @@ impl CheckpointCheck {
 }
 
 /// The 32 bytes of the lowercase hex chain hash `hash`: one leaf's data.
+#[cfg(feature = "store")]
 pub(crate) fn leaf_data(hash: &str) -> Option<[u8; 32]> {
     encoding::unhex::<32>(hash)
 }
 
 /// Leaves fed one by one, oldest first, and the root at the checkpoint's size.
+#[cfg(feature = "store")]
 pub(crate) struct Tally<'a> {
     checkpoint: &'a Checkpoint,
     frontier: Frontier,
     root_at_size: Option<[u8; 32]>,
 }
 
+#[cfg(feature = "store")]
 impl<'a> Tally<'a> {
     pub(crate) fn new(checkpoint: &'a Checkpoint) -> Self {
         let frontier = Frontier::new();
@@ -187,6 +192,7 @@ impl<'a> Tally<'a> {
 /// links are [`crate::verify_export`]'s to check, which the caller runs too:
 /// the root commits to the chain hashes, and only that check ties each hash
 /// to its line. A line that does not read is taken as the end of the export.
+#[cfg(feature = "store")]
 #[must_use]
 pub fn check_export(text: &str, checkpoint: &Checkpoint) -> CheckpointCheck {
     let mut tally = Tally::new(checkpoint);

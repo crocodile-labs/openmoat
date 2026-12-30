@@ -14,11 +14,15 @@
 
 use sha2::{Digest as _, Sha256};
 
+#[cfg(feature = "store")]
 use super::CheckpointError;
+#[cfg(feature = "store")]
 use super::encoding::{hex, unhex};
+#[cfg(feature = "store")]
 use crate::EventId;
 
 /// First line of [`Frontier::encode`]'s text.
+#[cfg(feature = "store")]
 const TAG: &str = "openmoat-audit-frontier-v1";
 
 pub(super) fn leaf(data: &[u8; 32]) -> [u8; 32] {
@@ -38,6 +42,7 @@ pub(super) fn node(left: &[u8; 32], right: &[u8; 32]) -> [u8; 32] {
 
 /// The compact state of the tree over the leaves pushed so far, and the last
 /// event pushed.
+#[cfg(feature = "store")]
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Frontier {
     size: u64,
@@ -47,6 +52,7 @@ pub struct Frontier {
     last: Option<(EventId, String)>,
 }
 
+#[cfg(feature = "store")]
 impl Frontier {
     /// The tree of no leaves.
     #[must_use]

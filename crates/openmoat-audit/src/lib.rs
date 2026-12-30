@@ -10,23 +10,34 @@
 #![warn(clippy::print_stdout, clippy::print_stderr)]
 
 mod checkpoint;
+#[cfg(feature = "store")]
 pub mod delivery;
+#[cfg(feature = "store")]
 mod key;
+#[cfg(feature = "store")]
 mod query;
+#[cfg(feature = "store")]
 mod redact;
+#[cfg(feature = "store")]
 mod store;
 #[cfg(any(test, feature = "test-support"))]
 pub mod testing;
 
 pub use checkpoint::{
-    Checkpoint, CheckpointCheck, CheckpointError, Cosignature, Frontier, MAX_COSIGNATURES,
-    MAX_PROOF, ORIGIN_PREFIX, SigningKey, VerifierKey, WitnessKey, WitnessSigner,
-    add_checkpoint_request, check_export, consistency_proof, cosignature_lines, cosignatures,
-    root_of, verify_consistency, with_cosignatures,
+    Checkpoint, CheckpointCheck, CheckpointError, Cosignature, MAX_COSIGNATURES, MAX_PROOF,
+    ORIGIN_PREFIX, SigningKey, VerifierKey, WitnessKey, WitnessSigner, add_checkpoint_request,
+    consistency_proof, cosignature_lines, cosignatures, root_of, verify_consistency,
+    with_cosignatures,
 };
+#[cfg(feature = "store")]
+pub use checkpoint::{Frontier, check_export};
+#[cfg(feature = "store")]
 pub use key::{ChainKey, hmac_sha256};
+#[cfg(feature = "store")]
 pub use query::{LEDGER_HOST, LEDGER_SESSION, SessionSummary, Summary, is_ledger};
+#[cfg(feature = "store")]
 pub use redact::{KnownSecrets, MIN_SECRET_LEN, TOKEN_SHAPES, redact, redact_value, token_shape};
+#[cfg(feature = "store")]
 pub use store::{
     AnchorCheck, BreakKind, Cached, ChainBreak, ChainHead, ChainReport, Event, EventId,
     ExportBreak, ExportFilter, ExportFormat, ExportReport, ExportedEvent, Exposure, FileLabelKind,
