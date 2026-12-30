@@ -14,7 +14,7 @@ use serde_json::{Map, Value, json};
 use thiserror::Error;
 
 use crate::HookSpec;
-use crate::wire::guard_command::GuardCommand;
+use crate::wire::guard_command::{GuardCommand, SYSTEM_FLAG};
 
 pub(crate) mod nested;
 pub mod yaml;
@@ -448,6 +448,22 @@ impl dyn HookFile {
                 command: guard.binary.clone(),
             },
         }
+    }
+
+    /// Whether `root` holds an entry of ours that an administrator installed
+    /// for every account ([`SYSTEM_FLAG`], ADR-178).
+    #[must_use]
+    pub fn for_every_account(&self, root: &Value, id: &str) -> bool {
+        let Some(Value::Object(section)) = root.get(self.section()) else {
+            return false;
+        };
+        section
+            .values()
+            .filter_map(Value::as_array)
+            .flatten()
+            .filter(|entry| self.is_ours(entry, id))
+            .flat_map(|entry| commands_in(entry, self.command_keys()))
+            .any(|command| command.split(' ').any(|word| word == SYSTEM_FLAG))
     }
 
     fn ours<'v>(&self, root: &'v Value, id: &str, spec: &HookSpec) -> Option<&'v Value> {

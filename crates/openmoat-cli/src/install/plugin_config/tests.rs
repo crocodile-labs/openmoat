@@ -36,7 +36,7 @@ fn config(dir: &Path) -> HostConfig {
         hooks: SPECS,
         layout: HookLayout::Plugin(layout()),
         blocks_on_failure: |_| false,
-        state_dir: std::path::PathBuf::from("/h/.moat"),
+        state_dir: Some(std::path::PathBuf::from("/h/.moat")),
     }
 }
 

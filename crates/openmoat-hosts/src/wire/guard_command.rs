@@ -1,5 +1,6 @@
 //! What every hook OpenMoat installs runs: `<binary> guard --host <id>`, and
-//! `--home <state directory>` (ADR-071).
+//! `--home <state directory>` (ADR-071), or `--system` in the hook an
+//! administrator installs for every account (ADR-178).
 //!
 //! The guard takes the state directory from its command line, which `init`
 //! writes into the host's hook file and the lock pins, not from the
@@ -18,6 +19,11 @@ use std::fmt::Write as _;
 /// The guard's flag that names the state directory.
 pub const HOME_FLAG: &str = "--home";
 
+/// The guard's flag for the hook a computer's administrator installs for every
+/// account (ADR-178): the guard takes the state directory from the account
+/// it runs as. An entry carries it or [`HOME_FLAG`], never both.
+pub const SYSTEM_FLAG: &str = "--system";
+
 /// The guard's flag that names the hook event its entry is installed for,
 /// for a host whose payload names none (GitHub Copilot CLI's camelCase
 /// hooks): the entry, not the payload, says which event a payload answers
@@ -33,6 +39,9 @@ pub struct GuardCommand {
     /// The state directory, with `/` separators; `None` writes the form of
     /// releases before ADR-071, whose guard reads `MOAT_HOME`.
     pub home: Option<String>,
+    /// Whether the hook is every account's ([`SYSTEM_FLAG`]), which names no
+    /// state directory.
+    pub system: bool,
     /// The hook event the entry is for ([`EVENT_FLAG`]); `None` for an entry
     /// whose payload names its own event.
     pub event: Option<&'static str>,
@@ -49,6 +58,7 @@ impl GuardCommand {
         Self {
             binary: binary.into(),
             home: None,
+            system: false,
             event: None,
             system_dir: None,
         }
@@ -73,6 +83,16 @@ impl GuardCommand {
         }
     }
 
+    /// This command for every account ([`SYSTEM_FLAG`]).
+    #[must_use]
+    pub fn for_every_account(self) -> Self {
+        Self {
+            home: None,
+            system: true,
+            ..self
+        }
+    }
+
     /// This command naming `dir` as Windows' system directory.
     #[must_use]
     pub fn with_system_dir(self, dir: impl Into<String>) -> Self {
@@ -83,13 +103,17 @@ impl GuardCommand {
     }
 
     /// What follows the binary in a shell string: ` guard --host <id>`, then
-    /// ` --home <state directory>` ([`encode_home`]) when it names one, then
+    /// ` --home <state directory>` ([`encode_home`]) when it names one or
+    /// ` --system` for every account's hook, then
     /// ` --event <event>` when it names one.
     #[must_use]
     pub fn shell_args(&self, id: &str) -> String {
         let mut args = format!(" guard --host {id}");
         if let Some(home) = &self.home {
             let _ = write!(args, " {HOME_FLAG} {}", encode_home(home));
+        }
+        if self.system {
+            let _ = write!(args, " {SYSTEM_FLAG}");
         }
         if let Some(event) = self.event {
             let _ = write!(args, " {EVENT_FLAG} {event}");
@@ -98,13 +122,17 @@ impl GuardCommand {
     }
 
     /// What follows the binary as a list (an exec-form hook, a plugin's
-    /// `spawn`): `guard`, `--host`, `<id>`, then `--home` and the state directory.
+    /// `spawn`): `guard`, `--host`, `<id>`, then `--home` and the state directory, or
+    /// `--system`.
     #[must_use]
     pub fn arg_list(&self, id: &str) -> Vec<String> {
         let mut args = vec!["guard".to_owned(), "--host".to_owned(), id.to_owned()];
         if let Some(home) = &self.home {
             args.push(HOME_FLAG.to_owned());
             args.push(encode_home(home));
+        }
+        if self.system {
+            args.push(SYSTEM_FLAG.to_owned());
         }
         if let Some(event) = self.event {
             args.push(EVENT_FLAG.to_owned());
@@ -255,7 +283,7 @@ pub(crate) fn sh_binary(command: &str, id: &str) -> Option<String> {
 
 /// A shell-string command of OpenMoat's guard for host `id`, split: what
 /// comes before ` guard --host <id>` (the quoted binary, trimmed) and the
-/// state directory's word after `--home`, if any. For a host whose entries
+/// state directory's word after `--home`, if any (`--system` names none). For a host whose entries
 /// name their event ([`names_event`]), a trailing ` --event <event>`
 /// ([`EVENT_FLAG`]) after them belongs to the command too. `None` when the
 /// command is no guard command for `id`, or carries anything else after it.
@@ -272,10 +300,11 @@ pub(crate) fn split_guard<'c>(command: &'c str, id: &str) -> Option<(&'c str, Op
     if rest.is_empty() {
         return Some((program.trim(), None));
     }
-    let word = rest
-        .strip_prefix(" ")?
-        .strip_prefix(HOME_FLAG)?
-        .strip_prefix(' ')?;
+    let rest = rest.strip_prefix(' ')?;
+    if rest == SYSTEM_FLAG {
+        return Some((program.trim(), None));
+    }
+    let word = rest.strip_prefix(HOME_FLAG)?.strip_prefix(' ')?;
     if word.is_empty() || word.contains(char::is_whitespace) {
         return None;
     }
@@ -283,7 +312,7 @@ pub(crate) fn split_guard<'c>(command: &'c str, id: &str) -> Option<(&'c str, Op
 }
 
 /// Whether an exec-form argument list runs OpenMoat's guard for `id`, with or
-/// without the state directory.
+/// without the state directory, or as every account's ([`SYSTEM_FLAG`]).
 pub(crate) fn is_guard_list(args: &[&str], id: &str) -> bool {
     let args = match args {
         [rest @ .., flag, event] if *flag == EVENT_FLAG => {
@@ -295,7 +324,7 @@ pub(crate) fn is_guard_list(args: &[&str], id: &str) -> bool {
         _ => args,
     };
     match args {
-        ["guard", "--host", host] => *host == id,
+        ["guard", "--host", host] | ["guard", "--host", host, SYSTEM_FLAG] => *host == id,
         ["guard", "--host", host, flag, word] => {
             *host == id && *flag == HOME_FLAG && decode_home(word).is_some()
         }
@@ -465,6 +494,47 @@ mod tests {
             "'/b/om' guard --host copilot-cli --event postToolUse && true",
         ] {
             assert_eq!(split_guard(other, "copilot-cli"), None, "{other}");
+        }
+    }
+
+    /// The hook of every account is OpenMoat's in each form it is written in,
+    /// so no `init` takes it for a foreign one (ADR-109).
+    #[test]
+    fn system_command_round_trips() {
+        for (id, event) in [("claude-code", None), ("copilot-cli", Some("preToolUse"))] {
+            let guard = GuardCommand {
+                event,
+                ..GuardCommand::new("/opt/openmoat/bin/openmoat")
+                    .with_home("/h/.moat")
+                    .for_every_account()
+            };
+            let command = sh_command(&guard, id);
+            assert!(!command.contains(HOME_FLAG), "{command}");
+            assert!(command.contains(" --system"), "{command}");
+            assert_eq!(
+                split_guard(&command, id),
+                Some(("'/opt/openmoat/bin/openmoat'", None))
+            );
+            let list = guard.arg_list(id);
+            let list: Vec<&str> = list.iter().map(String::as_str).collect();
+            assert!(is_guard_list(&list, id), "{list:?}");
+        }
+    }
+
+    #[test]
+    fn system_and_home_together_are_not_ours() {
+        for rest in [
+            "--system --home /h/.moat",
+            "--home /h/.moat --system",
+            "--system /h/.moat",
+            "--systematic",
+            "--system; true",
+        ] {
+            let command = format!("'/b/om' guard --host cursor {rest}");
+            assert_eq!(split_guard(&command, "cursor"), None, "{rest}");
+            let mut list = vec!["guard", "--host", "cursor"];
+            list.extend(rest.split(' '));
+            assert!(!is_guard_list(&list, "cursor"), "{rest}");
         }
     }
 

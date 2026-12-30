@@ -17,7 +17,7 @@ fn config(dir: &Path) -> HostConfig {
         hooks: spec.hooks,
         layout: spec.hook_file,
         blocks_on_failure: |_| true,
-        state_dir: std::path::PathBuf::from("/h/.moat"),
+        state_dir: Some(std::path::PathBuf::from("/h/.moat")),
     }
 }
 

@@ -67,16 +67,21 @@ pub fn run(args: &GuardArgs) -> Code {
     // host gets a deny before its own time limit (ADR-120). A heartbeat
     // decides no call.
     if !args.heartbeat
-        && let Err(error) = deny_at_deadline(host, Instant::now(), args.home.is_some())
+        && let Err(error) =
+            deny_at_deadline(host, Instant::now(), args.home.is_some() || args.system)
     {
         let error = anyhow::Error::new(error).context("starting the guard's deadline");
         return respond(host, &HookEvent::default(), &kernel_error(&error));
     }
-    // The hook's command line names the state directory; the environment the
-    // host gave the hook does not get to (ADR-071).
-    if let Some(word) = &args.home
-        && let Err(error) = crate::home::pin(word, std::env::var_os(crate::home::ENV).as_deref())
-    {
+    // The hook's command line names the state directory, or says it is the
+    // account's own (ADR-178); the environment the host gave the hook does not
+    // get to (ADR-071).
+    let pinned = match &args.home {
+        Some(word) => crate::home::pin(word, std::env::var_os(crate::home::ENV).as_deref()),
+        None if args.system => crate::home::pin_account(),
+        None => Ok(()),
+    };
+    if let Err(error) = pinned {
         let error = error.context("the hook's state directory");
         if args.heartbeat {
             eprintln!("openmoat: {error:#}");

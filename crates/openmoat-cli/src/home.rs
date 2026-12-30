@@ -1,6 +1,7 @@
 //! The kernel's own state directory (`~/.moat`, or `$MOAT_HOME`; for the
-//! guard, the `--home` its hook command names, [`pinned`]).
+//! guard, the one its hook command names, [`pinned`]).
 
+mod account;
 mod pinned;
 
 use std::fs;
@@ -14,9 +15,10 @@ use openmoat_core::{DEFAULT_POLICY, Policy};
 use crate::context;
 use crate::integrity::Kept;
 
-pub use pinned::{arg_form, pin};
+pub use pinned::{arg_form, is_account, pin, pin_account, user_home};
 
-/// Whether the hook command's `--home` was pinned already ([`pin`]): until it
+/// Whether the state directory the hook command names (`--home`, `--system`)
+/// was pinned already ([`pin`], [`pin_account`]): until it
 /// is, [`Home::locate`] would follow the environment the host gave the hook.
 pub fn is_pinned() -> bool {
     pinned::pinned().is_some()
@@ -505,14 +507,6 @@ fn refuse_in_unit_tests() {
         in_temp,
         "unit tests must pass a Home; Home::locate reads the real home"
     );
-}
-
-pub fn user_home() -> Result<PathBuf> {
-    let var = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
-    match std::env::var_os(var).filter(|v| !v.is_empty()) {
-        Some(home) => Ok(PathBuf::from(home)),
-        None => bail!("{var} is not set"),
-    }
 }
 
 #[cfg(unix)]

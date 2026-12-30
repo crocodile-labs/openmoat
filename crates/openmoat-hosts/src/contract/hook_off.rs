@@ -169,6 +169,9 @@ pub struct ManagedHooks {
     /// project would turn its user hook off once this file holds OpenMoat's
     /// hook.
     pub outlasts_project: bool,
+    /// `openmoat managed install --hooks` writes the hook of every account
+    /// here (ADR-178).
+    pub every_account: bool,
     /// Sources that, when present, make the host skip this file altogether
     /// (Claude Code applies one managed source by default, a device
     /// management profile before the file); none for most hosts.

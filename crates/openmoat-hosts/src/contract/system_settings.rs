@@ -9,6 +9,7 @@
 use serde_json::{Map, Value};
 
 use super::Platform;
+use crate::wire::hook_file::commands_in;
 
 /// Where a host reads its system-wide settings, and the key that makes it run
 /// only the hooks they list ([`crate::HostSpec::system_settings`]).
@@ -94,12 +95,17 @@ impl SystemSettingsSpec {
     }
 }
 
-/// Whether any string in `value` is a command that runs the guard.
+/// Whether any string in `value`, or a `command` with its `args`, is a command
+/// that runs the guard.
 fn runs_openmoat(value: &Value) -> bool {
+    let guard = |command: &str| command.contains("moat") && command.contains(" guard");
     match value {
-        Value::String(s) => s.contains("moat") && s.contains(" guard"),
+        Value::String(s) => guard(s),
         Value::Array(items) => items.iter().any(runs_openmoat),
-        Value::Object(map) => map.values().any(runs_openmoat),
+        Value::Object(map) => {
+            map.values().any(runs_openmoat)
+                || commands_in(value, &["command"]).iter().any(|c| guard(c))
+        }
         _ => false,
     }
 }
@@ -134,6 +140,13 @@ mod tests {
             ]}}),
         );
         assert_eq!(SPEC.managed_only_without_openmoat(&[&ours]), None);
+        // As `init --managed` and `managed install --hooks` write it.
+        let listed = object(
+            json!({"allowManagedHooksOnly": true, "hooks": {"PreToolUse": [
+                {"hooks": [{"command": "/opt/openmoat", "args": ["guard", "--host", "claude-code"]}]}
+            ]}}),
+        );
+        assert_eq!(SPEC.managed_only_without_openmoat(&[&listed]), None);
         // A drop-in may carry the hooks or turn the key off again.
         let hooks = object(json!({"hooks": {"x": "/opt/moat guard"}}));
         assert_eq!(SPEC.managed_only_without_openmoat(&[&on, &hooks]), None);

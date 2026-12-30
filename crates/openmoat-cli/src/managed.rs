@@ -85,6 +85,41 @@ pub fn target(hooks: &ManagedHooks) -> Option<PathBuf> {
     on_this_platform(hooks.files, crate::os_version::platform())
 }
 
+/// Each host whose file may hold the hook an administrator installs for every
+/// account (ADR-178), with the file; none on a system without a policy layer.
+pub fn every_account_files() -> Vec<(Host, PathBuf)> {
+    if crate::managed_layer::path().is_none() {
+        return Vec::new();
+    }
+    Host::ALL
+        .into_iter()
+        .filter_map(|host| {
+            let hooks = hooks_of(host).filter(|hooks| hooks.every_account)?;
+            Some((host, target(hooks)?))
+        })
+        .collect()
+}
+
+/// Whether `host`'s managed file `path` runs OpenMoat's hook for every
+/// account, whatever else it holds. A file that cannot be read or is not JSON
+/// is an error: it has the name of OpenMoat's.
+pub fn runs_for_every_account(host: Host, path: &Path) -> Result<bool> {
+    let reading = || format!("reading {}", path.display());
+    let Some(bytes) = read(path).with_context(reading)? else {
+        return Ok(false);
+    };
+    let root = serde_json::from_slice(&bytes).with_context(reading)?;
+    Ok(holds_every_accounts(host, &root))
+}
+
+/// Whether `root`, a managed document of `host`'s, holds that hook.
+pub fn holds_every_accounts(host: Host, root: &Value) -> bool {
+    let install = host.spec().install.as_ref();
+    install
+        .and_then(|install| install.hook_file.entries())
+        .is_some_and(|layout| layout.for_every_account(root, host.id()))
+}
+
 /// A source of `hooks` that, present, makes the host skip the file.
 #[must_use]
 pub fn shadow(hooks: &ManagedHooks) -> Option<PathBuf> {
@@ -96,6 +131,10 @@ pub fn shadow(hooks: &ManagedHooks) -> Option<PathBuf> {
         .map(system_path)
         .find(|path| path.exists())
 }
+
+/// What a file holds that `openmoat managed install --hooks` wrote.
+const EVERY_ACCOUNT: &str =
+    "holds the hook this computer's administrator installed for every account";
 
 /// Where `init --managed` keeps a file it could not put in place itself.
 fn staged_path(home: &Home, host: Host) -> PathBuf {
@@ -132,6 +171,11 @@ fn only_ours(config: &HostConfig, bytes: &[u8]) -> bool {
     config.remove(&mut root) && empty(&root)
 }
 
+/// [`holds_every_accounts`] of the text `bytes`; text that is not JSON does not.
+fn every_accounts(host: Host, bytes: &[u8]) -> bool {
+    serde_json::from_slice(bytes).is_ok_and(|root| holds_every_accounts(host, &root))
+}
+
 /// A value that holds no entry: `null`, an empty list, an object of such
 /// values, or a top-level `version` number.
 fn empty(value: &Value) -> bool {
@@ -156,6 +200,9 @@ pub enum State {
     Missing(PathBuf),
     /// It holds an older OpenMoat hook.
     Outdated(PathBuf),
+    /// It holds the hook an administrator installed for every account
+    /// (`openmoat managed install --hooks`), which only they change.
+    EveryAccount(PathBuf),
     /// It holds an administrator's own hooks, which OpenMoat never edits.
     Theirs(PathBuf),
     /// It cannot be read: root may read it alone.
@@ -171,6 +218,7 @@ pub fn state(hooks: &ManagedHooks, config: &HostConfig, binary: &Path) -> Result
     Ok(match read(&path) {
         Ok(None) => State::Missing(path),
         Ok(Some(bytes)) if bytes == want.as_bytes() => State::Current(path),
+        Ok(Some(bytes)) if every_accounts(config.host, &bytes) => State::EveryAccount(path),
         Ok(Some(bytes)) if only_ours(config, &bytes) => State::Outdated(path),
         Ok(Some(_)) => State::Theirs(path),
         Err(e) => State::Unreadable(path, e.to_string()),
@@ -212,6 +260,12 @@ pub fn install(home: &Home, config: &HostConfig, binary: &Path, dry_run: bool) -
             )));
         }
         State::Current(path) => return Ok(Done::Unchanged(path)),
+        State::EveryAccount(path) => {
+            return Ok(Done::Skipped(format!(
+                "{} {EVERY_ACCOUNT}, which stays as it is",
+                path.display()
+            )));
+        }
         State::Theirs(path) => {
             return Ok(Done::Skipped(format!(
                 "{} holds an administrator's own hooks, which OpenMoat does not edit; add \
@@ -261,6 +315,12 @@ pub fn uninstall(home: &Home, config: &HostConfig) -> Option<String> {
     let _ = fs::remove_file(&staged);
     let target = target(hooks)?;
     let bytes = read(&target).ok()??;
+    if every_accounts(host, &bytes) {
+        return Some(format!(
+            "{} {EVERY_ACCOUNT}; it stays, and only they can remove it",
+            target.display()
+        ));
+    }
     // A drop-in's name is OpenMoat's and a whole file is written only while
     // it holds OpenMoat's hook alone; either way, what an administrator added
     // since stays.
@@ -315,7 +375,7 @@ fn row(home: &Home, host: Host, hooks: &ManagedHooks, state: &State) -> Option<R
     let staged = staged_path(home, host);
     Some(match state {
         State::NoPlace => return None,
-        State::Current(path) => match shadow(hooks) {
+        State::Current(path) | State::EveryAccount(path) => match shadow(hooks) {
             Some(shadow) => Row::Warn(format!(
                 "{name} {} holds OpenMoat's hook, but {} is present and {} applies that source \
                  instead of the file",
@@ -361,7 +421,8 @@ fn row(home: &Home, host: Host, hooks: &ManagedHooks, state: &State) -> Option<R
     })
 }
 
-/// Whether `host`'s managed file holds OpenMoat's current hook and no source
+/// Whether `host`'s managed file holds OpenMoat's current hook, or the one of
+/// every account, and no source
 /// the host applies instead is present, and the host's documentation says a
 /// project's settings cannot turn it off: then a project file that turns the
 /// person's own hook off leaves OpenMoat's running (`openmoat run`'s
@@ -370,6 +431,9 @@ pub fn outlasts_project(config: &HostConfig, binary: &Path) -> bool {
     hooks_of(config.host).is_some_and(|hooks| {
         hooks.outlasts_project
             && shadow(hooks).is_none()
-            && matches!(state(hooks, config, binary), Ok(State::Current(_)))
+            && matches!(
+                state(hooks, config, binary),
+                Ok(State::Current(_) | State::EveryAccount(_))
+            )
     })
 }

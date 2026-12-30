@@ -26,7 +26,7 @@ fn config(dir: &Path) -> HostConfig {
         hooks: install.hooks,
         layout: install.hook_file,
         blocks_on_failure: |_| false,
-        state_dir: std::path::PathBuf::from("/h/.moat"),
+        state_dir: Some(std::path::PathBuf::from("/h/.moat")),
     }
 }
 
