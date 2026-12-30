@@ -57,7 +57,7 @@ function mayNameEnv(glob) {
     const name = part.slice(part.lastIndexOf("/") + 1).replaceAll("\\", "");
     if (/^\**$/.test(name)) return false;
     const source = name
-      .replace(/[.+^$()|]/g, "\\$&")
+      .replace(/[\\.+^$()|]/g, "\\$&")
       .replace(/\*+/g, ".*")
       .replaceAll("?", ".")
       .replaceAll("[!", "[^")
