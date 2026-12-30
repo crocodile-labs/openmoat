@@ -978,7 +978,7 @@ removed, changed or turned off by an account without administrator rights. It do
   in the administrator's settings refuses older versions, from 2.1.163 on.
 - **`claude --bare` and `CLAUDE_CODE_SIMPLE`: not promised.** Claude Code's documentation says
   that they skip hooks and does not mention an administrator's. Version 2.1.318 ran it with both
-  in our tests on Linux; another version may not. The documentation also says that `--bare` will
+  in our tests on macOS and Linux; another version may not. The documentation also says that `--bare` will
   become the default of `claude -p`.
 - **`copilot -p`: not shown.** GitHub documents policy hooks for the whole machine, without
   naming that mode, and no test here runs Copilot CLI with one.

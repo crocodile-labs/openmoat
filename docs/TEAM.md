@@ -302,7 +302,7 @@ settings can close:
 | Run Claude Code older than 2.1.295 and break the hook: it then runs the call | set `requiredMinimumVersion` to `2.1.295` or later in your own managed settings. A version older than 2.1.163 does not know that key |
 | Stop the guard until GitHub Copilot CLI's time limit is over: it then runs the call, policy hooks included | nothing yet |
 | Sign in to Claude Code with an organisation of their own whose server settings replace the file | set `forceLoginOrgUUID`, in the device profile if you use one. It does not cover every kind of credential |
-| Start `claude --bare` (or set `CLAUDE_CODE_SIMPLE`) | **not promised**: its documentation says hooks are skipped and does not say whether an administrator's are; 2.1.318 ran it in our tests on Linux. It also says that `--bare` will become what `claude -p` does. Do not count on the hook there |
+| Start `claude --bare` (or set `CLAUDE_CODE_SIMPLE`) | **not promised**: its documentation says hooks are skipped and does not say whether an administrator's are; 2.1.318 ran it in our tests on macOS and Linux. It also says that `--bare` will become what `claude -p` does. Do not count on the hook there |
 | Add a hook or plugin of their own that rewrites a call after OpenMoat checked it | **not known** either; `allowManagedHooksOnly` in your managed settings stops their hooks, and keeps OpenMoat's |
 
 GitHub's documentation says that policy hooks are loaded for the whole machine and cannot be

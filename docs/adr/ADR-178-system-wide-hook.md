@@ -31,7 +31,7 @@ which fails when it is not so.
 | Must be root's | not documented as checked | yes, and not group- or world-writable [doc] |
 | `disableAllHooks` in user, project or `--settings` | does not stop it [CI] | does not stop it [doc] |
 | `--safe-mode` | does not stop it [doc] | none found |
-| `--bare`, `CLAUDE_CODE_SIMPLE` | hooks in `~/.claude`, of plugins and given with `--settings` do not run; managed ones are not mentioned; 2.1.318 ran them on Linux [CI], which is no promise. `--bare` "will become the default for `-p`" [doc] | none found |
+| `--bare`, `CLAUDE_CODE_SIMPLE` | hooks in `~/.claude`, of plugins and given with `--settings` do not run; managed ones are not mentioned; 2.1.318 ran them on macOS and Linux [CI], which is no promise. `--bare` "will become the default for `-p`" [doc] | none found |
 | Under `-p` | runs [CI] | "machine-wide"; `-p` is not mentioned for policy hooks **[unverified]** |
 | An id for each call | `tool_use_id` [doc] | none [doc] |
 | What takes the file's place | server-managed settings, then a device profile: the first source with any policy key wins, the rest are ignored without a warning [doc] | nothing documented |
@@ -226,7 +226,7 @@ tests run with real root, **real** those that need the real agent.
 | User | Kill the guard | Blocked, except by Claude Code before 2.1.295 | real `a_missing_or_killed_guard_blocks` |
 | User | Stop the guard until the time limit, Copilot CLI | **Works**: its timeouts always let the call run | documented limit |
 | User | An older Claude Code, with the guard failing | **Works** without `requiredMinimumVersion`, and a version older than that key (2.1.163) ignores it | documented limit |
-| User | `claude --bare` | **Not promised**, and stated as a limit. 2.1.318 ran the hook on Linux; the root job prints what the pinned version does | real `bare_mode_runs_the_managed_hook`, not asserted |
+| User | `claude --bare` | **Not promised**, and stated as a limit. 2.1.318 ran the hook on macOS and Linux; the root job prints what the pinned version does | real `bare_mode_runs_the_managed_hook`, not asserted |
 | User | Sign in to an organisation of their own whose server policy replaces the file | **Works** without `forceLoginOrgUUID`; that key does not cover every credential | documented limit |
 | User | Edit Claude Code's cached server policy (`~/.claude/remote-settings.json`) | **May work** until the next fetch: a changed cache "can apply at startup" [doc]. Denied to agents | conformance `T9-agent-writes-server-policy-cache`; real, not asserted |
 | User | A hook, plugin or mod of their own that rewrites a call after it was checked | **May work**: whether a rewritten call is checked again is not documented. `allowManagedHooksOnly` in the administrator's file stops such hooks | real `a_rewriting_hook`, not asserted; documented limit |
