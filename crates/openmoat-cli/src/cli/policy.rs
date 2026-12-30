@@ -166,6 +166,16 @@ pub struct CheckDiffArgs {
     /// Output format. Defaults to `github` when GitHub Actions runs it, `text` otherwise.
     #[arg(long, value_enum)]
     pub format: Option<DiffFormat>,
+
+    /// Send the result to OpenMoat Cloud from CI: counts per verdict, widenings and rule
+    /// ids, never a file name, line or reason. FILE has the shape of `delivery.yaml`; with
+    /// --base, a relative path is read as --base has it. The result is sent only when its
+    /// Cloud sink's `share:` lists `check_diff`. The token
+    /// comes from `OPENMOAT_CLOUD_TOKEN` and the repository key from
+    /// `OPENMOAT_CLOUD_REPOSITORY_KEY`. Delivery never changes the exit code; a result not
+    /// sent is one line on stderr.
+    #[arg(long, value_name = "FILE")]
+    pub deliver: Option<PathBuf>,
 }
 
 #[derive(Debug, Args)]

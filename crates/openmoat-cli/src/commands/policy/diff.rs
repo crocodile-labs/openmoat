@@ -3,8 +3,11 @@
 //!
 //! Exit codes follow `policy check` (ADR-004): 0 nothing found, 2 something
 //! the policy denies, 3 something only for review, 64 the change or a policy
-//! could not be read.
+//! could not be read. `--deliver <file>` sends the result's counts to
+//! OpenMoat Cloud from CI (`deliver.rs`, ADR-153 decision 9) and never changes
+//! the exit code.
 
+mod deliver;
 pub(super) mod output;
 pub(super) mod source;
 
@@ -23,6 +26,7 @@ pub fn run(args: &CheckDiffArgs) -> Result<Code> {
             base,
             args.head.as_deref().unwrap_or("HEAD"),
             args.policy.as_deref(),
+            args.deliver.as_deref(),
         )?,
         None => source::from_stdin(args.policy.as_deref())?,
     };
@@ -46,6 +50,12 @@ pub fn run(args: &CheckDiffArgs) -> Result<Code> {
     );
     let format = args.format.unwrap_or_else(default_format);
     crate::provenance::review::write(format, &report, provenance.as_ref(), output::write)?;
+    // After the report, and whatever becomes of it: delivery never changes
+    // the exit code (ADR-153 decision 9).
+    if let Some(file) = &args.deliver {
+        let line = deliver::run(file, input.delivery, &findings, &input.policy_sha256);
+        eprintln!("{line}");
+    }
     Ok(exit_code(&findings))
 }
 

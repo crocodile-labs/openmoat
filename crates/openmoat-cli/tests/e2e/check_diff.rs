@@ -1,7 +1,10 @@
 //! `openmoat policy check-diff` (ADR-050): a change checked before it is
 //! merged, from a diff on stdin and from two git revisions. A pull request is
 //! attacker-controlled input: it must not loosen the check by editing the
-//! policy in the same change.
+//! policy in the same change. `check_diff/deliver.rs` has `--deliver`, the
+//! result sent to Cloud from CI (ADR-153 decision 9).
+
+mod deliver;
 
 use std::path::Path;
 use std::process::Command;

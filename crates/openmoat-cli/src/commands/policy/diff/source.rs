@@ -4,7 +4,8 @@
 //! git runs read-only, through the push check's runner (`push/git.rs`): no
 //! external diff, no text conversion, no file system monitor, no pager, no
 //! prompt. With `--base`, every policy file is read as the base revision has
-//! it, so the change under review cannot loosen the check that reviews it.
+//! it, so the change under review cannot loosen the check that reviews it;
+//! so is `--deliver`'s file, so it cannot send the CI token elsewhere.
 
 use std::io::{IsTerminal as _, Read as _};
 use std::path::{Path, PathBuf};
@@ -17,6 +18,7 @@ use openmoat_core::{DEFAULT_POLICY, Policy, RepoPolicy};
 use super::gate::{self, Finding};
 use super::parse::{self, FileChange};
 use crate::context;
+use crate::integrity::sha256_hex;
 use crate::push::git::{Git, Unchecked};
 
 pub use openmoat_check::repo::POLICY_FILE as REPO_POLICY;
@@ -37,10 +39,17 @@ pub struct Input {
     pub policy_files: Vec<String>,
     /// Where the policy came from, for the report.
     pub policy_source: String,
+    /// SHA-256 of that policy file's text (the shipped default's when no
+    /// `--policy`), for the result `--deliver` sends.
+    pub policy_sha256: String,
     pub repo_policy: Option<String>,
     /// What the change does to the policy files the check reads, when it
     /// changes one (`--base` only, ADR-111): the file and the comparison.
     pub widened: Option<(String, openmoat_core::widen::Report)>,
+    /// `--deliver`'s file as `--base` has it, when its path is relative: the
+    /// change under review cannot point the CI token elsewhere or turn
+    /// sending on. Its error is delivery's, never the check's.
+    pub delivery: Option<Result<String, String>>,
 }
 
 /// The unified diff on stdin, checked against `policy` (a file) or the default policy.
@@ -62,9 +71,18 @@ pub fn from_stdin(policy: Option<&Path>) -> Result<Input> {
     );
     let text = String::from_utf8_lossy(&bytes);
     let files = parse::parse(&text).context("reading the diff on stdin")?;
-    let (user, source) = match policy {
-        Some(path) => (context::load_policy(path)?, path.display().to_string()),
-        None => default_policy()?,
+    let (user, source, policy_sha256) = if let Some(path) = policy {
+        let text = context::read_policy(path)?;
+        let user =
+            Policy::parse(&text).with_context(|| format!("invalid policy {}", path.display()))?;
+        (
+            user,
+            path.display().to_string(),
+            sha256_hex(text.as_bytes()),
+        )
+    } else {
+        let (user, source) = default_policy()?;
+        (user, source, sha256_hex(DEFAULT_POLICY.as_bytes()))
     };
     let mut policy_files = vec![REPO_POLICY.to_owned()];
     policy_files.extend(policy.and_then(relative));
@@ -74,14 +92,22 @@ pub fn from_stdin(policy: Option<&Path>) -> Result<Input> {
         policy: user,
         policy_files,
         policy_source: source,
+        policy_sha256,
         repo_policy: None,
         widened: None,
+        delivery: None,
     })
 }
 
 /// The change from the merge base of `base` and `head` to `head`, checked
-/// against the policy as `base` has it.
-pub fn from_git(base: &str, head: &str, policy: Option<&Path>) -> Result<Input> {
+/// against the policy as `base` has it; `deliver`'s file, when relative, is
+/// read as `base` has it too.
+pub fn from_git(
+    base: &str,
+    head: &str,
+    policy: Option<&Path>,
+    deliver: Option<&Path>,
+) -> Result<Input> {
     let program = git_program()?;
     let deadline = (Instant::now() + BUDGET, BUDGET);
     let here = Git::new(&program, ".", deadline.0, deadline.1);
@@ -102,7 +128,7 @@ pub fn from_git(base: &str, head: &str, policy: Option<&Path>) -> Result<Input> 
             )
         })?;
     let (files, unchecked) = changes(&git, &fork, &head)?;
-    let (user, source, mut policy_files) = user_policy_at(&git, &base, policy)?;
+    let (user, source, mut policy_files, policy_sha256) = user_policy_at(&git, &base, policy)?;
     policy_files.push(REPO_POLICY.to_owned());
     let base_repo = blob(&git, &base, REPO_POLICY)?;
     let widened = widened(&git, [&base, &head], &user, policy, base_repo.as_deref())?;
@@ -122,9 +148,25 @@ pub fn from_git(base: &str, head: &str, policy: Option<&Path>) -> Result<Input> 
         policy,
         policy_files,
         policy_source: source,
+        policy_sha256,
         repo_policy,
         widened,
+        delivery: deliver
+            .and_then(relative)
+            .map(|rel| delivery_at(&git, &base, &rel)),
     })
+}
+
+/// The text of the delivery file `rel` at `base`, or why it cannot be read.
+fn delivery_at(git: &Git, base: &str, rel: &str) -> Result<String, String> {
+    match blob(git, base, rel) {
+        Ok(Some(text)) => Ok(text),
+        Ok(None) => Err(format!(
+            "{rel} does not exist at {}, and the file is read as the base revision has it",
+            short(base)
+        )),
+        Err(error) => Err(format!("{error:#}")),
+    }
 }
 
 /// The policy files as `head` has them against `user` and `base_repo` (the
@@ -177,25 +219,34 @@ fn widened(
 }
 
 /// The policy `--policy` names (a repository file read at `base` when the
-/// path is relative), else the default one; with where it came from and the
-/// repository paths it was read from.
+/// path is relative), else the default one; with where it came from, the
+/// repository paths it was read from and the SHA-256 of its text.
 fn user_policy_at(
     git: &Git,
     base: &str,
     policy: Option<&Path>,
-) -> Result<(Policy, String, Vec<String>)> {
+) -> Result<(Policy, String, Vec<String>, String)> {
     let Some(path) = policy else {
         let (user, source) = default_policy()?;
-        return Ok((user, source, Vec::new()));
+        return Ok((
+            user,
+            source,
+            Vec::new(),
+            sha256_hex(DEFAULT_POLICY.as_bytes()),
+        ));
     };
     let Some(rel) = relative(path) else {
         let source = path.display().to_string();
-        return Ok((context::load_policy(path)?, source, Vec::new()));
+        let text = context::read_policy(path)?;
+        let user =
+            Policy::parse(&text).with_context(|| format!("invalid policy {}", path.display()))?;
+        return Ok((user, source, Vec::new(), sha256_hex(text.as_bytes())));
     };
     let text = blob(git, base, &rel)?
         .with_context(|| format!("{rel} does not exist at {}", short(base)))?;
+    let sha256 = sha256_hex(text.as_bytes());
     let user = context::parse_policy(text.into_bytes(), path)?;
-    Ok((user, format!("{rel} at {}", short(base)), vec![rel]))
+    Ok((user, format!("{rel} at {}", short(base)), vec![rel], sha256))
 }
 
 pub fn default_policy() -> Result<(Policy, String)> {

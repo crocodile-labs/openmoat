@@ -1,7 +1,8 @@
 //! The requests a machine makes of Cloud outside audit delivery: the
 //! device-code sign-in, leaving, and asking whether its token is still
 //! accepted (`cloud status --check`, a request with the token and no body,
-//! answered by its status alone). [`CloudEndpoint`] is what the commands
+//! answered by its status alone), and CI's merge check result
+//! ([`HttpEndpoint::check_diff`]). [`CloudEndpoint`] is what the commands
 //! call; [`HttpEndpoint`] makes the requests, and the tests give a fake.
 //!
 //! Each answer is read with `openmoat_protocol::read_message`: its version
@@ -13,13 +14,17 @@ use std::time::Duration;
 use openmoat_protocol::enrol::{
     EnrolPoll, EnrolPollResult, EnrolStart, EnrolStarted, MachineToken,
 };
-use openmoat_protocol::report::MachineLeave;
+use openmoat_protocol::report::{CheckDiffReport, MachineLeave};
 use openmoat_proxy::{Endpoint, PostError, Poster, Roots, SystemResolver};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 /// Each step of a request (connect, write, read) gets this long.
 const STEP_TIMEOUT: Duration = Duration::from_secs(15);
+
+/// Where CI sends the merge check's result, after the API's address: the
+/// contract shared with Cloud.
+pub const CHECK_DIFF_PATH: &str = "/v1/ci/check-diff";
 
 /// Why a request did not get a usable answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -101,7 +106,7 @@ impl HttpEndpoint {
     fn exchange<T: Serialize>(
         &self,
         path: &str,
-        token: Option<&MachineToken>,
+        token: Option<&str>,
         message: &T,
     ) -> Result<Option<Vec<u8>>, Failure> {
         let body = serde_json::to_vec(message)
@@ -109,14 +114,23 @@ impl HttpEndpoint {
         self.post(path, token, &body)
     }
 
-    /// POST `body` to `path`, with the machine's token when given.
+    /// Send CI's merge check result (ADR-153 decision 9) to
+    /// [`CHECK_DIFF_PATH`] with the CI's own token, which is no machine's.
+    /// Any `2xx` is done (Cloud answers `202`, a duplicate too): the body is
+    /// not read.
+    pub fn check_diff(&self, token: &str, report: &CheckDiffReport) -> Result<(), Failure> {
+        self.exchange(CHECK_DIFF_PATH, Some(token), report)
+            .map(|_| ())
+    }
+
+    /// POST `body` to `path`, with a token when given.
     fn post(
         &self,
         path: &str,
-        token: Option<&MachineToken>,
+        token: Option<&str>,
         body: &[u8],
     ) -> Result<Option<Vec<u8>>, Failure> {
-        let bearer = token.map(|t| format!("Bearer {}", t.as_str()));
+        let bearer = token.map(|t| format!("Bearer {t}"));
         let mut headers = vec![
             ("Content-Type", "application/json"),
             ("Accept", "application/json"),
@@ -179,13 +193,13 @@ impl CloudEndpoint for HttpEndpoint {
 
     /// Any `2xx` is done: the body is not read.
     fn leave(&self, token: &MachineToken, message: &MachineLeave) -> Result<(), Failure> {
-        self.exchange("/v1/machines/leave", Some(token), message)
+        self.exchange("/v1/machines/leave", Some(token.as_str()), message)
             .map(|_| ())
     }
 
     /// Any `2xx` is accepted: the body is not read, and none is sent.
     fn check(&self, token: &MachineToken) -> Result<(), Failure> {
-        self.post("/v1/machines/check", Some(token), &[])
+        self.post("/v1/machines/check", Some(token.as_str()), &[])
             .map(|_| ())
     }
 }

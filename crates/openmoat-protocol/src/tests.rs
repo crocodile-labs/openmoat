@@ -5,6 +5,7 @@
 mod compat;
 mod examples;
 mod metadata;
+mod repository;
 mod samples;
 mod schemas;
 mod shapes;
