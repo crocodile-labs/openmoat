@@ -995,6 +995,10 @@ removed, changed or turned off by an account without administrator rights. It do
   `SHLVL`), and which `bash` it starts is not documented.
 - **Windows and every other agent.** There is no such hook there.
 
+Beside it the account's own hook stays silent for a call once a file in `~/.moat/system-hook/`
+says that the administrator's has it. A program of the same account can write that file, as it
+could take the account's own hook out; the administrator's hook reads no such file.
+
 It also blocks where nothing is wrong: an account without `openmoat init`, or whose `HOME` is not
 the one in the account database, is denied every call of these two agents.
 

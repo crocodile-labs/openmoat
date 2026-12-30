@@ -352,8 +352,12 @@ What to know before you do:
 managed remove --hooks`, as root, takes the hooks away and keeps the layer; agents run with each
 person's own hook again. It asks nothing of any account.
 
-An account that has its own hook too gets two checks for each call, and the stricter answer
-counts.
+Keep each account's own hook in place too. In Claude Code it gives way call by call, once the
+administrator's hook has said that it has the call, so there is one decision and one row in the
+log. Where a server's settings have replaced the file, nothing says so and it decides itself;
+`openmoat doctor` then says that the administrator's hook did not answer. GitHub Copilot CLI
+documents no id for a call, so both hooks decide there: the stricter answer counts, there are
+two rows, and an approval from another device lets only one of them pass.
 
 ## Checking a joined team with an MDM tool
 

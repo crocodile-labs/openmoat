@@ -43,6 +43,7 @@ mod required;
 mod session_end;
 mod session_start;
 mod shown;
+pub(crate) mod turn;
 mod unattended;
 mod unbuilt;
 mod unseen;
@@ -272,6 +273,10 @@ fn decide_and_respond(installed_for: Host, by_run: bool, event: &mut HookEvent) 
             host = installed_for.sender(&payload, entry::caller_set());
             *event = host.event_of_as(&payload, entry::event());
             deadline::saw(host, event);
+            // The hook of every account beside this one has the call (ADR-178).
+            if !by_run && turn::taken(installed_for, &payload, event) {
+                return plugin::stand_aside(host, event);
+            }
             // What a call returned: nothing to decide or record (ADR-057).
             if matches!(event, HookEvent::PostToolUse { .. }) {
                 return post_tool_use::answer(host, &payload, event);

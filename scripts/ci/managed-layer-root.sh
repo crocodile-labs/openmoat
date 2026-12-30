@@ -141,8 +141,8 @@ cannot() {
 
 # payload <account> <command>
 payload() {
-  printf '{"session_id":"s","cwd":"%s","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"%s"},"tool_use_id":"t"}' \
-    "$scratch/$1/project" "$2"
+  printf '{"session_id":"s","cwd":"%s","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"%s"},"tool_use_id":"t%s"}' \
+    "$scratch/$1/project" "$2" "$RANDOM$RANDOM"
 }
 guard() { payload "$1" "$2" | as "$1" "$openmoat" guard --host "$host" 2>&1 || true; }
 # denied <account> <command> <rule>

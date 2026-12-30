@@ -1310,6 +1310,8 @@ Only a table whose `CHECK` is not the text the ladder wrote is rebuilt instead.
   delivery/                    each sink's cursor and failures (<sink>.json), run.lock, hold, and the keys a person keeps there
   mcp/                         `openmoat mcp proxy` tool pins, per server
   guard-hangs.log              calls the guard denied because no decision came in time
+  system-hook/                 calls the hook of every account said it has, for the account's own to
+                               give way (ADR-178 §6); empty files, each taken away or a day old at most
 ~/.claude/settings.json        Claude Code hooks and sandbox block ($CLAUDE_CONFIG_DIR overrides)
 ~/.codex/hooks.json            Codex hooks ($CODEX_HOME overrides)
 ~/.codex/config.toml           Codex [permissions.moat] profile, default_permissions

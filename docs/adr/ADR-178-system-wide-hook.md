@@ -65,9 +65,10 @@ which fails when it is not so.
      holds anything else is refused before anything is written, the layer included.
    - Claude Code's entries always carry `onFailure: "block"`. `init` asks the `claude` on
      `PATH` for its version first; root must never run a program from there.
-   - Copilot CLI's entries set `BASH_ENV` and `SHELLOPTS` to empty in their `env`. A `bash -c`
-     reads both first: a file the first names can end the hook with 0, and `noexec` in the
-     second ends it with 0 before it runs anything [both measured with `/bin/bash`].
+   - Copilot CLI's entries set three variables in their `env`, since a `bash -c` can end with 0
+     before it runs the hook [measured with `/bin/bash`]: `BASH_ENV` (a file read first) and
+     `SHELLOPTS` (`noexec`) to empty, and `SHLVL` to 1 (at level 0, with a socket as its input,
+     `bash` reads `~/.bashrc`).
    - `init --managed` leaves a system hook alone, and `uninstall` says it stays.
 
 3. **Which state directory.** `~/.moat` of the account's home **in the account database**, by
@@ -105,23 +106,25 @@ which fails when it is not so.
 6. **Both hooks.** The system hook always decides. It never gives way, since everything that
    could tell it to is the developer's to write. **The personal hook gives way, one call at a
    time, once the system hook has said it has that call.** The system guard leaves a marker in
-   `~/.moat` named by a hash of agent, session, call id and event. The personal guard, where a
-   system hook file is in place, waits up to 250 ms for it. With the marker it gives no
-   decision; without one it decides.
+   `~/.moat/system-hook/` named by a hash of agent, session, call id and event. The personal
+   guard, where a system hook file is in place, waits up to 250 ms for it. With the marker it
+   gives no decision; without one it decides.
 
    | | Result |
    |---|---|
    | The system hook runs | one decision, one row |
    | A server policy took the file's place | no marker: the personal hook decides, and notes it for `doctor` |
    | The system hook is slower than the wait, or the call has no id | both decide; the stricter wins; two rows |
-   | The system guard dies after its marker | its own failure blocks the call (decision 9) |
+   | The system guard dies after its marker | its own failure blocks the call, in the versions decision 9 names |
    | Forged markers | silence the personal hook only, which its owner can delete anyway |
+   | Inside `openmoat run` | both relay and both decide: the sandbox holds no `~/.moat` |
 
    Without this every set-up account has two rows for each call, and an approval from
    another device, which one hook uses up, leaves the other still asking [code]. Claude Code
    sends an id for each call [doc]. Copilot CLI's documentation shows none, though the guard
    reads one if it comes [code]: without it both hooks decide there, with those two effects.
-   No id is made up from a call's arguments: two equal calls would share it.
+   No id is made up from a call's arguments: two equal calls would share it. Markers nobody
+   took are removed after a day.
 
 7. **Which program.** The path of the program that ran `managed install`, which must pass
    ADR-177 decision 2 (each folder and the file root's alone, macOS access lists included).
@@ -190,8 +193,8 @@ which fails when it is not so.
     list in this version: it would be a rule that loosens.
 
 13. **`openmoat run`.** A `--system` guard inside a run relays as any other (ADR-028). The
-    lookup works under the macOS profile's rules for user lookups [measured with those rules,
-    not in a run]. A run that uses another `MOAT_HOME` is denied by decision 3.
+    lookup works inside the run's sandbox (e2e `the_hook_of_every_account_relays_too`). A run
+    that uses another `MOAT_HOME` is denied by decision 3.
 
 14. **Cost.** One lookup a call, and one file to look at for the personal hook, which then
     stops early where calls have an id. Claude Code runs the two at once; Copilot CLI one
@@ -218,7 +221,7 @@ tests run with real root, **real** those that need the real agent.
 | User | Delete `~/.moat` | Denied until `init`; the layer applies after it | e2e `an_account_without_state_is_denied` |
 | User | Own policy that allows all | The layer still denies | ADR-177's `nothing_personal_lifts_a_deny`, with `--system` |
 | User | Forge a marker | The system hook decides | e2e `a_forged_marker_does_not_silence_the_system_hook` |
-| User | A library, shell start-up file or shell option for the hook | Ignored: hardened macOS build, static Linux build, empty `BASH_ENV` and `SHELLOPTS`. Which `bash` Copilot CLI starts, and whether a library of the user's loads into it, is not documented | root `loader_variables_are_ignored`, with the entry's own words and the system's `bash` |
+| User | A library, shell start-up file or shell option for the hook | Ignored: hardened macOS build, static Linux build, the three variables set in the entry. Which `bash` Copilot CLI starts, and whether a library of the user's loads into it, is not documented | root `loader_variables_are_ignored`, with the entry's own words and the system's `bash` |
 | User | Kill the guard | Blocked, except by Claude Code before 2.1.295 | real `a_missing_or_killed_guard_blocks` |
 | User | Stop the guard until the time limit, Copilot CLI | **Works**: its timeouts always let the call run | documented limit |
 | User | An older Claude Code, with the guard failing | **Works** without `requiredMinimumVersion`, and a version older than that key (2.1.163) ignores it | documented limit |

@@ -17,6 +17,7 @@ use crate::hosts::{dir_of, hook_file};
 use crate::managed_layer::{RULES, layer_file, person_allows_make, put};
 
 mod admin;
+mod turn;
 
 /// The variable debug builds take the account's home from.
 const ACCOUNT_HOME: &str = "MOAT_TEST_ACCOUNT_HOME";

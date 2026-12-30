@@ -394,6 +394,17 @@ fn row(home: &Home, host: Host, hooks: &ManagedHooks, state: &State) -> Option<R
                 shadow.display(),
                 host.display_name()
             )),
+            None if matches!(state, State::EveryAccount(_))
+                && crate::commands::guard::turn::missed(home, host) =>
+            {
+                Row::Warn(format!(
+                    "{name} {} holds the hook of every account, but it did not answer beside your \
+                     own at the last call: {} may apply another policy instead of the file, or \
+                     the computer was slow",
+                    path.display(),
+                    host.display_name()
+                ))
+            }
             None if hooks.unseen_shadows.is_empty() => {
                 Row::Note(format!("{name} {}: {holds}", path.display()))
             }

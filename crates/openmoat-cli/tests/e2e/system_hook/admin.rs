@@ -71,11 +71,11 @@ fn found(m: &Machine) -> Vec<String> {
 }
 
 /// The account is not locked out: its own hook and those in place answer an
-/// allowed call as they would without an administrator's.
+/// allowed call, or leave it to each other, and deny nothing.
 fn nobody_is_locked_out(m: &Machine) {
     let call = payload(&m.sb, Host::ClaudeCode, "ls");
     let personal = m.sb.guard_homed(Host::ClaudeCode.id(), &call);
-    assert_eq!(decision(&personal).0, "allow", "{}", text(&personal));
+    assert_ne!(decision(&personal).0, "deny", "{}", text(&personal));
     for (host, hooks) in hosts() {
         if managed_file(&m.sb, hooks).exists() {
             assert_eq!(ask(&m.sb, host, "ls").0, "allow");
