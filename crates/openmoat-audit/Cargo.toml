@@ -17,7 +17,9 @@ openmoat-core.workspace = true
 openmoat-protocol.workspace = true
 # The token shapes it masks, which the checks of changes refuse.
 openmoat-check.workspace = true
-rusqlite.workspace = true
+# The log itself; off (`default-features = false`) for a service that only
+# checks and cosigns checkpoints, such as OpenMoat Cloud's witness (ADR-180).
+rusqlite = { workspace = true, optional = true }
 regex.workspace = true
 # Ed25519 signatures on checkpoints (ADR-110); already in the build through rustls.
 ring.workspace = true
@@ -30,8 +32,12 @@ thiserror.workspace = true
 zeroize.workspace = true
 
 [features]
+default = ["store"]
+# The SQLite log, its queries, keys, redaction and delivery. Without it the
+# crate is the checkpoint format only: parse, sign, prove, cosign (ADR-180).
+store = ["dep:rusqlite"]
 # Helpers for other crates' tests that need to tamper with a stored event.
-test-support = []
+test-support = ["store"]
 
 [lints]
 workspace = true
