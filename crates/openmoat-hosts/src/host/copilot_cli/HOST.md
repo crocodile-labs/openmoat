@@ -17,6 +17,11 @@ the code wins.
 | `preToolUse` | none: every tool (the payload does not mark MCP tools) | 600 s (`timeoutSec`) |
 | `postToolUse` | none: every tool, for the same reason | 60 s (`timeoutSec`) |
 
+Each entry sets three variables in its `env` (`BASH_ENV` and `SHELLOPTS` empty, `SHLVL` 1), so
+that the `bash` it runs in cannot end with 0 before the hook starts (ADR-178). An entry from
+before that still decides, and `openmoat status` and `doctor` report it as needing `openmoat
+init`; `openmoat policy upgrade` and `openmoat sandbox sync` renew it too.
+
 Input is `sessionId`, `timestamp`, `cwd`, `toolName` and `toolArgs` (a JSON string).
 Empty output leaves the call to Copilot's own permission flow (`defer`).
 

@@ -68,7 +68,9 @@ which fails when it is not so.
    - Copilot CLI's entries set three variables in their `env`, since a `bash -c` can end with 0
      before it runs the hook [measured with `/bin/bash`]: `BASH_ENV` (a file read first) and
      `SHELLOPTS` (`noexec`) to empty, and `SHLVL` to 1 (at level 0, with a socket as its input,
-     `bash` reads `~/.bashrc`).
+     `bash` reads `~/.bashrc`). An account's own entries, and those `init --managed` writes,
+     set the same three. One from before that still decides; `doctor` names the step, and
+     `init`, `policy upgrade` and `sandbox sync` renew it.
    - `init --managed` leaves a system hook alone, and `uninstall` says it stays.
 
 3. **Which state directory.** `~/.moat` of the account's home **in the account database**, by
@@ -105,18 +107,24 @@ which fails when it is not so.
 
 6. **Both hooks.** The system hook always decides. It never gives way, since everything that
    could tell it to is the developer's to write. **The personal hook gives way, one call at a
-   time, once the system hook has said it has that call.** The system guard leaves a marker in
-   `~/.moat/system-hook/` named by a hash of agent, session, call id and event. The personal
-   guard, where a system hook file is in place, waits up to 250 ms for it. With the marker it
-   gives no decision; without one it decides.
+   time, once the system hook has recorded and answered that call.** The system guard makes a
+   file in `~/.moat/system-hook/` named by a hash of agent, session, call id and event, holds
+   its lock while it decides, and writes its verdict there once the call has its row. The
+   personal guard, where a system hook file is in place, works out its own decision, waits up
+   to 250 ms for the file, then for its lock, which the system lets go however the other guard
+   ends. Without a verdict it decides. With one it records nothing, repeats a deny or a review
+   (the other guard may be stopped before the agent has its answer), and else gives no
+   decision. A deny of its own always stands.
 
    | | Result |
    |---|---|
-   | The system hook runs | one decision, one row |
+   | The system hook runs | one decision, one row; Claude Code may show a deny's reason twice |
    | A server policy took the file's place | no marker: the personal hook decides, and notes it for `doctor` |
    | The system hook is slower than the wait, or the call has no id | both decide; the stricter wins; two rows |
-   | The system guard dies after its marker | its own failure blocks the call, in the versions decision 9 names |
-   | Forged markers | silence the personal hook only, which its owner can delete anyway |
+   | The system guard dies before its verdict | the personal hook decides |
+   | The system guard dies after its verdict | the personal hook repeats a deny or a review |
+   | The system guard is stopped while it decides | the personal guard waits, and denies at its own deadline |
+   | Forged files | lift no deny; can lift a review of the personal hook, which its owner can delete anyway |
    | Inside `openmoat run` | both relay and both decide: the sandbox holds no `~/.moat` |
 
    Without this every set-up account has two rows for each call, and an approval from
@@ -197,9 +205,9 @@ which fails when it is not so.
     lookup works inside the run's sandbox (e2e `the_hook_of_every_account_relays_too`). A run
     that uses another `MOAT_HOME` is denied by decision 3.
 
-14. **Cost.** One lookup a call, and one file to look at for the personal hook, which then
-    stops early where calls have an id. Claude Code runs the two at once; Copilot CLI one
-    after the other.
+14. **Cost.** One lookup a call, and a second decision, by the personal hook, which records
+    nothing where calls have an id. Claude Code runs the two at once; Copilot CLI one after
+    the other.
 
 15. **Scope.** Free, in this repository. macOS and Linux. Windows needs: ADR-177's Windows
     layer; an owner and access-list check for `C:\Program Files\ClaudeCode`; Copilot CLI's
@@ -221,9 +229,9 @@ tests run with real root, **real** those that need the real agent.
 | Project, agent | `HOME` or `MOAT_HOME` pointed elsewhere | Denied | e2e `another_home_is_denied`, `another_moat_home_is_denied`; root `variables_do_not_move_the_account` |
 | User | Delete `~/.moat` | Denied until `init`; the layer applies after it | e2e `an_account_without_state_is_denied` |
 | User | Own policy that allows all | The layer still denies | ADR-177's `nothing_personal_lifts_a_deny`, with `--system` |
-| User | Forge a marker | The system hook decides | e2e `a_forged_marker_does_not_silence_the_system_hook` |
+| User | Forge a marker | The system hook decides; the personal hook's deny stands | e2e `a_forged_marker_does_not_silence_the_system_hook`, `a_forged_verdict_lifts_no_deny` |
 | User | A library, shell start-up file or shell option for the hook | Ignored: hardened macOS build (with System Integrity Protection on), static Linux build, the three variables set in the entry. Which `bash` Copilot CLI starts, and whether a library of the user's loads into it, is not documented | root `loader_variables_are_ignored`, with the entry's own words and the system's `bash` |
-| User | Kill the guard | Blocked, except by Claude Code before 2.1.295 | real `a_missing_or_killed_guard_blocks` |
+| User | Kill the guard | Blocked, except by Claude Code before 2.1.295, where the personal hook then decides or repeats the deny | real `a_missing_or_killed_guard_blocks`; e2e `a_killed_guard_leaves_the_call_to_the_waiting_one`, `a_deny_or_a_review_is_repeated` |
 | User | Stop the guard until the time limit, Copilot CLI | **Works**: its timeouts always let the call run | documented limit |
 | User | An older Claude Code, with the guard failing | **Works** without `requiredMinimumVersion`, and a version older than that key (2.1.163) ignores it | documented limit |
 | User | `claude --bare` | **Not promised**, and stated as a limit. 2.1.318 ran the hook on macOS and Linux; the root job prints what the pinned version does | real `bare_mode_runs_the_managed_hook`, not asserted |

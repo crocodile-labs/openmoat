@@ -54,29 +54,108 @@ fn one_decision_and_one_row() {
     {
         let call = call(&sb, HOST, &format!("t{n}"), command);
         assert_eq!(system(&sb, HOST, &call), verdict);
-        assert_eq!(personal(&sb, HOST, &call), "defer");
+        // A deny holds should the other guard be stopped before it answers.
+        let own = if verdict == "deny" { "deny" } else { "defer" };
+        assert_eq!(personal(&sb, HOST, &call), own);
         assert_eq!(rows(&sb), n + 1);
         assert_eq!(left(&sb), 0);
     }
 }
 
-/// The agent starts both at once, so the account's own may be first.
-#[test]
-fn the_personal_hook_waits_for_the_marker() {
-    let sb = machine(installed());
-    let call = call(&sb, HOST, "t1", "make deploy prod");
-    assert_eq!(system(&sb, HOST, &call), "deny");
-    let marker = fs::read_dir(folder(&sb)).unwrap().next().unwrap().unwrap();
-    let marker = marker.path();
+/// Where the hooks look for the file of `call`, which it does not leave.
+fn marker_of(sb: &Sandbox, call: &str) -> PathBuf {
+    system(sb, HOST, call);
+    let files = fs::read_dir(folder(sb)).unwrap();
+    let mut files = files.map(|file| file.unwrap().path());
+    let is_marker = |file: &PathBuf| !file.to_string_lossy().contains("missed-");
+    let marker = files.find(is_marker).unwrap();
     fs::remove_file(&marker).unwrap();
+    marker
+}
+
+/// The agent starts both at once, so the account's own may be first, and the
+/// other may take longer than the wait for its file.
+#[test]
+fn the_personal_hook_waits_for_the_verdict() {
+    let sb = machine(installed());
+    let call = call(&sb, HOST, "t1", "ls");
+    let marker = marker_of(&sb, &call);
+    let mut held = fs::File::create(marker.with_extension("new")).unwrap();
+    held.lock().unwrap();
+    fs::rename(marker.with_extension("new"), &marker).unwrap();
     let own = std::thread::scope(|scope| {
         let own = scope.spawn(|| personal(&sb, HOST, &call));
-        std::thread::sleep(std::time::Duration::from_millis(20));
-        fs::write(&marker, "").unwrap();
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        assert!(!own.is_finished());
+        std::io::Write::write_all(&mut held, b"defer").unwrap();
+        drop(held);
         own.join().unwrap()
     });
     assert_eq!(own, "defer");
     assert_eq!(rows(&sb), 1);
+}
+
+/// The other guard was killed before it had recorded the call: its file has no
+/// verdict, or a part of one, and nobody holds it.
+#[test]
+fn a_guard_that_ended_early_leaves_the_call_to_the_other() {
+    for left_behind in [
+        "",
+        "al",
+        "allowed",
+        "allow and what is longer than a verdict",
+    ] {
+        let sb = machine(installed());
+        for (command, verdict) in [("make deploy prod", "deny"), ("ls", "allow")] {
+            let call = call(&sb, HOST, command, command);
+            let marker = marker_of(&sb, &call);
+            fs::write(&marker, left_behind).unwrap();
+            let before = rows(&sb);
+            let out = sb.guard_homed(HOST.id(), &call);
+            assert_eq!(decision(&out).0, verdict, "{left_behind}: {}", text(&out));
+            assert_eq!(rows(&sb), before + 1);
+            assert!(!marker.exists());
+        }
+        assert!(text(&sb.moat(&["doctor", "--verbose"])).contains("did not answer beside"));
+    }
+}
+
+/// It wrote its verdict and was killed before the agent had its answer.
+#[test]
+fn a_deny_or_a_review_is_repeated() {
+    let sb = machine(installed());
+    for (command, theirs, own) in [
+        ("make deploy prod", "deny", "deny"),
+        ("ls", "deny", "deny"),
+        ("ls", "review", "ask"),
+        ("ls", "allow", "defer"),
+        ("ls", "defer", "defer"),
+    ] {
+        let call = call(&sb, HOST, theirs, command);
+        let marker = marker_of(&sb, &call);
+        fs::write(marker, theirs).unwrap();
+        let before = rows(&sb);
+        let out = sb.guard_homed(HOST.id(), &call);
+        assert_eq!(decision(&out).0, own, "{command}: {theirs}");
+        assert_eq!(
+            text(&out).contains("administrator installed holds"),
+            command == "ls" && own != "defer"
+        );
+        assert_eq!(rows(&sb), before);
+    }
+}
+
+/// Nothing else is to be had from a file the account can write.
+#[test]
+fn a_forged_verdict_lifts_no_deny() {
+    let sb = machine(installed());
+    for (n, forged) in ["allow", "defer", "review"].into_iter().enumerate() {
+        let call = call(&sb, HOST, forged, "make deploy prod");
+        let marker = marker_of(&sb, &call);
+        fs::write(marker, forged).unwrap();
+        assert_eq!(personal(&sb, HOST, &call), "deny");
+        assert_eq!(rows(&sb), 2 * (n + 1));
+    }
 }
 
 /// A policy from a server took the file's place: the hook that is left holds.
@@ -90,7 +169,8 @@ fn no_marker_means_the_personal_hook_decides() {
     assert!(doctor().contains("did not answer beside"), "{}", doctor());
     // Once it answers again, there is nothing to say.
     assert_eq!(system(&sb, HOST, &call), "deny");
-    assert_eq!(personal(&sb, HOST, &call), "defer");
+    assert_eq!(personal(&sb, HOST, &call), "deny");
+    assert_eq!(rows(&sb), 2);
     assert!(!doctor().contains("did not answer beside"));
 }
 
@@ -129,13 +209,13 @@ fn a_remote_approval_is_used_once_and_helps() {
         let call = call(&sb, HOST, id, COMMAND);
         (system(&sb, HOST, &call), personal(&sb, HOST, &call))
     };
-    let answers = |own: &str| (own.to_owned(), "defer".to_owned());
-    assert_eq!(both("t1"), answers("ask"));
+    let answers = |system: &str, own: &str| (system.to_owned(), own.to_owned());
+    assert_eq!(both("t1"), answers("ask", "ask"));
     let sent = remote_approvals::requests(&sb);
     assert_eq!(sent.len(), 1, "{sent:?}");
     remote_approvals::answer(&sb, &sent[0], "approve", remote_approvals::APPROVER);
-    assert_eq!(both("t2"), answers("allow"));
-    assert_eq!(both("t3"), answers("ask"));
+    assert_eq!(both("t2"), answers("allow", "defer"));
+    assert_eq!(both("t3"), answers("ask", "ask"));
 }
 
 #[test]
@@ -146,7 +226,13 @@ fn the_marker_is_for_one_call_only() {
         call(&sb, HOST, "two", "make deploy prod"),
     );
     assert_eq!(system(&sb, HOST, &one), "deny");
-    assert_eq!(personal(&sb, HOST, &two), "deny");
+    // Each call this hook decides itself is one more row.
+    let decides = |call: &str, yes: bool| {
+        let before = rows(&sb);
+        assert_eq!(personal(&sb, HOST, call), "deny");
+        assert_eq!(rows(&sb) - before, usize::from(yes));
+    };
+    decides(&two, true);
     // Nor is what the call returned, or another session's call, that one.
     let after = one.replace("\"PreToolUse\"", "\"PostToolUse\"");
     assert_ne!(after, one);
@@ -155,8 +241,8 @@ fn the_marker_is_for_one_call_only() {
         personal(&sb, HOST, &one.replace("\"s1\"", "\"s2\"")),
         "deny"
     );
-    assert_eq!(personal(&sb, HOST, &one), "defer");
-    assert_eq!(personal(&sb, HOST, &one), "deny");
+    decides(&one, false);
+    decides(&one, true);
 }
 
 #[test]
@@ -195,4 +281,27 @@ fn old_markers_are_removed() {
     ask("newer");
     assert!(!old.path().exists());
     assert_eq!(left(&sb), 2);
+}
+
+/// Killed while it decides, the other hook waiting for it: the system lets the
+/// lock go, and the call is that one's.
+#[test]
+fn a_killed_guard_leaves_the_call_to_the_waiting_one() {
+    let sb = machine(installed());
+    let call = call(&sb, HOST, "t1", "make deploy prod");
+    let mut guard = system_guard(&sb, HOST);
+    guard.env("MOAT_TEST_STALL_AT", "lock");
+    guard.stdin(std::process::Stdio::piped());
+    let mut guard = guard.spawn().unwrap();
+    std::io::Write::write_all(&mut guard.stdin.take().unwrap(), call.as_bytes()).unwrap();
+    let own = std::thread::scope(|scope| {
+        let own = scope.spawn(|| personal(&sb, HOST, &call));
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        assert!(!own.is_finished());
+        guard.kill().unwrap();
+        guard.wait().unwrap();
+        own.join().unwrap()
+    });
+    assert_eq!(own, "deny");
+    assert_eq!(rows(&sb), 1);
 }

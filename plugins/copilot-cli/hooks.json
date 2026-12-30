@@ -4,6 +4,11 @@
       {
         "bash": "'./openmoat-guard' guard --host copilot-cli --event postToolUse",
         "cwd": "${COPILOT_PLUGIN_ROOT}",
+        "env": {
+          "BASH_ENV": "",
+          "SHELLOPTS": "",
+          "SHLVL": "1"
+        },
         "powershell": "& './openmoat-guard' guard --host copilot-cli --event postToolUse",
         "timeoutSec": 60,
         "type": "command"
@@ -13,6 +18,11 @@
       {
         "bash": "'./openmoat-guard' guard --host copilot-cli --event preToolUse",
         "cwd": "${COPILOT_PLUGIN_ROOT}",
+        "env": {
+          "BASH_ENV": "",
+          "SHELLOPTS": "",
+          "SHLVL": "1"
+        },
         "powershell": "& './openmoat-guard' guard --host copilot-cli --event preToolUse",
         "timeoutSec": 600,
         "type": "command"

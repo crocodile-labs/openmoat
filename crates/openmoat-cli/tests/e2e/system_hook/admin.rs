@@ -73,7 +73,7 @@ fn found(m: &Machine) -> Vec<String> {
 /// The account is not locked out: its own hook and those in place answer an
 /// allowed call, or leave it to each other, and deny nothing.
 fn nobody_is_locked_out(m: &Machine) {
-    let call = payload(&m.sb, Host::ClaudeCode, "ls");
+    let call = payload(&m.sb, Host::ClaudeCode, "ls").replace("\"t1\"", "\"own\"");
     let personal = m.sb.guard_homed(Host::ClaudeCode.id(), &call);
     assert_ne!(decision(&personal).0, "deny", "{}", text(&personal));
     for (host, hooks) in hosts() {

@@ -415,7 +415,10 @@ fn row(home: &Home, host: Host, hooks: &ManagedHooks, state: &State) -> Option<R
                 host.display_name()
             )),
         },
-        State::Missing(path) | State::Outdated(path) if staged.exists() => {
+        // One already in place is as old as the file: `init` writes the next.
+        State::Missing(path) | State::Outdated(path)
+            if staged.exists() && fs::read(&staged).ok() != fs::read(path).ok() =>
+        {
             let digest = fs::read(&staged)
                 .map(|bytes| crate::integrity::sha256_hex(&bytes))
                 .unwrap_or_default();

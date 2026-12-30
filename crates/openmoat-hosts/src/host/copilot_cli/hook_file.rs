@@ -13,7 +13,7 @@ use crate::wire::hook_file::HookFile;
 /// the values that keep it from doing so, each measured with macOS's
 /// `/bin/bash`: `BASH_ENV` names a file it reads first, `SHELLOPTS` can hold
 /// `noexec`, and a shell at level 0 (`SHLVL`) whose input is a socket takes
-/// itself for a remote one and reads `~/.bashrc`. Set in every account's hook
+/// itself for a remote one and reads `~/.bashrc`. Set in every entry
 /// (ADR-178): Copilot CLI runs the call after a hook that exits 0 and says
 /// nothing.
 const SHELL_START: [(&str, &str); 3] = [("BASH_ENV", ""), ("SHELLOPTS", ""), ("SHLVL", "1")];
@@ -23,20 +23,21 @@ const SHELL_START: [(&str, &str); 3] = [("BASH_ENV", ""), ("SHELLOPTS", ""), ("S
 pub(crate) struct Copilot;
 
 impl HookFile for Copilot {
+    fn refresh_on_upgrade(&self) -> bool {
+        true
+    }
+
     /// No `matcher`, which the CLI would reject when empty, so it runs for
     /// every tool.
     fn entry(&self, spec: &HookSpec, id: &str, guard: &GuardCommand, _block: bool) -> Value {
         let (binary, args) = (&guard.binary, guard.shell_args(id));
-        let mut entry = json!({
+        json!({
             "type": "command",
             "bash": format!("'{}'{args}", binary.replace('\'', r"'\''")),
             "powershell": format!("& '{}'{args}", binary.replace('\'', "''")),
             "timeoutSec": spec.timeout,
-        });
-        if guard.system {
-            entry["env"] = SHELL_START.into_iter().collect();
-        }
-        entry
+            "env": Value::from_iter(SHELL_START),
+        })
     }
 
     fn is_ours(&self, entry: &Value, id: &str) -> bool {

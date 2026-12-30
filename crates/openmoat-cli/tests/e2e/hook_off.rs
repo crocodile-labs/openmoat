@@ -392,6 +392,48 @@ fn init_managed_writes_the_hook_where_a_project_cannot_turn_it_off() {
     }
 }
 
+/// A managed file from before Copilot CLI's entries set their shell's variables
+/// is named by `doctor` with the step to take, also where the copy it was
+/// installed from is still kept, and `init --managed` renews it.
+#[test]
+fn an_older_managed_file_names_the_step_that_renews_it() {
+    let host = Host::CopilotCli;
+    let Managed::Written(hooks) = &host.spec().hook_off.managed else {
+        panic!("{host} has a managed file");
+    };
+    let (sb, system) = set_up(host);
+    let target = managed_file(hooks, &system);
+    let staged = sb.home.join(format!(".moat/managed/{}.json", host.id()));
+    init_managed(&sb, &system);
+    let from = if hooks.root_owned { &staged } else { &target };
+    let current = fs::read_to_string(from).unwrap();
+    let mut old: serde_json::Value = serde_json::from_str(&current).unwrap();
+    for entries in old["hooks"].as_object_mut().unwrap().values_mut() {
+        assert!(entries[0].as_object_mut().unwrap().remove("env").is_some());
+    }
+    for file in [&target, &staged] {
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, old.to_string()).unwrap();
+    }
+    let doctor = || {
+        let mut cmd = sb.command();
+        text(&output(
+            cmd.env(SYSTEM_ROOT, &system).args(["doctor", "--verbose"]),
+            None,
+        ))
+    };
+    let shown = doctor();
+    assert!(shown.contains("holds an older OpenMoat hook"), "{shown}");
+    assert!(shown.contains("openmoat init --managed"), "{shown}");
+    let shown = text(&init_managed(&sb, &system));
+    if hooks.root_owned {
+        assert!(doctor().contains("is not in place yet"), "{shown}");
+        fs::copy(&staged, &target).unwrap();
+    }
+    assert_eq!(fs::read_to_string(&target).unwrap(), current, "{shown}");
+    assert!(!doctor().contains("holds an older OpenMoat hook"));
+}
+
 /// A host's one managed file that holds an administrator's own hooks is
 /// never edited, nor removed by `uninstall`.
 #[test]

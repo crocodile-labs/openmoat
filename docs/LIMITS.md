@@ -993,13 +993,14 @@ removed, changed or turned off by an account without administrator rights. It do
 - **A variable that loads code into a guard you built yourself.** The macOS release is signed so
   that macOS ignores `DYLD_*`, which it does only with System Integrity Protection on (turning
   that off takes an administrator, in recovery mode); the Linux release is static. Copilot CLI starts hooks through
-  `bash`: the entries set the three variables that can end it early (`BASH_ENV`, `SHELLOPTS`,
+  `bash`: OpenMoat's entries, an account's own too, set the three variables that can end it early (`BASH_ENV`, `SHELLOPTS`,
   `SHLVL`), and which `bash` it starts is not documented.
 - **Windows and every other agent.** There is no such hook there.
 
-Beside it the account's own hook stays silent for a call once a file in `~/.moat/system-hook/`
-says that the administrator's has it. A program of the same account can write that file, as it
-could take the account's own hook out; the administrator's hook reads no such file.
+Beside it the account's own hook gives no decision on a call that a file in
+`~/.moat/system-hook/` says the administrator's allowed or left to the agent. A program of the
+same account can write that file. It never lifts a deny of the account's own hook; it can lift a
+review, as the program could by taking that hook out. The administrator's hook reads no such file.
 
 It also blocks where nothing is wrong: an account without `openmoat init`, or whose `HOME` is not
 the one in the account database, is denied every call of these two agents.

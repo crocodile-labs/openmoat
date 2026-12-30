@@ -56,6 +56,51 @@ fn init_writes_one_hook_entry_for_every_tool() {
     }
 }
 
+/// An entry from before it set its shell's variables: it decides as it did,
+/// `status` and `doctor` name the step, and each way to upgrade takes it.
+#[test]
+fn an_entry_without_its_shell_s_variables_decides_and_is_upgraded() {
+    for upgrade in [
+        &["init", "--yes"][..],
+        &["policy", "upgrade", "--yes"],
+        &["sandbox", "sync"],
+    ] {
+        let sb = sandbox();
+        let current = fs::read_to_string(hook_file(&sb)).unwrap();
+        let mut root: Value = serde_json::from_str(&current).unwrap();
+        for entries in root["hooks"].as_object_mut().unwrap().values_mut() {
+            assert!(entries[0].as_object_mut().unwrap().remove("env").is_some());
+        }
+        fs::write(hook_file(&sb), root.to_string()).unwrap();
+        // the lock as the older release left it
+        let accepted = sb.moat_as_person(&["doctor", "--accept"]);
+        assert!(text(&accepted).contains("re-pinned"), "{}", text(&accepted));
+
+        let call = |command: &str| payload(&sb.project(), "bash", &json!({ "command": command }));
+        let (code, answer) = guard(&sb, &call("ls"));
+        assert_eq!(code, Some(0), "{answer}");
+        assert!(!answer.contains("deny"), "{answer}");
+        assert_eq!(guard(&sb, &call("cat ~/.ssh/id_rsa")).0, Some(DENY));
+        for command in ["status", "doctor"] {
+            let shown = text(&sb.moat(&[command]));
+            assert!(shown.contains("out of date"), "{shown}");
+            assert!(shown.contains("openmoat init"), "{shown}");
+        }
+
+        let out = sb.moat_as_person(upgrade);
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+        let written = fs::read_to_string(hook_file(&sb)).unwrap();
+        let new: Value = serde_json::from_str(&written).unwrap();
+        assert_eq!(new, serde_json::from_str::<Value>(&current).unwrap());
+        assert!(!text(&sb.moat(&["doctor"])).contains("out of date"));
+        let (code, answer) = guard(&sb, &call("ls"));
+        assert_eq!(code, Some(0), "the lock was pinned again: {answer}");
+        let again = sb.moat_as_person(&["init", "--yes"]);
+        assert_eq!(again.status.code(), Some(0), "{}", text(&again));
+        assert_eq!(fs::read_to_string(hook_file(&sb)).unwrap(), written);
+    }
+}
+
 /// `guard` as the entry for `event` runs it.
 fn guard_as(sb: &Sandbox, event: Option<&str>, payload: &str) -> std::process::Output {
     let mut args = vec!["guard", "--host", Host::CopilotCli.id()];

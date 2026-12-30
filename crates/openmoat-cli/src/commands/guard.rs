@@ -14,6 +14,7 @@ use openmoat_core::{CompiledPolicy, Decision, Verdict};
 use openmoat_hosts::{HookEvent, HookRequest, Host};
 use record::{Evaluated, Recorded};
 use relayed::relayed;
+use turn::Turn;
 
 use crate::approvals::{self, Grants};
 use crate::cli::GuardArgs;
@@ -266,6 +267,7 @@ fn decide_and_respond(installed_for: Host, by_run: bool, event: &mut HookEvent) 
     // refused in the format its hook expects.
     let mut host = installed_for;
     let mut out = Evaluated::default();
+    let mut turn = Turn::Alone;
     hangs::enter(Phase::Stdin);
     let (mut request, mut decision) = match read_stdin(installed_for) {
         Ok(payload) => {
@@ -273,13 +275,11 @@ fn decide_and_respond(installed_for: Host, by_run: bool, event: &mut HookEvent) 
             host = installed_for.sender(&payload, entry::caller_set());
             *event = host.event_of_as(&payload, entry::event());
             deadline::saw(host, event);
-            // The hook of every account beside this one has the call (ADR-178).
-            if !by_run && turn::taken(installed_for, &payload, event) {
-                return plugin::stand_aside(host, event);
-            }
+            // A hook of every account may be beside this one (ADR-178).
+            turn = Turn::of((installed_for, by_run), &payload, event);
             // What a call returned: nothing to decide or record (ADR-057).
             if matches!(event, HookEvent::PostToolUse { .. }) {
-                return post_tool_use::answer(host, &payload, event);
+                return turn.once(host, event, || post_tool_use::answer(host, &payload, event));
             }
             // Inside `openmoat run` only when the run relayed it and named its session.
             let run = std::env::var(taint::run::RUN_SESSION_ENV).ok();
@@ -307,6 +307,9 @@ fn decide_and_respond(installed_for: Host, by_run: bool, event: &mut HookEvent) 
     let mut approved = None;
     if let Some(r) = &request {
         let decided = host.decided(&r.event, decision);
+        if let Some(code) = turn.repeats(r, &decided) {
+            return code;
+        }
         (decision, approved) = crate::remote::gated(r, decided, &out.known, (started, by_run));
     }
     // What the agent and its person read about a deny or review (ADR-059);
@@ -345,6 +348,7 @@ fn decide_and_respond(installed_for: Host, by_run: bool, event: &mut HookEvent) 
     // What the host receives can be stricter than what was decided and recorded
     // (Codex and the Continue CLI cannot prompt, so a `review` reaches them as a `deny`).
     let decision = host.answer(&event, &decision);
+    turn.decided(decision.verdict);
     let code = match &request {
         Some(request) => answer_once(host, &Answer::For(request), &decision).unwrap_or(Code::Deny),
         None => respond(host, &event, &decision),
