@@ -22,6 +22,10 @@ pub fn secret() -> String {
 pub const PATH: &str = "/srv/acme/payroll-2026.csv";
 /// A host name the calls name.
 pub const HOST: &str = "files.acme-internal.example";
+/// The audit verifier key of the Ed25519 key of RFC 8032 §7.1's first test
+/// vector (public key `d75a9801…f707511a`), as `openmoat-audit` prints it.
+pub const VERIFIER_KEY: &str =
+    "openmoat.dev/audit/21fe31dfa154a261+3024c699+AddamAGCsQq31Uv+08lkBzoO4XLz2qYjJa8CGmj3B1Ea";
 /// The agent's session id, which the agent's host chose.
 pub const SESSION: &str = "4f9d2c1e-acme-session";
 

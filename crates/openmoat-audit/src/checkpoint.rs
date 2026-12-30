@@ -35,8 +35,8 @@ pub use merkle::Frontier;
 pub use note::{Checkpoint, ORIGIN_PREFIX, SigningKey, VerifierKey};
 pub use proof::{MAX_PROOF, consistency_proof, root_of, verify_consistency};
 pub use witness::{
-    Cosignature, MAX_COSIGNATURES, WitnessKey, add_checkpoint_request, cosignature_lines,
-    cosignatures, with_cosignatures,
+    Cosignature, MAX_COSIGNATURES, WitnessKey, WitnessSigner, add_checkpoint_request,
+    cosignature_lines, cosignatures, with_cosignatures,
 };
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) use {encoding::unbase64, witness::cosignature_line};

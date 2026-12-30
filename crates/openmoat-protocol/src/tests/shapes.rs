@@ -98,6 +98,18 @@ fn samples() -> Vec<String> {
     .map(|s| (*s).to_owned())
     .collect();
     all.extend([PATH.to_owned(), HOST.to_owned(), secret()]);
+    // An audit verifier key, and spellings of it each check and pattern
+    // refuse alike.
+    let vkey = super::samples::VERIFIER_KEY;
+    all.extend([
+        vkey.to_owned(),
+        vkey.replacen("openmoat.dev", "openmoat.dex", 1),
+        vkey.replacen("+3024c699+", "+3024C699+", 1),
+        vkey.replacen("+AddamAG", "+BddamAG", 1),
+        format!("{vkey}A"),
+        vkey[..vkey.len() - 1].to_owned(),
+        format!(" {vkey}"),
+    ]);
     for n in [
         15, 16, 31, 32, 33, 39, 40, 41, 63, 64, 65, 128, 129, 200, 201, 256, 257, 513,
     ] {

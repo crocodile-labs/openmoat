@@ -5,7 +5,7 @@ read from it. The decision behind it is
 [ADR-152](../../docs/adr/ADR-152-cloud-protocol-v1.md); the code is the
 `openmoat-protocol` crate (`crates/openmoat-protocol`).
 
-**Status:** the messages of v1.0 to v1.3, their schemas and their tests exist.
+**Status:** the messages of v1.0 to v1.4, their schemas and their tests exist.
 `openmoat cloud enrol`, `cloud leave` and `cloud status` use the enrolment messages and
 `machine-leave`; the Cloud approval channel and `openmoat team update --from <url>` are
 still to be built ([Open items](#open-items) says what each command sends today).
@@ -65,8 +65,8 @@ OPENMOAT_TEST_UPDATE_SCHEMAS=1 cargo test -p openmoat-protocol
 
 ## Versions
 
-Every JSON message has a `v` field, `"major.minor"`; this version is `"1.3"`, and a
-receiver at 1.3 reads `"1.2"`, `"1.1"` and `"1.0"` too.
+Every JSON message has a `v` field, `"major.minor"`; this version is `"1.4"`, and a
+receiver at 1.4 reads `"1.3"`, `"1.2"`, `"1.1"` and `"1.0"` too.
 
 - Within a major version, a change only adds things: a new optional field or a new
   message. Nothing is removed, renamed or retyped. A change lands in this repository
@@ -144,7 +144,8 @@ trait). The session id stays hashed.
   its protection tier and score, and whether it meets the level the policy requires;
 - the policy: its digest, whether it loads, local or team, the team bundle's name,
   serial and manifest digest, the packs, and the rule counts;
-- the policy lock, the audit log and its newest checkpoint;
+- the policy lock, the audit log and its newest checkpoint, and from 1.4 the public key
+  that checks its checkpoints;
 - MCP servers and the foreign-hook ledger, as counts.
 
 It leaves out what could name a path, a host or a person: MCP server names, files and
@@ -167,7 +168,9 @@ old <size the witness last cosigned>
 
 A `200` answer is one to 16 cosignature lines, `— <witness name> <base64 signature>`.
 The machine checks each line against the witness keys a person configured. Neither
-message carries an event of the log, only sizes, hashes and the signed checkpoint.
+message carries an event of the log, only sizes, hashes and the signed checkpoint. The
+request's head carries the machine token only for the enrolled Cloud's own witness
+([Version 1.4](#version-14)).
 Examples: [`witness-request.txt`](v1/examples/witness-request.txt),
 [`witness-response.txt`](v1/examples/witness-response.txt).
 
@@ -435,3 +438,33 @@ shows six agents with every 1.3 field.
 
 The approvals relay's messages are planned for 1.3 too (ADR-172 decision 1); until they
 land, 1.3 adds only the inventory fields above.
+
+## Version 1.4
+
+Version 1.4 ([ADR-179](../../docs/adr/ADR-179-cloud-witnesses-its-machines-checkpoints.md))
+lets the enrolled Cloud witness its machines' checkpoints. A witness checks a checkpoint
+with the log's public key, which it must already hold: the witness request carries only
+a signature and the key's 64-bit fingerprint in the origin, never the key.
+
+- **`audit.verifier_key`** in the inventory: the public key that checks the machine's
+  checkpoints, a C2SP `signed-note` verifier key, as `openmoat doctor` shows it:
+  `openmoat.dev/audit/<16 hex>+<8 hex key id>+<base64 of 0x01 and the Ed25519 key>`
+  (`AuditVerifierKey`). The name is the first 16 hex digits of the key's SHA-256 and the
+  key id the first 4 bytes of `SHA-256(name || "\n" || 0x01 || key)`; a value whose name
+  or key id is not the one its key gives is refused, so a key is never stored under
+  another log's name. The schema's pattern checks the shape; the type checks the
+  derivation too. Absent when the log has no signing key yet. It is a public key: nobody
+  can sign with it. It belongs to no group of `share:`, since a Cloud that witnesses
+  needs it and it says nothing about what agents did.
+
+**Writing for an older receiver.** `AuditState` refuses fields it does not define, so a
+1.4 sender writing for 1.3 or older leaves the key out (`Limit::before_1_4`). A 1.3
+receiver refuses a 1.4 message from its `v`, before reading the body.
+[`v1/examples/inventory-snapshot.v1-4.json`](v1/examples/inventory-snapshot.v1-4.json)
+shows it. `compat/v1.3/` freezes 1.3's inventory.
+
+**The witness request.** Its text does not change. A machine sends its token
+(`Authorization: Bearer <machine token>`) on a witness request only when the witness URL
+is on its enrolled Cloud's API: the same scheme, host and port as the API recorded at
+enrolment, and a path under the API's own path, with no dot segment. Every other witness
+receives no token.

@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use openmoat_hosts::{HookLayout, Location, McpSyntax};
 use openmoat_protocol::inventory::HookInstall;
-use openmoat_protocol::{Group, V1_2};
+use openmoat_protocol::{Group, V1_2, V1_3, V1_4};
 use serde_json::{Value, json};
 
 use super::*;
@@ -148,6 +148,7 @@ fn inventory(agent: collect::Agent, servers: Vec<collect::McpServer>, error: Str
         audit: collect::AuditState {
             events: None,
             signing_key: None,
+            verifier_key: None,
             checkpoint: None,
         },
     }
@@ -348,4 +349,48 @@ fn the_snapshot_reads_back_as_the_protocol_type() {
     for a in &old.agents {
         assert!(a.configs.is_empty() && a.hook.is_none() && a.hosted_mcp.is_none());
     }
+}
+
+/// The audit log's verifier key goes to a Cloud that reads 1.4, with no
+/// group on, and to an older Cloud not at all; the signing key never goes.
+#[test]
+fn the_verifier_key_goes_only_to_a_cloud_that_reads_1_4() {
+    let host = json_host();
+    let tmp = tempfile::tempdir().unwrap();
+    let (home, config) = set_up(tmp.path(), host, &tmp.path().join("agent"));
+    std::fs::create_dir_all(config.settings_path.parent().unwrap()).unwrap();
+    std::fs::write(&config.settings_path, "{}\n").unwrap();
+    let signing = openmoat_audit::SigningKey::from_seed(&[5; 32]).unwrap();
+    let vkey = signing.verifier().to_string();
+    let mut inv = inventory(agent(&home, &config, None), Vec::new(), String::new());
+    inv.audit.verifier_key = Some(vkey.clone());
+    let sent = |receiver: Version, inv: &Inventory| {
+        snapshot(inv, &machine(), None, &Share::none(), receiver, &[]).unwrap()
+    };
+
+    let now = sent(CURRENT, &inv);
+    assert_eq!(now.v, V1_4);
+    let key = now.audit.verifier_key.as_ref().unwrap();
+    assert_eq!(key.as_str(), vkey);
+    assert_eq!(key.origin(), signing.verifier().name());
+    assert_eq!(
+        openmoat_audit::VerifierKey::parse(key.as_str()).unwrap(),
+        *signing.verifier()
+    );
+    let json = String::from_utf8(now.encode().unwrap()).unwrap();
+    let seed = signing.encode();
+    let seed_hex = seed.lines().nth(1).unwrap();
+    assert!(!json.contains(seed_hex), "the signing key was sent");
+
+    for older in [V1_3, V1_2] {
+        let old = sent(older, &inv);
+        assert_eq!(old.v, older);
+        assert_eq!(old.audit.verifier_key, None);
+        let json = String::from_utf8(old.encode().unwrap()).unwrap();
+        assert!(!json.contains("verifier_key"), "{older}: {json}");
+    }
+
+    // A key that does not check out is left out, never sent as text.
+    inv.audit.verifier_key = Some(vkey.replacen('+', "+0", 1));
+    assert_eq!(sent(CURRENT, &inv).audit.verifier_key, None);
 }

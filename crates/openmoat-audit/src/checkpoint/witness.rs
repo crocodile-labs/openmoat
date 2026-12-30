@@ -1,5 +1,7 @@
 //! Witness cosignatures on checkpoints (ADR-142): the C2SP `tlog-witness`
-//! request that asks a witness for one, and the check of what it answers.
+//! request that asks a witness for one, the check of what it answers, and
+//! (ADR-179) the cosignature a witness makes, [`WitnessSigner::cosign`], for
+//! a witness service such as the enrolled Cloud's.
 //!
 //! A witness is a service on another machine that keeps, per log, the newest
 //! checkpoint it cosigned. Asked to cosign a newer one, it checks the log's
@@ -268,9 +270,72 @@ pub fn with_cosignatures(note: &str, lines: &[String]) -> String {
     out
 }
 
-/// The cosignature line a witness holding `pair` under `name` gives `body`
-/// at `time`: what a witness computes, for test witnesses.
-#[cfg(any(test, feature = "test-support"))]
+/// A witness's Ed25519 signing key under its name: what a witness service
+/// holds to cosign checkpoints (ADR-179). Its seed is never printed, and is
+/// not kept beside the key pair.
+pub struct WitnessSigner {
+    pair: ring::signature::Ed25519KeyPair,
+    key: WitnessKey,
+}
+
+impl fmt::Debug for WitnessSigner {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("WitnessSigner")
+            .field("name", &self.key.name)
+            .finish_non_exhaustive()
+    }
+}
+
+impl WitnessSigner {
+    /// The witness `name` whose Ed25519 seed (RFC 8032 private key) is
+    /// `seed`. The name is the one every cosignature line carries: non-empty,
+    /// with no space and no `+` (`signed-note`), so that its
+    /// [`WitnessKey`] prints in a form [`WitnessKey::parse`] reads back.
+    pub fn from_seed(name: &str, seed: &[u8; 32]) -> Result<Self, CheckpointError> {
+        if name.is_empty() || name.chars().any(|c| c.is_whitespace() || c == '+') {
+            return Err(CheckpointError::WitnessKey(
+                "a witness's name is not empty and has no space or `+`".to_owned(),
+            ));
+        }
+        let pair = ring::signature::Ed25519KeyPair::from_seed_unchecked(seed)
+            .map_err(|_| CheckpointError::KeyInvalid("the seed is not an Ed25519 key".into()))?;
+        let public: [u8; 32] = ring::signature::KeyPair::public_key(&pair)
+            .as_ref()
+            .try_into()
+            .map_err(|_| CheckpointError::KeyInvalid("the public key is not 32 bytes".into()))?;
+        Ok(Self {
+            key: WitnessKey::new(name, public),
+            pair,
+        })
+    }
+
+    /// The witness's public key, `<name>+<key id>+<base64(0x04 || key)>`
+    /// when printed: what a person adds with `openmoat audit witness add`.
+    #[must_use]
+    pub fn key(&self) -> &WitnessKey {
+        &self.key
+    }
+
+    /// The C2SP `tlog-cosignature` line, `— <name> base64(key id ||
+    /// timestamp || signature)`, this witness gives the checkpoint `note`
+    /// states, at `time` (seconds since 1970): Ed25519 over `cosignature/v1`,
+    /// `time <time>` and the checkpoint's text exactly as [`cosignatures`]
+    /// checks it. Refused when the note is not a checkpoint.
+    ///
+    /// This only signs. A witness cosigns a checkpoint only after it checked
+    /// the log's signature with the log's known key
+    /// ([`super::Checkpoint::open`]) and a consistency proof from the size it
+    /// cosigned before ([`super::verify_consistency`]), and stored the new
+    /// size before it answers.
+    pub fn cosign(&self, note: &str, time: u64) -> Result<String, CheckpointError> {
+        let (body, _) = split_note(note)?;
+        super::note::parse_body(body)?;
+        Ok(cosignature_line(&self.pair, &self.key, body, time))
+    }
+}
+
+/// The cosignature line a witness holding `pair` under `key` gives `body`
+/// at `time`: what [`WitnessSigner::cosign`] and test witnesses compute.
 pub(crate) fn cosignature_line(
     pair: &ring::signature::Ed25519KeyPair,
     key: &WitnessKey,

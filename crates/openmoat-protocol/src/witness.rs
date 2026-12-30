@@ -15,6 +15,17 @@
 //! and a `200` answer's body is one to [`MAX_COSIGNATURES`] cosignature lines,
 //! `— <witness name> <base64 signature>`. Neither carries an event of the
 //! log: only sizes, hashes and the signed checkpoint.
+//!
+//! A witness checks the note with the log's public key, which it must hold
+//! already: the request carries only a signature and the key's fingerprint
+//! in the origin. v1.4 (ADR-179) gives the enrolled Cloud that key through
+//! the inventory, as an [`AuditVerifierKey`].
+
+mod verifier;
+
+pub use self::verifier::AuditVerifierKey;
+#[cfg(test)]
+pub(crate) use self::verifier::checks;
 
 use crate::ProtocolError;
 

@@ -13,6 +13,8 @@
 //! - The Hosted MCP entry of each agent is read from the agent's own files
 //!   for an address the caller already knows ([`hosted`]): collecting makes
 //!   no network call.
+//! - The audit log's checkpoint verifier key, a public key, goes to a Cloud
+//!   that reads 1.4 (ADR-179), so it can witness the machine's checkpoints.
 //! - The snapshot is limited to the sink's groups, written for the version
 //!   Cloud reads, and refused over the protocol's sizes.
 
@@ -24,6 +26,7 @@ use openmoat_protocol::inventory::{
     LockState, MAX_AGENTS, MAX_CONFIGS_PER_AGENT, McpState, PolicySource, PolicyState, TeamState,
     Tier,
 };
+use openmoat_protocol::witness::AuditVerifierKey;
 use openmoat_protocol::{CURRENT, Limit as _, McpServerHash, Message as _, OrgKey, Share, Version};
 
 use super::CloudBody;
@@ -129,6 +132,13 @@ pub fn snapshot(
             events: inventory.audit.events,
             checkpoint_size: inventory.audit.checkpoint.as_ref().map(|c| c.size),
             checkpoint_holds: inventory.audit.checkpoint.as_ref().map(|c| c.holds),
+            // The public key alone; `written_for` leaves it out for a Cloud
+            // before 1.4.
+            verifier_key: inventory
+                .audit
+                .verifier_key
+                .as_deref()
+                .and_then(|k| AuditVerifierKey::new(k).ok()),
         },
         mcp: mcp(inventory, key),
         foreign_hooks: ForeignHooks {

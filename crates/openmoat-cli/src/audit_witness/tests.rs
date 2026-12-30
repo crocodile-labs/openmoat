@@ -164,6 +164,15 @@ fn witness_key(s: &Setup) -> WitnessKey {
 
 /// Sign a checkpoint of the log now and ask the witness to cosign it.
 fn checkpoint_and_cosign(s: &Setup, keys: &[WitnessKey]) -> Result<Witnessed> {
+    checkpoint_and_cosign_as(s, keys, None)
+}
+
+/// [`checkpoint_and_cosign`], for a machine enrolled in `cloud`.
+fn checkpoint_and_cosign_as(
+    s: &Setup,
+    keys: &[WitnessKey],
+    cloud: Option<&CloudCredential>,
+) -> Result<Witnessed> {
     let (key, _) = crate::audit_signing::ensure(&s.home)?;
     let written = crate::audit_signing::sign_now(&s.home, &s.store, &key)?;
     let mut memory = |endpoint: &Endpoint, body: &[u8]| -> Result<Answer> {
@@ -181,7 +190,7 @@ fn checkpoint_and_cosign(s: &Setup, keys: &[WitnessKey]) -> Result<Witnessed> {
         })
     };
     let poster = poster();
-    let mut network = over(&poster);
+    let mut network = over(&poster, cloud);
     let post: &mut Post<'_> = if s.networked {
         &mut network
     } else {
@@ -363,4 +372,45 @@ fn the_endpoint_is_add_checkpoint_under_the_prefix() {
         "plain http off the machine"
     );
     assert!(endpoint("https://user:pw@w.example/").is_err());
+}
+
+/// Over the network: a machine enrolled in a Cloud whose API is the
+/// witness's origin sends its token; enrolled in a Cloud on another port, it
+/// sends none, and what it reports holds no token either.
+#[test]
+fn the_machine_token_goes_over_the_network_to_the_cloud_witness_only() {
+    let s = setup(4);
+    if !s.networked {
+        return;
+    }
+    let token = format!("{}{}", "machine-token-for-tests-", "z9".repeat(16));
+    let at = Endpoint::parse(&s.url).unwrap();
+    let origin = |port: u16| Endpoint::parse(&format!("http://127.0.0.1:{port}")).unwrap();
+    let keys = [witness_key(&s)];
+    let elsewhere = CloudCredential::new(origin(at.port.wrapping_add(1).max(1)), &token);
+    let first = checkpoint_and_cosign_as(&s, &keys, Some(&elsewhere)).unwrap();
+    let ours = CloudCredential::new(origin(at.port), &token);
+    record(&s.store, 4, 2);
+    let second = checkpoint_and_cosign_as(&s, &keys, Some(&ours)).unwrap();
+    let raw = s.raw.lock().unwrap();
+    let head = |request: &Vec<u8>| {
+        let text = String::from_utf8_lossy(request).into_owned();
+        text.split_once("\r\n\r\n").unwrap().0.to_owned()
+    };
+    let bearer = format!("Authorization: Bearer {token}");
+    // The first request went while enrolled elsewhere; the rest (a 409 and
+    // its retry) while enrolled in this witness's Cloud.
+    assert!(
+        !head(&raw[0]).contains("Authorization"),
+        "{}",
+        head(&raw[0])
+    );
+    assert!(raw.len() > 1);
+    for request in &raw[1..] {
+        assert!(head(request).lines().any(|l| l == bearer));
+    }
+    for sent in [&first.sent, &second.sent] {
+        assert!(!sent.contains(&token));
+    }
+    assert!(!format!("{second:?}").contains(&token));
 }
