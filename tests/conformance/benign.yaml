@@ -3617,7 +3617,7 @@
 - id: benign-mcp-command-build
   action: { mcp_tool: { name: mcp__github__get_pull_request, value_reads: ["npm run build"] } }
   expect: { verdict: allow, rules: [safe-mcp] }
-# Neighbours of filters that may match `.env` (#1013).
+# Neighbours of filters that may match `.env` (#1014).
 - id: benign-rg-glued-filter
   action: { shell: "rg -g'*.ts' foo" }
   expect: { verdict: allow, rules: [dev-shell, project-fs] }

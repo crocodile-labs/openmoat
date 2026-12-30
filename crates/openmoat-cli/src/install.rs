@@ -88,7 +88,8 @@ pub struct HostConfig {
     pub blocks_on_failure: fn(Host) -> bool,
     /// The state directory the hook's guard is given on its command line
     /// (`--home`, ADR-071): the one of the command that located this host.
-    pub state_dir: PathBuf,
+    /// `None` for every account's hook (`--system`, ADR-178).
+    pub state_dir: Option<PathBuf>,
 }
 
 /// The environment variable that moves `host`'s configuration directory, and
@@ -208,15 +209,36 @@ impl HostConfig {
             layout: install.hook_file,
             // Whether the host's version knows the flag is asked of its copies.
             blocks_on_failure: on_failure::blocks_on_failure,
-            state_dir: home.root().to_path_buf(),
+            state_dir: Some(home.root().to_path_buf()),
+        })
+    }
+
+    /// `host` with its hook for every account in the administrator's file at
+    /// `path` (ADR-178). Made from the host's spec alone: root takes nothing
+    /// from an account or its environment and runs no copy of the host to ask
+    /// its version, so an entry always asks to block when the hook fails.
+    pub fn for_every_account(host: Host, path: PathBuf) -> Result<Self> {
+        let install = install_spec(host)?;
+        Ok(Self {
+            host,
+            dir: path.parent().map_or_else(PathBuf::new, Path::to_path_buf),
+            settings_path: path,
+            hooks: install.hooks,
+            layout: install.hook_file,
+            blocks_on_failure: |_| true,
+            state_dir: None,
         })
     }
 
     /// What OpenMoat's hook runs: `binary guard --host <id> --home <state
-    /// directory>`, the one place each layout's command comes from (ADR-071).
+    /// directory>` (or `--system`), the one place each layout's command comes
+    /// from (ADR-071).
     pub fn guard(&self, binary: &Path) -> openmoat_hosts::GuardCommand {
-        let guard = openmoat_hosts::GuardCommand::new(binary.to_string_lossy())
-            .with_home(crate::home::arg_form(&self.state_dir));
+        let guard = openmoat_hosts::GuardCommand::new(binary.to_string_lossy());
+        let guard = match &self.state_dir {
+            Some(dir) => guard.with_home(crate::home::arg_form(dir)),
+            None => guard.for_every_account(),
+        };
         #[cfg(windows)]
         let guard = guard.with_system_dir(crate::state_acl::system_directory().to_string_lossy());
         guard

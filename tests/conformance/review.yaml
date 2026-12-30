@@ -3758,7 +3758,7 @@
   threat: T7
   action: { fs_write: "app.sublime-project" }
   expect: { verdict: review, rules: [runs-later] }
-# Other spellings of a filter that may match `.env` (#1013).
+# Other spellings of a filter that may match `.env` (#1014).
 - id: T1-rg-glued-name-filter
   threat: T1
   action: { shell: "rg -g'.e*' ''" }

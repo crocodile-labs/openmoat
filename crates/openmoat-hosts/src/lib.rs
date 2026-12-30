@@ -41,7 +41,7 @@ pub use contract::{
     WorkspaceSpec, deadline_for, every_runs_later,
 };
 pub use wire::guard_command::{
-    EVENT_FLAG, GuardCommand, HOME_FLAG, SH_TAIL, decode_home, encode_home,
+    EVENT_FLAG, GuardCommand, HOME_FLAG, SH_TAIL, SYSTEM_FLAG, decode_home, encode_home,
 };
 pub use wire::hook_file::yaml as yaml_hooks;
 pub use wire::hook_file::{

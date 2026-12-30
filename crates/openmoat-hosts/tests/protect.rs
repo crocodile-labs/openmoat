@@ -330,7 +330,7 @@ fn the_default_policy_lets_each_host_read_its_temporary_folders() {
 
 /// The `managed-settings` rule's writes: the folder of each system-wide
 /// settings file a host reads (its drop-ins sit beside it), each folder once,
-/// under the host's name.
+/// under the host's name, then its copy of an administrator's server settings.
 fn managed_settings_lines() -> String {
     let mut out = String::new();
     for host in Host::EVERY {
@@ -366,6 +366,9 @@ fn managed_settings_lines() -> String {
         let _ = writeln!(out, "      # {}", host.display_name());
         for folder in folders {
             let _ = writeln!(out, "      - \"{folder}/**\"");
+        }
+        if let Some(copy) = spec.system_settings.as_ref().and_then(|s| s.server_copy) {
+            let _ = writeln!(out, "      - \"{copy}\"");
         }
     }
     out

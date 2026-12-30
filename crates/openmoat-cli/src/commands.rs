@@ -181,7 +181,7 @@ pub fn run(cli: Cli) -> Result<Code> {
         Command::Managed { command } => match command {
             ManagedCommand::Install(args) => managed_layer::install(&args),
             ManagedCommand::Status(args) => managed_layer::status(&args),
-            ManagedCommand::Remove => managed_layer::remove(),
+            ManagedCommand::Remove(args) => managed_layer::remove(&args),
         },
         Command::Cloud { command } => match command {
             CloudCommand::Enrol(args) => cloud::enrol(&args),

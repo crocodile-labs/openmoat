@@ -831,6 +831,7 @@ deny:
       - "/Library/Application Support/ClaudeCode/**"
       - "/etc/claude-code/**"
       - "C:/Program Files/ClaudeCode/**"
+      - "~/.claude/remote-settings.json"
       # Codex
       - "/etc/codex/**"
       - "C:/ProgramData/OpenAI/Codex/**"

@@ -1,2 +1,0 @@
-### Security
-- The JavaScript SDK's adapters check the command lines, SQL and `file:` URLs a tool is given, not only paths: an MCP `{"command": "cat ~/.ssh/id_rsa"}` is denied as it is in `openmoat guard`, and a tool you did not describe has its `command` decided as a shell command. In the hooks, a list of command lines (`{"commands": ["ls", "cat ~/.ssh/id_rsa"]}`) is read line by line, and SQL is checked for MCP tools of Copilot CLI, Crush, Cline and Antigravity CLI too ([#1013](https://github.com/crocodile-labs/openmoat/pull/1013)).

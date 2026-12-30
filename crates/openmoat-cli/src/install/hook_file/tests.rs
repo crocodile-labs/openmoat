@@ -32,7 +32,7 @@ fn config(dir: &Path) -> HostConfig {
         hooks: SPECS,
         layout: layout_of("claude-code"),
         blocks_on_failure: |_| false,
-        state_dir: std::path::PathBuf::from("/h/.moat"),
+        state_dir: Some(std::path::PathBuf::from("/h/.moat")),
     }
 }
 
@@ -135,7 +135,7 @@ fn codex_and_cursor_never_get_on_failure() {
         hooks: &SPECS[..1],
         layout: layout_of("codex"),
         blocks_on_failure: |_| false,
-        state_dir: std::path::PathBuf::from("/h/.moat"),
+        state_dir: Some(std::path::PathBuf::from("/h/.moat")),
     };
     install(&codex, Path::new("/x/moat"), false).unwrap();
     assert_eq!(on_failure(&codex, "PreToolUse"), Value::Null);
@@ -163,7 +163,7 @@ fn cursor_format_sets_version_fail_closed_and_a_quoted_command() {
         hooks: SHELL,
         layout: layout_of("cursor"),
         blocks_on_failure: |_| false,
-        state_dir: std::path::PathBuf::from("/h/.moat"),
+        state_dir: Some(std::path::PathBuf::from("/h/.moat")),
     };
     let binary = Path::new("/Applications/My Tools/moat");
     assert_eq!(install(&cfg, binary, false).unwrap(), Outcome::Installed);
@@ -336,7 +336,7 @@ fn remove_undoes_install_and_keeps_foreign_entries() {
         hooks: &SPECS[..1],
         layout: layout_of("cursor"),
         blocks_on_failure: |_| true,
-        state_dir: std::path::PathBuf::from("/h/.moat"),
+        state_dir: Some(std::path::PathBuf::from("/h/.moat")),
     };
     install(&cursor, Path::new("/x/moat"), false).unwrap();
     let mut doc = root(&cursor);

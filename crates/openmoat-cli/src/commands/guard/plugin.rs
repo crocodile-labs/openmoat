@@ -181,10 +181,11 @@ fn init_hook_decides(home: &Home, host: Host, dirs: &[PathBuf]) -> bool {
     crate::heartbeat::reported_since_change(home, &config)
 }
 
-/// The answer that leaves the call to `init`'s hook: the host's own "no
+/// The answer that leaves the call to `init`'s hook, or `init`'s to the one of
+/// every account ([`super::turn`]): the host's own "no
 /// decision", or `allow` where the host has none and takes the strictest
 /// answer of all its hooks ([`StandAside`]). Nothing is recorded.
-fn stand_aside(host: Host, event: &HookEvent) -> Code {
+pub(super) fn stand_aside(host: Host, event: &HookEvent) -> Code {
     let verdict = match openmoat_hosts::plugin::spec(host).map(|spec| spec.stand_aside) {
         Some(StandAside::Allow) => Verdict::Allow,
         Some(StandAside::NoDecision) | None => Verdict::Defer,

@@ -36,8 +36,10 @@ pub(super) const HOOK_OFF: HookOff = HookOff {
         shape: ManagedShape::DropIn,
         root_owned: true,
         outlasts_project: true,
+        every_account: true,
         shadowed_by: &[],
         unseen_shadows: "",
+        combined_by: None,
         source: SOURCE,
     }),
 };

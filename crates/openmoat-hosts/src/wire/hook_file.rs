@@ -10,11 +10,13 @@
 //! updates the binary path and matcher in place and never duplicates.
 //! Unrelated settings are preserved as JSON values.
 
+use std::collections::BTreeSet;
+
 use serde_json::{Map, Value, json};
 use thiserror::Error;
 
 use crate::HookSpec;
-use crate::wire::guard_command::GuardCommand;
+use crate::wire::guard_command::{GuardCommand, SYSTEM_FLAG};
 
 pub(crate) mod nested;
 pub mod yaml;
@@ -448,6 +450,36 @@ impl dyn HookFile {
                 command: guard.binary.clone(),
             },
         }
+    }
+
+    /// Whether `root` holds an entry of ours that an administrator installed
+    /// for every account ([`SYSTEM_FLAG`], ADR-178).
+    #[must_use]
+    pub fn for_every_account(&self, root: &Value, id: &str) -> bool {
+        self.every_accounts(root, id).next().is_some()
+    }
+
+    /// The programs the entries of [`Self::for_every_account`] run, each once.
+    #[must_use]
+    pub fn every_accounts_programs(&self, root: &Value, id: &str) -> BTreeSet<String> {
+        self.every_accounts(root, id)
+            .filter_map(|entry| self.binary(entry, id))
+            .collect()
+    }
+
+    fn every_accounts<'v>(&self, root: &'v Value, id: &str) -> impl Iterator<Item = &'v Value> {
+        let events = root.get(self.section()).and_then(Value::as_object);
+        events
+            .into_iter()
+            .flat_map(Map::values)
+            .filter_map(Value::as_array)
+            .flatten()
+            .filter(move |entry| {
+                self.is_ours(entry, id)
+                    && commands_in(entry, self.command_keys())
+                        .iter()
+                        .any(|command| command.split(' ').any(|word| word == SYSTEM_FLAG))
+            })
     }
 
     fn ours<'v>(&self, root: &'v Value, id: &str, spec: &HookSpec) -> Option<&'v Value> {

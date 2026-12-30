@@ -281,6 +281,7 @@ pub(crate) static SPEC: HostSpec = HostSpec {
             ),
         ],
         drop_ins: None,
+        server_copy: None,
         managed_only: Some("allow_managed_hooks_only"),
         hooks_key: "hooks",
     }),

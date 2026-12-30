@@ -16,9 +16,10 @@ pub enum ManagedCommand {
     /// used, whose it is and whether its signature verifies. Reads files only; works for
     /// every account, whatever the state of your own policy.
     Status(ManagedStatusArgs),
-    /// Remove the policy the administrator installed. Run it as root. The next install
-    /// starts anew: neither the serial nor the rules of the removed one count.
-    Remove,
+    /// Remove the policy the administrator installed, and the hook of every account.
+    /// Run it as root. The next install starts anew: neither the serial nor the rules of
+    /// the removed one count.
+    Remove(ManagedRemoveArgs),
 }
 
 #[derive(Debug, Args)]
@@ -38,6 +39,19 @@ pub struct ManagedInstallArgs {
     /// Accept that the bundle with this serial, and no other, loosens what is installed.
     #[arg(long, value_name = "SERIAL")]
     pub allow_widening: Option<u64>,
+
+    /// Also install OpenMoat's hook for every account, in the managed settings of Claude
+    /// Code and GitHub Copilot CLI. It runs this program, so run the one in its lasting
+    /// place. An account without its own `openmoat init` is denied every call.
+    #[arg(long)]
+    pub hooks: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct ManagedRemoveArgs {
+    /// Remove the hook of every account only, and keep the policy.
+    #[arg(long)]
+    pub hooks: bool,
 }
 
 #[derive(Debug, Args)]
@@ -54,6 +68,11 @@ pub struct ManagedStatusArgs {
     /// The lowest serial the policy may have.
     #[arg(long, value_name = "SERIAL", requires = "check")]
     pub serial: Option<u64>,
+
+    /// Check the hook of every account too: that it is the one this program installs, safe
+    /// from other accounts, and neither turned off nor replaced by another policy.
+    #[arg(long, requires = "check")]
+    pub hooks: bool,
 
     /// Output format.
     #[arg(long, value_enum, default_value_t = Format::Text)]

@@ -1127,9 +1127,11 @@ sudo /opt/openmoat/bin/openmoat managed install <bundle folder> --signer "<name>
 
 Put the program where only root can write, such as `/opt/openmoat/bin`, and run that one: never
 a Homebrew, cargo or per-user `openmoat` as root. Each person still runs `openmoat init`, which
-puts the hook in their agents, and can still remove that hook.
+puts the hook in their agents, and can still remove that hook. With `--hooks` the command also
+installs one that they cannot remove, in Claude Code and GitHub Copilot CLI; run `openmoat init`
+as each account first, since one without it is then denied every call.
 [TEAM.md](TEAM.md#rules-for-every-account-installed-as-root) has the schedule for a device
-management tool, a sample script and what this does not stop.
+management tool, a sample script, the order of a rollout and what this does not stop.
 
 ## Teams: request rules for allowed hosts
 

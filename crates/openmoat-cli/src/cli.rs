@@ -37,7 +37,7 @@ pub use cloud::{
 pub use credential::CredentialCommand;
 pub use guard::GuardArgs;
 pub use init::{InitExtraArgs, InitManagedArgs, InitMcpArgs};
-pub use managed::{ManagedCommand, ManagedInstallArgs, ManagedStatusArgs};
+pub use managed::{ManagedCommand, ManagedInstallArgs, ManagedRemoveArgs, ManagedStatusArgs};
 pub use mcp::{
     McpAcceptArgs, McpCommand, McpLoginArgs, McpProxyArgs, McpRemoteArgs, McpUnwrapArgs,
     McpWrapArgs,

@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # The administrator's policy layer (ADR-177) with real root, the real paths and a second
 # account: what the end-to-end tests cannot show, since there the test's own account
-# stands in for root under a folder of its own.
+# stands in for root under a folder of its own. Then the hook of every account (ADR-178),
+# in system-hook-root.sh beside it, with two accounts it makes and a real, pinned agent.
 #
-# CI only: it writes the policy of every account of the machine it runs on. It refuses to
-# start unless CI is set and no layer is there, and takes away what it made on every way
-# out. Never run it on a machine you use.
+# CI only: it writes the policy and the agents' settings of every account of the machine it
+# runs on, and adds two accounts. It refuses to start unless CI is set and none of that is
+# there, and takes away what it made on every way out. Never run it on a machine you use.
 set -euo pipefail
 
 fail() {
@@ -19,34 +20,65 @@ case "$(uname -s)" in
   Darwin)
     folder="/Library/Application Support/OpenMoat Managed"
     programs="/Library/OpenMoatCI"
+    claude_folder="/Library/Application Support/ClaudeCode"
+    # `/etc` is a link here; the hook must be written by its real name.
+    copilot_folder=/private/etc/github-copilot
     ;;
   Linux)
     folder="/etc/openmoat-managed"
     programs="/var/lib/openmoat-ci"
+    claude_folder=/etc/claude-code
+    copilot_folder=/etc/github-copilot
     ;;
   *) fail "no layer on this system" ;;
 esac
 file="$folder/policy.json"
-for path in "$folder" "$folder.moved" "$programs"; do
+claude_settings="$claude_folder/managed-settings.json"
+claude_hook="$claude_folder/managed-settings.d/50-openmoat.json"
+copilot_hook="$copilot_folder/policy.d/openmoat.json"
+first=openmoatci1
+second=openmoatci2
+for path in "$folder" "$folder.moved" "$programs" "$claude_settings" "$claude_hook" "$copilot_hook"; do
   if [ -e "$path" ] || [ -L "$path" ]; then
     fail "$path is there already; nothing was changed"
   fi
 done
+for account in "$first" "$second"; do
+  if id "$account" >/dev/null 2>&1; then fail "there is an account $account already"; fi
+done
 sudo -n true || fail "sudo asks for a password here"
+# The agents' folders that are not there yet: the ones to remove whole.
+made=()
+for path in "$claude_folder" "$copilot_folder"; do [ -e "$path" ] || made+=("$path"); done
 
 root_dir=$(cd "$(dirname "$0")/../.." && pwd)
 # In /tmp, not TMPDIR: on macOS only its owner can enter that one.
 scratch=$(mktemp -d /tmp/openmoat-managed.XXXXXX)
+# The fake API's process, once system-hook-root.sh starts one.
+api=
 cleanup() {
   local code=$?
   trap - EXIT
+  [ -z "$api" ] || kill "$api" 2>/dev/null || true
   # Only what this script makes, each by its name; none was there when it started.
-  sudo -n rm -rf -- "$folder" "$folder.moved" "$programs" "$scratch" || code=1
+  sudo -n rm -rf -- "$folder" "$folder.moved" "$programs" "$scratch" "$claude_settings" \
+    "$claude_hook" "$copilot_hook" ${made[@]+"${made[@]}"} || code=1
+  for account in "$first" "$second"; do
+    if id "$account" >/dev/null 2>&1; then remove_account "$account" || code=1; fi
+  done
   exit "$code"
 }
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
+
+remove_account() {
+  if [ "$(uname -s)" = Darwin ]; then
+    sudo -n dscl . -delete "/Users/$1"
+  else
+    sudo -n userdel "$1"
+  fi
+}
 
 step() { echo "== $*"; }
 
@@ -56,7 +88,9 @@ step "build"
 (cd "$root_dir" && cargo build --locked -p openmoat --all-features --bin openmoat \
   --config 'profile.dev.package.openmoat.debug-assertions=false')
 built="${CARGO_TARGET_DIR:-$root_dir/target}/debug/openmoat"
-if grep -q MOAT_TEST_SYSTEM_ROOT "$built"; then fail "this build has the tests' stand-ins"; fi
+for stand_in in MOAT_TEST_SYSTEM_ROOT MOAT_TEST_ACCOUNT_HOME; do
+  if grep -q "$stand_in" "$built"; then fail "this build has the tests' stand-in $stand_in"; fi
+done
 openmoat="$programs/openmoat"
 sudo -n mkdir -m 0755 "$programs"
 sudo -n install -m 0755 "$built" "$openmoat"
@@ -105,12 +139,12 @@ cannot() {
   if as "$1" /bin/sh -c "$2" >/dev/null 2>&1; then fail "$1 could: $2"; fi
 }
 
-guard() {
-  local payload
-  payload=$(printf '{"session_id":"s","cwd":"%s","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"%s"},"tool_use_id":"t"}' \
-    "$scratch/$1/project" "$2")
-  printf '%s' "$payload" | as "$1" "$openmoat" guard --host "$host" 2>&1 || true
+# payload <account> <command>
+payload() {
+  printf '{"session_id":"s","cwd":"%s","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"%s"},"tool_use_id":"t%s"}' \
+    "$scratch/$1/project" "$2" "$RANDOM$RANDOM"
 }
+guard() { payload "$1" "$2" | as "$1" "$openmoat" guard --host "$host" 2>&1 || true; }
 # denied <account> <command> <rule>
 denied() {
   local said
@@ -273,4 +307,7 @@ allowed "$me" "ls"
 case "$(guard "$me" "make deploy")" in
   *managed:ci*) fail "the removed layer still decides" ;;
 esac
+
+# shellcheck source=scripts/ci/system-hook-root.sh
+. "$root_dir/scripts/ci/system-hook-root.sh"
 echo "ok"

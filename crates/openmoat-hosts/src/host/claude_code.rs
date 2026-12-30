@@ -316,6 +316,7 @@ pub(crate) static SPEC: HostSpec = HostSpec {
             ),
         ],
         drop_ins: Some("managed-settings.d"),
+        server_copy: Some("~/.claude/remote-settings.json"),
         managed_only: Some("allowManagedHooksOnly"),
         hooks_key: "hooks",
     }),
