@@ -976,9 +976,10 @@ removed, changed or turned off by an account without administrator rights. It do
   guard.
 - **Claude Code before 2.1.295 with a failing guard.** It runs the call. `requiredMinimumVersion`
   in the administrator's settings refuses older versions, from 2.1.163 on.
-- **`claude --bare` and `CLAUDE_CODE_SIMPLE`: not known.** Claude Code's documentation says that
-  they skip hooks and does not mention an administrator's. It also says that `--bare` will become
-  the default of `claude -p`.
+- **`claude --bare` and `CLAUDE_CODE_SIMPLE`: not promised.** Claude Code's documentation says
+  that they skip hooks and does not mention an administrator's. Version 2.1.318 ran it with both
+  in our tests on Linux; another version may not. The documentation also says that `--bare` will
+  become the default of `claude -p`.
 - **`copilot -p`: not shown.** GitHub documents policy hooks for the whole machine, without
   naming that mode, and no test here runs Copilot CLI with one.
 - **Another policy that takes the file's place in Claude Code**: settings from a server, or a
@@ -990,7 +991,8 @@ removed, changed or turned off by an account without administrator rights. It do
 - **A person's own hook, plugin or mod that rewrites a call after it was checked: not known.**
   `allowManagedHooksOnly` in the administrator's settings stops such hooks.
 - **A variable that loads code into a guard you built yourself.** The macOS release is signed so
-  that macOS ignores `DYLD_*`; the Linux release is static. Copilot CLI starts hooks through
+  that macOS ignores `DYLD_*`, which it does only with System Integrity Protection on (turning
+  that off takes an administrator, in recovery mode); the Linux release is static. Copilot CLI starts hooks through
   `bash`: the entries set the three variables that can end it early (`BASH_ENV`, `SHELLOPTS`,
   `SHLVL`), and which `bash` it starts is not documented.
 - **Windows and every other agent.** There is no such hook there.

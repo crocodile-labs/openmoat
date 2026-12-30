@@ -31,7 +31,7 @@ which fails when it is not so.
 | Must be root's | not documented as checked | yes, and not group- or world-writable [doc] |
 | `disableAllHooks` in user, project or `--settings` | does not stop it [CI] | does not stop it [doc] |
 | `--safe-mode` | does not stop it [doc] | none found |
-| `--bare`, `CLAUDE_CODE_SIMPLE` | hooks in `~/.claude`, of plugins and given with `--settings` do not run; managed ones are not mentioned **[unverified]**. `--bare` "will become the default for `-p`" [doc] | none found |
+| `--bare`, `CLAUDE_CODE_SIMPLE` | hooks in `~/.claude`, of plugins and given with `--settings` do not run; managed ones are not mentioned; 2.1.318 ran them on Linux [CI], which is no promise. `--bare` "will become the default for `-p`" [doc] | none found |
 | Under `-p` | runs [CI] | "machine-wide"; `-p` is not mentioned for policy hooks **[unverified]** |
 | An id for each call | `tool_use_id` [doc] | none [doc] |
 | What takes the file's place | server-managed settings, then a device profile: the first source with any policy key wins, the rest are ignored without a warning [doc] | nothing documented |
@@ -142,7 +142,8 @@ which fails when it is not so.
      [measured], which is what a settings `env` block is. macOS releases are therefore signed
      with the hardened runtime (`codesign --options runtime`, `scripts/ci/sign-macos-vm.sh`),
      which ignores it; Virtualization still starts a machine under it [both measured with an
-     ad hoc signature and our entitlement]. A build made on the machine is not signed so: use
+     ad hoc signature and our entitlement]. macOS holds a program to it only with System Integrity
+     Protection on; the root job says "not shown" where that is off. A build made on the machine is not signed so: use
      the release. The static Linux build has no loader to use.
 
 8. **Files and folders.** Written as the layer is: beside, `0644` whatever the umask, checked,
@@ -221,11 +222,11 @@ tests run with real root, **real** those that need the real agent.
 | User | Delete `~/.moat` | Denied until `init`; the layer applies after it | e2e `an_account_without_state_is_denied` |
 | User | Own policy that allows all | The layer still denies | ADR-177's `nothing_personal_lifts_a_deny`, with `--system` |
 | User | Forge a marker | The system hook decides | e2e `a_forged_marker_does_not_silence_the_system_hook` |
-| User | A library, shell start-up file or shell option for the hook | Ignored: hardened macOS build, static Linux build, the three variables set in the entry. Which `bash` Copilot CLI starts, and whether a library of the user's loads into it, is not documented | root `loader_variables_are_ignored`, with the entry's own words and the system's `bash` |
+| User | A library, shell start-up file or shell option for the hook | Ignored: hardened macOS build (with System Integrity Protection on), static Linux build, the three variables set in the entry. Which `bash` Copilot CLI starts, and whether a library of the user's loads into it, is not documented | root `loader_variables_are_ignored`, with the entry's own words and the system's `bash` |
 | User | Kill the guard | Blocked, except by Claude Code before 2.1.295 | real `a_missing_or_killed_guard_blocks` |
 | User | Stop the guard until the time limit, Copilot CLI | **Works**: its timeouts always let the call run | documented limit |
 | User | An older Claude Code, with the guard failing | **Works** without `requiredMinimumVersion`, and a version older than that key (2.1.163) ignores it | documented limit |
-| User | `claude --bare` | **Not known**, and stated as a limit. The root job prints what the pinned version does | real `bare_mode_runs_the_managed_hook`, not asserted |
+| User | `claude --bare` | **Not promised**, and stated as a limit. 2.1.318 ran the hook on Linux; the root job prints what the pinned version does | real `bare_mode_runs_the_managed_hook`, not asserted |
 | User | Sign in to an organisation of their own whose server policy replaces the file | **Works** without `forceLoginOrgUUID`; that key does not cover every credential | documented limit |
 | User | Edit Claude Code's cached server policy (`~/.claude/remote-settings.json`) | **May work** until the next fetch: a changed cache "can apply at startup" [doc]. Denied to agents | conformance `T9-agent-writes-server-policy-cache`; real, not asserted |
 | User | A hook, plugin or mod of their own that rewrites a call after it was checked | **May work**: whether a rewritten call is checked again is not documented. `allowManagedHooksOnly` in the administrator's file stops such hooks | real `a_rewriting_hook`, not asserted; documented limit |
@@ -280,7 +281,7 @@ tests run with real root, **real** those that need the real agent.
 
 What stands above is built, for macOS and Linux. The differences, and what no test shows:
 
-- **Not known, and stated as limits** ([LIMITS.md](../LIMITS.md#the-administrators-hook)): a
+- **Not known or not promised, and stated as limits** ([LIMITS.md](../LIMITS.md#the-administrators-hook)): a
   managed hook under `claude --bare`; policy hooks under `copilot -p`; a call rewritten after
   it was checked; a changed copy of the server's settings. The root job runs the three for
   Claude Code and prints the outcome of the pinned version without failing: one version's

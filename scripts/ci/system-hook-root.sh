@@ -145,8 +145,15 @@ if [ "$(uname -s)" = Darwin ]; then
   [ -z "$(hooked "$host" "$first" "make deploy" DYLD_INSERT_LIBRARIES="$scratch/loaded.dylib")" ] ||
     fail "the planted library did nothing, so nothing is shown"
   sudo -n codesign --force --options runtime --sign - "$openmoat"
-  hook_says deny "no-deploy" "$host" "$first" "make deploy" \
-    DYLD_INSERT_LIBRARIES="$scratch/loaded.dylib"
+  # macOS holds a program to that option only with System Integrity Protection on.
+  protection=$(csrutil status)
+  case "$protection" in
+    *"status: disabled"*) echo "not shown for a signed build: $protection" ;;
+    *)
+      hook_says deny "no-deploy" "$host" "$first" "make deploy" \
+        DYLD_INSERT_LIBRARIES="$scratch/loaded.dylib"
+      ;;
+  esac
 fi
 
 step "user_cannot_change_the_hook"
