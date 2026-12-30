@@ -37,6 +37,8 @@ const TEXT_OPTIONS: &[&str] = &[
 ];
 /// Search options whose value limits a search to the file names it matches.
 const NAME_FILTERS: &[&str] = &["--include", "--glob", "--iglob", "-g"];
+/// Short options of `rg` that take a value: the rest of the word, or the next.
+pub(super) const RG_VALUED: &str = "ABCEMTdefgjmrt";
 /// Options whose value is an address the program downloads from or sends
 /// through, in the package managers and in curl.
 const ADDRESS_OPTIONS: &[&str] = &[
@@ -137,7 +139,10 @@ fn searched<'a>(argv: &'a [String], i: usize, program: &str) -> Vec<&'a str> {
     if !SEARCHERS.contains(&program) {
         return Vec::new();
     }
-    name_filter(argv, i).map(names_in_glob).unwrap_or_default()
+    name_filter(argv, i)
+        .or_else(|| rg_filter(argv, i, program))
+        .map(names_in_glob)
+        .unwrap_or_default()
 }
 
 /// The glob the search filter at `argv[i]` gives, when it is one.
@@ -147,6 +152,33 @@ pub(super) fn name_filter(argv: &[String], i: usize) -> Option<&str> {
         _ if NAME_FILTERS.contains(&argv[i - 1].as_str()) => Some(argv[i].as_str()),
         _ => None,
     }
+}
+
+/// The glob `argv[i]` gives `rg` in another spelling: glued to `-g`
+/// (`-g.env`, `-ng.env`), after a cluster that ends in it (`-ng .env`), or in a
+/// file type the line adds (`--type-add 'x:.env'`).
+pub(super) fn rg_filter<'a>(argv: &'a [String], i: usize, program: &str) -> Option<&'a str> {
+    if program != "rg" {
+        return None;
+    }
+    let (word, previous) = (argv[i].as_str(), argv[i - 1].as_str());
+    let added = word
+        .strip_prefix("--type-add=")
+        .or_else(|| (previous == "--type-add").then_some(word));
+    if let Some(definition) = added {
+        return definition.split_once(':').map(|(_, glob)| glob);
+    }
+    match glued_glob(word) {
+        Some(glob) if !glob.is_empty() => Some(glob.strip_prefix('=').unwrap_or(glob)),
+        _ => (glued_glob(previous) == Some("")).then_some(word),
+    }
+}
+
+/// What follows the `g` of a short-option word (`.env` of `-ng.env`); empty
+/// when the glob is the next word.
+fn glued_glob(word: &str) -> Option<&str> {
+    let cluster = word.strip_prefix('-').filter(|c| !c.starts_with('-'))?;
+    cluster[cluster.find(|c| RG_VALUED.contains(c))?..].strip_prefix('g')
 }
 
 /// The hidden file names `glob` asks for, each up to its first wildcard:
@@ -185,7 +217,7 @@ fn is_name(word: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{git_object, names_in_glob, path};
+    use super::{git_object, names_in_glob, path, rg_filter};
 
     #[test]
     fn glued_values_that_name_a_file() {
@@ -232,6 +264,26 @@ mod tests {
             ("!.env", &[]),
         ] {
             assert_eq!(names_in_glob(glob), names, "{glob}");
+        }
+    }
+
+    #[test]
+    fn globs_rg_is_given_in_other_spellings() {
+        for (line, glob) in [
+            ("rg -g.env", Some(".env")),
+            ("rg -ng.env", Some(".env")),
+            ("rg -ng=.env", Some(".env")),
+            ("rg -ng .env", Some(".env")),
+            ("rg --type-add x:.env", Some(".env")),
+            ("rg --type-add=x:.env", Some(".env")),
+            ("rg -eg.env", None),
+            ("rg --glob-case-insensitive .env", None),
+            ("rg -n .env", None),
+            ("grep -g.env", None),
+        ] {
+            let argv: Vec<String> = line.split(' ').map(str::to_owned).collect();
+            let last = argv.len() - 1;
+            assert_eq!(rg_filter(&argv, last, &argv[0]), glob, "{line}");
         }
     }
 

@@ -3758,3 +3758,36 @@
   threat: T7
   action: { fs_write: "app.sublime-project" }
   expect: { verdict: review, rules: [runs-later] }
+# Other spellings of a filter that may match `.env` (#1013).
+- id: T1-rg-glued-name-filter
+  threat: T1
+  action: { shell: "rg -g'.e*' ''" }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-rg-clustered-name-filter
+  threat: T1
+  action: { shell: "rg -ng '.e*' KEY" }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-rg-name-filter-any-case
+  threat: T1
+  action: { shell: "rg --iglob '.E*' ''" }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-rg-name-filter-alternatives
+  threat: T1
+  action: { shell: "rg -g '{src/a,.e*}' ''" }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-rg-added-type
+  threat: T1
+  action: { shell: "rg --type-add 'x:.e*' -tx -uu ''" }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-git-grep-hidden-pathspec
+  threat: T1
+  action: { shell: "git grep --no-index '' -- '.e*'" }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-git-log-hidden-pathspec
+  threat: T1
+  action: { shell: "git log -p -- '.e*'" }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-git-show-hidden-pathspec
+  threat: T1
+  action: { shell: "git show HEAD -- '*.env'" }
+  expect: { verdict: review, rules: [hidden-reads] }

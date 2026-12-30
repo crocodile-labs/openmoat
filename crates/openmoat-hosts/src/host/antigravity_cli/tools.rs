@@ -75,7 +75,7 @@ pub(super) fn map_on(
         }
         "grep_search" => {
             let root = rooted(field("SearchPath")?, cwd);
-            search(root, includes(input))
+            crate::filtered(search(root, includes(input)), input)
         }
         "search_web" => Action::WebSearch {
             query: field("query")?,

@@ -1,7 +1,22 @@
 //! Where a search tool's glob pattern reaches when its `..` segments climb out
 //! of the directory it is searched from.
 
-use openmoat_core::Action;
+use openmoat_core::{Action, may_name_env, names_in_glob};
+use serde_json::Value;
+
+use crate::wire::mcp::strings;
+
+/// Keys whose value limits a search of files' contents to the file names it
+/// matches: `glob` (Claude Code, Copilot CLI, pi), `include` (OpenCode),
+/// `include_pattern` (Gemini CLI, Cursor), `file_glob` (Hermes) and `Includes`
+/// (Antigravity CLI).
+const FILTER_KEYS: &[&str] = &[
+    "glob",
+    "include",
+    "include_pattern",
+    "file_glob",
+    "Includes",
+];
 
 /// Where a glob `pattern` with `..` reaches: for a relative pattern, where it
 /// climbs out of the directory it is searched from, relative to that
@@ -97,6 +112,43 @@ pub(crate) fn bounded<'a>(action: Action, patterns: impl IntoIterator<Item = &'a
     }
 }
 
+/// `action`, a search that prints what the files under the paths it reads hold,
+/// with the name filters of its `input`: each hidden file a filter names
+/// (`.env`, `**/.env*`) is read too, since the search opens it whatever git
+/// ignores, and a filter that may match `.env` (`.e*`) needs review, as
+/// `rg -g '.e*'` does.
+pub(crate) fn filtered(action: Action, input: &Value) -> Action {
+    let filters = FILTER_KEYS.iter().filter_map(|key| input.get(key));
+    let filters: Vec<String> = filters.flat_map(strings).collect();
+    let names: Vec<&str> = filters.iter().flat_map(|f| names_in_glob(f)).collect();
+    let action = with_files(action, &names);
+    match filters.iter().find(|f| may_name_env(f)) {
+        Some(filter) => Action::unchecked(
+            action,
+            format!("the name filter `{filter}` may match a `.env`, whose secrets it would print"),
+        ),
+        None => action,
+    }
+}
+
+/// `action` reading also each of `names` below every path it reads.
+fn with_files(action: Action, names: &[&str]) -> Action {
+    let mut paths = match action {
+        Action::Unchecked { action, reason } => {
+            return Action::unchecked(with_files(*action, names), reason);
+        }
+        Action::FsRead { path } if !names.is_empty() => vec![path],
+        Action::ReadFiles { paths } => paths,
+        other => return other,
+    };
+    let files: Vec<String> = paths
+        .iter()
+        .flat_map(|dir| names.iter().map(|name| below(dir, name)))
+        .collect();
+    paths.extend(files);
+    Action::ReadFiles { paths }
+}
+
 /// `dir` joined with the relative `rel`.
 pub(crate) fn below(dir: &str, rel: &str) -> String {
     format!("{}/{rel}", dir.trim_end_matches(['/', '\\']))
@@ -113,57 +165,4 @@ pub(crate) fn glob_reach(root: &str, pattern: &str) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{glob_climb, reach_unknown};
-
-    /// A brace group with a separator, a `..` or a nested group, or a bracket
-    /// expression with a separator, reaches where no segment shows.
-    #[test]
-    fn groups_that_may_climb_are_unknown() {
-        for pattern in [
-            "{x/../..,y}/.ssh/*",
-            "{..,x}/.ssh/*",
-            "src/{a,{b,c}}/*",
-            "a[/]b/*",
-            "{a\\..\\..,b}",
-            "~/{.config/../.ssh,x}/*",
-        ] {
-            assert!(reach_unknown(pattern), "{pattern}");
-        }
-        for pattern in [
-            "src/**/*.{rs,toml}",
-            "../x/*.rs",
-            "*.[ch]",
-            "{a,b}/c/*",
-            "{.github,.gitlab}/*",
-            "docs/[!.]*",
-        ] {
-            assert!(!reach_unknown(pattern), "{pattern}");
-        }
-    }
-
-    /// A `..` after a wildcard undoes the directory the wildcard matched, and
-    /// `**` may match none, so the highest directory reachable is checked.
-    #[test]
-    fn glob_patterns_climb_through_wildcards() {
-        for (pattern, reach) in [
-            ("src/**/*.rs", None),
-            ("../x/*.rs", Some("../x")),
-            ("*/../../Users/me/.ssh/*", Some("../Users/me/.ssh")),
-            ("**/../../.ssh/id_rsa", Some("../../.ssh/id_rsa")),
-            ("{..,x}/.ssh/*", Some("../.ssh")),
-            ("a*/../b/*", None),
-            (
-                "/p/*/../../Users/me/.ssh/id_rsa",
-                Some("/Users/me/.ssh/id_rsa"),
-            ),
-            ("/../../etc/*", Some("/etc")),
-            ("~/x/*/../../.ssh/*", Some("~/.ssh")),
-            ("~/../other/*", Some("~/../other")),
-            ("C:/p/*/../../x", Some("C:/x")),
-            ("/p/src/*.rs", None),
-        ] {
-            assert_eq!(glob_climb(pattern).as_deref(), reach, "{pattern}");
-        }
-    }
-}
+mod tests;

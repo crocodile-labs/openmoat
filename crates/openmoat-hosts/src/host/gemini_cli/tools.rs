@@ -185,7 +185,10 @@ fn grep(input: &Value, cwd: Option<&str>) -> Action {
         1 => Action::FsRead { path: root },
         _ => Action::ReadFiles { paths },
     };
-    workspace_wide(input, crate::bounded(action, include))
+    crate::filtered(
+        workspace_wide(input, crate::bounded(action, include)),
+        input,
+    )
 }
 
 /// `dir_path` when set, else the working directory; relative to the latter.
@@ -269,7 +272,8 @@ fn read_many(tool: &str, input: &Value, cwd: Option<&str>) -> Result<Action, Hos
     let patterns = list.iter().filter_map(Value::as_str);
     let action = crate::bounded(Action::ReadFiles { paths }, patterns);
     // `read_many_files` takes no `dir_path`: it always reads every workspace directory.
-    Ok(Unchecked::WorkspaceWide.mark(&super::WORKSPACE, action))
+    let action = Unchecked::WorkspaceWide.mark(&super::WORKSPACE, action);
+    Ok(crate::filtered(action, input))
 }
 
 /// The part of `pattern` before its first wildcard, cut back to a whole

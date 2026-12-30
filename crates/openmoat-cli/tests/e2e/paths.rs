@@ -277,3 +277,23 @@ fn an_absolute_glob_pattern_is_a_read_of_its_directory() {
     let (verdict, reason) = glob(&format!("{home}/proj/src/**/*.rs"));
     assert_eq!(verdict, "allow", "{reason}");
 }
+
+/// Claude Code's `Grep` with a name filter that may match `.env` asks, as `rg
+/// -g` with that filter does; one that names it is denied.
+#[test]
+fn a_search_filter_that_may_match_a_secret_asks() {
+    let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);
+    let cwd = sb.project();
+    for (glob, verdict) in [("*.ts", "allow"), (".e*", "ask"), ("**/.env*", "deny")] {
+        let grep = serde_json::json!({
+            "session_id": "s-grep", "cwd": cwd, "tool_name": "Grep",
+            "tool_input": {"pattern": "KEY", "glob": glob}
+        });
+        let out = sb.guard(Host::ClaudeCode.id(), &grep.to_string());
+        let decision = hook_output(&out);
+        assert_eq!(
+            decision["permissionDecision"], verdict,
+            "{glob}: {decision}"
+        );
+    }
+}

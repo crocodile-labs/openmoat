@@ -356,6 +356,8 @@ fn search(args: &Value) -> Action {
     };
     match pattern {
         Some(pattern) if files => crate::bounded(action, [pattern]),
+        // a content search prints what the files `file_glob` matches hold
+        _ if !files => crate::filtered(action, args),
         _ => action,
     }
 }

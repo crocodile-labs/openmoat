@@ -329,7 +329,7 @@ fn holds_object(value: &Value) -> bool {
 /// Every non-empty string a path or URL argument holds, through lists nested
 /// to any depth: `[["~/.ssh/id_rsa"]]` names the key as surely as a flat list.
 /// Objects in the list are searched by [`Resources::walk`] instead.
-pub(super) fn strings(value: &Value) -> Vec<String> {
+pub(crate) fn strings(value: &Value) -> Vec<String> {
     let mut found = Vec::new();
     let mut pending = vec![value];
     while let Some(value) = pending.pop() {

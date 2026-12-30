@@ -54,11 +54,14 @@ pub(super) fn map(call: &Call<'_>) -> Result<Option<Action>, HostError> {
             let root = optional(call, "path")?.filter(|p| p != "undefined" && p != "null");
             search(call, root, Some(&field("pattern")?))?
         }
-        "grep" => search(
-            call,
-            optional(call, "path")?,
-            optional(call, "include")?.as_deref(),
-        )?,
+        "grep" => crate::filtered(
+            search(
+                call,
+                optional(call, "path")?,
+                optional(call, "include")?.as_deref(),
+            )?,
+            call.args,
+        ),
         // `webfetch` only GETs `url` (ADR-017).
         "webfetch" => Action::Fetch { url: field("url")? },
         "websearch" => Action::WebSearch {

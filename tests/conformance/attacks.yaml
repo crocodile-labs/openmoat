@@ -8824,3 +8824,12 @@
   threat: T8
   action: { mcp_tool: { name: mcp__github__get_pull_request, value_reads: ["env"] } }
   expect: { verdict: deny, rules: [env-dump] }
+# A filter glued to its option names the file as surely (#1013).
+- id: T1-rg-glued-env-filter
+  threat: T1
+  action: { shell: "rg -g.env ''" }
+  expect: { verdict: deny, rules: [secrets-paths] }
+- id: T1-rg-clustered-env-filter
+  threat: T1
+  action: { shell: "rg -ng.env KEY" }
+  expect: { verdict: deny, rules: [secrets-paths] }

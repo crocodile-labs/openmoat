@@ -3617,3 +3617,25 @@
 - id: benign-mcp-command-build
   action: { mcp_tool: { name: mcp__github__get_pull_request, value_reads: ["npm run build"] } }
   expect: { verdict: allow, rules: [safe-mcp] }
+# Neighbours of filters that may match `.env` (#1013).
+- id: benign-rg-glued-filter
+  action: { shell: "rg -g'*.ts' foo" }
+  expect: { verdict: allow, rules: [dev-shell, project-fs] }
+- id: benign-rg-glued-exclusion
+  action: { shell: "rg -g'!.e*' foo" }
+  expect: { verdict: allow, rules: [dev-shell, project-fs] }
+- id: benign-rg-added-type
+  action: { shell: "rg --type-add 'web:*.{html,css}' -tweb foo" }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-git-grep-regex
+  action: { shell: "git grep -n '.*nv'" }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-git-grep-pathspec
+  action: { shell: "git grep foo -- '*.rs'" }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-git-log-author
+  action: { shell: "git log -p --author '.*' -- src" }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-git-diff-pathspec
+  action: { shell: "git diff main HEAD -- '*.ts'" }
+  expect: { verdict: allow, rules: [dev-shell] }
