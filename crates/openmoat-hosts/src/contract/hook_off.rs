@@ -169,6 +169,9 @@ pub struct ManagedHooks {
     /// project would turn its user hook off once this file holds OpenMoat's
     /// hook.
     pub outlasts_project: bool,
+    /// `openmoat managed install --hooks` writes the hook of every account
+    /// here (ADR-178).
+    pub every_account: bool,
     /// Sources that, when present, make the host skip this file altogether
     /// (Claude Code applies one managed source by default, a device
     /// management profile before the file); none for most hosts.
@@ -177,6 +180,10 @@ pub struct ManagedHooks {
     /// a file (a registry value, settings a server delivers), as `doctor`
     /// names them; empty when there are none.
     pub unseen_shadows: &'static str,
+    /// The top-level key, with its value, that has the host combine every
+    /// managed source instead of applying one; it is read from the source that
+    /// would otherwise be applied alone. `None` for a host without one.
+    pub combined_by: Option<(&'static str, &'static str)>,
     /// Where the host documents it.
     pub source: &'static str,
 }

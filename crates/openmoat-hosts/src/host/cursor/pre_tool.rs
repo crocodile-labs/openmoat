@@ -55,9 +55,11 @@ pub(super) fn pre_tool_action(
         }),
         // Cursor keeps Claude Code's `WebFetch` name; its `url` key is assumed.
         "WebFetch" => Some(Action::Fetch { url: field("url")? }),
-        "Grep" | "Glob" => {
-            Some(reads(read_paths(tool, input)?).unwrap_or_else(|| crate::search_root(input, cwd)))
-        }
+        "Grep" | "Glob" => Some(match reads(read_paths(tool, input)?) {
+            Some(action) if tool == "Grep" => crate::filtered(action, input),
+            Some(action) => action,
+            None => crate::search_root(input, cwd),
+        }),
         _ => {
             let paths = read_paths(tool, input)?;
             let checked = if READ_ONLY_TOOLS.contains(&tool) && !is_write_shaped(tool) {
@@ -65,10 +67,14 @@ pub(super) fn pre_tool_action(
             } else {
                 writes(paths)
             };
-            match checked {
+            let checked = match checked {
                 None if AGENT_STATE_TOOLS.contains(&tool) => None,
                 Some(checked) => Some(checked),
                 None => Some(crate::wire::unknown::action(Host::Cursor, tool, input)?),
+            };
+            match checked {
+                Some(action) if tool == "grep_search" => Some(crate::filtered(action, input)),
+                other => other,
             }
         }
     })

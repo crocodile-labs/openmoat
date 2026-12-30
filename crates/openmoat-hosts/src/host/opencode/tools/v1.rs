@@ -49,11 +49,14 @@ pub(super) fn map(call: &Call<'_>) -> Result<Option<Action>, HostError> {
         // there that `include` matches; an absolute pattern names its own
         // directory, and a `..` in one may climb out of `path`.
         "glob" => search(call, optional(call, "path")?, Some(&field("pattern")?))?,
-        "grep" => search(
-            call,
-            optional(call, "path")?,
-            optional(call, "include")?.as_deref(),
-        )?,
+        "grep" => crate::filtered(
+            search(
+                call,
+                optional(call, "path")?,
+                optional(call, "include")?.as_deref(),
+            )?,
+            call.args,
+        ),
         // `webfetch` only GETs `url` (ADR-017).
         "webfetch" => Action::Fetch { url: field("url")? },
         "websearch" => Action::WebSearch {

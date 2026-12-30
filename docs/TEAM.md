@@ -214,9 +214,10 @@ openmoat managed status      # any account, and agents: what is in force, and wh
 An account that is not root cannot change or remove it, and nothing in a person's own setup
 lifts its rules. **Read what it does not stop first:**
 
-- **It holds an agent only while OpenMoat's hook is in place, and today each developer can
-  remove their own hook.** The hook is in the developer's own files. Until OpenMoat has a
-  system-wide hook, the layer sets what the hook decides, not whether an agent has one.
+- **It holds an agent only while OpenMoat's hook is in place.** The hook `openmoat init`
+  writes is in the developer's own files, and they can take it out. For Claude Code and GitHub
+  Copilot CLI you can [install a hook they cannot take out](#a-hook-for-every-account); for
+  every other agent the layer sets what the hook decides, not whether there is one.
   `openmoat inventory` reports a hook that is gone.
 - **Where developers have sudo, a change is detected, not prevented.** Root can edit or
   remove the layer. The scheduled check below reports it and the next install puts it back,
@@ -266,12 +267,98 @@ What to get right:
 - **A new signing key** needs `--replace-signer` once. Another team's bundle needs `openmoat
   managed remove` first.
 
-`openmoat managed remove`, as root, takes the layer away. The next install then starts anew,
-with no serial or rules to compare with. The empty folder and its lock file stay.
+`openmoat managed remove`, as root, takes the hooks of every account away, where there are any,
+and then the layer. The next install then starts anew, with no serial or rules to compare with.
+The empty folder and its lock file stay.
 
 Both commands refuse to run with an agent among their parents, and the default policy denies
 them to agents. A person's own bundle ([`team join`](#join-update-leave)) can be there too; both
 apply. Windows has no such layer yet.
+
+### A hook for every account
+
+With `--hooks` the same command also puts OpenMoat's hook where Claude Code and GitHub Copilot
+CLI load an administrator's hooks from ([ADR-178](adr/ADR-178-system-wide-hook.md)):
+
+```bash
+sudo /opt/openmoat/bin/openmoat managed install /path/to/acme-openmoat --signer "$SIGNER" --hooks
+sudo /opt/openmoat/bin/openmoat managed status --check --hooks --signer "$SIGNER" --serial 7
+```
+
+| Agent | File |
+|---|---|
+| Claude Code | `managed-settings.d/50-openmoat.json` in `/Library/Application Support/ClaudeCode/` (macOS) or `/etc/claude-code/` (Linux, WSL) |
+| GitHub Copilot CLI | `/etc/github-copilot/policy.d/openmoat.json` |
+
+An account without administrator rights cannot remove, change or redirect these files, and
+`disableAllHooks` in its own settings or a project's does not turn them off. **That is not the
+same as "no developer can run an agent unchecked".** What still works, and what your own
+settings can close:
+
+| What a developer can do | What you can do |
+|---|---|
+| Use sudo to remove or edit the hook | nothing stops root; `--check --hooks` reports it and the next install puts it back |
+| Run another agent, a changed copy of one, or one in a container or a cloud session | application control; the hook is in the two agents' own settings on this machine |
+| Run Claude Code older than 2.1.295 and break the hook: it then runs the call | set `requiredMinimumVersion` to `2.1.295` or later in your own managed settings. A version older than 2.1.163 does not know that key |
+| Stop the guard until GitHub Copilot CLI's time limit is over: it then runs the call, policy hooks included | nothing yet |
+| Sign in to Claude Code with an organisation of their own whose server settings replace the file | set `forceLoginOrgUUID`, in the device profile if you use one. It does not cover every kind of credential |
+| Start `claude --bare` (or set `CLAUDE_CODE_SIMPLE`) | **not promised**: its documentation says hooks are skipped and does not say whether an administrator's are; 2.1.318 ran it in our tests on macOS and Linux. It also says that `--bare` will become what `claude -p` does. Do not count on the hook there |
+| Add a hook or plugin of their own that rewrites a call after OpenMoat checked it | **not known** either; `allowManagedHooksOnly` in your managed settings stops their hooks, and keeps OpenMoat's |
+
+GitHub's documentation says that policy hooks are loaded for the whole machine and cannot be
+turned off, and does not say so of `copilot -p` by name.
+
+**Roll it out in this order.** In any other, agents are blocked until the step that is missing:
+
+1. the program, at a path that stays the same across updates: the hook names the program that
+   ran the install;
+2. `openmoat init` as each account that uses one of the two agents. The hook decides with the
+   account's own `~/.moat`, and an account without one is **denied every call**. There is no list
+   of exceptions: services and build accounts count too. An administrator's script can run it as
+   each account, as the [sample](../scripts/managed/install-layer.sh) does;
+3. `managed install … --hooks`.
+
+What to know before you do:
+
+- **The account's home comes from the system's account database**, not from `HOME`. A call with
+  a `HOME` or `MOAT_HOME` that names another directory is denied, with both named. Some build
+  jobs and containers change `HOME`.
+- **A file that holds anything else is refused**, before the layer or any hook is written. Keep
+  your own managed settings in other files of the same folder. A hook that one person installed
+  there with `openmoat init --managed` is replaced: it would deny everyone else.
+- **Claude Code applies one managed source.** Server-managed settings, or a device profile, make
+  it ignore the file. Set `"managedSourcesBehavior": "merge"` in the highest source you use (and
+  in the device profile, for a machine that gets no server settings), from Claude Code 2.1.242,
+  or copy the file's `hooks` into that source. `--check --hooks` reads the macOS profile; a
+  server's settings cannot be seen from the machine, so look at `/status` in a session.
+- **Without the layer the hook denies every call.** That is why both come from one command.
+- **Use the release program.** macOS releases ignore variables that load other code into the
+  guard while System Integrity Protection is on (`csrutil status`), and Linux releases have no
+  loader. One you built yourself is not protected so.
+- **One OpenMoat per machine.** An account whose own, newer copy has upgraded its audit log
+  leaves the administrator's program unable to open it, and every call is denied.
+
+`--check --hooks` adds these findings, for each agent:
+
+| Finding | When |
+|---|---|
+| `hook-missing` | there is no file |
+| `hook-changed` | it is not what this program installs, or not every account can read it |
+| `hook-writable` | another account can change the file or a folder above it |
+| `hook-program` | another account can change the program it names, or not every account can run it |
+| `hook-off` | another managed file sets `disableAllHooks` |
+| `hook-replaced` | a macOS device profile is applied instead of the file |
+
+`managed install` without `--hooks` leaves the hooks as they are. **The way back:** `openmoat
+managed remove --hooks`, as root, takes the hooks away and keeps the layer; agents run with each
+person's own hook again. It asks nothing of any account.
+
+Keep each account's own hook in place too. In Claude Code it gives way call by call, once the
+administrator's hook has said that it has the call, so there is one decision and one row in the
+log. Where a server's settings have replaced the file, nothing says so and it decides itself;
+`openmoat doctor` then says that the administrator's hook did not answer. GitHub Copilot CLI
+documents no id for a call, so both hooks decide there: the stricter answer counts, there are
+two rows, and an approval from another device lets only one of them pass.
 
 ## Checking a joined team with an MDM tool
 

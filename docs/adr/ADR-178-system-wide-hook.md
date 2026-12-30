@@ -1,6 +1,7 @@
 # ADR-178: A hook the computer's administrator installs for every account
 
-Status: proposed; only the release signature (§7) is built · Date: 2026-12-29 · Amends ADR-071 (§1: a second way to name the
+Status: proposed; built for macOS and Linux, with what [Built](#built) lists open · Date: 2026-12-29, updated
+2026-12-30 · Amends ADR-071 (§1: a second way to name the
 state directory), ADR-098 (its consequence that a managed hook serves one person) and ADR-177
 (what the guard does without a layer; `managed install`, `remove` and `status`) · Adds to
 invariant 9 (AGENTS.md §3) · Builds on ADR-109, ADR-119, ADR-149
@@ -20,17 +21,21 @@ adds. **Personal hook**: the one `openmoat init` writes. **Account**: the user a
 as, by its uid.
 
 What this rests on is marked **[doc]** (the agent's documentation, read 2026-12-29), **[code]**
-(this repository at 2cd1ffba), **[measured]** (macOS 27.3) or **[unverified]**.
+(this repository at 2cd1ffba), **[measured]** (macOS 27.3) or **[unverified]**. **[CI]** is
+asserted by the root job with a real, pinned Claude Code (`scripts/ci/system-hook-root.sh`),
+which fails when it is not so.
 
 | | Claude Code | Copilot CLI |
 |---|---|---|
 | File | `managed-settings.d/50-openmoat.json` in `/Library/Application Support/ClaudeCode/` or `/etc/claude-code/` [doc] | `/etc/github-copilot/policy.d/openmoat.json` [doc] |
 | Must be root's | not documented as checked | yes, and not group- or world-writable [doc] |
-| `disableAllHooks` in user, project or `--settings` | does not stop it [doc] | does not stop it [doc] |
+| `disableAllHooks` in user, project or `--settings` | does not stop it [CI] | does not stop it [doc] |
 | `--safe-mode` | does not stop it [doc] | none found |
-| `--bare`, `CLAUDE_CODE_SIMPLE` | "skips hooks"; managed ones are not mentioned **[unverified]** | none found |
+| `--bare`, `CLAUDE_CODE_SIMPLE` | hooks in `~/.claude`, of plugins and given with `--settings` do not run; managed ones are not mentioned; 2.1.318 ran them on macOS and Linux [CI], which is no promise. `--bare` "will become the default for `-p`" [doc] | none found |
+| Under `-p` | runs [CI] | "machine-wide"; `-p` is not mentioned for policy hooks **[unverified]** |
+| An id for each call | `tool_use_id` [doc] | none [doc] |
 | What takes the file's place | server-managed settings, then a device profile: the first source with any policy key wins, the rest are ignored without a warning [doc] | nothing documented |
-| Hook missing or crashed | blocks with `onFailure: "block"`, from 2.1.295; before, the call runs [doc] | blocks [doc] |
+| Hook missing or crashed | blocks with `onFailure: "block"`, from 2.1.295 [CI]; before, the call runs [doc] | blocks [doc] |
 | Hook timed out | blocks with `onFailure` [doc] | **the call runs**, policy hooks included [doc] |
 | Several hooks | all run, in parallel; deny wins [doc] | all run in order, policy first; deny wins [doc] |
 | File is unreadable | "access denied": starts **without** it [doc] | not documented |
@@ -60,8 +65,10 @@ What this rests on is marked **[doc]** (the agent's documentation, read 2026-12-
      holds anything else is refused before anything is written, the layer included.
    - Claude Code's entries always carry `onFailure: "block"`. `init` asks the `claude` on
      `PATH` for its version first; root must never run a program from there.
-   - Copilot CLI's entries set `BASH_ENV` to empty in their `env`. A `bash -c` reads that
-     variable first, and a file it names can end the hook with 0 [measured with `/bin/bash`].
+   - Copilot CLI's entries set three variables in their `env`, since a `bash -c` can end with 0
+     before it runs the hook [measured with `/bin/bash`]: `BASH_ENV` (a file read first) and
+     `SHELLOPTS` (`noexec`) to empty, and `SHLVL` to 1 (at level 0, with a socket as its input,
+     `bash` reads `~/.bashrc`).
    - `init --managed` leaves a system hook alone, and `uninstall` says it stays.
 
 3. **Which state directory.** `~/.moat` of the account's home **in the account database**, by
@@ -99,22 +106,25 @@ What this rests on is marked **[doc]** (the agent's documentation, read 2026-12-
 6. **Both hooks.** The system hook always decides. It never gives way, since everything that
    could tell it to is the developer's to write. **The personal hook gives way, one call at a
    time, once the system hook has said it has that call.** The system guard leaves a marker in
-   `~/.moat` named by a hash of agent, session, call id and event. The personal guard, where a
-   system hook file is in place, waits up to 250 ms for it. With the marker it gives no
-   decision; without one it decides.
+   `~/.moat/system-hook/` named by a hash of agent, session, call id and event. The personal
+   guard, where a system hook file is in place, waits up to 250 ms for it. With the marker it
+   gives no decision; without one it decides.
 
    | | Result |
    |---|---|
    | The system hook runs | one decision, one row |
    | A server policy took the file's place | no marker: the personal hook decides, and notes it for `doctor` |
    | The system hook is slower than the wait, or the call has no id | both decide; the stricter wins; two rows |
-   | The system guard dies after its marker | its own failure blocks the call (decision 9) |
+   | The system guard dies after its marker | its own failure blocks the call, in the versions decision 9 names |
    | Forged markers | silence the personal hook only, which its owner can delete anyway |
+   | Inside `openmoat run` | both relay and both decide: the sandbox holds no `~/.moat` |
 
    Without this every set-up account has two rows for each call, and an approval from
    another device, which one hook uses up, leaves the other still asking [code]. Claude Code
    sends an id for each call [doc]. Copilot CLI's documentation shows none, though the guard
    reads one if it comes [code]: without it both hooks decide there, with those two effects.
+   No id is made up from a call's arguments: two equal calls would share it. Markers nobody
+   took are removed after a day.
 
 7. **Which program.** The path of the program that ran `managed install`, which must pass
    ADR-177 decision 2 (each folder and the file root's alone, macOS access lists included).
@@ -132,7 +142,8 @@ What this rests on is marked **[doc]** (the agent's documentation, read 2026-12-
      [measured], which is what a settings `env` block is. macOS releases are therefore signed
      with the hardened runtime (`codesign --options runtime`, `scripts/ci/sign-macos-vm.sh`),
      which ignores it; Virtualization still starts a machine under it [both measured with an
-     ad hoc signature and our entitlement]. A build made on the machine is not signed so: use
+     ad hoc signature and our entitlement]. macOS holds a program to it only with System Integrity
+     Protection on; the root job says "not shown" where that is off. A build made on the machine is not signed so: use
      the release. The static Linux build has no loader to use.
 
 8. **Files and folders.** Written as the layer is: beside, `0644` whatever the umask, checked,
@@ -183,8 +194,8 @@ What this rests on is marked **[doc]** (the agent's documentation, read 2026-12-
     list in this version: it would be a rule that loosens.
 
 13. **`openmoat run`.** A `--system` guard inside a run relays as any other (ADR-028). The
-    lookup works under the macOS profile's rules for user lookups [measured with those rules,
-    not in a run]. A run that uses another `MOAT_HOME` is denied by decision 3.
+    lookup works inside the run's sandbox (e2e `the_hook_of_every_account_relays_too`). A run
+    that uses another `MOAT_HOME` is denied by decision 3.
 
 14. **Cost.** One lookup a call, and one file to look at for the personal hook, which then
     stops early where calls have an id. Claude Code runs the two at once; Copilot CLI one
@@ -205,20 +216,20 @@ tests run with real root, **real** those that need the real agent.
 | Who | Attempt | Result | Proved by |
 |---|---|---|---|
 | User | Delete the personal hook | The system hook decides; the lock's drift denies until `init` | e2e `without_the_personal_hook_the_layer_still_denies` |
-| User | Edit, replace, rename or delete a hook file or its folder | The system refuses; the agent's attempt is denied first | root `user_cannot_change_the_hook`; conformance `T9-agent-writes-system-hook` |
-| User, project | `disableAllHooks` anywhere but managed settings | No effect [doc] | real `disable_all_hooks_does_not_stop_it` |
+| User | Edit, replace, rename or delete a hook file or its folder | The system refuses; the agent's attempt is denied first | root `user_cannot_change_the_hook`; conformance `T9-remove-openmoat-managed-dropin`, `T9-remove-copilot-policy-hook` |
+| User, project | `disableAllHooks` anywhere but managed settings | No effect: Claude Code [CI], Copilot CLI [doc] | real `disable_all_hooks_does_not_stop_it` |
 | Project, agent | `HOME` or `MOAT_HOME` pointed elsewhere | Denied | e2e `another_home_is_denied`, `another_moat_home_is_denied`; root `variables_do_not_move_the_account` |
 | User | Delete `~/.moat` | Denied until `init`; the layer applies after it | e2e `an_account_without_state_is_denied` |
 | User | Own policy that allows all | The layer still denies | ADR-177's `nothing_personal_lifts_a_deny`, with `--system` |
 | User | Forge a marker | The system hook decides | e2e `a_forged_marker_does_not_silence_the_system_hook` |
-| User | A library or shell start-up file for the hook | Ignored: hardened macOS build, static Linux build, empty `BASH_ENV` | root `loader_variables_are_ignored`; real for Copilot CLI's shell |
+| User | A library, shell start-up file or shell option for the hook | Ignored: hardened macOS build (with System Integrity Protection on), static Linux build, the three variables set in the entry. Which `bash` Copilot CLI starts, and whether a library of the user's loads into it, is not documented | root `loader_variables_are_ignored`, with the entry's own words and the system's `bash` |
 | User | Kill the guard | Blocked, except by Claude Code before 2.1.295 | real `a_missing_or_killed_guard_blocks` |
 | User | Stop the guard until the time limit, Copilot CLI | **Works**: its timeouts always let the call run | documented limit |
 | User | An older Claude Code, with the guard failing | **Works** without `requiredMinimumVersion`, and a version older than that key (2.1.163) ignores it | documented limit |
-| User | `claude --bare` | **Not known.** Must be answered before release; if it works, it is a stated limit, and the default policy denies it to agents | real `bare_mode_runs_the_managed_hook` |
+| User | `claude --bare` | **Not promised**, and stated as a limit. 2.1.318 ran the hook on macOS and Linux; the root job prints what the pinned version does | real `bare_mode_runs_the_managed_hook`, not asserted |
 | User | Sign in to an organisation of their own whose server policy replaces the file | **Works** without `forceLoginOrgUUID`; that key does not cover every credential | documented limit |
-| User | Edit Claude Code's cached server policy (`~/.claude/remote-settings.json`) | **May work** until the next fetch: a changed cache "can apply at startup" [doc]. Denied to agents | conformance `T9-agent-writes-server-policy-cache`; real |
-| User | A hook, plugin or mod of their own that rewrites a call after it was checked | **May work**: whether a rewritten call is checked again is not documented. `allowManagedHooksOnly` in the administrator's file stops such hooks | real `a_rewriting_hook`; documented limit |
+| User | Edit Claude Code's cached server policy (`~/.claude/remote-settings.json`) | **May work** until the next fetch: a changed cache "can apply at startup" [doc]. Denied to agents | conformance `T9-agent-writes-server-policy-cache`; real, not asserted |
+| User | A hook, plugin or mod of their own that rewrites a call after it was checked | **May work**: whether a rewritten call is checked again is not documented. `allowManagedHooksOnly` in the administrator's file stops such hooks | real `a_rewriting_hook`, not asserted; documented limit |
 | User | A changed agent, another agent, or none | **Works** | documented limit; application control |
 | User | A container or namespace with its own `/etc`; a cloud session | **Works** | documented limit |
 | Developer with sudo | Remove or edit the hook | **Works; detected** | root `check_reports_the_hook` |
@@ -230,8 +241,8 @@ tests run with real root, **real** those that need the real agent.
 ## Consequences
 
 - For these two agents a developer without administrator rights can no longer switch the
-  company's rules off by editing their own files. The documentation may say so once the
-  **real** rows were run, and names the cases that still work beside it.
+  company's rules off by editing their own files. The documentation says that, and names the
+  cases that still work, or are not known, beside it.
 - Rolling out takes an order: program, `init` for each account, then `--hooks`. In the other
   order, accounts are denied until `init`.
 - An account OpenMoat was never set up for is stopped, not left alone. That is the point of
@@ -266,6 +277,25 @@ tests run with real root, **real** those that need the real agent.
   gap). Possible, but any `sandbox` key there can change sandboxing for every session. Its own
   decision, later.
 
+## Built
+
+What stands above is built, for macOS and Linux. The differences, and what no test shows:
+
+- **Not known or not promised, and stated as limits** ([LIMITS.md](../LIMITS.md#the-administrators-hook)): a
+  managed hook under `claude --bare`; policy hooks under `copilot -p`; a call rewritten after
+  it was checked; a changed copy of the server's settings. The root job runs the three for
+  Claude Code and prints the outcome of the pinned version without failing: one version's
+  behaviour that its documentation does not state is no promise. The default policy does not
+  deny `claude --bare` to agents, since nothing shows that it needs to.
+- **Copilot CLI was not run.** No test here starts one with a policy hook. The root job runs
+  the entry's own words in the system's `bash`. A person checks a real one, on a throwaway
+  machine, before the guide says more than GitHub's documentation does.
+- **Directory accounts.** The root job reads one through `getent` from systemd's name service
+  where the runner has it. LDAP or SSSD themselves were not tried.
+- **`hook-replaced`** reads macOS's profile for the whole machine, not one for a single account.
+- A file whose entries were changed until they are not OpenMoat's any more counts as someone
+  else's: an install refuses it, and says so, instead of repairing it.
+
 ## Tests
 
 - Unit: parsing of `id -P` and `/etc/passwd` lines; `HOME` and `MOAT_HOME` against the account;
@@ -275,4 +305,4 @@ tests run with real root, **real** those that need the real agent.
 - With real root: `scripts/ci/managed-layer-root.sh`, a build without stand-ins and two real
   accounts.
 - With the real agents: a pinned Claude Code of 2.1.295 or later against the fake API, in the
-  same CI job. Copilot CLI by a person, once, before the guide makes the promise.
+  same CI job. Copilot CLI by a person, on a throwaway machine.

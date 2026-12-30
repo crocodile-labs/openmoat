@@ -6,6 +6,10 @@ use openmoat_hosts::Host;
 use super::parse_host;
 
 #[derive(Debug, Args)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "four command-line flags, each of its own: clap reads them as bools"
+)]
 pub struct GuardArgs {
     /// Host whose hook payload is on stdin.
     #[arg(long, value_parser = parse_host())]
@@ -30,6 +34,16 @@ pub struct GuardArgs {
     /// names another directory makes the guard deny.
     #[arg(long, value_name = "DIR")]
     pub home: Option<String>,
+    /// Run from the hook this computer's administrator installed for every
+    /// account (`openmoat managed install --hooks`, ADR-178): the state
+    /// directory is the account's own, from the system's account database, and
+    /// a `HOME` or `MOAT_HOME` that names another makes the guard deny.
+    #[arg(
+        long,
+        hide = true,
+        conflicts_with_all = ["home", "plugin", "relayed", "heartbeat"]
+    )]
+    pub system: bool,
     /// The hook event the entry was installed for, as `openmoat init` writes
     /// it for an agent whose payloads name none (GitHub Copilot CLI): the
     /// payload is read as that event's, never as another's.

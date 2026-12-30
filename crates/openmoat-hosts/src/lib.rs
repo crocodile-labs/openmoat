@@ -41,7 +41,7 @@ pub use contract::{
     WorkspaceSpec, deadline_for, every_runs_later,
 };
 pub use wire::guard_command::{
-    EVENT_FLAG, GuardCommand, HOME_FLAG, SH_TAIL, decode_home, encode_home,
+    EVENT_FLAG, GuardCommand, HOME_FLAG, SH_TAIL, SYSTEM_FLAG, decode_home, encode_home,
 };
 pub use wire::hook_file::yaml as yaml_hooks;
 pub use wire::hook_file::{
@@ -64,7 +64,7 @@ use openmoat_core::{Action, Decision, Verdict};
 use serde_json::Value;
 use thiserror::Error;
 
-use glob::{below, bounded, glob_reach};
+use glob::{below, bounded, filtered, glob_reach};
 
 pub use host::Host;
 
@@ -118,23 +118,12 @@ fn input_str(input: &Value, tool: &str, field: &'static str) -> Result<String, H
         })
 }
 
-/// What a search tool (`Glob`, `Grep`) reads: its `path`, else the working
-/// directory, and in it each hidden file its name filter (`glob`, `include`)
-/// asks for (`.env`, `**/.env*`), which the search opens whatever git ignores.
+/// What a search tool (`Grep`) reads: its `path`, else the working directory,
+/// and in it the files its name filter asks for ([`filtered`]).
 fn search_root(input: &Value, cwd: Option<&str>) -> Action {
     let root = search_path(input).or(cwd).unwrap_or(".");
-    let mut paths = vec![root.to_owned()];
-    for filter in ["glob", "include"] {
-        let glob = input.get(filter).and_then(Value::as_str).unwrap_or("");
-        let names = openmoat_core::names_in_glob(glob);
-        paths.extend(names.iter().map(|name| format!("{root}/{name}")));
-    }
-    match paths.len() {
-        1 => Action::FsRead {
-            path: paths.remove(0),
-        },
-        _ => Action::ReadFiles { paths },
-    }
+    let path = root.to_owned();
+    filtered(Action::FsRead { path }, input)
 }
 
 fn search_path(input: &Value) -> Option<&str> {

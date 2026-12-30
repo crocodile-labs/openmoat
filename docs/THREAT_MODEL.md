@@ -45,6 +45,7 @@ Trust zones:
 | A repository policy (`<project>/.moat/policy.yaml`) | untrusted: it may add deny and review rules, which never weaken a verdict of the user policy (a default `deny` included); its allow rules apply only to the exact file a person trusted with `openmoat trust` (ADR-022) |
 | Policy and hook files | integrity-checked on every call |
 | The policy layer this computer's administrator installed (ADR-177) | trusted when root alone can write its file and every folder above it, asked on every call; it only narrows |
+| `HOME` and `MOAT_HOME` in the guard of the hook an administrator installed for every account (ADR-178) | untrusted: the account database names the home, and a variable that names another is a deny |
 
 ## 3. Threat classes
 
@@ -97,9 +98,12 @@ something OpenMoat claims to stop.
   guard obeys a layer in `/Library/Application Support/OpenMoat Managed/` or
   `/etc/openmoat-managed/`, which an account without administrator rights cannot change,
   and denies every call when the file is there and cannot be used. It holds an agent only
-  while the agent's hook runs a guard that reads it: a person can still take the hook out,
-  run another binary or an agent built without hooks, or start the agent in a container
-  with another `/etc`. Someone with root can edit or remove the layer, and nothing on the
+  while the agent's hook runs a guard that reads it: a person can still take their own hook
+  out, run another binary or an agent built without hooks, or start the agent in a container
+  with another `/etc`. For Claude Code and GitHub Copilot CLI the administrator can install a
+  hook in root's files instead (ADR-178), which a person without root, or a project, cannot
+  take out, redirect or turn off; what still gets around it is in
+  [LIMITS.md](LIMITS.md#the-administrators-hook). Someone with root can edit or remove the layer, and nothing on the
   machine stops that. A macOS access list that lets *another* account write the file is
   seen by that account's guard, not by this one's. Where a folder above the layer was
   opened to other accounts, one of them can move the layer away, and the guard then sees
@@ -1746,7 +1750,9 @@ something OpenMoat claims to stop.
   that do not expand braces (`sh` as `dash`), where the literal word is not checked. Claude Code
   `Glob` and `Grep` are checked as reads of their search directory, as before:
   `Glob` returns names, not contents, and `Grep` searches the whole directory,
-  and reads each hidden file its `glob` filter asks for by name (`.env`, `**/.env*`).
+  and reads each hidden file its `glob` filter asks for by name (`.env`, `**/.env*`); a
+  filter that may match `.env` without naming it (`.e*`) needs review. The other agents'
+  content searches are read the same way.
 - **The terminal check is not a boundary.** `openmoat allow`, `openmoat policy edit`, `openmoat secret`, `openmoat trust`, `openmoat uninstall`,
   `openmoat sandbox sync`, `openmoat mcp accept`/`wrap`/`unwrap`, `openmoat proxy ca init` and `openmoat doctor --accept` check
   for a TTY, and refuse when an

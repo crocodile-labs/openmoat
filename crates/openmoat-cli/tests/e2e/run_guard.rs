@@ -87,6 +87,33 @@ fn a_hook_inside_moat_run_gets_a_real_decision_and_a_row() {
     );
 }
 
+/// The hook an administrator installs for every account (ADR-178) relays as any
+/// other, and the account it runs as can be looked up inside the sandbox.
+#[test]
+fn the_hook_of_every_account_relays_too() {
+    let (sb, project) = installed_with_secret();
+    moat_in(&project);
+    let key = json!({"file_path": sb.home.join(".ssh/id_rsa").to_string_lossy()});
+    let payload = call("in-run", &project, "Read", &key);
+    let account = format!("MOAT_TEST_ACCOUNT_HOME='{}'", sb.home.display());
+    // Without the stand-in the account's real home is found, which is not the
+    // test's `HOME`.
+    for (variables, why) in [
+        (account.as_str(), "secrets-paths"),
+        ("", "directory: HOME="),
+    ] {
+        let script = hook_script(variables).replace(" > hook.out", " --system > hook.out");
+        let out = run_sh_with(&sb, &project, &script, &[("PAYLOAD", &payload)]);
+        if !ran(&out) {
+            return;
+        }
+        let shown = text(&out);
+        assert!(stdout(&out).contains(&format!("hook={DENY}")), "{shown}");
+        assert!(shown.contains(why), "{why}: {shown}");
+    }
+    assert_eq!(rows(&sb, "in-run").len(), 1);
+}
+
 #[test]
 fn a_wrong_token_is_denied_and_recorded_but_not_decided() {
     let (sb, project) = installed_with_secret();

@@ -52,6 +52,7 @@ pub(super) const HOOK_OFF: HookOff = HookOff {
         shape: ManagedShape::DropIn,
         root_owned: false,
         outlasts_project: true,
+        every_account: true,
         shadowed_by: &[SystemFile::at(
             "/Library/Managed Preferences/com.anthropic.claudecode.plist",
             &[Platform::MacOs],
@@ -62,6 +63,8 @@ pub(super) const HOOK_OFF: HookOff = HookOff {
         unseen_shadows: "server-managed settings from the claude.ai console or a Claude apps \
                          gateway, and on Windows the `HKLM\\SOFTWARE\\Policies\\ClaudeCode` \
                          registry value",
+        // "Compose every managed source"; from 2.1.242.
+        combined_by: Some(("managedSourcesBehavior", "merge")),
         source: "https://code.claude.com/docs/en/managed-settings",
     }),
 };

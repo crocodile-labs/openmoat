@@ -58,8 +58,11 @@ const OPTIONS: &[(&str, &str, When)] = &[
     ("gradle gradlew", "--scan", When::Always),
 ];
 
-/// Short options of `rg` that take a value: the rest of the word, or the next.
-const RG_VALUED: &str = "ABCEMTdefgjmrt";
+/// Git subcommands that print the contents of the files a pathspec matches.
+const GIT_PRINTERS: &[&str] = &["grep", "log", "show", "diff"];
+/// Options of [`GIT_PRINTERS`] whose value is the next word and is text, no
+/// pathspec.
+const GIT_TEXT_OPTIONS: &[&str] = &["-e", "-S", "-G", "--grep", "--author", "--committer"];
 
 /// Push the atoms of what `argv` asks for beyond its command.
 pub(super) fn note(argv: &[String], program: &str, sink: &mut Sink) -> Result<(), ClassifyError> {
@@ -106,16 +109,10 @@ fn push(sink: &mut Sink, words: &[&str]) -> Result<(), ClassifyError> {
 /// Whether the command prints files it does not name, a `.env` among them: a
 /// search past both the ignore files and the hidden-file default (`rg -uu`,
 /// `rg --no-ignore --hidden`), one whose filter may match `.env` (`-g '.e*'`),
-/// or `git cat-file --batch`, which takes the names on its stdin.
+/// or a git command that does ([`git_reads_hidden`]).
 fn reads_hidden(argv: &[String], program: &str) -> bool {
     if program == "git" {
-        let sub = git::parse(argv).subcommand;
-        return sub.get(1).is_some_and(|name| name == "cat-file")
-            && sub[2..].iter().any(|a| {
-                a.starts_with("--batch")
-                    && !a.starts_with("--batch-check")
-                    && a != "--batch-all-objects"
-            });
+        return git_reads_hidden(&git::parse(argv).subcommand);
     }
     // `rg --files` prints names, no contents
     let mut options = argv.iter().take_while(|w| *w != "--");
@@ -126,9 +123,43 @@ fn reads_hidden(argv: &[String], program: &str) -> bool {
         .filter_map(|i| glued::name_filter(argv, i))
         .filter(|glob| !glob.starts_with('!'))
         .collect();
-    let asks = filters.iter().any(|glob| may_name_env(glob));
+    let mut others = (1..argv.len()).filter_map(|i| glued::rg_filter(argv, i, program));
+    let asks = filters.iter().any(|glob| may_name_env(glob)) || others.any(may_name_env);
     let narrowed = !filters.is_empty() && filters.iter().all(|glob| names_files(glob));
     asks || (program == "rg" && !narrowed && unrestricted(argv))
+}
+
+/// Whether git prints files the line does not name: `cat-file --batch` takes
+/// the names on its stdin, and a pathspec git expands itself (`git grep KEY --
+/// '.e*'`) may match `.env`.
+fn git_reads_hidden(sub: &[String]) -> bool {
+    let Some(name) = sub.get(1) else {
+        return false;
+    };
+    if name == "cat-file" {
+        return sub[2..].iter().any(|a| {
+            a.starts_with("--batch")
+                && !a.starts_with("--batch-check")
+                && a != "--batch-all-objects"
+        });
+    }
+    // the first word of `git grep` is what it searches for, unless `-e` gives that
+    let text = usize::from(name == "grep" && !sub.iter().any(|a| a.starts_with("-e")));
+    GIT_PRINTERS.contains(&name.as_str())
+        && (2..sub.len())
+            .filter(|&i| !sub[i].starts_with('-'))
+            .filter(|&i| !GIT_TEXT_OPTIONS.contains(&sub[i - 1].as_str()))
+            .skip(text)
+            .any(|i| pathspec_glob(&sub[i]).is_some_and(may_name_env))
+}
+
+/// The glob of a pathspec, without the magic before it (`:(icase).e*`); none
+/// when that leaves names out (`:(exclude).e*`).
+fn pathspec_glob(word: &str) -> Option<&str> {
+    match word.strip_prefix(":(").and_then(|w| w.split_once(')')) {
+        Some((magic, glob)) => (!magic.split(',').any(|m| m == "exclude")).then_some(glob),
+        None => Some(word.strip_prefix(":/").unwrap_or(word)),
+    }
 }
 
 /// Whether the file filter `glob` says more of a name than `*`.
@@ -137,11 +168,17 @@ fn names_files(glob: &str) -> bool {
     name.chars().any(|c| c != '*')
 }
 
-/// Whether the file filter `glob` matches `.env`. One of only `*` keeps the
-/// search as wide as it was.
-fn may_name_env(glob: &str) -> bool {
-    let name = glob.rsplit('/').next().unwrap_or(glob);
-    names_files(glob) && GlobPattern::compile(name, false).is_ok_and(|p| p.is_match(".env"))
+/// Whether the file filter `glob` matches `.env`, in any letter case, as a
+/// whole or in one of its alternatives (`{src/a,.e*}`). One of only `*` keeps
+/// the search as wide as it was, and one that leaves names out (`!.e*`) asks
+/// for none.
+#[must_use]
+pub fn may_name_env(glob: &str) -> bool {
+    let matches = |glob: &str| {
+        let name = glob.rsplit('/').next().unwrap_or(glob);
+        names_files(glob) && GlobPattern::compile(name, true).is_ok_and(|p| p.is_match(".env"))
+    };
+    !glob.starts_with('!') && (matches(glob) || glob.split(['{', '}', ',']).any(matches))
 }
 
 /// Whether `rg` is told to search ignored files and hidden ones, and no file
@@ -163,7 +200,7 @@ fn unrestricted(argv: &[String]) -> bool {
                         '.' => hidden = true,
                         _ => {}
                     }
-                    if RG_VALUED.contains(letter) {
+                    if glued::RG_VALUED.contains(letter) {
                         typed |= letter == 't';
                         if at + 1 == cluster.len() {
                             words.next();
@@ -223,6 +260,20 @@ mod tests {
             "rg -uu -g * x",
             "rg -uu -g *.ts -g **/* x",
             "grep -r --include=.* x .",
+            "rg -g.e* x",
+            "rg -ng .e* x",
+            "rg -ng.e* x",
+            "rg --iglob .E* x",
+            "rg -g {src/a,.e*} x",
+            "rg --type-add x:.e* -tx y",
+            "git grep x -- .e*",
+            "git grep x *.env",
+            "git grep -e x :(glob)**/.e*",
+            "git grep x -- :(top,icase).E*",
+            "git grep x -- :/.e*",
+            "git -C d log -p -- .e*",
+            "git show HEAD .en?",
+            "git diff a b -- .e*",
             "git cat-file --batch",
             "git -C d cat-file --batch=%(objectname)",
             "git cat-file --batch-command",
@@ -239,6 +290,22 @@ mod tests {
             "rg -g * x",
             "rg -uu --files",
             "cat -uu x",
+            "rg -g.eslintrc* x",
+            "rg -g!.e* x",
+            "rg -ng *.ts x",
+            "rg -e -g x",
+            "rg --type-add web:*.{html,css} -tweb x",
+            "git grep .*",
+            "git grep -n .*nv",
+            "git grep x -- *.rs",
+            "git grep x -- :!.e*",
+            "git grep x -- :(exclude,icase).e*",
+            "git log --author .* -- src",
+            "git log -S .*",
+            "git log -p",
+            "git show HEAD",
+            "git diff a b -- *.ts",
+            "git add .e*",
             "git cat-file --batch-check",
             "git cat-file -p HEAD",
         ] {

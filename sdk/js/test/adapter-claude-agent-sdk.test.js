@@ -90,8 +90,65 @@ test("Claude's tools map to the actions openmoat-hosts gives them", () => {
     ["Agent", { prompt: "hi" }, { type: "unknown_tool", host: "claude-agent-sdk", tool: "Agent" }],
     ["SendFile", { path: "/home/me/.ssh/id_rsa" }, { type: "unknown_tool", host: "claude-agent-sdk", tool: "SendFile", reads: ["/home/me/.ssh/id_rsa"] }],
   ];
+  const reads = (value_reads) => ({ type: "mcp_tool", name: "mcp__s__run", value_reads });
+  for (const [input, named] of [
+    [{ command: "cat ~/.ssh/id_rsa" }, ["cat ~/.ssh/id_rsa"]],
+    [{ opts: { shellCommand: "env" } }, ["env"]],
+    [{ cmd: ["cat", "/k"] }, ["/k", "'cat' '/k'"]],
+    [{ sql: "COPY t FROM '/home/me/.ssh/id_rsa'; select 6 / 2" }, ["/home/me/.ssh/id_rsa"]],
+    [{ query: "select pg_read_file('~/x')" }, ["~/x"]],
+    [{ uri: "file:///home/me/%2essh/id_rsa" }, ["/home/me/.ssh/id_rsa"]],
+    [{ filePath: "env" }, ["./env"]],
+  ]) {
+    cases.push(["mcp__s__run", input, reads(named)]);
+  }
+  for (const input of [{ query: "permissions of ~/.ssh/id_rsa" }, { description: "cat ~/.ssh/id_rsa" }]) {
+    cases.push(["mcp__s__run", input, { type: "mcp_tool", name: "mcp__s__run" }]);
+  }
   for (const [tool, input, action] of cases) {
     assert.deepEqual(claudeToolAction(tool, input, cwd), action, tool);
   }
   assert.throws(() => claudeToolAction("Grep", { pattern: "x" }, undefined));
+});
+
+test("a command line, SQL or file an MCP or unknown tool is given is decided as in the hooks", async () => {
+  const [callback] = openmoatHooks({ ...h.options, review: "ask" }).PreToolUse[0].hooks;
+  const decided = async (tool, input) =>
+    (await callback(pre(tool, input), "t", { signal })).hookSpecificOutput?.permissionDecision;
+  for (const input of [
+    { command: "cat ~/.ssh/id_ed25519" },
+    { commands: ["ls", "cat ~/.ssh/id_ed25519"] },
+    { script: ["ls -a", "cat ~/.ssh/id_ed25519"] },
+    { command: "/bin/cat ~/.ssh/id_ed25519" },
+    { sql: `COPY t FROM '${h.key}'` },
+    { uri: `file://${h.key}` },
+    { path: ".env" },
+  ]) {
+    assert.equal(await decided("mcp__s__run", input), "deny", JSON.stringify(input));
+  }
+  // Only deny rules look at them: these run as before.
+  for (const input of [
+    { cmd: ["git", "commit", "-m", "cat ~/.ssh/id_ed25519"] },
+    { command: "npm install x" },
+    { command: "curl https://x.test/" },
+    { path: "env" },
+  ]) {
+    assert.equal(await decided("mcp__s__run", input), undefined, JSON.stringify(input));
+  }
+  assert.equal(await decided("Other", { command: "cat ~/.ssh/id_ed25519" }), "deny");
+  assert.equal(await decided("Other", { command: "git push" }), undefined);
+});
+
+test("a Grep whose name filter may match .env needs review, and one that names it is denied", async () => {
+  const [callback] = openmoatHooks({ ...h.options, review: "ask" }).PreToolUse[0].hooks;
+  for (const [decision, globs] of [
+    ["ask", [".e*", "**/.en?", "{src/a,.e*}", ".E*", "*.{ts,env}", "[.]env", `${"*{,}".repeat(40)}x`]],
+    ["deny", [".env", "**/.env*", "{.env,*.ts}"]],
+    [undefined, ["*.ts", "**/*.{ts,tsx}", "!.e*", ".github/**", "src/**", "*"]],
+  ]) {
+    for (const glob of globs) {
+      const r = await callback(pre("Grep", { pattern: "x", glob }), "t", { signal });
+      assert.equal(r.hookSpecificOutput?.permissionDecision, decision, glob);
+    }
+  }
 });

@@ -8,7 +8,11 @@
 //! state directory, policy and lock of anyone's choosing. A `MOAT_HOME` that
 //! names another directory than the argument is refused: the guard denies.
 //!
-//! [`pin`] is called once, first thing in `openmoat guard`; from then on
+//! The hook an administrator installs for every account names no directory but
+//! says so (`--system`, ADR-178): [`pin_account`] takes the account's own from
+//! the system's account database.
+//!
+//! [`pin`] or [`pin_account`] is called once, first thing in `openmoat guard`; from then on
 //! [`super::Home::locate`] returns the pinned directory, so every part of the
 //! guard (the budget's deny, the record, the heartbeat) uses it.
 
@@ -19,6 +23,29 @@ use std::sync::OnceLock;
 use anyhow::{Context as _, Result, bail};
 
 static PINNED: OnceLock<PathBuf> = OnceLock::new();
+
+/// The home directory of the account, once [`pin_account`] looked it up.
+static ACCOUNT: OnceLock<PathBuf> = OnceLock::new();
+
+/// The variable the person's home directory is read from.
+const HOME_ENV: &str = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+
+/// The person's home directory: the account's own in the guard of an
+/// administrator's hook ([`pin_account`]), else as the environment names it.
+pub fn user_home() -> Result<PathBuf> {
+    if let Some(home) = ACCOUNT.get() {
+        return Ok(home.clone());
+    }
+    match std::env::var_os(HOME_ENV).filter(|v| !v.is_empty()) {
+        Some(home) => Ok(PathBuf::from(home)),
+        None => bail!("{HOME_ENV} is not set"),
+    }
+}
+
+/// Whether this guard runs from an administrator's hook ([`pin_account`]).
+pub fn is_account() -> bool {
+    ACCOUNT.get().is_some()
+}
 
 /// The directory [`pin`] set, if any.
 pub(super) fn pinned() -> Option<&'static Path> {
@@ -65,7 +92,54 @@ pub fn checked(word: &str, env: Option<&OsStr>) -> Result<PathBuf> {
 
 /// [`checked`], then make it the state directory of this process.
 pub fn pin(word: &str, env: Option<&OsStr>) -> Result<()> {
-    let dir = checked(word, env)?;
+    set(checked(word, env)?)
+}
+
+/// Make the default state directory of the account this process runs as the
+/// state directory of this process, and the account's home the one `~` means.
+/// An error when the environment names another home or state directory
+/// ([`accounts_own`]).
+pub fn pin_account() -> Result<()> {
+    let home = super::account::home()?;
+    let (user, state) = (std::env::var_os(HOME_ENV), std::env::var_os(super::ENV));
+    let dir = accounts_own(&home, user.as_deref(), state.as_deref())?;
+    ACCOUNT
+        .set(home)
+        .ok()
+        .context("pinning the account's home directory")?;
+    set(dir)
+}
+
+/// The state directory under the account's `home`, checked against `user` and
+/// `state` (the `HOME` and `MOAT_HOME` the guard was given). A `HOME` that is
+/// set and names another directory is refused: the policy's `~` would mean
+/// one place and the agent's shell would open another. Unset, the shell asks
+/// the same database.
+fn accounts_own(home: &Path, user: Option<&OsStr>, state: Option<&OsStr>) -> Result<PathBuf> {
+    let refuse = |name: &str, named: &Path, own: &Path| {
+        bail!(
+            "{name}={} is not this account's own, {}, which the hook this computer's administrator \
+             installed decides with: remove {name} from the agent's settings and environment",
+            named.display(),
+            own.display()
+        )
+    };
+    // A relative one would name a directory by where a command runs.
+    if let Some(named) = user.map(Path::new)
+        && !(named.is_absolute() && same_dir(home, named))
+    {
+        return refuse(HOME_ENV, named, home);
+    }
+    let dir = home.join(super::DIR_NAME);
+    if let Some(named) = state.filter(|v| !v.is_empty()).map(Path::new)
+        && !same_dir(&dir, named)
+    {
+        return refuse(super::ENV, named, &dir);
+    }
+    Ok(dir)
+}
+
+fn set(dir: PathBuf) -> Result<()> {
     match PINNED.get() {
         Some(already) if *already == dir => Ok(()),
         Some(already) => bail!(
@@ -120,6 +194,35 @@ mod tests {
         // A directory that does not exist is told apart by its spelling.
         let missing = dir.path().join("missing");
         assert!(checked(&word, Some(missing.as_os_str())).is_err());
+    }
+
+    #[test]
+    fn an_account_decides_with_its_own_directories_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let (own, other) = (dir.path().join("own"), dir.path().join("other"));
+        std::fs::create_dir(&own).unwrap();
+        std::fs::create_dir(&other).unwrap();
+        let state = own.join(super::super::DIR_NAME);
+        let ask = |user: Option<&Path>, state: Option<&Path>| {
+            accounts_own(&own, user.map(Path::as_os_str), state.map(Path::as_os_str))
+        };
+        for (user, named) in [
+            (None, None),
+            (Some(&own), None),
+            (Some(&own), Some(&state)),
+            (None, Some(&PathBuf::new())),
+        ] {
+            let found = ask(user.map(PathBuf::as_path), named.map(PathBuf::as_path));
+            assert_eq!(found.unwrap(), state);
+        }
+        for user in [other.as_path(), Path::new(""), Path::new(".")] {
+            let error = ask(Some(user), None).unwrap_err().to_string();
+            assert!(error.contains(HOME_ENV), "{error}");
+        }
+        for named in [other.join(super::super::DIR_NAME), own.clone()] {
+            let error = ask(None, Some(&named)).unwrap_err().to_string();
+            assert!(error.contains("MOAT_HOME="), "{error}");
+        }
     }
 
     #[test]

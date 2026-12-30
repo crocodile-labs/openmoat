@@ -8,7 +8,7 @@ use super::*;
 use crate::human_only::stand_in;
 
 /// A machine with a layer's place and a team's key.
-pub(super) struct Machine {
+pub struct Machine {
     pub sb: Sandbox,
     pub key: PathBuf,
 }
@@ -19,7 +19,7 @@ impl Machine {
         Self::on(installed())
     }
 
-    fn on(sb: Sandbox) -> Option<Self> {
+    pub fn on(sb: Sandbox) -> Option<Self> {
         let above = layer_file(&sb).ancestors().nth(2).unwrap().to_path_buf();
         fs::create_dir_all(&above).unwrap();
         for folder in above

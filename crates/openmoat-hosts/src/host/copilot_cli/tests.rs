@@ -405,3 +405,23 @@ fn only_tools_whose_output_may_be_untrusted_keep_their_action() {
 fn fixture_text(name: &str) -> String {
     std::fs::read_to_string(format!("{FIXTURES}/{name}.json")).unwrap()
 }
+
+/// Only the hook of every account names variables: no hook file `init` wrote
+/// before is out of date.
+#[test]
+fn every_accounts_hook_keeps_a_shell_from_ending_first() {
+    let install = crate::Host::CopilotCli.spec().install.as_ref().unwrap();
+    let layout = install.hook_file.entries().unwrap();
+    let guard = crate::GuardCommand::new("/opt/openmoat/bin/openmoat");
+    for (guard, env) in [
+        (guard.clone().with_home("/h/.moat"), Value::Null),
+        (
+            guard.for_every_account(),
+            json!({ "BASH_ENV": "", "SHELLOPTS": "", "SHLVL": "1" }),
+        ),
+    ] {
+        let entry = layout.entry(&install.hooks[0], "copilot-cli", &guard, true);
+        assert_eq!(entry["env"], env, "{entry}");
+        assert!(layout.is_ours(&entry, "copilot-cli"));
+    }
+}

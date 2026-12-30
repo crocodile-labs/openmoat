@@ -184,6 +184,7 @@ fn search(tool: &str, args: &Value, cwd: Option<&str>) -> Result<Action, HostErr
         paths.extend(reached);
         paths.dedup();
     }
+    let named = !paths.is_empty();
     let action = match paths.len() {
         0 => crate::search_root(args, cwd),
         1 => Action::FsRead {
@@ -193,6 +194,8 @@ fn search(tool: &str, args: &Value, cwd: Option<&str>) -> Result<Action, HostErr
     };
     Ok(match pattern {
         Some(pattern) if tool == "glob" => crate::bounded(action, [pattern]),
+        // `grep` prints what the files its `glob` matches hold
+        _ if named => crate::filtered(action, args),
         _ => action,
     })
 }

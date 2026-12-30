@@ -15,14 +15,14 @@ use crate::{packs, team_mode};
 use openmoat_hosts::Host;
 
 mod check;
-mod install;
+pub mod install;
 
-const RULES: &str = "version: 1\n\
+pub const RULES: &str = "version: 1\n\
     deny:\n  - id: no-deploy\n    shell: ['make deploy*']\n\
     review:\n  - id: release\n    shell: ['make release*']\n";
 
 /// `sb`'s layer file, there or not.
-fn layer_file(sb: &Sandbox) -> PathBuf {
+pub fn layer_file(sb: &Sandbox) -> PathBuf {
     let path = if cfg!(target_os = "macos") {
         "Library/Application Support/OpenMoat Managed/policy.json"
     } else {
@@ -31,12 +31,12 @@ fn layer_file(sb: &Sandbox) -> PathBuf {
     sb.system_root().join(path)
 }
 
-fn set_mode(path: &Path, mode: u32) {
+pub fn set_mode(path: &Path, mode: u32) {
     fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
 }
 
 /// Put a layer of `rules` in place as `openmoat managed install` leaves one.
-fn put(sb: &Sandbox, rules: &str) {
+pub fn put(sb: &Sandbox, rules: &str) {
     let manifest = format!(
         "format: openmoat-team-bundle-v1\nname: corp\nserial: 3\n\
          policy: {{ path: policy.yaml, sha256: {} }}\n",
@@ -66,7 +66,7 @@ fn write(sb: &Sandbox, manifest: &str, signature: &str, signer: &str, rules: &st
     set_mode(&file, 0o644);
 }
 
-fn installed() -> Sandbox {
+pub fn installed() -> Sandbox {
     Sandbox::installed(&[&dir_of(Host::ClaudeCode)])
 }
 
@@ -103,7 +103,7 @@ fn person_adds(sb: &Sandbox, section: &str) {
 }
 
 /// Make the person's own policy allow every `make`, first of its rules.
-fn person_allows_make(sb: &Sandbox) {
+pub fn person_allows_make(sb: &Sandbox) {
     let path = sb.home.join(".moat/policy.yaml");
     let policy = fs::read_to_string(&path).unwrap();
     let allowing = "\nallow:\n  - id: mine\n    shell: ['make *']\n";

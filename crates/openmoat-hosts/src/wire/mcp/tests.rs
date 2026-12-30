@@ -194,6 +194,12 @@ fn commands_and_sql_are_kept_for_the_deny_rules() {
         assert_eq!(value_reads(&a), [kept], "{input}");
         assert_eq!(parts(a), (vec![], vec![], vec![]), "nothing else: {input}");
     }
+    let lines = json!({"commands": ["ls", "cat ~/.ssh/id_rsa"]});
+    assert_eq!(
+        value_reads(&ok("mcp__custom__run", &lines)),
+        ["'ls' 'cat ~/.ssh/id_rsa'", "ls", "cat ~/.ssh/id_rsa"],
+        "a list of lines is each of them"
+    );
     for input in [
         json!({"query": "permissions of ~/.ssh/id_rsa"}),
         json!({"query": "select 6 / 2 from users"}),

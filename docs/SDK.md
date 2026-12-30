@@ -163,8 +163,12 @@ const tools = withOpenMoat(
 
 A tool you do not describe (`summarise`) is decided as an `unknown_tool` of that framework,
 and every string in its input that starts at a root, a drive or `~` is checked as a read,
-so `~/.ssh/id_ed25519` is denied whatever the tool is called. Under the default policy an
-unknown tool otherwise defers. An input nested deeper than 32 levels or holding more than
+so `~/.ssh/id_ed25519` is denied whatever the tool is called. So is a string under a key that
+names a file (`path`, `file`), and one under a key that names a command (`command`, `cmd`,
+`script`) is decided as that command: `{ command: "npm publish" }` gets the verdict it gets in
+a shell. Under the default policy an unknown tool otherwise defers. For an `mcp__…` tool of
+the Claude Agent SDK the same strings, and the paths in SQL, are checked against `deny`
+rules only, as `openmoat guard` does. An input nested deeper than 32 levels or holding more than
 1024 strings is not searched in full and needs review.
 
 ### Options

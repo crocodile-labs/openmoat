@@ -67,7 +67,7 @@ mod extract;
 mod fold;
 pub(crate) mod git;
 pub(crate) mod glued;
-mod held;
+pub(crate) mod held;
 mod in_place;
 mod inline_code;
 pub(crate) mod installs;

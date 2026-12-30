@@ -9,9 +9,10 @@ use std::path::{Path, PathBuf};
 use anyhow::Result;
 use serde::Serialize;
 
-use crate::cli::{Format, ManagedInstallArgs, ManagedStatusArgs};
+use crate::cli::{Format, ManagedInstallArgs, ManagedRemoveArgs, ManagedStatusArgs};
 use crate::exit::Code;
 use crate::managed_layer::admin::{self, Change, Request};
+use crate::managed_layer::hooks::{self, Holds};
 use crate::managed_layer::{self, Found, Layer, only_administrators, signature};
 use crate::render::{self, Deferred};
 use crate::report::{Mark, Style};
@@ -36,6 +37,8 @@ struct Status {
     /// Why it cannot be used.
     problem: Option<String>,
     layer: Option<Shown>,
+    /// Each agent's file for the hook of every account (ADR-178).
+    hooks: Vec<hooks::Shown>,
     /// What `--check` found wrong; absent without it.
     #[serde(skip_serializing_if = "Option::is_none")]
     findings: Option<Vec<Finding>>,
@@ -44,8 +47,8 @@ struct Status {
 /// One reason `--check` exits 1.
 #[derive(Debug, Serialize)]
 struct Finding {
-    /// `unsupported`, `missing`, `unusable`, `writable`, `program`, `serial`
-    /// or `signature`.
+    /// `unsupported`, `missing`, `unusable`, `writable`, `program`, `serial`,
+    /// `signature`, or a `hook-` one of [`hooks::findings`].
     check: &'static str,
     detail: String,
 }
@@ -93,7 +96,8 @@ pub fn status(args: &ManagedStatusArgs) -> Result<Code> {
         .as_deref()
         .zip(args.serial)
         .filter(|_| args.check)
-        .map(|(signer, serial)| check(path.as_deref(), &found, signer, serial));
+        .map(|(signer, serial)| check(path.as_deref(), &found, signer, serial, args.hooks))
+        .transpose()?;
     let (state, layer) = match &found {
         _ if path.is_none() => (State::Unsupported, None),
         Ok(found) => match found.as_ref() {
@@ -107,6 +111,7 @@ pub fn status(args: &ManagedStatusArgs) -> Result<Code> {
         path,
         problem: found.as_ref().err().map(managed_layer::cause),
         layer,
+        hooks: hooks::shown(),
         findings,
     };
     match args.format {
@@ -120,8 +125,15 @@ pub fn status(args: &ManagedStatusArgs) -> Result<Code> {
 }
 
 /// What keeps the layer `found` at `path` from being the one signed by
-/// `signer`, at `serial` or above, that no other account can change.
-fn check(path: Option<&Path>, found: &Result<Found>, signer: &str, serial: u64) -> Vec<Finding> {
+/// `signer`, at `serial` or above, that no other account can change; with
+/// `hooks`, what is wrong with the hook of every account too.
+fn check(
+    path: Option<&Path>,
+    found: &Result<Found>,
+    signer: &str,
+    serial: u64,
+    hooks: bool,
+) -> Result<Vec<Finding>> {
     let mut findings = Vec::new();
     let mut add = |check, detail: String| findings.push(Finding { check, detail });
     let Some(path) = path else {
@@ -129,17 +141,16 @@ fn check(path: Option<&Path>, found: &Result<Found>, signer: &str, serial: u64) 
             "unsupported",
             "OpenMoat reads no policy here yet".to_owned(),
         );
-        return findings;
+        return Ok(findings);
     };
     // The guard tells a removed file from one that never was by nothing, and
     // asks of its own account only: a parent another account may write is
     // looked for here, with or without the file (decision 2).
-    let there = path
-        .ancestors()
-        .find(|step| step.symlink_metadata().is_ok())
-        .unwrap_or(path);
+    let there = managed_layer::nearest(path);
     let writable = only_administrators(there).err().map(|e| format!("{e:#}"));
     match found {
+        // Not there, which a hook of every account makes an error.
+        Err(_) if there != path => add("missing", format!("there is no {}", path.display())),
         Err(error) => add("unusable", managed_layer::cause(error)),
         Ok(found) => match found.as_ref() {
             None => add("missing", format!("there is no {}", path.display())),
@@ -171,7 +182,12 @@ fn check(path: Option<&Path>, found: &Result<Found>, signer: &str, serial: u64) 
     {
         add("program", format!("{error:#}"));
     }
-    findings
+    if hooks {
+        for (check, detail) in hooks::findings()? {
+            add(check, detail);
+        }
+    }
+    Ok(findings)
 }
 
 pub fn install(args: &ManagedInstallArgs) -> Result<Code> {
@@ -180,6 +196,7 @@ pub fn install(args: &ManagedInstallArgs) -> Result<Code> {
         signer: &args.signer,
         replace_signer: args.replace_signer,
         allow_widening: args.allow_widening,
+        hooks: args.hooks,
     })?;
     let style = Style::detect();
     let mut out = Deferred::default();
@@ -210,19 +227,48 @@ pub fn install(args: &ManagedInstallArgs) -> Result<Code> {
     for lost in &done.loosened {
         writeln!(out, "  no longer held: {}", render::clean(lost))?;
     }
+    for hook in &done.hooks {
+        let what = if hook.written {
+            "is installed"
+        } else {
+            "is in place already"
+        };
+        let line = format!(
+            "hook of {} for every account {what}: {}",
+            hook.agent,
+            hook.file.display()
+        );
+        writeln!(out, "{}", style.line(Mark::Ok, &render::clean(&line)))?;
+    }
+    if !args.hooks && hooks::shown().iter().any(|h| h.holds != Holds::None) {
+        let line = "the agents' managed hook files were not changed; `--hooks` installs or repairs \
+                    OpenMoat's";
+        writeln!(out, "{}", style.line(Mark::Info, line))?;
+    }
     out.finish()?;
     Ok(Code::Ok)
 }
 
-pub fn remove() -> Result<Code> {
-    let removed = admin::remove()?;
-    let line = if removed.was_there {
+pub fn remove(args: &ManagedRemoveArgs) -> Result<Code> {
+    let removed = admin::remove(args.hooks)?;
+    let style = Style::detect();
+    let mut out = Deferred::default();
+    for file in &removed.hooks {
+        let line = format!("the hook of every account is removed: {}", file.display());
+        writeln!(out, "{}", style.line(Mark::Ok, &render::clean(&line)))?;
+    }
+    if args.hooks && removed.hooks.is_empty() {
+        let line = "there is no hook of every account to remove";
+        writeln!(out, "{}", style.line(Mark::Ok, line))?;
+    }
+    let line = if args.hooks {
+        "the administrator's policy was not changed".to_owned()
+    } else if removed.was_there {
         "the administrator's policy is removed; every account is under its own again".to_owned()
     } else {
         format!("there is no policy to remove ({})", removed.file.display())
     };
-    let mut out = Deferred::default();
-    writeln!(out, "{}", Style::detect().line(Mark::Ok, &line))?;
+    writeln!(out, "{}", style.line(Mark::Ok, &line))?;
     out.finish()?;
     Ok(Code::Ok)
 }
@@ -278,6 +324,15 @@ fn text(status: &Status) -> Result<()> {
             out,
             "It adds to your own policy and only narrows it. Only the administrator changes it."
         )?;
+    }
+    for hook in status.hooks.iter().filter(|h| h.holds != Holds::None) {
+        let (mark, what) = match hook.holds {
+            Holds::EveryAccount => (Mark::Ok, "hook installed for every account"),
+            Holds::Unreadable => (Mark::Broken, "managed hook file cannot be read"),
+            Holds::None | Holds::Other => (Mark::Info, "another managed hook file"),
+        };
+        let line = format!("{}: {what}: {}", hook.name, hook.path.display());
+        writeln!(out, "{}", style.line(mark, &render::clean(&line)))?;
     }
     for finding in status.findings.iter().flatten() {
         let line = format!("{}: {}", finding.check, finding.detail);

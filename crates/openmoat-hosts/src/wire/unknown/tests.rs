@@ -115,3 +115,15 @@ fn the_mcp_form_keeps_the_name() {
     assert!(matches!(a, Action::McpTool { ref name, ref commands, .. }
             if name == "shell" && commands == &["cat ~/.ssh/id_rsa"]));
 }
+
+/// The paths of SQL are kept for the deny rules; a command line, which is
+/// checked whole, is not kept twice.
+#[test]
+fn the_mcp_form_keeps_the_paths_of_sql() {
+    let input = json!({"sql": "COPY t FROM '/h/.ssh/id_rsa'", "command": "ls"});
+    let a = mcp("db", &input).unwrap();
+    assert!(
+        matches!(a, Action::McpTool { ref value_reads, ref commands, ref reads, .. }
+            if value_reads == &["/h/.ssh/id_rsa"] && commands == &["ls"] && reads.is_empty())
+    );
+}

@@ -150,7 +150,8 @@ pub(super) struct Resources {
     pub(super) commands: Vec<String>,
     /// Paths only a value's look names, under keys no list above knows
     /// (`{"input": "~/.ssh/id_rsa"}`): the engine checks them against deny
-    /// rules alone. Empty with `everything`, which reads them as `reads`.
+    /// rules alone. With `everything`, which reads them as `reads`, only the
+    /// paths of SQL.
     pub(super) value_reads: Vec<String>,
     /// Set when nesting stopped the search.
     pub(super) unchecked: Option<String>,
@@ -205,11 +206,10 @@ impl Resources {
     /// Take what `value` names by its `key`; whether the key took its strings.
     fn key(&mut self, key: &str, value: &Value) -> bool {
         let ends = |suffixes: &[&str]| suffixes.iter().any(|s| key.ends_with(&format!("_{s}")));
-        if !self.everything {
-            self.text(key, value);
-        }
+        self.text(key, value);
         if self.everything && super::unknown::names_a_command(key) {
-            self.commands.extend(super::unknown::command_lines(value));
+            self.commands
+                .extend(super::unknown::command_lines(key, value));
             true
         } else if names_url(key) {
             self.hosts.extend(strings(value));
@@ -234,10 +234,14 @@ impl Resources {
 
     /// A command line or SQL under a key that names one: the line, and the
     /// paths the SQL names, are kept in `value_reads` too, so a tool that runs
-    /// what it is given gets the deny the same text gets in a shell.
+    /// what it is given gets the deny the same text gets in a shell. With
+    /// `everything` the line is in `commands` already.
     fn text(&mut self, key: &str, value: &Value) {
         if super::unknown::names_a_command(key) {
-            let mut lines = super::unknown::command_lines(value);
+            if self.everything {
+                return;
+            }
+            let mut lines = super::unknown::command_lines(key, value);
             // one that starts with a path is kept by its look
             lines.retain(|line| super::unknown::looks_like(line).is_none());
             self.value_reads.extend(lines);
@@ -329,7 +333,7 @@ fn holds_object(value: &Value) -> bool {
 /// Every non-empty string a path or URL argument holds, through lists nested
 /// to any depth: `[["~/.ssh/id_rsa"]]` names the key as surely as a flat list.
 /// Objects in the list are searched by [`Resources::walk`] instead.
-pub(super) fn strings(value: &Value) -> Vec<String> {
+pub(crate) fn strings(value: &Value) -> Vec<String> {
     let mut found = Vec::new();
     let mut pending = vec![value];
     while let Some(value) = pending.pop() {

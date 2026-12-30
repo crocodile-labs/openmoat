@@ -259,6 +259,7 @@ pub(crate) static SPEC: HostSpec = HostSpec {
             .moved_by("GEMINI_CLI_SYSTEM_DEFAULTS_PATH"),
         ],
         drop_ins: None,
+        server_copy: None,
         managed_only: None,
         hooks_key: "hooks",
     }),

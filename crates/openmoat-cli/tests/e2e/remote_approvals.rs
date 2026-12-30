@@ -26,7 +26,7 @@ const COMMAND: &str = "npm install left-pad-pro";
 /// The agent these tests run as.
 const HOST: Host = Host::ClaudeCode;
 /// An approver id: the channel's name, then the user id on it.
-const APPROVER: &str = "telegram:4242";
+pub const APPROVER: &str = "telegram:4242";
 /// Made for this test; no real key.
 const KEY_HEX: &str = "8f2c1d4e5a6b7c8d9e0f112233445566778899aabbccddeeff00112233445566";
 
@@ -104,7 +104,7 @@ fn listening(sb: &Sandbox) {
     write_private(&remote(sb).join("listening.json"), &beat.to_string());
 }
 
-fn requests(sb: &Sandbox) -> Vec<Value> {
+pub fn requests(sb: &Sandbox) -> Vec<Value> {
     let Ok(dir) = std::fs::read_dir(remote(sb).join("requests")) else {
         return Vec::new();
     };
@@ -113,7 +113,7 @@ fn requests(sb: &Sandbox) -> Vec<Value> {
 }
 
 /// The answer `listen` writes for `request`, by `approver`.
-fn answer(sb: &Sandbox, request: &Value, verdict: &str, approver: &str) {
+pub fn answer(sb: &Sandbox, request: &Value, verdict: &str, approver: &str) {
     let unsigned = format!(
         r#"{{"version":1,"id":{},"digest":{},"verdict":"{verdict}","approver":"{approver}","channel":"telegram","answered_ms":{},"expires_ms":{},"mac":""}}"#,
         request["id"], request["digest"], request["created_ms"], request["expires_ms"]

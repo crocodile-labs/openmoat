@@ -48,7 +48,8 @@ pub(super) fn map(call: &Call<'_>) -> Result<Option<Action>, HostError> {
             path: path(call, &field("path")?)?,
         },
         // Each searches `path`, else the working directory.
-        "grep" | "ls" => Action::FsRead { path: root(call)? },
+        "ls" => Action::FsRead { path: root(call)? },
+        "grep" => crate::filtered(Action::FsRead { path: root(call)? }, call.input),
         // `find` matches `pattern` below `path`; an absolute pattern names its
         // own directory, which is read too.
         // A `..` in the pattern may climb out of `path` too.

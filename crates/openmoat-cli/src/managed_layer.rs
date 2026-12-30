@@ -8,10 +8,10 @@
 //! guard reads it once, with the lock, and decides by those bytes; one that
 //! is there and cannot be used denies every call.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use anyhow::{Context as _, Result};
+use anyhow::{Context as _, Result, bail};
 use openmoat_core::{Policy, RequiredBy};
 use openmoat_hosts::{Platform, SystemFile};
 
@@ -19,6 +19,7 @@ use crate::home::Home;
 use crate::team;
 
 pub mod admin;
+pub mod hooks;
 mod record;
 pub mod signature;
 mod trust;
@@ -54,15 +55,30 @@ pub fn path() -> Option<PathBuf> {
     crate::managed::on_this_platform(FILES, crate::os_version::platform())
 }
 
+/// `path`, or the first folder above it that is there.
+pub fn nearest(path: &Path) -> &Path {
+    path.ancestors()
+        .find(|step| step.symlink_metadata().is_ok())
+        .unwrap_or(path)
+}
+
 /// The layer on this machine, read now. A file that anyone but the
 /// administrator could have written, that cannot be read or that does not
-/// parse is an error, never "none".
+/// parse is an error, never "none"; and so is none where the administrator
+/// installed the hook of every account ([`hook_expects_one`]).
 pub fn read() -> Result<Found> {
     let Some(path) = path() else {
         return Ok(Found::default());
     };
     trust::read(&path)
         .and_then(|bytes| {
+            if bytes.is_none() && hook_expects_one()? {
+                bail!(
+                    "there is no {}, but this computer's administrator installed OpenMoat's hook \
+                     for every account, which decides only with it",
+                    path.display()
+                );
+            }
             bytes
                 .map(|bytes| Layer::parse(&bytes))
                 .transpose()
@@ -73,6 +89,22 @@ pub fn read() -> Result<Found> {
             "the policy this computer's administrator installed cannot be used, so every agent \
              call is denied (`openmoat managed status` shows its state)",
         )
+}
+
+/// Whether the administrator's hook is on this machine, which is never
+/// installed without a layer (ADR-178 §5): this guard was started by it, or
+/// its file is in place, so that a person's own hook and `openmoat run` agree
+/// with it.
+fn hook_expects_one() -> Result<bool> {
+    if crate::home::is_account() {
+        return Ok(true);
+    }
+    for (host, path) in crate::managed::every_account_files() {
+        if crate::managed::runs_for_every_account(host, &path)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// What is wrong, of an error of [`read`]: without the words every command
@@ -125,7 +157,7 @@ pub fn merge(home: &Home, policy: &mut Policy) -> Result<()> {
         return Ok(());
     };
     team::apply(policy, RULE_PREFIX, &layer.manifest, &layer.files)?;
-    if let Some(folder) = path().as_deref().and_then(std::path::Path::parent) {
+    if let Some(folder) = path().as_deref().and_then(Path::parent) {
         let folder = crate::context::path_string(folder);
         let below = format!("{folder}/**");
         crate::install::self_paths::protect(policy, &[folder, below]);

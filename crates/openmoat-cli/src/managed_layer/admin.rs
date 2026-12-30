@@ -13,20 +13,20 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context as _, Result, bail, ensure};
 use openmoat_core::{DEFAULT_POLICY, Policy};
 
-use super::{Layer, RULE_PREFIX, record, signature, trust, widening};
+use super::{Layer, RULE_PREFIX, hooks, record, signature, trust, widening};
 use crate::home::write_private;
 use crate::team::bundle::{self, Bundle};
 use crate::{signing, team};
 
 #[cfg(not(unix))]
-mod other;
+pub(super) mod other;
 #[cfg(unix)]
-mod unix;
+pub(super) mod unix;
 
 #[cfg(not(unix))]
-use other as system;
+pub(super) use other as system;
 #[cfg(unix)]
-use unix as system;
+pub(super) use unix as system;
 
 pub use system::{everyone_reads, is_administrator};
 
@@ -41,6 +41,8 @@ pub struct Request<'a> {
     pub replace_signer: bool,
     /// The serial of the one bundle that may loosen the installed rules.
     pub allow_widening: Option<u64>,
+    /// Whether to install OpenMoat's hook for every account too (ADR-178).
+    pub hooks: bool,
 }
 
 /// What `managed install` did.
@@ -49,6 +51,8 @@ pub struct Installed {
     pub change: Change,
     /// What the new bundle no longer holds, let through by its serial.
     pub loosened: Vec<String>,
+    /// Each agent's hook; empty when the hooks were not asked for.
+    pub hooks: Vec<hooks::Put>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -95,7 +99,8 @@ pub fn own_program() -> Result<()> {
     })
 }
 
-/// Install the bundle `request` names, or refuse and leave what is there.
+/// Install the bundle `request` names, or refuse and leave what is there. The
+/// layer comes before the hooks: they deny every call without it (ADR-178 §5).
 pub fn install(request: &Request<'_>) -> Result<Installed> {
     let file = administrators("openmoat managed install")?;
     let folder = file.parent().context("the layer's file has no folder")?;
@@ -120,6 +125,11 @@ pub fn install(request: &Request<'_>) -> Result<Installed> {
     if change == Change::Unchanged && !sound {
         change = Change::Repaired;
     }
+    let wanted = if request.hooks {
+        hooks::preflight()?
+    } else {
+        Vec::new()
+    };
     if change != Change::Unchanged {
         write(&file, folder, &bytes)?;
     }
@@ -127,6 +137,7 @@ pub fn install(request: &Request<'_>) -> Result<Installed> {
         layer,
         change,
         loosened,
+        hooks: hooks::install(&wanted)?,
     })
 }
 
@@ -231,12 +242,16 @@ fn usable(bytes: &[u8]) -> Result<Layer> {
     Ok(layer)
 }
 
-/// Put `bytes` in `file`, whole or not at all: beside it, read back as the
-/// guard reads it, then renamed over it.
 fn write(file: &Path, folder: &Path, bytes: &[u8]) -> Result<()> {
     if file.is_dir() && !file.is_symlink() {
         fs::remove_dir_all(file).with_context(|| format!("removing {}", file.display()))?;
     }
+    put(file, folder, bytes)
+}
+
+/// Put `bytes` in `file` of `folder`, whole or not at all: beside it, read
+/// back as the guard reads it, then renamed over it.
+pub(super) fn put(file: &Path, folder: &Path, bytes: &[u8]) -> Result<()> {
     crate::managed::write_readable(file, bytes, |new| {
         trust::only_administrators(new)?;
         ensure!(
@@ -252,27 +267,40 @@ fn write(file: &Path, folder: &Path, bytes: &[u8]) -> Result<()> {
 /// What `managed remove` took away.
 pub struct Removed {
     pub file: PathBuf,
-    /// Whether a layer was there.
+    /// Whether a layer was there and was removed.
     pub was_there: bool,
+    /// Each agent's file that held the hook of every account.
+    pub hooks: Vec<PathBuf>,
 }
 
-/// Remove the layer. Its folder and lock file stay: another install may be
-/// waiting for its turn on that file.
-pub fn remove() -> Result<Removed> {
+/// Remove the hooks of every account, then the layer, which they need; with
+/// `hooks_only` the layer stays. Its folder and lock file always stay: another
+/// install may be waiting for its turn on that file.
+pub fn remove(hooks_only: bool) -> Result<Removed> {
     let file = administrators("openmoat managed remove")?;
     let folder = file.parent().context("the layer's file has no folder")?;
-    if fs::symlink_metadata(folder).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) {
-        return Ok(Removed {
-            file,
-            was_there: false,
-        });
+    let there =
+        !fs::symlink_metadata(folder).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
+    // Without its folder there is no layer, and no install at work.
+    let _turn = if there {
+        system::prepare(folder)?;
+        Some(system::take_turn(folder)?)
+    } else {
+        None
+    };
+    let hooks = hooks::removable()?;
+    hooks::remove(&hooks)?;
+    let mut was_there = false;
+    if there && !hooks_only {
+        remove_leftovers(folder)?;
+        was_there = remove_any(&file)?;
+        system::flush(folder)?;
     }
-    system::prepare(folder)?;
-    let _turn = system::take_turn(folder)?;
-    remove_leftovers(folder)?;
-    let was_there = remove_any(&file)?;
-    system::flush(folder)?;
-    Ok(Removed { file, was_there })
+    Ok(Removed {
+        file,
+        was_there,
+        hooks,
+    })
 }
 
 /// Remove what an install that was cut short left: its staging folder and
