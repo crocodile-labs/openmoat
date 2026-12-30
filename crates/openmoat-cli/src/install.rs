@@ -213,6 +213,23 @@ impl HostConfig {
         })
     }
 
+    /// `host` with its hook for every account in the administrator's file at
+    /// `path` (ADR-178). Made from the host's spec alone: root takes nothing
+    /// from an account or its environment and runs no copy of the host to ask
+    /// its version, so an entry always asks to block when the hook fails.
+    pub fn for_every_account(host: Host, path: PathBuf) -> Result<Self> {
+        let install = install_spec(host)?;
+        Ok(Self {
+            host,
+            dir: path.parent().map_or_else(PathBuf::new, Path::to_path_buf),
+            settings_path: path,
+            hooks: install.hooks,
+            layout: install.hook_file,
+            blocks_on_failure: |_| true,
+            state_dir: None,
+        })
+    }
+
     /// What OpenMoat's hook runs: `binary guard --host <id> --home <state
     /// directory>` (or `--system`), the one place each layout's command comes
     /// from (ADR-071).

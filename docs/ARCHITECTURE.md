@@ -1328,6 +1328,11 @@ Only a table whose `CHECK` is not the text the ladder wrote is rebuilt instead.
                                the policy this computer's administrator installed (ADR-177), root's, for
                                every account; /etc/openmoat-managed/policy.json on Linux and WSL, none
                                on Windows yet
+/Library/Application Support/ClaudeCode/managed-settings.d/50-openmoat.json
+                               the hook of every account in Claude Code (`openmoat managed install
+                               --hooks`, ADR-178), root's; /etc/claude-code/ on Linux and WSL. `openmoat
+                               init --managed` writes one person's there instead (ADR-098)
+/etc/github-copilot/policy.d/openmoat.json  the same for GitHub Copilot CLI, on macOS and Linux
 <project>/.moat/policy.yaml    repository policy, committed by the team (ADR-022)
 <project>/.moat/policy.yaml.sig  its optional detached signature (ADR-031)
 ```

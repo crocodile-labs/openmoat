@@ -938,9 +938,10 @@ What `openmoat managed install` puts in force for every account
 ([TEAM.md](TEAM.md#rules-for-every-account-installed-as-root), ADR-177) binds OpenMoat's hook
 and `openmoat run`, not the machine.
 
-- **A developer can remove their own hook.** It is in their own files. There is no
-  system-wide hook yet: until there is, a developer can take the hook out, run another
-  `openmoat`, or run an agent built without hooks, and the layer then decides nothing.
+- **A developer can remove their own hook.** It is in their own files. They can take it out,
+  run another `openmoat`, or run an agent built without hooks, and the layer then decides
+  nothing. For two agents the administrator can install [a hook they cannot
+  remove](#the-administrators-hook).
 - **With sudo, a change is detected, not prevented.** Root can edit or remove the layer.
   `openmoat managed status --check`, run by the administrator's own tool, reports it. A
   developer who can also change that tool, or the program it runs, can make it report
@@ -960,6 +961,42 @@ and `openmoat run`, not the machine.
 - **Whoever has the signing key** can add rules that stop every agent. Loosening needs the
   bundle's serial in the root command as well.
 - **No layer on Windows yet.**
+
+### The administrator's hook
+
+What `openmoat managed install --hooks` puts in Claude Code's and GitHub Copilot CLI's managed
+hook files for every account ([TEAM.md](TEAM.md#a-hook-for-every-account), ADR-178) cannot be
+removed, changed or turned off by an account without administrator rights. It does not stop:
+
+- **Root.** With sudo a developer can remove it. `managed status --check --hooks` reports that.
+- **An agent that does not read it**: another agent, a changed copy of one, one in a container or
+  namespace with its own `/etc`, or a cloud session.
+- **A guard that is stopped, in GitHub Copilot CLI.** A hook that runs past its time limit lets
+  the call run there, an administrator's too. Any program of the same account can stop the
+  guard.
+- **Claude Code before 2.1.295 with a failing guard.** It runs the call. `requiredMinimumVersion`
+  in the administrator's settings refuses older versions, from 2.1.163 on.
+- **`claude --bare` and `CLAUDE_CODE_SIMPLE`: not known.** Claude Code's documentation says that
+  they skip hooks and does not mention an administrator's. It also says that `--bare` will become
+  the default of `claude -p`.
+- **`copilot -p`: not shown.** GitHub documents policy hooks for the whole machine, without
+  naming that mode, and no test here runs Copilot CLI with one.
+- **Another policy that takes the file's place in Claude Code**: settings from a server, or a
+  device profile, that neither merge nor hold the hook. A developer can bring a server's by
+  signing in to an organisation of their own, unless `forceLoginOrgUUID` is set. One can also be
+  written into the copy Claude Code keeps in the developer's own folder; its documentation says
+  that a changed copy can apply until the next fetch. Agents are denied that write. The
+  administrator's check sees a macOS profile and no server's settings.
+- **A person's own hook, plugin or mod that rewrites a call after it was checked: not known.**
+  `allowManagedHooksOnly` in the administrator's settings stops such hooks.
+- **A variable that loads code into a guard you built yourself.** The macOS release is signed so
+  that macOS ignores `DYLD_*`; the Linux release is static. Copilot CLI starts hooks through
+  `bash`: the entries set the three variables that can end it early (`BASH_ENV`, `SHELLOPTS`,
+  `SHLVL`), and which `bash` it starts is not documented.
+- **Windows and every other agent.** There is no such hook there.
+
+It also blocks where nothing is wrong: an account without `openmoat init`, or whose `HOME` is not
+the one in the account database, is denied every call of these two agents.
 
 ### What a required level cannot do
 

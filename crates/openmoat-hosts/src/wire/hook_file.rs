@@ -10,6 +10,8 @@
 //! updates the binary path and matcher in place and never duplicates.
 //! Unrelated settings are preserved as JSON values.
 
+use std::collections::BTreeSet;
+
 use serde_json::{Map, Value, json};
 use thiserror::Error;
 
@@ -454,16 +456,30 @@ impl dyn HookFile {
     /// for every account ([`SYSTEM_FLAG`], ADR-178).
     #[must_use]
     pub fn for_every_account(&self, root: &Value, id: &str) -> bool {
-        let Some(Value::Object(section)) = root.get(self.section()) else {
-            return false;
-        };
-        section
-            .values()
+        self.every_accounts(root, id).next().is_some()
+    }
+
+    /// The programs the entries of [`Self::for_every_account`] run, each once.
+    #[must_use]
+    pub fn every_accounts_programs(&self, root: &Value, id: &str) -> BTreeSet<String> {
+        self.every_accounts(root, id)
+            .filter_map(|entry| self.binary(entry, id))
+            .collect()
+    }
+
+    fn every_accounts<'v>(&self, root: &'v Value, id: &str) -> impl Iterator<Item = &'v Value> {
+        let events = root.get(self.section()).and_then(Value::as_object);
+        events
+            .into_iter()
+            .flat_map(Map::values)
             .filter_map(Value::as_array)
             .flatten()
-            .filter(|entry| self.is_ours(entry, id))
-            .flat_map(|entry| commands_in(entry, self.command_keys()))
-            .any(|command| command.split(' ').any(|word| word == SYSTEM_FLAG))
+            .filter(move |entry| {
+                self.is_ours(entry, id)
+                    && commands_in(entry, self.command_keys())
+                        .iter()
+                        .any(|command| command.split(' ').any(|word| word == SYSTEM_FLAG))
+            })
     }
 
     fn ours<'v>(&self, root: &'v Value, id: &str, spec: &HookSpec) -> Option<&'v Value> {

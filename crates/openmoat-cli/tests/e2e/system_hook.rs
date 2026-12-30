@@ -16,6 +16,8 @@ use crate::common::{DENY, OK, PLATFORM, Sandbox, USAGE, bash_payload, output, st
 use crate::hosts::{dir_of, hook_file};
 use crate::managed_layer::{RULES, layer_file, person_allows_make, put};
 
+mod admin;
+
 /// The variable debug builds take the account's home from.
 const ACCOUNT_HOME: &str = "MOAT_TEST_ACCOUNT_HOME";
 const LAYER_RULE: &str = "managed:corp:policy:no-deploy";

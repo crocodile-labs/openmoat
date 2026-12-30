@@ -21,6 +21,10 @@ pub struct SystemSettingsSpec {
     /// A directory beside each file whose `*.json` files the host merges over
     /// it (Claude Code's `managed-settings.d`); `None` when it reads none.
     pub drop_ins: Option<&'static str>,
+    /// The host's own copy, in the person's home, of settings an
+    /// administrator's server delivers, which it may start on before it fetches
+    /// them again (ADR-178); `None` when it keeps none.
+    pub server_copy: Option<&'static str>,
     /// The key that, set to `true`, makes the host skip the person's own hooks
     /// and run only those the system files list (`allowManagedHooksOnly`,
     /// `allow_managed_hooks_only`); `None` for a host without one.
@@ -119,6 +123,7 @@ mod tests {
     const SPEC: SystemSettingsSpec = SystemSettingsSpec {
         files: &[],
         drop_ins: None,
+        server_copy: None,
         managed_only: Some("allowManagedHooksOnly"),
         hooks_key: "hooks",
     };

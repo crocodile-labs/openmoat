@@ -1,8 +1,8 @@
 # ADR-177: A policy layer the computer's administrator installs
 
-Status: proposed; built for macOS and Linux (decisions 1 to 11). Not built: Windows, and the
-system-wide hook ([ADR-178](ADR-178-system-wide-hook.md), proposed, which extends decisions 4,
-8 and 9) · Date: 2026-12-28 · Amends ADR-119 (§3 and its consequence
+Status: proposed; built for macOS and Linux (decisions 1 to 11). Not built: Windows.
+Decisions 4, 8 and 9 are extended by the system-wide hook
+([ADR-178](ADR-178-system-wide-hook.md)) · Date: 2026-12-28 · Amends ADR-119 (§3 and its consequence
 "Updates wait for a person": still true of a joined team, not of this layer) and ADR-155
 (decision 3: the "own ADR" it asks for before anything installs unattended) · Adds to
 invariant 9 (AGENTS.md §3) · Builds on ADR-022, ADR-031, ADR-098, ADR-119
@@ -35,7 +35,8 @@ folder, unchanged. **MDM**: the tool a company manages its computers with.
 - The layer binds the guard. It reaches an agent only while the agent's hook runs a guard
   that reads it. With today's per-user hook a developer can remove the hook or run another
   binary. The system-wide hook that closes this for Claude Code and GitHub Copilot CLI is a
-  separate ADR; until it is built, the documentation says so wherever it names the layer.
+  separate ADR ([ADR-178](ADR-178-system-wide-hook.md)); the documentation says what it leaves
+  open.
 
 ## Decision
 

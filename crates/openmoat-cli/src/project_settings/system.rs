@@ -89,7 +89,7 @@ fn files(
             .variable
             .and_then(variable)
             .filter(|v| !v.is_empty())
-            .map_or_else(|| PathBuf::from(file.path), PathBuf::from);
+            .map_or_else(|| crate::managed::system_path(file), PathBuf::from);
         found.extend(with_drop_ins(path, spec.drop_ins));
     }
     found

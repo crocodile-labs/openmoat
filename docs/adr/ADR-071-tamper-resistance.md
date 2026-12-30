@@ -1,6 +1,6 @@
 # ADR-071: the guard trusts its command line and its own binary
 
-Status: accepted; §1 amended by [ADR-178](ADR-178-system-wide-hook.md) (proposed: an
+Status: accepted; §1 amended by [ADR-178](ADR-178-system-wide-hook.md) (an
 administrator's hook names no directory, and takes the account's own) · Date: 2026-11-08 ·
 Amends ADR-028, ADR-070
 

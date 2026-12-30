@@ -198,6 +198,7 @@ pub(crate) static SPEC: HostSpec = HostSpec {
     system_settings: Some(crate::contract::SystemSettingsSpec {
         files: protect::SYSTEM_FILES,
         drop_ins: None,
+        server_copy: None,
         managed_only: None,
         hooks_key: "hooks",
     }),

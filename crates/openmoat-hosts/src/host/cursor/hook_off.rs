@@ -35,6 +35,7 @@ pub(super) const HOOK_OFF: HookOff = HookOff {
         every_account: false,
         shadowed_by: &[],
         unseen_shadows: "",
+        combined_by: None,
         source: SOURCE,
     }),
 };

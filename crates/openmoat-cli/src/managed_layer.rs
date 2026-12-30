@@ -8,7 +8,7 @@
 //! guard reads it once, with the lock, and decides by those bytes; one that
 //! is there and cannot be used denies every call.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::{Context as _, Result, bail};
@@ -19,6 +19,7 @@ use crate::home::Home;
 use crate::team;
 
 pub mod admin;
+pub mod hooks;
 mod record;
 pub mod signature;
 mod trust;
@@ -52,6 +53,13 @@ pub type Found = Arc<Option<Layer>>;
 #[must_use]
 pub fn path() -> Option<PathBuf> {
     crate::managed::on_this_platform(FILES, crate::os_version::platform())
+}
+
+/// `path`, or the first folder above it that is there.
+pub fn nearest(path: &Path) -> &Path {
+    path.ancestors()
+        .find(|step| step.symlink_metadata().is_ok())
+        .unwrap_or(path)
 }
 
 /// The layer on this machine, read now. A file that anyone but the
@@ -149,7 +157,7 @@ pub fn merge(home: &Home, policy: &mut Policy) -> Result<()> {
         return Ok(());
     };
     team::apply(policy, RULE_PREFIX, &layer.manifest, &layer.files)?;
-    if let Some(folder) = path().as_deref().and_then(std::path::Path::parent) {
+    if let Some(folder) = path().as_deref().and_then(Path::parent) {
         let folder = crate::context::path_string(folder);
         let below = format!("{folder}/**");
         crate::install::self_paths::protect(policy, &[folder, below]);

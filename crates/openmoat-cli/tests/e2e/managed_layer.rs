@@ -15,7 +15,7 @@ use crate::{packs, team_mode};
 use openmoat_hosts::Host;
 
 mod check;
-mod install;
+pub mod install;
 
 pub const RULES: &str = "version: 1\n\
     deny:\n  - id: no-deploy\n    shell: ['make deploy*']\n\

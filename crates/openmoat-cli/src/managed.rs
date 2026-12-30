@@ -10,12 +10,13 @@
 //! it keeps the file under its state directory and prints the command that
 //! installs it. An administrator's own file is never edited.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result, bail};
-use openmoat_hosts::{Host, Managed, ManagedHooks, Platform, SystemFile};
+use openmoat_hosts::{HookFile, Host, Managed, ManagedHooks, Platform, SystemFile};
 use serde_json::Value;
 
 use crate::home::Home;
@@ -114,10 +115,20 @@ pub fn runs_for_every_account(host: Host, path: &Path) -> Result<bool> {
 
 /// Whether `root`, a managed document of `host`'s, holds that hook.
 pub fn holds_every_accounts(host: Host, root: &Value) -> bool {
-    let install = host.spec().install.as_ref();
-    install
-        .and_then(|install| install.hook_file.entries())
-        .is_some_and(|layout| layout.for_every_account(root, host.id()))
+    entries(host).is_some_and(|layout| layout.for_every_account(root, host.id()))
+}
+
+/// The programs that hook runs in the text `bytes` of `host`'s managed file.
+pub fn every_accounts_programs(host: Host, bytes: &[u8]) -> BTreeSet<String> {
+    entries(host)
+        .zip(serde_json::from_slice(bytes).ok())
+        .map(|(layout, root)| layout.every_accounts_programs(&root, host.id()))
+        .unwrap_or_default()
+}
+
+/// How `host`'s hook files lay out an entry.
+fn entries(host: Host) -> Option<&'static dyn HookFile> {
+    host.spec().install.as_ref()?.hook_file.entries()
 }
 
 /// A source of `hooks` that, present, makes the host skip the file.
@@ -144,7 +155,7 @@ fn staged_path(home: &Home, host: Host) -> PathBuf {
 }
 
 /// The document the managed file holds for `config`'s hook running `binary`.
-fn content(config: &HostConfig, binary: &Path) -> Result<String> {
+pub fn content(config: &HostConfig, binary: &Path) -> Result<String> {
     match config.render(binary, "")? {
         Some(text) => Ok(text),
         None => bail!("no hook document for {}", config.host.display_name()),
@@ -164,7 +175,7 @@ fn read(path: &Path) -> io::Result<Option<Vec<u8>>> {
 /// Whether `bytes` hold OpenMoat's hook entries for `config` and nothing
 /// else (a `version` aside): what the file holds once they are removed is
 /// empty. Text that is not JSON is not OpenMoat's.
-fn only_ours(config: &HostConfig, bytes: &[u8]) -> bool {
+pub fn only_ours(config: &HostConfig, bytes: &[u8]) -> bool {
     let Ok(mut root) = serde_json::from_slice::<Value>(bytes) else {
         return false;
     };

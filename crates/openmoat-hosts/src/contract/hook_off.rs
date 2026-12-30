@@ -180,6 +180,10 @@ pub struct ManagedHooks {
     /// a file (a registry value, settings a server delivers), as `doctor`
     /// names them; empty when there are none.
     pub unseen_shadows: &'static str,
+    /// The top-level key, with its value, that has the host combine every
+    /// managed source instead of applying one; it is read from the source that
+    /// would otherwise be applied alone. `None` for a host without one.
+    pub combined_by: Option<(&'static str, &'static str)>,
     /// Where the host documents it.
     pub source: &'static str,
 }
