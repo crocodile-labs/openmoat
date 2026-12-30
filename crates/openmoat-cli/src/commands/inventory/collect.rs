@@ -179,6 +179,11 @@ pub struct AuditState {
     pub events: Option<u64>,
     /// The checkpoint signing key's fingerprint (ADR-110).
     pub signing_key: Option<String>,
+    /// The checkpoint verifier key, as `VerifierKey` prints it, for the
+    /// enrolled Cloud's witness (ADR-179). Not in the local document, whose
+    /// `signing_key` already names the key.
+    #[serde(skip)]
+    pub verifier_key: Option<String>,
     pub checkpoint: Option<CheckpointState>,
 }
 
@@ -490,7 +495,8 @@ fn audit(home: &Home) -> AuditState {
     });
     AuditState {
         events,
-        signing_key: key.map(|k| k.verifier().fingerprint()),
+        signing_key: key.as_ref().map(|k| k.verifier().fingerprint()),
+        verifier_key: key.as_ref().map(|k| k.verifier().to_string()),
         checkpoint,
     }
 }

@@ -28,6 +28,9 @@
 //! - v1.3 (ADR-172): each agent's hook state, trust, liveness, Hosted MCP
 //!   connection and config files in the inventory ([`inventory::ConfigFile`]),
 //!   files named by their host spec's base name only, never a path.
+//! - v1.4 (ADR-179): the audit log's checkpoint verifier key in the
+//!   inventory ([`witness::AuditVerifierKey`]), a public key only, so the
+//!   enrolled Cloud can witness the machine's checkpoints.
 //!
 //! Every JSON message carries `v`, the protocol version ([`version`]), but
 //! the discovery document, which has its own whole-number `version`. The
@@ -75,7 +78,7 @@ pub mod witness;
 
 pub use keyed::{CommandHash, ConfigDigest, McpServerHash, OrgKey, RequestHash, SessionHash};
 pub use share::{Group, Limit, Message, Share};
-pub use version::{CURRENT, Refusal, V1_0, V1_1, V1_2, V1_3, Version};
+pub use version::{CURRENT, Refusal, V1_0, V1_1, V1_2, V1_3, V1_4, Version};
 
 /// Masks the secrets in a text before it may leave the machine: the audit
 /// log's redaction and the values the machine knows are secret. The CLI

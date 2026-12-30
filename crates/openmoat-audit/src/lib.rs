@@ -20,9 +20,9 @@ pub mod testing;
 
 pub use checkpoint::{
     Checkpoint, CheckpointCheck, CheckpointError, Cosignature, Frontier, MAX_COSIGNATURES,
-    MAX_PROOF, ORIGIN_PREFIX, SigningKey, VerifierKey, WitnessKey, add_checkpoint_request,
-    check_export, consistency_proof, cosignature_lines, cosignatures, root_of, verify_consistency,
-    with_cosignatures,
+    MAX_PROOF, ORIGIN_PREFIX, SigningKey, VerifierKey, WitnessKey, WitnessSigner,
+    add_checkpoint_request, check_export, consistency_proof, cosignature_lines, cosignatures,
+    root_of, verify_consistency, with_cosignatures,
 };
 pub use key::{ChainKey, hmac_sha256};
 pub use query::{LEDGER_HOST, LEDGER_SESSION, SessionSummary, Summary, is_ledger};

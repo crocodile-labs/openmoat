@@ -14,6 +14,9 @@
 //! signed checkpoint (origin, tree size, root hash, signature). No event, and
 //! no cell of one, is in it. Only a person's `openmoat audit checkpoint
 //! --witness <url>` sends it; nothing is sent by default or from a hook.
+//! The request's head carries the machine token only when the URL is on the
+//! enrolled Cloud's own API, which witnesses its machines (`cloud.rs`,
+//! ADR-179); no other witness ever receives it.
 //!
 //! The keys file is written by person-only commands (`openmoat audit witness
 //! add` and `remove`, AGENTS.md §7); `kernel-self`'s `~/.moat/**` denies
@@ -31,6 +34,10 @@ use openmoat_proxy::{Answer, Endpoint, Poster};
 use serde::{Deserialize, Serialize};
 
 use crate::home::Home;
+
+mod cloud;
+
+pub use cloud::CloudCredential;
 
 /// The witness keys file in OpenMoat's state directory.
 const FILE: &str = "witnesses.json";
@@ -154,11 +161,18 @@ pub struct Witnessed {
 /// [`over`] a [`Poster`], or a test witness in memory.
 pub type Post<'a> = dyn FnMut(&Endpoint, &[u8]) -> Result<Answer> + 'a;
 
-/// [`Post`] through `poster`, each step within [`TIMEOUT`].
-pub fn over(poster: &Poster) -> impl FnMut(&Endpoint, &[u8]) -> Result<Answer> + '_ {
-    |endpoint, body| {
+/// [`Post`] through `poster`, each step within [`TIMEOUT`]. With `cloud`,
+/// a request whose endpoint is on the enrolled Cloud's API carries the
+/// machine token, and no other request does ([`cloud::headers`], ADR-179).
+pub fn over<'a>(
+    poster: &'a Poster,
+    cloud: Option<&'a CloudCredential>,
+) -> impl FnMut(&Endpoint, &[u8]) -> Result<Answer> + 'a {
+    move |endpoint, body| {
+        let headers = cloud::headers(cloud, endpoint);
+        // A post error names the endpoint, never a header's value.
         poster
-            .post(endpoint, &[], body, TIMEOUT)
+            .post(endpoint, &headers, body, TIMEOUT)
             .map_err(|e| anyhow::Error::msg(e.to_string()))
     }
 }
@@ -270,6 +284,9 @@ fn refusal(status: u16, old: u64, checkpoint: &Checkpoint, log: &VerifierKey) ->
             checkpoint.origin
         ),
         400 => "the witness refused the request as malformed (400)".to_owned(),
+        401 => "the witness asks for a credential (401): only your enrolled Cloud's own witness, \
+                under its API, is sent this machine's token; check `openmoat cloud status`"
+            .to_owned(),
         other => format!("the witness answered {other}; nothing was cosigned"),
     }
 }

@@ -40,8 +40,12 @@ pub const V1_2: Version = Version::new(1, 2);
 /// version.
 pub const V1_3: Version = Version::new(1, 3);
 
-/// The version this build writes and reads: v1.3, reading 1.0 to 1.2 too.
-pub const CURRENT: Version = V1_3;
+/// v1.4 (ADR-179): the audit log's checkpoint verifier key in the
+/// inventory, so the enrolled Cloud can witness the machine's checkpoints.
+pub const V1_4: Version = Version::new(1, 4);
+
+/// The version this build writes and reads: v1.4, reading 1.0 to 1.3 too.
+pub const CURRENT: Version = V1_4;
 
 /// Why a message's version is not read, or why two sides share none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]

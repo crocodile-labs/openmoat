@@ -131,6 +131,8 @@ pub fn send(
     url: &str,
 ) -> Result<Sent> {
     let keys = audit_witness::keys(home)?;
+    // The machine token goes only to the enrolled Cloud's own witness.
+    let cloud = audit_witness::CloudCredential::load(home);
     let poster = Poster::new(&Roots::System, Box::new(SystemResolver))
         .map_err(|e| anyhow::Error::msg(e.to_string()))?;
     let witnessed = audit_witness::cosign(
@@ -140,7 +142,7 @@ pub fn send(
         &written.note,
         url,
         &keys,
-        &mut audit_witness::over(&poster),
+        &mut audit_witness::over(&poster, cloud.as_ref()),
     )?;
     crate::home::write_private(&written.path, witnessed.note.as_bytes())?;
     written.note = witnessed.note;

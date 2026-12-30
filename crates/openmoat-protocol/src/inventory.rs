@@ -11,6 +11,10 @@
 //! by base name only. A snapshot has at most [`MAX_AGENTS`] agents of at
 //! most [`MAX_CONFIGS_PER_AGENT`] files each, and a machine sends at most
 //! [`MAX_BYTES`] ([`InventorySnapshot::encode`]).
+//!
+//! v1.4 (ADR-179) adds the audit log's checkpoint verifier key
+//! ([`AuditState::verifier_key`]), a public key, so the enrolled Cloud can
+//! witness the machine's checkpoints. It belongs to no group of `share:`.
 
 mod files;
 mod hook;
@@ -23,6 +27,7 @@ use crate::ProtocolError;
 use crate::ids::{AgentId, MachineId, PackName, Platform, ReleaseVersion, Sha256Hex};
 use crate::keyed::McpServerHash;
 use crate::version::Version;
+use crate::witness::AuditVerifierKey;
 
 /// The most agents one snapshot lists (v1.3).
 pub const MAX_AGENTS: usize = 64;
@@ -170,6 +175,9 @@ pub struct AuditState {
     pub checkpoint_size: Option<u64>,
     /// Whether the log still holds what that checkpoint states.
     pub checkpoint_holds: Option<bool>,
+    /// v1.4: the public key that checks the log's checkpoints, when it has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verifier_key: Option<AuditVerifierKey>,
 }
 
 /// MCP servers and the tools `openmoat mcp proxy` pinned, as counts.

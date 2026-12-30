@@ -1013,6 +1013,14 @@ example [`litewitness`](https://pkg.go.dev/filippo.io/torchwood/cmd/litewitness)
 your log's public key, which `openmoat doctor` shows, with its `witnessctl add-log` and
 `add-key`: the key's name, before the first `+`, is the log's origin.
 
+A Cloud that witnesses its machines needs no one to add the key: once this machine is
+enrolled and its Cloud reads protocol 1.4, `openmoat inventory --deliver` and the Cloud
+sink send that public key with the inventory, never the signing key
+([ADR-179](adr/ADR-179-cloud-witnesses-its-machines-checkpoints.md)). The request to a
+witness carries this machine's Cloud token only when the witness URL is on the enrolled
+Cloud's own API: the same scheme, host and port as the API you enrolled with, and a path
+under it. Every other witness, your own included, receives no token.
+
 **Try it**, in your own terminal (agents are refused):
 
 ```bash

@@ -139,6 +139,7 @@ fn sample(lock_intact: bool) -> Inventory {
         audit: AuditState {
             events: Some(42),
             signing_key: Some("SHA256:abc".into()),
+            verifier_key: None,
             checkpoint: Some(CheckpointState {
                 size: 1000,
                 holds: true,

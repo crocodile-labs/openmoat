@@ -253,9 +253,25 @@
           ],
           "format": "uint64",
           "minimum": 0
+        },
+        "verifier_key": {
+          "description": "v1.4: the public key that checks the log's checkpoints, when it has one.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AuditVerifierKey"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false
+    },
+    "AuditVerifierKey": {
+      "description": "an OpenMoat audit verifier key: `openmoat.dev/audit/<16 hex>+<8 hex key id>+<base64 of 0x01 and the Ed25519 public key>`, its name and key id the ones its key gives",
+      "type": "string",
+      "pattern": "^openmoat\\.dev/audit/[0-9a-f]{16}\\+[0-9a-f]{8}\\+A[Q-Za-f][A-Za-z0-9+/]{42}$"
     },
     "Broker": {
       "description": "The secret broker, as counts (v1.1, group `local_state`).",

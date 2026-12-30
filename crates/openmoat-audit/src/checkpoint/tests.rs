@@ -1,3 +1,4 @@
+mod cosign;
 mod witness;
 
 use super::encoding::{base64, hex, unbase64, unhex};

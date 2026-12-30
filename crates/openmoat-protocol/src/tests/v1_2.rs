@@ -108,8 +108,8 @@ fn a_1_2_sender_writes_older_receivers_none_of_the_additions() {
     let mut plain = samples::metadata_batch();
     plain.v = V1_0;
     assert_eq!(batch_1_2().written_for(V1_0).unwrap(), plain);
-    // A 1.2 receiver gets it all, at its own version: v1.3 changed nothing
-    // of a batch.
+    // A 1.2 receiver gets it all, at its own version: v1.3 and v1.4
+    // changed nothing of a batch.
     let mut at_1_2 = batch_1_2();
     at_1_2.v = V1_2;
     assert_eq!(batch_1_2().written_for(V1_2).unwrap(), at_1_2);

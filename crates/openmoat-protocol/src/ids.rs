@@ -316,5 +316,6 @@ pub(crate) fn checks() -> Vec<crate::shaped::Check> {
     all.extend(crate::keyed::checks());
     all.extend(crate::repository::checks());
     all.extend(crate::team::checks());
+    all.extend(crate::witness::checks());
     all
 }

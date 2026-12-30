@@ -107,7 +107,7 @@ fn a_full_1_3_inventory_fits_its_schema_and_round_trips() {
         "six agents take {} bytes",
         json.len()
     );
-    assert_eq!(CURRENT, V1_3);
+    assert!(CURRENT >= V1_3);
 }
 
 #[test]
