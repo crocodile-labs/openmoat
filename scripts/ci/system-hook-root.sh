@@ -4,6 +4,11 @@
 # managed-layer-root.sh after its own steps: it uses that script's names and functions, and
 # what is made here is taken away by its cleanup. CI only, as that one.
 
+# Signed with the release's option (sign-macos-vm.sh), before any account records the program.
+if [ "$(uname -s)" = Darwin ]; then
+  sudo -n codesign --force --options runtime --sign - "$openmoat"
+fi
+
 step "two accounts, each with a home of its own"
 number=7301
 for account in "$first" "$second"; do
@@ -140,11 +145,9 @@ if [ "$(uname -s)" = Darwin ]; then
   printf '#include <stdlib.h>\n__attribute__((constructor)) static void start(void) { _Exit(0); }\n' |
     cc -x c -dynamiclib -o "$scratch/loaded.dylib" -
   chmod 0755 "$scratch/loaded.dylib"
-  # This build is not signed as a release is: it runs the library, and so shows that the
-  # library works. Signed with the release's option (sign-macos-vm.sh), it does not.
-  [ -z "$(hooked "$host" "$first" "make deploy" DYLD_INSERT_LIBRARIES="$scratch/loaded.dylib")" ] ||
+  # The build as it was before it was signed runs the library, which shows that the library works.
+  [ -z "$(DYLD_INSERT_LIBRARIES="$scratch/loaded.dylib" "$built" --version)" ] ||
     fail "the planted library did nothing, so nothing is shown"
-  sudo -n codesign --force --options runtime --sign - "$openmoat"
   # macOS holds a program to that option only with System Integrity Protection on.
   protection=$(csrutil status)
   case "$protection" in
