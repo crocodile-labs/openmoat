@@ -61,7 +61,7 @@ pub(crate) fn mcp(name: &str, input: &Value) -> Result<Action, HostError> {
         hosts: found.hosts,
         opens: Vec::new(),
         commands: found.commands,
-        value_reads: Vec::new(),
+        value_reads: found.value_reads,
         unchecked: None,
     })
 }
@@ -96,6 +96,7 @@ fn walk(tool: &str, input: &Value) -> Result<Resources, HostError> {
         &mut found.writes,
         &mut found.hosts,
         &mut found.commands,
+        &mut found.value_reads,
     ] {
         dedup(list);
     }
@@ -110,8 +111,10 @@ fn dedup(list: &mut Vec<String>) {
 }
 
 /// The command lines a command key holds: a list of words is one line (an
-/// argv), each word quoted; any other value, every string in it.
-pub(super) fn command_lines(value: &Value) -> Vec<String> {
+/// argv), each word quoted, and under `commands`, or when its first word holds
+/// a space, each word is a line too (`["cat a", "cat b"]`); any other value,
+/// every string in it.
+pub(super) fn command_lines(key: &str, value: &Value) -> Vec<String> {
     match value {
         Value::Array(words) if !words.is_empty() && words.iter().all(Value::is_string) => {
             let quoted: Vec<String> = words
@@ -119,7 +122,12 @@ pub(super) fn command_lines(value: &Value) -> Vec<String> {
                 .filter_map(Value::as_str)
                 .map(|word| format!("'{}'", word.replace('\'', r"'\''")))
                 .collect();
-            vec![quoted.join(" ")]
+            let spaced = |word: &str| word.contains(char::is_whitespace);
+            let mut lines = vec![quoted.join(" ")];
+            if key == "commands" || words[0].as_str().is_some_and(spaced) {
+                lines.extend(strings(value));
+            }
+            lines
         }
         other => strings(other),
     }

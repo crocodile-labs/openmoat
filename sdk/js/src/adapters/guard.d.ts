@@ -105,7 +105,15 @@ export const describe: {
   net(key?: string): Describe;
   search(key?: string): Describe;
 };
-export function pathsIn(input: unknown): { paths: string[]; unchecked?: string };
+export function pathsIn(input: unknown): {
+  /** Strings that look like a path or are under a key that names a file. */
+  paths: string[];
+  /** Command lines under a key that names one (`command`, `cmd`, `script`). */
+  commands: string[];
+  /** Paths named in SQL. */
+  sqlPaths: string[];
+  unchecked?: string;
+};
 export function unknownTool(host: string, tool: string, input: unknown): Action;
 export function nodeContext(cwd?: string): Promise<Context>;
 export function nodeFacts(): Promise<(engine: Engine, action: Action) => Facts>;

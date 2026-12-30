@@ -41,6 +41,57 @@ function globRoot(input, cwd) {
 }
 
 /**
+ * Whether a search's file filter may match `.env`, in any letter case, as a
+ * whole or in one of its alternatives (`{src/a,.e*}`); one of only `*` does not
+ * narrow the search. As `may_name_env` in crates/openmoat-core/src/shell/held.rs.
+ * @param {string} glob
+ */
+function mayNameEnv(glob) {
+  if (glob.startsWith("!")) return false;
+  return [glob, ...glob.split(/[{},]/)].some((part) => {
+    const name = part.slice(part.lastIndexOf("/") + 1).replaceAll("\\", "");
+    if (/^\**$/.test(name)) return false;
+    const source = name
+      .replace(/[.+^$()|]/g, "\\$&")
+      .replace(/\*+/g, ".*")
+      .replaceAll("?", ".")
+      .replaceAll("[!", "[^")
+      .replaceAll("{", "(?:")
+      .replaceAll("}", ")")
+      .replaceAll(",", "|");
+    try {
+      return new RegExp(`^(?:${source})$`, "i").test(".env");
+    } catch {
+      return false; // no glob either: a part of a brace group, or a lone `[`
+    }
+  });
+}
+
+/**
+ * What a `Grep` reads: its `path`, else the session's directory, and in it each
+ * hidden file its `glob` names (`.env*`). A `glob` that may match `.env`
+ * (`.e*`) needs review.
+ * @param {any} input
+ * @param {string | undefined} cwd
+ * @returns {import("../index").Action}
+ */
+function grep(input, cwd) {
+  const path = typeof input?.path === "string" ? input.path : field({ cwd }, "cwd");
+  const glob = typeof input?.glob === "string" ? input.glob : "";
+  const names = (glob.startsWith("!") ? "" : glob)
+    .split(/[{},]/)
+    .map((part) => part.slice(part.lastIndexOf("/") + 1).split(/[*?[]/)[0])
+    .filter((name) => /^\.[^.]/.test(name));
+  /** @type {import("../index").Action} */
+  const action = names.length
+    ? { type: "read_files", paths: [path, ...names.map((name) => `${path}/${name}`)] }
+    : { type: "fs_read", path };
+  if (!mayNameEnv(glob)) return action;
+  const reason = `the name filter \`${glob}\` may match a \`.env\`, whose secrets it would print`;
+  return { type: "unchecked", action, reason };
+}
+
+/**
  * The action one Claude Agent SDK tool call is decided as.
  * @param {string} tool
  * @param {unknown} input
@@ -72,21 +123,19 @@ export function claudeToolAction(tool, input, cwd) {
     case "WebSearch":
       return { type: "web_search", query: field(input, "query") };
     case "Grep":
-      return {
-        type: "fs_read",
-        path: typeof i?.path === "string" ? i.path : field({ cwd }, "cwd"),
-      };
+      return grep(input, cwd);
     case "Glob":
       return { type: "fs_read", path: globRoot(input, cwd) };
     default:
       break;
   }
   if (tool.startsWith("mcp__")) {
-    const { paths, unchecked } = pathsIn(input);
+    const { paths, commands, sqlPaths, unchecked } = pathsIn(input);
+    const named = [...new Set([...paths, ...commands, ...sqlPaths])];
     return {
       type: "mcp_tool",
       name: tool,
-      ...(paths.length ? { value_reads: paths } : {}),
+      ...(named.length ? { value_reads: named } : {}),
       ...(unchecked ? { unchecked } : {}),
     };
   }

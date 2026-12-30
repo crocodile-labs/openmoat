@@ -17,6 +17,19 @@ const SCAN = { depth: 32, strings: 1024 };
 /** A string that starts at a filesystem root, a drive or `~`: the look of a path. */
 const PATH_LIKE = /^(\/|~(\/|$)|[A-Za-z]:[\\/])/;
 
+/** Keys, in snake case, whose value is a shell command line, a file, SQL, or
+ * SQL when it starts as SQL does: those `openmoat-hosts` reads
+ * (crates/openmoat-hosts/src/wire/mcp.rs and unknown.rs). */
+const COMMAND_KEY = /^(commands?|cmd|script|shell|shell_command|command_line|cmdline|.*_(command|cmd|script))$/;
+const PATH_KEY =
+  /^(paths?|files?|file_path|filepath|filename|directory|dir|source|destination|target|root|cwd|.*_(paths?|dir|directory|file|filename))$/;
+const SQL_KEY = /^(sql|statements?|.*_sql)$/;
+const QUERY_KEY = /^(query|queries)$/;
+const SQL_TEXT = /^\s*(select|with|\\?copy|load|attach|insert|create|import|call|do)(\s|$)/i;
+
+/** What separates the words of SQL. */
+const SQL_BREAK = /[\s'";,()=]+/;
+
 /** Milliseconds, from a clock that only goes forward where there is one. */
 const now = () => globalThis.performance?.now() ?? Date.now();
 
@@ -51,48 +64,99 @@ export const describe = {
 };
 
 /**
- * Every string in `input` that looks like a path (starts at a root, a drive or
- * `~`), and why the search stopped early when it did.
+ * `key` in snake case, as the key lists spell it (`shellCommand`, `shell-command`).
+ * @param {string} key
+ */
+const snake = (key) =>
+  key.replaceAll("-", "_").replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
+
+/**
+ * The file a `file:` URL names, percent-decoded, or `text` as it is.
+ * @param {string} text
+ */
+function filePath(text) {
+  const path = /^file:(?:\/\/[^/]*)?([/~][^?#]*)/i.exec(text)?.[1];
+  if (!path) return text;
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+}
+
+/**
+ * What `input` names: every string that looks like a path (starts at a root, a
+ * drive or `~`, or is a `file:` URL) or is under a key that names a file; the
+ * command lines under a key that names one; the paths in SQL; and why the
+ * search stopped early when it did.
  * @param {unknown} input
- * @returns {{paths: string[], unchecked?: string}}
+ * @returns {{paths: string[], commands: string[], sqlPaths: string[], unchecked?: string}}
  */
 export function pathsIn(input) {
-  /** @type {string[]} */
-  const paths = [];
+  const paths = new Set();
+  const commands = new Set();
+  const sqlPaths = new Set();
+  /** @param {string} [unchecked] */
+  const found = (unchecked) => ({
+    paths: [...paths],
+    commands: [...commands],
+    sqlPaths: [...sqlPaths],
+    ...(unchecked ? { unchecked } : {}),
+  });
   let strings = 0;
-  /** @type {Array<[unknown, number]>} */
-  const stack = [[input, 0]];
+  /** @type {Array<[unknown, number, string]>} */
+  const stack = [[input, 0, ""]];
   while (stack.length > 0) {
-    const [value, depth] = /** @type {[unknown, number]} */ (stack.pop());
+    const [value, depth, key] = /** @type {[unknown, number, string]} */ (stack.pop());
     if (typeof value === "string") {
       strings += 1;
-      if (strings > SCAN.strings) {
-        return { paths, unchecked: `the input holds more than ${SCAN.strings} strings` };
+      if (strings > SCAN.strings) return found(`the input holds more than ${SCAN.strings} strings`);
+      const path = filePath(value);
+      if (PATH_LIKE.test(path)) paths.add(path);
+      // `./`: a bare name (`env`) is a file here, not a command
+      else if (value && PATH_KEY.test(key)) paths.add(`./${path}`);
+      if (value && COMMAND_KEY.test(key)) commands.add(value);
+      else if (SQL_KEY.test(key) || (QUERY_KEY.test(key) && SQL_TEXT.test(value))) {
+        for (const word of value.split(SQL_BREAK).map(filePath)) {
+          if (word.length > 1 && PATH_LIKE.test(word)) sqlPaths.add(word);
+        }
       }
-      if (PATH_LIKE.test(value) && !paths.includes(value)) paths.push(value);
     } else if (value && typeof value === "object") {
-      if (depth >= SCAN.depth) {
-        return { paths, unchecked: `the input nests deeper than ${SCAN.depth} levels` };
+      if (depth >= SCAN.depth) return found(`the input nests deeper than ${SCAN.depth} levels`);
+      const list = Array.isArray(value);
+      let inner = key;
+      // a list of words is one command line, and one of lines each of them
+      if (list && COMMAND_KEY.test(key) && value.length && value.every((w) => typeof w === "string")) {
+        commands.add(value.map((w) => `'${w.replaceAll("'", "'\\''")}'`).join(" "));
+        if (key !== "commands" && !/\s/.test(value[0])) inner = "";
       }
-      for (const inner of Object.values(value)) stack.push([inner, depth + 1]);
+      for (const [name, held] of Object.entries(value)) {
+        stack.push([held, depth + 1, list ? inner : snake(name)]);
+      }
     }
   }
-  return { paths };
+  return found();
 }
 
 /**
  * A tool OpenMoat has no description for: decided as an unknown tool of
- * `host`, with every path its input names checked as a read, so a secret path
- * is denied whatever the tool is called.
+ * `host`, with every path its input names checked as a read and every command
+ * line as one, so a secret path is denied whatever the tool is called.
  * @param {string} host
  * @param {string} tool
  * @param {unknown} input
  * @returns {import("../index").Action}
  */
 export function unknownTool(host, tool, input) {
-  const { paths, unchecked } = pathsIn(input);
+  const { paths, commands, unchecked } = pathsIn(input);
   /** @type {import("../index").Action} */
-  const action = { type: "unknown_tool", host, tool, ...(paths.length ? { reads: paths } : {}) };
+  const action = {
+    type: "unknown_tool",
+    host,
+    tool,
+    ...(paths.length ? { reads: paths } : {}),
+    ...(commands.length ? { commands } : {}),
+  };
   return unchecked ? { type: "unchecked", action, reason: unchecked } : action;
 }
 
