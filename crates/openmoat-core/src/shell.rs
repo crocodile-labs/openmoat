@@ -84,6 +84,7 @@ pub(crate) mod powershell;
 mod process_env;
 pub(crate) mod push;
 pub(crate) mod replaced;
+pub(crate) mod secret_files;
 mod sed;
 pub(crate) mod tables;
 #[cfg(test)]

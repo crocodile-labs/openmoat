@@ -164,14 +164,19 @@ fn searches_read_their_directory_and_where_the_pattern_climbs_to() {
 fn read_many_files_reads_each_include_up_to_its_first_wildcard() {
     assert_eq!(
         action("read_many_files"),
-        workspace_wide(Action::ReadFiles {
-            paths: vec![
-                "README.md".into(),
-                "docs".into(),
-                "/p".into(),
-                "/home/dev/.ssh".into(),
-            ]
-        })
+        Some(Action::unchecked(
+            workspace_wide(Action::ReadFiles {
+                paths: vec![
+                    "README.md".into(),
+                    "docs".into(),
+                    "/p".into(),
+                    "/home/dev/.ssh".into(),
+                ]
+            })
+            .unwrap(),
+            "the name filter `/home/dev/.ssh/id_*` may match a file that holds a secret, \
+             which it would print",
+        ))
     );
     for bad in [json!({}), json!({"include": []}), json!({"include": [7]})] {
         assert!(

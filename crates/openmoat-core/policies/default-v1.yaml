@@ -1744,12 +1744,14 @@ review:
     env.set: ["CDPATH"]
   # `@hidden-reads <program>` atoms: a search told to open ignored files and hidden ones
   # alike (`rg -uu`, `rg --no-ignore --hidden`) without a file type or name to narrow it,
-  # one whose name filter matches `.env` (`-g '.e*'`), or `git cat-file --batch`, which
-  # takes the names of what it prints on its stdin
+  # one whose name filter may match a secret's file (`-g '.e*'`, `-g '*.pem'`), a `find`
+  # with such a filter that runs a command on what it finds, a list of such files piped
+  # into one that opens them (`| xargs cat`), or `git cat-file --batch`, which takes the
+  # names of what it prints on its stdin
   - id: hidden-reads
-    reason: reads ignored and hidden files, where secrets such as .env are kept
-    title: searching ignored and hidden files
-    why: these files are where a project keeps its secrets, and what the search finds is printed
+    reason: reads files where secrets such as .env and private keys may be kept
+    title: searching files that may hold secrets
+    why: ignored files, hidden ones and keys are where secrets are kept, and what the search finds is printed
     shell: ["@hidden-reads *"]
   # `@tool-option <tool> <option>` atoms: an option of a tool `dev-shell` or `dev-tools`
   # allows that loads code from a file or the command line (`npm test --node-options=…`,

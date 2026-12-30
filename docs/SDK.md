@@ -166,9 +166,12 @@ and every string in its input that starts at a root, a drive or `~` is checked a
 so `~/.ssh/id_ed25519` is denied whatever the tool is called. So is a string under a key that
 names a file (`path`, `file`), and one under a key that names a command (`command`, `cmd`,
 `script`) is decided as that command: `{ command: "npm publish" }` gets the verdict it gets in
-a shell. Under the default policy an unknown tool otherwise defers. For an `mcp__…` tool of
-the Claude Agent SDK the same strings, and the paths in SQL, are checked against `deny`
-rules only, as `openmoat guard` does. An input nested deeper than 32 levels or holding more than
+a shell. The paths an SQL text names (`sql`, `statement`, or a `query` that starts as SQL does) are
+checked as reads too, and what a write-shaped tool names (`saveReport`, `delete_file`), or the
+key `destination` or `target`, also as a write. Under the default policy an unknown tool otherwise
+defers. For an `mcp__…` tool of the Claude Agent SDK the same strings are checked as reads against
+`deny` rules only, and the files such a tool may write (under a key that names a file) as writes
+against every rule, as `openmoat guard` does. An input nested deeper than 32 levels or holding more than
 1024 strings is not searched in full and needs review.
 
 ### Options

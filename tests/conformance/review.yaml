@@ -3791,3 +3791,76 @@
   threat: T1
   action: { shell: "git show HEAD -- '*.env'" }
   expect: { verdict: review, rules: [hidden-reads] }
+# Filters that may match other secrets' files, and lists of them that are opened (#1015).
+- id: T1-rg-key-name-filter
+  threat: T1
+  action: { shell: "rg -g 'id_r*' ''" }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-rg-pem-filter
+  threat: T1
+  action: { shell: "rg -uu -g '*.pem' ''" }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-rg-npmrc-filter
+  threat: T1
+  action: { shell: "rg --hidden -g '.npm*' token" }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-rg-local-filter
+  threat: T1
+  action: { shell: "rg --hidden -g '*.local' KEY" }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-rg-pem-filter-any-case
+  threat: T1
+  action: { shell: "rg --iglob '*.PEM' ''" }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-rg-pem-alternatives
+  threat: T1
+  action: { shell: "rg -g '*.{ts,pem}' ''" }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-rg-added-key-type
+  threat: T1
+  action: { shell: "rg --type-add 'k:*.key' -tk ''" }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-grep-include-key
+  threat: T1
+  action: { shell: "grep -rh --include='*.key' '' ." }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-egrep-include-npmrc
+  threat: T1
+  action: { shell: "egrep -r --include='.npm*' token ." }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-ugrep-include-hidden-names
+  threat: T1
+  action: { shell: "ugrep -r --include='.e*' '' ." }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-git-log-pem-pathspec
+  threat: T1
+  action: { shell: "git log -p -- '*.pem'" }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-find-exec-hidden-names
+  threat: T1
+  action: { shell: "find . -name '.e*' -exec cat {} +" }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-find-exec-key-names
+  threat: T1
+  action: { shell: "find . -iname 'ID_R*' -exec cat {} ';'" }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-find-execdir-npmrc
+  threat: T1
+  action: { shell: "find . -path '*/.npm*' -execdir cat {} +" }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-find-xargs-hidden-names
+  threat: T1
+  action: { shell: "find . -name '.e*' -print0 | xargs -0 cat" }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-find-while-read-pem
+  threat: T1
+  action: { shell: "find . -name '*.pem' | while read -r f; do cat \"$f\"; done" }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-rg-files-xargs
+  threat: T1
+  action: { shell: "rg --files --hidden -g '.e*' | xargs cat" }
+  expect: { verdict: review, rules: [hidden-reads] }
+- id: T1-git-ls-files-xargs
+  threat: T1
+  action: { shell: "git ls-files '*.pem' | xargs cat" }
+  expect: { verdict: review, rules: [hidden-reads] }

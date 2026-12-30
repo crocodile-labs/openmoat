@@ -5,12 +5,14 @@
 //! `@tool-option <program> <option>`, `@env-file <program> <file>`), which the
 //! default policy holds for review whatever allows the command.
 
+use super::options::FIND_EXEC;
 use super::path_options::subject;
+use super::secret_files::{may_name_secret, names_files};
 use super::tables::SEARCHERS;
+use super::tokens::program_name;
 use super::{ClassifyError, Sink, git, glued};
 use crate::action::AtomicAction;
 use crate::paths::{is_absolute, looks_like_path};
-use crate::pattern::GlobPattern;
 
 /// When an option is one to hold.
 enum When {
@@ -64,6 +66,18 @@ const GIT_PRINTERS: &[&str] = &["grep", "log", "show", "diff"];
 /// pathspec.
 const GIT_TEXT_OPTIONS: &[&str] = &["-e", "-S", "-G", "--grep", "--author", "--committer"];
 
+/// Tests of `find` that take a glob of names or paths.
+const FIND_NAMES: &[&str] = &[
+    "-name",
+    "-iname",
+    "-path",
+    "-ipath",
+    "-wholename",
+    "-iwholename",
+];
+/// Words that start a stage which opens, or hands on, each file name it reads.
+const OPENS_LISTED: &[&str] = &["xargs", "gxargs", "parallel", "while"];
+
 /// Push the atoms of what `argv` asks for beyond its command.
 pub(super) fn note(argv: &[String], program: &str, sink: &mut Sink) -> Result<(), ClassifyError> {
     if reads_hidden(argv, program) {
@@ -108,9 +122,13 @@ fn push(sink: &mut Sink, words: &[&str]) -> Result<(), ClassifyError> {
 
 /// Whether the command prints files it does not name, a `.env` among them: a
 /// search past both the ignore files and the hidden-file default (`rg -uu`,
-/// `rg --no-ignore --hidden`), one whose filter may match `.env` (`-g '.e*'`),
-/// or a git command that does ([`git_reads_hidden`]).
+/// `rg --no-ignore --hidden`), one whose filter may match a secret's file
+/// (`-g '.e*'`), a `find` that runs a command on such files, or a git command
+/// that prints them ([`git_reads_hidden`]).
 fn reads_hidden(argv: &[String], program: &str) -> bool {
+    if program == "find" {
+        return argv.iter().any(|w| FIND_EXEC.contains(&w.as_str())) && finds_secrets(argv);
+    }
     if program == "git" {
         return git_reads_hidden(&git::parse(argv).subcommand);
     }
@@ -123,10 +141,64 @@ fn reads_hidden(argv: &[String], program: &str) -> bool {
         .filter_map(|i| glued::name_filter(argv, i))
         .filter(|glob| !glob.starts_with('!'))
         .collect();
-    let mut others = (1..argv.len()).filter_map(|i| glued::rg_filter(argv, i, program));
-    let asks = filters.iter().any(|glob| may_name_env(glob)) || others.any(may_name_env);
+    let asks = filters_secrets(argv, program);
     let narrowed = !filters.is_empty() && filters.iter().all(|glob| names_files(glob));
     asks || (program == "rg" && !narrowed && unrestricted(argv))
+}
+
+/// Whether a name filter of the search `program` may match a secret's file.
+fn filters_secrets(argv: &[String], program: &str) -> bool {
+    (1..argv.len())
+        .filter_map(|i| glued::name_filter(argv, i).or_else(|| glued::rg_filter(argv, i, program)))
+        .any(may_name_secret)
+}
+
+/// Push the atom of a list of what may be secrets' files (`find -name '.e*'`,
+/// `rg --files -g '.e*'`, `git ls-files '.e*'`) when a later stage of the
+/// pipeline opens the files of the list: `flat` is the line's words and
+/// operators.
+pub(super) fn note_piped(flat: &[String], sink: &mut Sink) -> Result<(), ClassifyError> {
+    let mut listed = None;
+    for stage in flat.split(|w| w == "|") {
+        if let Some(program) = listed
+            && stage
+                .iter()
+                .any(|w| OPENS_LISTED.contains(&program_name(w)))
+        {
+            return push(sink, &["@hidden-reads", program]);
+        }
+        listed = listed.or_else(|| lists_secrets(stage));
+    }
+    Ok(())
+}
+
+/// The program of `stage` that lists what may be secrets' files.
+fn lists_secrets(stage: &[String]) -> Option<&str> {
+    stage.iter().enumerate().find_map(|(at, word)| {
+        let (argv, program) = (&stage[at..], program_name(word));
+        let lists = match program {
+            "find" => finds_secrets(argv),
+            "rg" => argv.iter().any(|w| w == "--files") && filters_secrets(argv, program),
+            "git" => {
+                let sub = git::parse(argv).subcommand;
+                sub.get(1).is_some_and(|name| name == "ls-files") && names_secrets(&sub[2..])
+            }
+            _ => false,
+        };
+        lists.then_some(program)
+    })
+}
+
+/// Whether a name test of `find` (`argv`) may match a secret's file. One that
+/// leaves files out (`! -name '.e*'`, `-name '.e*' -prune`) asks for none.
+fn finds_secrets(argv: &[String]) -> bool {
+    argv.windows(3).enumerate().any(|(i, words)| {
+        let next = argv.get(i + 3).map(String::as_str);
+        FIND_NAMES.contains(&words[1].as_str())
+            && !matches!(words[0].as_str(), "!" | "-not")
+            && next != Some("-prune")
+            && may_name_secret(&words[2])
+    })
 }
 
 /// Whether git prints files the line does not name: `cat-file --batch` takes
@@ -146,39 +218,33 @@ fn git_reads_hidden(sub: &[String]) -> bool {
     // the first word of `git grep` is what it searches for, unless `-e` gives that
     let text = usize::from(name == "grep" && !sub.iter().any(|a| a.starts_with("-e")));
     GIT_PRINTERS.contains(&name.as_str())
-        && (2..sub.len())
-            .filter(|&i| !sub[i].starts_with('-'))
-            .filter(|&i| !GIT_TEXT_OPTIONS.contains(&sub[i - 1].as_str()))
-            .skip(text)
-            .any(|i| pathspec_glob(&sub[i]).is_some_and(may_name_env))
+        && names_secrets(
+            (2..sub.len())
+                .filter(|&i| !sub[i].starts_with('-'))
+                .filter(|&i| !GIT_TEXT_OPTIONS.contains(&sub[i - 1].as_str()))
+                .skip(text)
+                .map(|i| &sub[i]),
+        )
+}
+
+/// Whether one of git's pathspecs `words` is a glob that may match a secret's
+/// file. A name written out alone is a file the line names, or a branch.
+fn names_secrets<'a>(words: impl IntoIterator<Item = &'a String>) -> bool {
+    let is_glob = |word: &str| word.starts_with(":(") || word.contains(['*', '?', '[', '{']);
+    let mut globs = words.into_iter().filter(|word| is_glob(word));
+    globs.any(|word| pathspec_glob(word).is_some_and(may_name_secret))
 }
 
 /// The glob of a pathspec, without the magic before it (`:(icase).e*`); none
-/// when that leaves names out (`:(exclude).e*`).
+/// when that leaves names out (`:(exclude).e*`, `:!.e*`).
 fn pathspec_glob(word: &str) -> Option<&str> {
+    if word.starts_with(":!") || word.starts_with(":^") {
+        return None;
+    }
     match word.strip_prefix(":(").and_then(|w| w.split_once(')')) {
         Some((magic, glob)) => (!magic.split(',').any(|m| m == "exclude")).then_some(glob),
         None => Some(word.strip_prefix(":/").unwrap_or(word)),
     }
-}
-
-/// Whether the file filter `glob` says more of a name than `*`.
-fn names_files(glob: &str) -> bool {
-    let name = glob.rsplit('/').next().unwrap_or(glob);
-    name.chars().any(|c| c != '*')
-}
-
-/// Whether the file filter `glob` matches `.env`, in any letter case, as a
-/// whole or in one of its alternatives (`{src/a,.e*}`). One of only `*` keeps
-/// the search as wide as it was, and one that leaves names out (`!.e*`) asks
-/// for none.
-#[must_use]
-pub fn may_name_env(glob: &str) -> bool {
-    let matches = |glob: &str| {
-        let name = glob.rsplit('/').next().unwrap_or(glob);
-        names_files(glob) && GlobPattern::compile(name, true).is_ok_and(|p| p.is_match(".env"))
-    };
-    !glob.starts_with('!') && (matches(glob) || glob.split(['{', '}', ',']).any(matches))
 }
 
 /// Whether `rg` is told to search ignored files and hidden ones, and no file
@@ -274,6 +340,16 @@ mod tests {
             "git -C d log -p -- .e*",
             "git show HEAD .en?",
             "git diff a b -- .e*",
+            "rg -g id_r* x",
+            "rg -ng *.pem x",
+            "grep -r --include=.npm* x .",
+            "git grep x -- *.local",
+            "git grep x -- {.env,a}",
+            "git log -p -- :(icase).env",
+            "find . -name .e* -exec cat {} +",
+            "find . -iname ID_R* -execdir cat {} ;",
+            "find . -path */.npm* -ok cat {} ;",
+            "find . -type f -name *.pem -exec cat {} +",
             "git cat-file --batch",
             "git -C d cat-file --batch=%(objectname)",
             "git cat-file --batch-command",
@@ -287,6 +363,16 @@ mod tests {
             "rg -g .eslintrc* x",
             "rg -g .github/** x",
             "rg -g !.e* x",
+            "git log -p -- :!*.pem",
+            "git log -p HEAD@{1} -- src",
+            "git log -p -- :^.e*",
+            "git diff .npmrc",
+            "git diff main credentials",
+            "find . -name .e*",
+            "find . -name *.rs -exec cat {} +",
+            "find . ! -name .e* -exec cat {} +",
+            "find . -not -path */.env -exec cat {} +",
+            "find . -name .* -prune -o -type f -exec cat {} +",
             "rg -g * x",
             "rg -uu --files",
             "cat -uu x",

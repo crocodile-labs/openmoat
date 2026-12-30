@@ -12,7 +12,7 @@ use crate::lexer::{Operator, Token, Word};
 use crate::shell::options::transfer::{self, Client};
 use crate::shell::tables::SOURCE_BUILTINS;
 use crate::shell::tokens::program_name;
-use crate::shell::{ClassifyError, ShellContext, Sink};
+use crate::shell::{ClassifyError, ShellContext, Sink, held};
 
 /// The atoms of `<inner> | <interpreter>` for every command substitution in
 /// `code`, those of the words a shell runs as its program: the outer shell replaces
@@ -139,6 +139,7 @@ pub(super) fn push(tokens: &[Token], sink: &mut Sink) -> Result<(), ClassifyErro
     if starts.len() < 2 {
         return Ok(());
     }
+    held::note_piped(&flat, sink)?;
     for &start in &starts[..starts.len() - 1] {
         sink.push(AtomicAction::Pipeline {
             argv: flat[start..].to_vec(),

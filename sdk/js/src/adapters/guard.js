@@ -25,7 +25,15 @@ const PATH_KEY =
   /^(paths?|files?|file_path|filepath|filename|directory|dir|source|destination|target|root|cwd|.*_(paths?|dir|directory|file|filename))$/;
 const SQL_KEY = /^(sql|statements?|.*_sql)$/;
 const QUERY_KEY = /^(query|queries)$/;
-const SQL_TEXT = /^\s*(select|with|\\?copy|load|attach|insert|create|import|call|do)(\s|$)/i;
+const SQL_TEXT =
+  /^[\s(]*(--|\/\*|(select|with|\\?copy|load|attach|insert|create|import|call|do|explain|vacuum)(\s|$))/i;
+
+/** Words that make a tool's name write-shaped, and the keys that name what is
+ * written whatever the tool is called: `WRITE_VERBS` in
+ * crates/openmoat-hosts/src/lib.rs. */
+const WRITE_VERB =
+  /write|edit|create|move|rename|delete|remove|append|mkdir|copy|save|patch|update|download|screenshot|snapshot|trace/;
+const WRITTEN_KEY = /^(destination|target)$/;
 
 /** What separates the words of SQL. */
 const SQL_BREAK = /[\s'";,()=]+/;
@@ -85,20 +93,31 @@ function filePath(text) {
 }
 
 /**
+ * Whether the name of `tool`, without its MCP server, says it writes files.
+ * @param {string} tool
+ */
+const writeShaped = (tool) => WRITE_VERB.test(tool.slice(tool.lastIndexOf("__") + 1).toLowerCase());
+
+/**
  * What `input` names: every string that looks like a path (starts at a root, a
  * drive or `~`, or is a `file:` URL) or is under a key that names a file; the
- * command lines under a key that names one; the paths in SQL; and why the
- * search stopped early when it did.
+ * command lines under a key that names one; the paths in SQL; the files under
+ * a key that names one which `tool` may write, by its name or the key's; and
+ * why the search stopped early when it did.
  * @param {unknown} input
- * @returns {{paths: string[], commands: string[], sqlPaths: string[], unchecked?: string}}
+ * @param {string} [tool]
+ * @returns {{paths: string[], writes: string[], commands: string[], sqlPaths: string[], unchecked?: string}}
  */
-export function pathsIn(input) {
+export function pathsIn(input, tool = "") {
+  const mayWrite = writeShaped(tool);
   const paths = new Set();
+  const writes = new Set();
   const commands = new Set();
   const sqlPaths = new Set();
   /** @param {string} [unchecked] */
   const found = (unchecked) => ({
     paths: [...paths],
+    writes: [...writes],
     commands: [...commands],
     sqlPaths: [...sqlPaths],
     ...(unchecked ? { unchecked } : {}),
@@ -112,9 +131,11 @@ export function pathsIn(input) {
       strings += 1;
       if (strings > SCAN.strings) return found(`the input holds more than ${SCAN.strings} strings`);
       const path = filePath(value);
-      if (PATH_LIKE.test(path)) paths.add(path);
+      const isFile = value !== "" && PATH_KEY.test(key);
       // `./`: a bare name (`env`) is a file here, not a command
-      else if (value && PATH_KEY.test(key)) paths.add(`./${path}`);
+      const named = PATH_LIKE.test(path) ? path : `./${path}`;
+      if (isFile || named === path) paths.add(named);
+      if (isFile && (mayWrite || WRITTEN_KEY.test(key))) writes.add(named);
       if (value && COMMAND_KEY.test(key)) commands.add(value);
       else if (SQL_KEY.test(key) || (QUERY_KEY.test(key) && SQL_TEXT.test(value))) {
         for (const word of value.split(SQL_BREAK).map(filePath)) {
@@ -140,21 +161,25 @@ export function pathsIn(input) {
 
 /**
  * A tool OpenMoat has no description for: decided as an unknown tool of
- * `host`, with every path its input names checked as a read and every command
- * line as one, so a secret path is denied whatever the tool is called.
+ * `host`, with every path its input or the SQL in it names checked as a read,
+ * those it may write as a write too, and every command line as one, so a
+ * secret path is denied whatever the tool is called.
  * @param {string} host
  * @param {string} tool
  * @param {unknown} input
  * @returns {import("../index").Action}
  */
 export function unknownTool(host, tool, input) {
-  const { paths, commands, unchecked } = pathsIn(input);
+  const { paths, writes, commands, sqlPaths, unchecked } = pathsIn(input, tool);
+  const reads = [...new Set([...paths, ...sqlPaths])];
+  const written = writeShaped(tool) ? paths : writes;
   /** @type {import("../index").Action} */
   const action = {
     type: "unknown_tool",
     host,
     tool,
-    ...(paths.length ? { reads: paths } : {}),
+    ...(reads.length ? { reads } : {}),
+    ...(written.length ? { writes: written } : {}),
     ...(commands.length ? { commands } : {}),
   };
   return unchecked ? { type: "unchecked", action, reason: unchecked } : action;

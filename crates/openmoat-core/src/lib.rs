@@ -117,12 +117,12 @@ pub mod mint {
 pub use shell::cwd::leaves_unknown_directory;
 pub use shell::database::paths_in_sql;
 pub use shell::glued::names_in_glob;
-pub use shell::held::may_name_env;
 pub use shell::installs::locked::{LockInstall, Reads as LockReads};
 pub use shell::installs::package_atoms;
 pub use shell::powershell::{POWERSHELL, is_powershell};
 pub use shell::push::Push;
 pub use shell::replaced::replaced_files;
+pub use shell::secret_files::may_name_secret;
 pub use staging::{DEFAULT_OUTSIDE_FOLDERS, DEFAULT_OUTSIDE_READS, StagingSettings};
 pub use taint::{TaintSettings, TrifectaVerdict};
 pub use verdict::{Decision, Notice, OLD_REVIEW, UnknownVerdict, Verdict};

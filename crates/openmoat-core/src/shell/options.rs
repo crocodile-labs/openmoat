@@ -13,7 +13,7 @@ use super::{ClassifyError, ShellContext, Sink};
 use crate::action::AtomicAction;
 
 /// `find` actions whose arguments, up to `;` or `+`, are a command to run.
-const FIND_EXEC: &[&str] = &["-exec", "-execdir", "-ok", "-okdir"];
+pub(super) const FIND_EXEC: &[&str] = &["-exec", "-execdir", "-ok", "-okdir"];
 
 /// `outer` holds the command substitutions of each of `argv`'s words, as the
 /// shell that runs the command expands them (empty when unknown), so `find
