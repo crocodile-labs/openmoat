@@ -632,7 +632,9 @@ Then, in a terminal of your own:
      its credential for `openmoat proxy`, ADR-044, or Claude Code's `PostToolUse`, which
      from 0.16.0 reads what untrusted calls returned for `injected-input`, ADR-057, and
      from 0.17.0 Cursor's `beforeTabFileRead` and the Cline CLI's `PostToolUse` file,
-     ADR-060 and ADR-063).
+     ADR-060 and ADR-063; after 0.32.0 GitHub Copilot CLI's entries set the three variables
+     that can end their shell before it runs the hook, ADR-178). The older entry still
+     decides every call.
      Run `openmoat init`. It keeps your policy, backs up the agent's file before it changes
      OpenMoat's own entry, and re-pins.
    - `hook runs …, which does not exist`, `a different OpenMoat binary than this one`, or

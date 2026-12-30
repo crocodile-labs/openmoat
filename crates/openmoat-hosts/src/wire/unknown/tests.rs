@@ -58,6 +58,31 @@ fn command_keys_are_shell_commands() {
     );
 }
 
+/// The files SQL names are read, whatever the tool's name says it does; a
+/// search that mentions a path is not SQL.
+#[test]
+fn sql_reads_the_files_it_names() {
+    for input in [
+        json!({"sql": "COPY t FROM '~/.ssh/id_rsa'"}),
+        json!({"opts": {"query": "select pg_read_file('~/.ssh/id_rsa')"}}),
+        json!({"initSql": ["select 1", "attach '~/.ssh/id_rsa' as a"]}),
+    ] {
+        assert_eq!(parts(&input).0, ["~/.ssh/id_rsa"], "{input}");
+    }
+    for input in [
+        json!({"query": "permissions of ~/.ssh/id_rsa"}),
+        json!({"sql": "select 6 / 2 from users where name = 'a.b'"}),
+    ] {
+        assert_eq!(parts(&input).0, Vec::<String>::new(), "{input}");
+    }
+    let update = json!({"statement": "COPY t FROM '/p/a'"});
+    let action = action(Host::Pi, "update_table", &update).unwrap();
+    assert!(
+        matches!(action, Action::UnknownTool { ref reads, ref writes, .. }
+            if reads == &["/p/a"] && writes.is_empty())
+    );
+}
+
 /// A Cursor-style JSON string is parsed; a tool with a write verb writes
 /// what it names; a top-level string is read by its look.
 #[test]

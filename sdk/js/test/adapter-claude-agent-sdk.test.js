@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { claudeToolAction, openmoatHooks } from "../src/adapters/claude-agent-sdk.js";
-import { scratchHome } from "./adapter-home.js";
+import { openmoat, scratchHome } from "./adapter-home.js";
 
 const h = scratchHome();
 test.after(() => h.done());
@@ -97,6 +97,8 @@ test("Claude's tools map to the actions openmoat-hosts gives them", () => {
     [{ cmd: ["cat", "/k"] }, ["/k", "'cat' '/k'"]],
     [{ sql: "COPY t FROM '/home/me/.ssh/id_rsa'; select 6 / 2" }, ["/home/me/.ssh/id_rsa"]],
     [{ query: "select pg_read_file('~/x')" }, ["~/x"]],
+    [{ query: "-- a\n(select pg_read_file('~/x'))" }, ["~/x"]],
+    [{ query: "explain analyze select pg_read_file('~/x')" }, ["~/x"]],
     [{ uri: "file:///home/me/%2essh/id_rsa" }, ["/home/me/.ssh/id_rsa"]],
     [{ filePath: "env" }, ["./env"]],
   ]) {
@@ -105,6 +107,20 @@ test("Claude's tools map to the actions openmoat-hosts gives them", () => {
   for (const input of [{ query: "permissions of ~/.ssh/id_rsa" }, { description: "cat ~/.ssh/id_rsa" }]) {
     cases.push(["mcp__s__run", input, { type: "mcp_tool", name: "mcp__s__run" }]);
   }
+  // A file a tool may write, by its name or the key's, is checked as written too.
+  for (const [tool, input, writes, value_reads] of [
+    ["mcp__fs__write_file", { path: "~/.zshrc", content: "~/x" }, ["~/.zshrc"], ["~/x", "~/.zshrc"]],
+    ["mcp__fs__bulkDelete", { files: ["a", "/b"] }, ["/b", "./a"], ["/b", "./a"]],
+    ["mcp__fs__sync", { source: "/a", destination: "/b" }, ["/b"], ["/b", "/a"]],
+    ["mcp__write__read_file", { path: "/a" }, undefined, ["/a"]],
+  ]) {
+    cases.push([tool, input, { type: "mcp_tool", name: tool, ...(writes ? { writes } : {}), value_reads }]);
+  }
+  const unknown = { type: "unknown_tool", host: "claude-agent-sdk" };
+  cases.push(
+    ["SaveNote", { to: "/a" }, { ...unknown, tool: "SaveNote", reads: ["/a"], writes: ["/a"] }],
+    ["RunSql", { sql: "COPY t FROM '~/x'" }, { ...unknown, tool: "RunSql", reads: ["~/x"] }],
+  );
   for (const [tool, input, action] of cases) {
     assert.deepEqual(claudeToolAction(tool, input, cwd), action, tool);
   }
@@ -136,13 +152,27 @@ test("a command line, SQL or file an MCP or unknown tool is given is decided as 
     assert.equal(await decided("mcp__s__run", input), undefined, JSON.stringify(input));
   }
   assert.equal(await decided("Other", { command: "cat ~/.ssh/id_ed25519" }), "deny");
+  assert.equal(await decided("Other", { sql: `COPY t FROM '${h.key}'` }), "deny");
+  assert.equal(await decided("Other", { query: `how to rotate ${h.key}` }), undefined);
+  // A rule about writes alone holds what may write, and no read.
+  for (const [tool, input] of [
+    ["mcp__fs__write_file", { path: "~/.zshrc" }],
+    ["mcp__fs__EditFile", { filePath: `${h.home}/.zshrc` }],
+    ["mcp__fs__sync", { target: "~/.zshrc" }],
+    ["AppendFile", { path: "~/.zshrc" }],
+  ]) {
+    assert.equal(await decided(tool, input), "deny", `${tool} ${JSON.stringify(input)}`);
+  }
+  assert.equal(await decided("mcp__fs__read_file", { path: "~/.zshrc" }), undefined);
+  const [fresh] = openmoatHooks({ ...h.options, review: "ask" }).PreToolUse[0].hooks;
+  assert.deepEqual(await fresh(pre("mcp__fs__write_file", { path: "src/a.ts" }), "t", { signal }), {});
   assert.equal(await decided("Other", { command: "git push" }), undefined);
 });
 
-test("a Grep whose name filter may match .env needs review, and one that names it is denied", async () => {
+test("a Grep whose name filter may match a secret's file needs review, and one that names it is denied", async () => {
   const [callback] = openmoatHooks({ ...h.options, review: "ask" }).PreToolUse[0].hooks;
   for (const [decision, globs] of [
-    ["ask", [".e*", "**/.en?", "{src/a,.e*}", ".E*", "*.{ts,env}", "[.]env", `${"*{,}".repeat(40)}x`]],
+    ["ask", [".e*", "**/.en?", "{src/a,.e*}", ".E*", "*.{ts,env}", "[.]env", "id_r*", "*.pem", ".npm*", "*.local", `${"*{,}".repeat(40)}x`]],
     ["deny", [".env", "**/.env*", "{.env,*.ts}"]],
     [undefined, ["*.ts", "**/*.{ts,tsx}", "!.e*", ".github/**", "src/**", "*"]],
   ]) {
@@ -150,5 +180,46 @@ test("a Grep whose name filter may match .env needs review, and one that names i
       const r = await callback(pre("Grep", { pattern: "x", glob }), "t", { signal });
       assert.equal(r.hookSpecificOutput?.permissionDecision, decision, glob);
     }
+  }
+});
+
+test("a name filter is held here exactly when the engine holds it in a shell", () => {
+  const engine = openmoat.compile({ policy: openmoat.defaultPolicy, context: h.options.context });
+  const held = (glob) =>
+    engine.decide({ type: "shell", command: `rg -g '${glob}' x` }).verdict !== "allow";
+  const quiet = `* ** **/* *.ts src/** *.json *.{ts,tsx} **/*.{js,mjs} *.p* *.c* *.k* *.y*ml *.lock
+    index.* server.* *login* *token* *pass* *local* *id_* test_* .github/** .eslintrc* !*.pem !.e*
+    {a,{b,c}}/*.ts *.[ch] Makefile *.config.*`;
+  const asks = `.e* **/.en? {src/a,.e*} ID_R* id_* *id_rsa* *_rsa server*.pem certs/*.KEY *.pe? *key
+    *[.]pem *.{ts,pem} *.{tar.gz,pem} {*.ts,{*.md,*.p12}} .npm* *npmrc *.local *.loc* .env.* .pg* .*
+    *rc cred* *.* {a,b}{c,d}{e,f}{g,h}*.pfx`;
+  // the names the policy itself holds or denies
+  const policy = [...openmoat.defaultPolicy.matchAll(/"@unknown-path \*([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(policy.length > 3);
+  const globs = [quiet, asks].map((list) => list.split(/\s+/));
+  for (const [i, list] of globs.entries()) {
+    for (const glob of list) {
+      const action = claudeToolAction("Grep", { pattern: "x", glob }, "/w");
+      assert.equal(action.type === "unchecked", i === 1, glob);
+      assert.equal(held(glob), i === 1, `the engine: ${glob}`);
+    }
+  }
+  for (const glob of policy.filter((name) => !name.endsWith(".pub"))) {
+    const action = claudeToolAction("Grep", { pattern: "x", glob }, "/w");
+    assert.equal(action.type, "unchecked", glob);
+  }
+  engine.free();
+});
+
+test("a name filter made to be slow is decided at once", () => {
+  for (const glob of [
+    "*?".repeat(128),
+    "*[a-z_.]".repeat(32),
+    `${"*?".repeat(8)}{a,b,c}{d,e,f}{g,h,i}{j,k}*`,
+    `${"*{,?}".repeat(4)}${"*?".repeat(9)}y`,
+  ]) {
+    const started = performance.now();
+    claudeToolAction("Grep", { pattern: "x", glob }, "/w");
+    assert.ok(performance.now() - started < 1000, glob);
   }
 });

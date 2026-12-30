@@ -1751,7 +1751,8 @@ something OpenMoat claims to stop.
   `Glob` and `Grep` are checked as reads of their search directory, as before:
   `Glob` returns names, not contents, and `Grep` searches the whole directory,
   and reads each hidden file its `glob` filter asks for by name (`.env`, `**/.env*`); a
-  filter that may match `.env` without naming it (`.e*`) needs review. The other agents'
+  filter that may match a secret's file without naming a `.env` (`.e*`, `id_r*`, `*.pem`)
+  needs review. The other agents'
   content searches are read the same way.
 - **The terminal check is not a boundary.** `openmoat allow`, `openmoat policy edit`, `openmoat secret`, `openmoat trust`, `openmoat uninstall`,
   `openmoat sandbox sync`, `openmoat mcp accept`/`wrap`/`unwrap`, `openmoat proxy ca init` and `openmoat doctor --accept` check

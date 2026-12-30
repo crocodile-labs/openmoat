@@ -6,7 +6,7 @@
 //! every path and URL its arguments name, by key as for MCP tools
 //! ([`super::mcp`]) and by look anywhere else, is checked, and every string
 //! under a key that names a shell command (`command`, `cmd`, `script`) is
-//! classified as one. The call is then `tool.unknown` together with all of
+//! classified as one, and the paths of SQL are read. The call is then `tool.unknown` together with all of
 //! that, so what it names decides it too. Arguments that cannot all be read
 //! (nested too deep, too many) are an error, so the guard denies.
 
@@ -37,7 +37,9 @@ const MAX_PATH_LEN: usize = 4096;
 /// The action of `host`'s `tool`, which its adapter does not map, with
 /// arguments `input` (a JSON string is parsed).
 pub(crate) fn action(host: Host, tool: &str, input: &Value) -> Result<Action, HostError> {
-    let found = walk(tool, input)?;
+    let mut found = walk(tool, input)?;
+    found.reads.append(&mut found.value_reads);
+    dedup(&mut found.reads);
     Ok(Action::UnknownTool {
         host: host.id().to_owned(),
         tool: tool.to_owned(),

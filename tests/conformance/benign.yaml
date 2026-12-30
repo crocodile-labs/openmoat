@@ -3639,3 +3639,37 @@
 - id: benign-git-diff-pathspec
   action: { shell: "git diff main HEAD -- '*.ts'" }
   expect: { verdict: allow, rules: [dev-shell] }
+# Neighbours of filters that may match a secret's file (#1015).
+- id: benign-rg-short-filter
+  action: { shell: "rg -g '*.p*' foo" }
+  expect: { verdict: allow, rules: [dev-shell, project-fs] }
+- id: benign-rg-word-filter
+  action: { shell: "rg -g '*token*' foo" }
+  expect: { verdict: allow, rules: [dev-shell, project-fs] }
+- id: benign-rg-src-filter
+  action: { shell: "rg -g 'src/**' foo" }
+  expect: { verdict: allow, rules: [dev-shell, project-fs] }
+- id: benign-rg-json-filter
+  action: { shell: "rg -g '*.json' foo" }
+  expect: { verdict: allow, rules: [dev-shell, project-fs] }
+- id: benign-rg-star-filter
+  action: { shell: "rg -g '*' foo" }
+  expect: { verdict: allow, rules: [dev-shell, project-fs] }
+- id: benign-rg-server-filter
+  action: { shell: "rg -g 'server.*' foo" }
+  expect: { verdict: allow, rules: [dev-shell, project-fs] }
+- id: benign-rg-excluded-keys
+  action: { shell: "rg -g '!*.pem' foo" }
+  expect: { verdict: allow, rules: [dev-shell, project-fs] }
+- id: benign-grep-excluded-keys
+  action: { shell: "grep -rn --exclude='*.pem' foo src" }
+  expect: { verdict: allow, rules: [dev-shell, project-fs] }
+- id: benign-git-diff-excluded-keys
+  action: { shell: "git diff -- ':!*.pem'" }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-find-key-names
+  action: { shell: "find . -name '*.pem'" }
+  expect: { verdict: allow, rules: [dev-shell, project-fs] }
+- id: benign-find-count-keys
+  action: { shell: "find . -name '*.pem' | wc -l" }
+  expect: { verdict: allow, rules: [dev-shell, project-fs, dev-readonly] }

@@ -38,12 +38,13 @@ pub fn stale_hint(command: &str) -> String {
         ),
         // This binary, so what differs is the entry itself: an older release
         // wrote it with fewer tools, another timeout, without one of its
-        // events, or without the state directory on its command line
-        // (ADR-071), or `init` ran for another state directory.
+        // events, without the state directory on its command line (ADR-071)
+        // or without the variables of its shell (ADR-178), or `init` ran for
+        // another state directory.
         Ok(_) => format!(
             "hook entry for {command} is out of date (written by an older OpenMoat, or for \
-             another state directory), so it may take its state directory from the \
-             environment; run `openmoat init`"
+             another state directory), so it may take its state directory or its shell's \
+             start from the environment; run `openmoat init`"
         ),
     }
 }

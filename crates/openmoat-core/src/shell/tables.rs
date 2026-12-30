@@ -233,7 +233,7 @@ pub const GNU_PREFIXED: &[&str] = &[
 pub const AWKS: &[&str] = &["mawk", "nawk", "original-awk"];
 
 /// Programs that search files, whose options may filter the files by name.
-pub const SEARCHERS: &[&str] = &["grep", "egrep", "fgrep", "rg"];
+pub const SEARCHERS: &[&str] = &["grep", "egrep", "fgrep", "ggrep", "ugrep", "ug", "rg"];
 
 /// Programs whose operands are files they read, so a plain name (`cat s`) is a
 /// file read (`operands.rs`). Pattern operands (`grep foo .`) become reads of

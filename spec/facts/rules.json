@@ -482,11 +482,11 @@
       "fix": null,
       "group": "policy",
       "id": "hidden-reads",
-      "reason": "reads ignored and hidden files, where secrets such as .env are kept",
+      "reason": "reads files where secrets such as .env and private keys may be kept",
       "severity": "medium",
-      "title": "searching ignored and hidden files",
+      "title": "searching files that may hold secrets",
       "verdict": "review",
-      "why": "these files are where a project keeps its secrets, and what the search finds is printed"
+      "why": "ignored files, hidden ones and keys are where secrets are kept, and what the search finds is printed"
     },
     {
       "category": "execution",

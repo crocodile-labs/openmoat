@@ -189,11 +189,20 @@ fn commands_and_sql_are_kept_for_the_deny_rules() {
             "/h/.ssh/id_rsa",
         ),
         (json!({"query": "select pg_read_file('~/x')"}), "~/x"),
+        (json!({"query": " (SELECT pg_read_file('~/x'))"}), "~/x"),
+        (json!({"query": "-- a\nselect pg_read_file('~/x')"}), "~/x"),
+        (
+            json!({"query": "explain analyze select pg_read_file('~/x')"}),
+            "~/x",
+        ),
     ] {
         let a = ok("mcp__custom__run", &input);
         assert_eq!(value_reads(&a), [kept], "{input}");
         assert_eq!(parts(a), (vec![], vec![], vec![]), "nothing else: {input}");
     }
+    let comment = json!({"query": "/* a */ copy t from '~/x'"});
+    let comment = ok("mcp__custom__run", &comment);
+    assert!(value_reads(&comment).contains(&"~/x".to_owned()));
     let lines = json!({"commands": ["ls", "cat ~/.ssh/id_rsa"]});
     assert_eq!(
         value_reads(&ok("mcp__custom__run", &lines)),

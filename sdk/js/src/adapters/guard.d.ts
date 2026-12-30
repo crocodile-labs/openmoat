@@ -105,9 +105,11 @@ export const describe: {
   net(key?: string): Describe;
   search(key?: string): Describe;
 };
-export function pathsIn(input: unknown): {
+export function pathsIn(input: unknown, tool?: string): {
   /** Strings that look like a path or are under a key that names a file. */
   paths: string[];
+  /** Those under such a key that `tool` may write, by its name or the key's. */
+  writes: string[];
   /** Command lines under a key that names one (`command`, `cmd`, `script`). */
   commands: string[];
   /** Paths named in SQL. */

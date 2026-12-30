@@ -1,7 +1,7 @@
 //! Where a search tool's glob pattern reaches when its `..` segments climb out
 //! of the directory it is searched from.
 
-use openmoat_core::{Action, may_name_env, names_in_glob};
+use openmoat_core::{Action, may_name_secret, names_in_glob};
 use serde_json::Value;
 
 use crate::wire::mcp::strings;
@@ -115,17 +115,20 @@ pub(crate) fn bounded<'a>(action: Action, patterns: impl IntoIterator<Item = &'a
 /// `action`, a search that prints what the files under the paths it reads hold,
 /// with the name filters of its `input`: each hidden file a filter names
 /// (`.env`, `**/.env*`) is read too, since the search opens it whatever git
-/// ignores, and a filter that may match `.env` (`.e*`) needs review, as
-/// `rg -g '.e*'` does.
+/// ignores, and a filter that may match a secret's file (`.e*`, `id_r*`) needs
+/// review, as `rg -g '.e*'` does.
 pub(crate) fn filtered(action: Action, input: &Value) -> Action {
     let filters = FILTER_KEYS.iter().filter_map(|key| input.get(key));
     let filters: Vec<String> = filters.flat_map(strings).collect();
     let names: Vec<&str> = filters.iter().flat_map(|f| names_in_glob(f)).collect();
     let action = with_files(action, &names);
-    match filters.iter().find(|f| may_name_env(f)) {
+    match filters.iter().find(|f| may_name_secret(f)) {
         Some(filter) => Action::unchecked(
             action,
-            format!("the name filter `{filter}` may match a `.env`, whose secrets it would print"),
+            format!(
+                "the name filter `{filter}` may match a file that holds a secret, which it \
+                 would print"
+            ),
         ),
         None => action,
     }

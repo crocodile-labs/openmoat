@@ -40,42 +40,108 @@ function globRoot(input, cwd) {
   return typeof input?.path === "string" ? input.path : field({ cwd }, "cwd");
 }
 
-/** A file filter past either limit is not matched, since that could take very
- * long: it counts as one that may name `.env`. */
-const FILTER = { length: 256, groups: 4 };
+/** File names of secrets and the ends of key files' names, as in
+ * crates/openmoat-core/src/shell/secret_files.rs. */
+const SECRET_NAMES = [
+  ".env", ".env.local", ".env.development", ".env.production", ".envrc", ".netrc", ".npmrc",
+  ".pypirc", ".git-credentials", ".authinfo", ".authinfo.gpg", ".pgpass", ".my.cnf",
+  ".mylogin.cnf", ".vault-token", ".zsh_history", ".bash_history", "credentials", "id_rsa",
+  "id_dsa", "id_ecdsa", "id_ed25519",
+];
+const KEY_ENDS = ["pem", "key", "p12", "pfx", ".pem", ".key", ".p12", ".pfx"];
+
+/** A file filter past a limit is not matched, since that could take very long:
+ * it counts as one that may name a secret. */
+const FILTER = { length: 256, groups: 4, alternatives: 64 };
 
 /**
- * Whether a search's file filter may match `.env`, in any letter case, as a
- * whole or in one of its alternatives (`{src/a,.e*}`); one of only `*` does not
- * narrow the search. As `may_name_env` in crates/openmoat-core/src/shell/held.rs.
+ * Whether the name glob `name` matches one of `names`, in any letter case.
+ * @param {string} name
+ * @param {string[]} names
+ */
+function matchesAny(name, names) {
+  const source = name
+    .replace(/[\\.+^$()|]/g, "\\$&")
+    .replace(/\*+/g, ".*")
+    .replaceAll("?", ".")
+    .replaceAll("[!", "[^")
+    .replaceAll("{", "(?:")
+    .replaceAll("}", ")")
+    .replaceAll(",", "|");
+  try {
+    const glob = new RegExp(`^(?:${source})$`, "i");
+    return names.some((secret) => glob.test(secret));
+  } catch {
+    return false; // no glob either: a part of a brace group, or a lone `[`
+  }
+}
+
+/**
+ * `glob` with its brace groups written out, the innermost first; nothing when
+ * that makes more than `FILTER.alternatives`.
  * @param {string} glob
  */
-function mayNameEnv(glob) {
+function alternatives(glob) {
+  let all = [glob];
+  while (all.length <= FILTER.alternatives) {
+    if (!all.some((one) => /\{[^{}]*\}/.test(one))) return all;
+    all = all.flatMap((one) => {
+      const group = /\{([^{}]*)\}/.exec(one);
+      if (!group) return [one];
+      const [head, tail] = [one.slice(0, group.index), one.slice(group.index + group[0].length)];
+      return group[1].split(",").map((option) => head + option + tail);
+    });
+  }
+  return undefined;
+}
+
+/** How much a name glob says besides `*`. @param {string} glob */
+const letters = (glob) => glob.replaceAll("*", "").length;
+
+/** @param {string} glob */
+const fileName = (glob) => glob.slice(glob.lastIndexOf("/") + 1).replaceAll("\\", "");
+
+/**
+ * Whether a name glob without braces says enough of a secret's file name and
+ * matches it: not `*.p*`, nor a search for a word (`*token*`).
+ * @param {string} name
+ */
+function namesSecret(name) {
+  const rest = name.replace(/^\*+/, "");
+  const anyStart = rest !== name;
+  if (letters(anyStart ? rest.replace(/^\./, "") : rest) < 2) return false;
+  if (anyStart && name.endsWith("*") && !rest.startsWith(".")) {
+    const word = rest.replace(/\*+$/, "").toLowerCase();
+    return SECRET_NAMES.some((secret) => secret.replace(/^\./, "") === word);
+  }
+  const ends = [".", "*"].filter((c) => name.includes(c)).map((c) => name.slice(name.lastIndexOf(c) + 1));
+  return (
+    matchesAny(name, SECRET_NAMES) || ends.some((end) => letters(end) > 1 && matchesAny(end, KEY_ENDS))
+  );
+}
+
+/**
+ * Whether a search's file filter may match a secret's file, in any letter
+ * case, as a whole or in one of its alternatives (`{src/a,.e*}`); one of only
+ * `*` does not narrow the search. As `may_name_secret` in
+ * crates/openmoat-core/src/shell/secret_files.rs.
+ * @param {string} glob
+ */
+function mayNameSecret(glob) {
   if (glob.startsWith("!")) return false;
   if (glob.length > FILTER.length || glob.split("{").length - 1 > FILTER.groups) return true;
-  return [glob, ...glob.split(/[{},]/)].some((part) => {
-    const name = part.slice(part.lastIndexOf("/") + 1).replaceAll("\\", "");
-    if (/^\**$/.test(name)) return false;
-    const source = name
-      .replace(/[\\.+^$()|]/g, "\\$&")
-      .replace(/\*+/g, ".*")
-      .replaceAll("?", ".")
-      .replaceAll("[!", "[^")
-      .replaceAll("{", "(?:")
-      .replaceAll("}", ")")
-      .replaceAll(",", "|");
-    try {
-      return new RegExp(`^(?:${source})$`, "i").test(".env");
-    } catch {
-      return false; // no glob either: a part of a brace group, or a lone `[`
-    }
-  });
+  const all = alternatives(glob);
+  return (
+    !all ||
+    [glob, ...glob.split(/[{},]/)].map(fileName).some((n) => letters(n) > 0 && matchesAny(n, [".env"])) ||
+    all.map(fileName).some(namesSecret)
+  );
 }
 
 /**
  * What a `Grep` reads: its `path`, else the session's directory, and in it each
- * hidden file its `glob` names (`.env*`). A `glob` that may match `.env`
- * (`.e*`) needs review.
+ * hidden file its `glob` names (`.env*`). A `glob` that may match a secret's
+ * file (`.e*`, `id_r*`) needs review.
  * @param {any} input
  * @param {string | undefined} cwd
  * @returns {import("../index").Action}
@@ -91,8 +157,8 @@ function grep(input, cwd) {
   const action = names.length
     ? { type: "read_files", paths: [path, ...names.map((name) => `${path}/${name}`)] }
     : { type: "fs_read", path };
-  if (!mayNameEnv(glob)) return action;
-  const reason = `the name filter \`${glob}\` may match a \`.env\`, whose secrets it would print`;
+  if (!mayNameSecret(glob)) return action;
+  const reason = `the name filter \`${glob}\` may match a file that holds a secret, which it would print`;
   return { type: "unchecked", action, reason };
 }
 
@@ -135,11 +201,12 @@ export function claudeToolAction(tool, input, cwd) {
       break;
   }
   if (tool.startsWith("mcp__")) {
-    const { paths, commands, sqlPaths, unchecked } = pathsIn(input);
+    const { paths, writes, commands, sqlPaths, unchecked } = pathsIn(input, tool);
     const named = [...new Set([...paths, ...commands, ...sqlPaths])];
     return {
       type: "mcp_tool",
       name: tool,
+      ...(writes.length ? { writes } : {}),
       ...(named.length ? { value_reads: named } : {}),
       ...(unchecked ? { unchecked } : {}),
     };

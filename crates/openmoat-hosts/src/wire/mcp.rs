@@ -39,7 +39,7 @@ const PATH_KEYS: &[&str] = &[
 /// First words of the SQL that can read a file on the server or the client.
 const SQL_VERBS: &[&str] = &[
     "select", "with", "copy", "\\copy", "load", "attach", "insert", "create", "import", "call",
-    "do",
+    "do", "explain", "vacuum",
 ];
 const URL_KEYS: &[&str] = &["url", "urls", "uri", "endpoint", "href"];
 
@@ -284,15 +284,19 @@ fn names_url(key: &str) -> bool {
 }
 
 /// Whether `text` under the snake-case `key` is SQL. A `query` may be a search
-/// that only mentions a path, so its first word must be one SQL starts with.
+/// that only mentions a path, so it must start as SQL does: with one of
+/// [`SQL_VERBS`], a parenthesis before it or a comment.
 fn is_sql(key: &str, text: &str) -> bool {
     match key {
         "sql" | "statement" | "statements" => true,
         "query" | "queries" => {
+            let text = text.trim_start_matches(|c: char| c == '(' || c.is_whitespace());
             let first = text.split_whitespace().next().unwrap_or_default();
-            SQL_VERBS
-                .iter()
-                .any(|verb| first.eq_ignore_ascii_case(verb))
+            text.starts_with("--")
+                || text.starts_with("/*")
+                || SQL_VERBS
+                    .iter()
+                    .any(|verb| first.eq_ignore_ascii_case(verb))
         }
         _ => key.ends_with("_sql"),
     }

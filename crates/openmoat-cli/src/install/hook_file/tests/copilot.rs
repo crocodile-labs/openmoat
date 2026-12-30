@@ -46,6 +46,7 @@ fn writes_a_hook_file_of_its_own_with_a_command_per_shell() {
             "bash": format!(r"'/Users/o'\''neil/bin/openmoat' guard --host copilot-cli --home /h/.moat --event {event}"),
             "powershell": format!("& '/Users/o''neil/bin/openmoat' guard --host copilot-cli --home /h/.moat --event {event}"),
             "timeoutSec": timeout,
+            "env": { "BASH_ENV": "", "SHELLOPTS": "", "SHLVL": "1" },
         }])
     };
     assert_eq!(

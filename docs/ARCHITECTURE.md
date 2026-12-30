@@ -261,7 +261,8 @@ good" while the guard refuses every call.
   A string under any other key that is a path by its look is named in `value_reads`: its
   `fs.read` atoms (through `..` and symlinks) are checked against `deny` rules alone
   (`engine/atoms.rs` `value_read_atoms`), so they add a deny and nothing else. So are the
-  atoms of a command line under a key that names one, and the paths of an SQL text.
+  atoms of a command line under a key that names one, and the paths of an SQL text (for a
+  tool OpenMoat does not know, these are its `commands` and `reads`).
   When deeper nesting stops the search, the adapter names the limit in `unchecked`, and
   the engine adds an `unparseable` atom to the decision.
 - **Fetch** (Claude Code `WebFetch`). A `fetch` atom for the URL's host (ADR-017).
@@ -1310,8 +1311,8 @@ Only a table whose `CHECK` is not the text the ladder wrote is rebuilt instead.
   delivery/                    each sink's cursor and failures (<sink>.json), run.lock, hold, and the keys a person keeps there
   mcp/                         `openmoat mcp proxy` tool pins, per server
   guard-hangs.log              calls the guard denied because no decision came in time
-  system-hook/                 calls the hook of every account said it has, for the account's own to
-                               give way (ADR-178 §6); empty files, each taken away or a day old at most
+  system-hook/                 the verdict of the hook of every account on a call, for the account's own
+                               to give way (ADR-178 §6); each file is taken away or a day old at most
 ~/.claude/settings.json        Claude Code hooks and sandbox block ($CLAUDE_CONFIG_DIR overrides)
 ~/.codex/hooks.json            Codex hooks ($CODEX_HOME overrides)
 ~/.codex/config.toml           Codex [permissions.moat] profile, default_permissions

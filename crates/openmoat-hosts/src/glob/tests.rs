@@ -72,8 +72,8 @@ fn searches() -> Vec<(Host, &'static str, Value, &'static str)> {
     ]
 }
 
-/// A filter that may match `.env` needs review and one that names it is
-/// denied, in every host's content search, as in `rg -g`; any other filter
+/// A filter that may match a secret's file needs review and one that names a
+/// `.env` is denied, in every host's content search, as in `rg -g`; any other filter
 /// changes nothing.
 #[test]
 fn name_filters_that_may_match_a_secret() {
@@ -98,10 +98,30 @@ fn name_filters_that_may_match_a_secret() {
             policy.decide(&request.action.unwrap()).verdict
         };
         assert_eq!(verdict(None), Verdict::Allow, "{host}");
-        for filter in ["*.ts", "**/*.{ts,tsx}", "!.e*", ".github/**", "src/**"] {
+        for filter in [
+            "*.ts",
+            "**/*.{ts,tsx}",
+            "!.e*",
+            "!*.pem",
+            ".github/**",
+            "src/**",
+            "*.json",
+            "*",
+        ] {
             assert_eq!(verdict(Some(filter)), Verdict::Allow, "{host} {filter}");
         }
-        for filter in [".e*", "**/.en?", "{src/a,.e*}", ".E*", "*.{ts,env}"] {
+        for filter in [
+            ".e*",
+            "**/.en?",
+            "{src/a,.e*}",
+            ".E*",
+            "*.{ts,env}",
+            "id_r*",
+            "*.pem",
+            "certs/*.KEY",
+            ".npm*",
+            "*.local",
+        ] {
             assert_eq!(verdict(Some(filter)), Verdict::Review, "{host} {filter}");
         }
         for filter in [".env", "**/.env*", "{.env,*.ts}"] {

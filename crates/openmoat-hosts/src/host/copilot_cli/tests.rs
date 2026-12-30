@@ -406,22 +406,21 @@ fn fixture_text(name: &str) -> String {
     std::fs::read_to_string(format!("{FIXTURES}/{name}.json")).unwrap()
 }
 
-/// Only the hook of every account names variables: no hook file `init` wrote
-/// before is out of date.
+/// An entry from before it set the variables is still OpenMoat's.
 #[test]
-fn every_accounts_hook_keeps_a_shell_from_ending_first() {
+fn every_hook_keeps_a_shell_from_ending_first() {
     let install = crate::Host::CopilotCli.spec().install.as_ref().unwrap();
     let layout = install.hook_file.entries().unwrap();
     let guard = crate::GuardCommand::new("/opt/openmoat/bin/openmoat");
-    for (guard, env) in [
-        (guard.clone().with_home("/h/.moat"), Value::Null),
-        (
-            guard.for_every_account(),
-            json!({ "BASH_ENV": "", "SHELLOPTS": "", "SHLVL": "1" }),
-        ),
+    for guard in [
+        guard.clone().with_home("/h/.moat"),
+        guard.for_every_account(),
     ] {
-        let entry = layout.entry(&install.hooks[0], "copilot-cli", &guard, true);
+        let mut entry = layout.entry(&install.hooks[0], "copilot-cli", &guard, true);
+        let env = json!({ "BASH_ENV": "", "SHELLOPTS": "", "SHLVL": "1" });
         assert_eq!(entry["env"], env, "{entry}");
+        assert!(layout.is_ours(&entry, "copilot-cli"));
+        entry.as_object_mut().unwrap().remove("env");
         assert!(layout.is_ours(&entry, "copilot-cli"));
     }
 }
