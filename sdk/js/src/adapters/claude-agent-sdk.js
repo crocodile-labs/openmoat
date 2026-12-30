@@ -40,6 +40,10 @@ function globRoot(input, cwd) {
   return typeof input?.path === "string" ? input.path : field({ cwd }, "cwd");
 }
 
+/** A file filter past either limit is not matched, since that could take very
+ * long: it counts as one that may name `.env`. */
+const FILTER = { length: 256, groups: 4 };
+
 /**
  * Whether a search's file filter may match `.env`, in any letter case, as a
  * whole or in one of its alternatives (`{src/a,.e*}`); one of only `*` does not
@@ -48,6 +52,7 @@ function globRoot(input, cwd) {
  */
 function mayNameEnv(glob) {
   if (glob.startsWith("!")) return false;
+  if (glob.length > FILTER.length || glob.split("{").length - 1 > FILTER.groups) return true;
   return [glob, ...glob.split(/[{},]/)].some((part) => {
     const name = part.slice(part.lastIndexOf("/") + 1).replaceAll("\\", "");
     if (/^\**$/.test(name)) return false;

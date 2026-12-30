@@ -142,7 +142,7 @@ test("a command line, SQL or file an MCP or unknown tool is given is decided as 
 test("a Grep whose name filter may match .env needs review, and one that names it is denied", async () => {
   const [callback] = openmoatHooks({ ...h.options, review: "ask" }).PreToolUse[0].hooks;
   for (const [decision, globs] of [
-    ["ask", [".e*", "**/.en?", "{src/a,.e*}", ".E*", "*.{ts,env}", "[.]env"]],
+    ["ask", [".e*", "**/.en?", "{src/a,.e*}", ".E*", "*.{ts,env}", "[.]env", `${"*{,}".repeat(40)}x`]],
     ["deny", [".env", "**/.env*", "{.env,*.ts}"]],
     [undefined, ["*.ts", "**/*.{ts,tsx}", "!.e*", ".github/**", "src/**", "*"]],
   ]) {

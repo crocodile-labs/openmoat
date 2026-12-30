@@ -150,7 +150,16 @@ fn git_reads_hidden(sub: &[String]) -> bool {
             .filter(|&i| !sub[i].starts_with('-'))
             .filter(|&i| !GIT_TEXT_OPTIONS.contains(&sub[i - 1].as_str()))
             .skip(text)
-            .any(|i| may_name_env(sub[i].trim_start_matches(":(glob)")))
+            .any(|i| pathspec_glob(&sub[i]).is_some_and(may_name_env))
+}
+
+/// The glob of a pathspec, without the magic before it (`:(icase).e*`); none
+/// when that leaves names out (`:(exclude).e*`).
+fn pathspec_glob(word: &str) -> Option<&str> {
+    match word.strip_prefix(":(").and_then(|w| w.split_once(')')) {
+        Some((magic, glob)) => (!magic.split(',').any(|m| m == "exclude")).then_some(glob),
+        None => Some(word.strip_prefix(":/").unwrap_or(word)),
+    }
 }
 
 /// Whether the file filter `glob` says more of a name than `*`.
@@ -260,6 +269,8 @@ mod tests {
             "git grep x -- .e*",
             "git grep x *.env",
             "git grep -e x :(glob)**/.e*",
+            "git grep x -- :(top,icase).E*",
+            "git grep x -- :/.e*",
             "git -C d log -p -- .e*",
             "git show HEAD .en?",
             "git diff a b -- .e*",
@@ -288,6 +299,7 @@ mod tests {
             "git grep -n .*nv",
             "git grep x -- *.rs",
             "git grep x -- :!.e*",
+            "git grep x -- :(exclude,icase).e*",
             "git log --author .* -- src",
             "git log -S .*",
             "git log -p",
