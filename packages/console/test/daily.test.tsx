@@ -329,17 +329,50 @@ describe('a new rule can only make machines stricter', () => {
   });
 });
 
-describe('rollout: team update today, --from PLANNED', () => {
-  it('names the fetch command, tags --from PLANNED, and a rollback is a new serial after confirming', async () => {
+describe('rollout: stages, what machines say, and the way back', () => {
+  it('names the fetch command, and going back is a draft under a new serial after confirming', async () => {
     const user = userEvent.setup();
     const onAction = vi.fn();
     renderConsole({ route: '/policy-rollout', onAction });
     expect(await screen.findByText('openmoat team update --from <url>')).toBeTruthy();
-    expect(screen.getAllByText('Planned').length).toBeGreaterThan(0);
-    await user.click(screen.getByRole('button', { name: 'Publish v15 with v12’s rules' }));
+    await user.click(screen.getByRole('button', { name: 'Draft v15 with v12’s rules' }));
     expect(onAction).not.toHaveBeenCalled();
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Publish v15' }));
+    expect(screen.getByRole('dialog').textContent).toContain('Nothing changes on a machine until v15 is signed and published');
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Draft v15' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'rollout-republish', from: 12 });
+  });
+
+  it('a machine that shares no reports is not reported: neither accepted nor failed', async () => {
+    renderConsole({ route: '/policy-rollout' });
+    const row = (await screen.findByRole('link', { name: 'win-build-03' })).closest('tr');
+    expect(row?.textContent).toContain('not reported');
+    expect(row?.textContent).toContain('shares no team reports');
+    expect(screen.getByText('4 not reported')).toBeTruthy();
+    expect(screen.getByText('141 accepted')).toBeTruthy();
+  });
+
+  it('a machine that trusts another key: leave, then join, and what that means', async () => {
+    const user = userEvent.setup();
+    renderConsole({ route: '/policy-rollout' });
+    const row = (await screen.findByRole('link', { name: 'dev-linux-04' })).closest('tr') as HTMLElement;
+    await user.click(within(row).getByRole('button', { name: 'Show fix' }));
+    const text = document.body.textContent ?? '';
+    expect(text.indexOf('openmoat team leave')).toBeGreaterThan(-1);
+    expect(text.indexOf('openmoat team join --from <url> --signer "<entry>"')).toBeGreaterThan(text.indexOf('openmoat team leave'));
+    expect(text).toContain('First publish the bundle signed with the team’s new key.');
+    expect(text).toContain('the team’s rules are not in force there');
+    expect(text).not.toContain('trust-key');
+  });
+
+  it('reports without a person’s name say what the machine said', async () => {
+    const data = sample();
+    const page = await data.rollout();
+    const seen = page.machines.map((r) => (r.reason === null ? { ...r, by: null } : { ...r, reason: null }));
+    vi.spyOn(data, 'rollout').mockResolvedValue({ ...page, machines: seen });
+    renderConsole({ route: '/policy-rollout', data });
+    expect(await screen.findByText(/waiting for its person to accept/)).toBeTruthy();
+    expect(screen.getByText('the machine did not apply it')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Remind/ })).toBeNull();
   });
 });
 

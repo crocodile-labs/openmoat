@@ -143,9 +143,9 @@ export type ConsoleAction =
   /** Add a library rule or setting to the team's draft. */
   | { readonly type: 'library-add'; readonly id: string }
   /**
-   * Policy rollout: open the next stage (PLANNED with `team update --from <url>`,
-   * ADR-155; the console sends it only once that is built), or publish a new serial with an
-   * older one's rules.
+   * Policy rollout: offer the serial to the next stage, or start a draft under a new serial
+   * with an older one's rules, for a person to sign and publish (ADR-155). The console says
+   * nothing was done: the host does.
    */
   | { readonly type: 'rollout-next-stage'; readonly serial: number }
   | { readonly type: 'rollout-republish'; readonly from: number }

@@ -1250,8 +1250,11 @@ export interface LibraryPage {
 
 // ---- Policy rollout (ADR-155) ----
 
-/** Where a machine is with a published serial: accepted, fetched and waiting for its person, not fetched, drifted or failed. */
-export type RolloutState = 'accepted' | 'pending' | 'not-fetched' | 'drifted' | 'failed';
+/**
+ * Where a machine says it is with a published serial: accepted, fetched and waiting for its
+ * person, not fetched, drifted or failed; `not-reported` where it shares no team reports.
+ */
+export type RolloutState = 'accepted' | 'pending' | 'not-fetched' | 'not-reported' | 'drifted' | 'failed';
 
 export interface RolloutPage {
   readonly bundle: { readonly name: string; readonly serial: number; readonly keyHint: string; readonly deny: number; readonly review: number; readonly loosened: number } | null;
