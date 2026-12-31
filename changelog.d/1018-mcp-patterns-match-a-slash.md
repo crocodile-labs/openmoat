@@ -1,0 +1,2 @@
+### Security
+- `*` and `?` in an `mcp` pattern of a `deny` or `review` rule, or of an `!` exception in an `allow` rule, now also match a `/` in a tool's name, which its MCP server chooses: `deny: mcp: ["mcp__shell__*"]` also denies a tool named `mcp__shell__a/b`. `allow` patterns, `!` exceptions to `deny` and `review`, and every other kind of pattern are unchanged, so no call is decided less strictly than before. `openmoat policy check`, `policy lint` and the never-widen check read the patterns the same way ([#1018](https://github.com/crocodile-labs/openmoat/pull/1018)).

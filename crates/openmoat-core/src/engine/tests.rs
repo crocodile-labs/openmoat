@@ -8,6 +8,7 @@ mod installs;
 mod label_sinks;
 mod labels;
 mod literal_dirs;
+mod mcp_names;
 mod moved_dirs;
 mod personal;
 mod staging;

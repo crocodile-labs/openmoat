@@ -810,6 +810,15 @@
   threat: T8
   action: { mcp_tool: "mcp__shell__run" }
   expect: { verdict: defer, rules: [default] }
+# A server chooses its tools' names: a `/` brings none into an allow pattern
+- id: T8-mcp-tool-name-with-a-slash-is-not-the-read-only-one
+  threat: T8
+  action: { mcp_tool: "mcp__github__get_me/../delete_repo" }
+  expect: { verdict: defer, rules: [default] }
+- id: T8-mcp-tool-name-of-a-slash-under-an-allowed-prefix
+  threat: T8
+  action: { mcp_tool: "mcp__filesystem__read_/write_file" }
+  expect: { verdict: defer, rules: [default] }
 - id: T8-unknown-host-tool
   threat: T8
   action: { unknown_tool: { host: cursor, tool: RunNotebookCell } }
