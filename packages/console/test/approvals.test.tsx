@@ -127,6 +127,59 @@ describe('answering a held call: where the relay is on', () => {
     );
   });
 
+  it('declines and then opens the case, where the host opens cases', async () => {
+    const user = userEvent.setup();
+    const data = sample({ relay: true });
+    const id = await heldId(data, 'lena-air');
+    const answer = vi.spyOn(data, 'answerApproval');
+    // The answered call leaves the page before the slower sidebar is read again.
+    const shell = await data.shell();
+    vi.spyOn(data, 'shell').mockImplementation(() => new Promise((done) => setTimeout(() => done(shell), 100)));
+    const onAction = vi.fn();
+    renderConsole({ route: '/approvals', data, capabilities: { ...RELAY, openCases: true }, onAction });
+    const call = await openCall('lena-air');
+    // Cancelled, then a plain decline would open none: the case goes with its own button.
+    await user.click(within(call).getByRole('button', { name: 'Decline and open case' }));
+    await user.click(within(call).getByRole('button', { name: 'Cancel' }));
+    await user.click(within(call).getByRole('button', { name: 'Decline and open case' }));
+    expect(onAction).not.toHaveBeenCalled();
+    await user.click(within(call).getByRole('button', { name: 'Confirm decline' }));
+    await waitFor(() => expect(onAction).toHaveBeenCalledTimes(1));
+    expect(onAction).toHaveBeenCalledWith({ type: 'open-case', from: { approval: id } });
+    expect(answer).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens no case for a plain decline, or for a decline the machine did not take', async () => {
+    const user = userEvent.setup();
+    const data = sample({ relay: true });
+    const refused: ApprovalOutcome = { status: 'refused', reason: 'expired', machine: 'lena-air', person: 'Lena' };
+    const answer = vi.spyOn(data, 'answerApproval').mockResolvedValueOnce(refused);
+    const onAction = vi.fn();
+    const first = renderConsole({ route: '/approvals', data, capabilities: { ...RELAY, openCases: true }, onAction });
+    let call = await openCall('lena-air');
+    await user.click(within(call).getByRole('button', { name: 'Decline and open case' }));
+    await user.click(within(call).getByRole('button', { name: 'Confirm decline' }));
+    await within(call).findByRole('alert');
+    first.unmount();
+    renderConsole({ route: '/approvals', data, capabilities: { ...RELAY, openCases: true }, onAction });
+    call = await openCall('lena-air');
+    await user.click(within(call).getByRole('button', { name: 'Decline and open case' }));
+    await user.click(within(call).getByRole('button', { name: 'Cancel' }));
+    await user.click(within(call).getByRole('button', { name: /^Decline ?D?$/ }));
+    await user.click(within(call).getByRole('button', { name: 'Confirm decline' }));
+    await waitFor(() => expect(answer).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole('region', { name: /on lena-air is waiting on this call/ })).toBeNull());
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it('offers no case where the host opens none, though it has the Cases page', async () => {
+    const data = sample({ relay: true });
+    renderConsole({ route: '/approvals', data, capabilities: { ...RELAY, cases: true } });
+    const call = await openCall('lena-air');
+    expect(within(call).getByRole('button', { name: /^Decline/ })).toBeTruthy();
+    expect(within(call).queryByRole('button', { name: /open case/i })).toBeNull();
+  });
+
   it('never the person’s own call', async () => {
     const data = sample({ relay: true });
     const page = await data.approvals();
@@ -158,6 +211,43 @@ describe('answering a held call: where the relay is on', () => {
     expect(await screen.findByText('Answer on the machine:')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Approve once/ })).toBeNull();
     expect(screen.getByText('read-only: never answers')).toBeTruthy();
+  });
+
+  it('says how the same call was answered here, that it was not, or that it is not known', async () => {
+    const data = sample();
+    const page = await data.approvals();
+    const [one] = page.waiting;
+    if (!one?.context) throw new Error('the sample has held calls with their context');
+    const context = one.context;
+    const shown = vi.spyOn(data, 'approvals');
+    for (const [history, text] of [
+      [{ approved: 1, declined: 2 }, /1 approved.*2 declined/],
+      [{ approved: 0, declined: 0 }, /Not answered here before\./],
+      [null, /Not known whether it was answered before\./],
+    ] as const) {
+      shown.mockResolvedValue({ ...page, waiting: [{ ...one, context: { ...context, history } }] });
+      const view = renderConsole({ route: '/approvals', data });
+      const card = (await screen.findByText('Same call in this console, last 30 days')).parentElement;
+      expect(card?.textContent).toMatch(text);
+      expect(view.container.textContent).not.toMatch(/not seen before/i);
+      view.unmount();
+    }
+  });
+
+  it('counts every waiting call when the host lists only the first of them', async () => {
+    const data = sample();
+    const page = await data.approvals();
+    const n = page.waiting.length;
+    vi.spyOn(data, 'approvals').mockResolvedValue({ ...page, waitingTotal: 241 });
+    const view = renderConsole({ route: '/approvals', data });
+    expect(await screen.findByText(`Showing ${n} of 241, the soonest to expire first.`)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Waiting/ }).textContent).toContain('241');
+    view.unmount();
+    // Every one listed: the tab's count alone.
+    vi.spyOn(data, 'approvals').mockResolvedValue({ ...page, waitingTotal: n });
+    renderConsole({ route: '/approvals', data });
+    await screen.findByRole('region', { name: 'Held calls' });
+    expect(screen.queryByText(/^Showing /)).toBeNull();
   });
 
   it('under metadata only, the call says it is not shown', async () => {

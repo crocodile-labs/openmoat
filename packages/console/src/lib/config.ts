@@ -50,6 +50,8 @@ export interface ConsoleCapabilities {
   readonly activityLog: boolean;
   /** The merge check's results from CI (ADR-153). */
   readonly ciRuns: boolean;
+  /** The host opens a case about a session or a held call (`open-case`). Off by default. */
+  readonly openCases: boolean;
 }
 
 /** `openmoat serve` is read-only (ADR-066): a local console changes nothing. */
@@ -71,12 +73,13 @@ export const LOCAL_CAPABILITIES: ConsoleCapabilities = {
   auditExport: false,
   activityLog: false,
   ciRuns: false,
+  openCases: false,
 };
 
 /**
  * What only OpenMoat Cloud has: Slack, the team's MCP allowlist and its approval mark,
  * policy rollout and its library, cases, machine approvals, approval settings, evidence,
- * audit export, the activity log and CI runs. Local mode keeps them off whatever the
+ * audit export, the activity log, CI runs and opening a case. Local mode keeps them off whatever the
  * host passes, so the local console never offers a Cloud page or decision.
  */
 export const CLOUD_ONLY: readonly (keyof ConsoleCapabilities)[] = [
@@ -94,6 +97,7 @@ export const CLOUD_ONLY: readonly (keyof ConsoleCapabilities)[] = [
   'auditExport',
   'activityLog',
   'ciRuns',
+  'openCases',
 ];
 
 /** The capabilities a console runs with: the mode's defaults, the host's choices, and local mode's limits. */
@@ -105,7 +109,7 @@ export function capabilitiesFor(mode: ConsoleMode, chosen: Partial<ConsoleCapabi
   return out;
 }
 
-/** Cloud's defaults: every page on but Slack and the approval relay, which are not built yet. */
+/** Cloud's defaults: every page on, but not Slack, the approval relay or opening a case, which a host turns on. */
 export const CLOUD_CAPABILITIES: ConsoleCapabilities = {
   answerApprovals: false,
   markFindings: true,
@@ -124,6 +128,7 @@ export const CLOUD_CAPABILITIES: ConsoleCapabilities = {
   auditExport: true,
   activityLog: true,
   ciRuns: true,
+  openCases: false,
 };
 
 /**
@@ -162,7 +167,7 @@ export type ConsoleAction =
   | { readonly type: 'policy-upload'; readonly serial: number }
   /** E-mail each affected machine's person their machines and the one fix (Cloud). */
   | { readonly type: 'email-fixes'; readonly issues: readonly FleetIssueKind[] }
-  /** Open a case (Cloud, `cases`) about a session or a declined held call. */
+  /** Open a case (Cloud, `openCases`) about a session or a held call; for "Decline and open case", once the decline is accepted. */
   | { readonly type: 'open-case'; readonly from: { readonly session: string } | { readonly approval: string } };
 
 /**

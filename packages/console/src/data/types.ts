@@ -696,7 +696,7 @@ export interface Approval {
     readonly group: string | null;
     /** The team bundle the rule comes from. */
     readonly bundle: { readonly name: string; readonly serial: number } | null;
-    /** How the same call (by its keyed hash) was answered in the last 30 days. */
+    /** How the same call (by its keyed hash) was answered in this console in the last 30 days; `null`: not known. */
     readonly history: { readonly approved: number; readonly declined: number } | null;
   };
   /**
@@ -727,6 +727,8 @@ export interface AnsweredApproval {
 
 export interface ApprovalsPage {
   readonly waiting: readonly Approval[];
+  /** How many wait, when `waiting` may hold only the first of them; absent: `waiting` holds all. */
+  readonly waitingTotal?: number;
   readonly answered: readonly AnsweredApproval[];
   readonly answeredToday: number;
   readonly expired: number;

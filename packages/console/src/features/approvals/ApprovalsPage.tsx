@@ -4,7 +4,7 @@
 // machine's own command for exactly that call, `openmoat allow <call-id>`. A deny never
 // waits, so it is never here.
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useProduct } from '../../brand';
@@ -90,6 +90,8 @@ function Detail({ a, now }: { readonly a: Approval; readonly now: number }) {
   const call = ctx?.call ? keyed('cmd', ctx.call) : keyed('cmd', a.digest);
   const session = ctx?.session ? keyed('sess', ctx.session, 4) : null;
   const relay = canRelay(capabilities.answerApprovals, a);
+  // "Decline and open case": the case opens once the decline is accepted, and not for a plain one.
+  const caseAfter = useRef(false);
   const sessionLink = ctx?.session ? to(`sessions/${ctx.session}`) : null;
   return (
     <section className="card panel-pad" aria-labelledby={`om-held-${a.id}`}>
@@ -152,7 +154,11 @@ function Detail({ a, now }: { readonly a: Approval; readonly now: number }) {
           </div>
           <div className="card approval-side">
             <span className="lbl">{m.history.title}</span>
-            {ctx?.history ? (
+            {!ctx?.history ? (
+              <p className="meta">{m.history.unknown}</p>
+            ) : ctx.history.approved + ctx.history.declined === 0 ? (
+              <p className="meta">{m.history.none}</p>
+            ) : (
               <div className="row g16 mt6">
                 <span>
                   <b className="num">{ctx.history.approved}</b> <span className="meta">{m.history.approved}</span>
@@ -161,8 +167,6 @@ function Detail({ a, now }: { readonly a: Approval; readonly now: number }) {
                   <b className="num">{ctx.history.declined}</b> <span className="meta">{m.history.declined}</span>
                 </span>
               </div>
-            ) : (
-              <p className="meta">{m.history.none}</p>
             )}
           </div>
         </div>
@@ -183,8 +187,14 @@ function Detail({ a, now }: { readonly a: Approval; readonly now: number }) {
             target={{ id: a.id, digest: a.digest, machine: a.machine, person: a.person, expiresAt: a.expiresAt }}
             now={now}
             shortcuts
+            onAsk={() => {
+              caseAfter.current = false;
+            }}
+            onDeclined={() => {
+              if (caseAfter.current) onAction({ type: 'open-case', from: { approval: a.id } });
+            }}
             extra={
-              capabilities.cases
+              capabilities.openCases
                 ? (ask: (choice: 'approve' | 'decline') => void, busy: boolean) => (
                     <button
                       type="button"
@@ -192,7 +202,7 @@ function Detail({ a, now }: { readonly a: Approval; readonly now: number }) {
                       disabled={busy}
                       onClick={() => {
                         ask('decline');
-                        onAction({ type: 'open-case', from: { approval: a.id } });
+                        caseAfter.current = true;
                       }}
                     >
                       {m.declineAndCase}
@@ -214,7 +224,7 @@ function Detail({ a, now }: { readonly a: Approval; readonly now: number }) {
                 {m.openSession}
               </Link>
             )}
-            {capabilities.cases && (
+            {capabilities.openCases && (
               <button type="button" className="btn2" onClick={() => onAction({ type: 'open-case', from: { approval: a.id } })}>
                 {m.openCase}
               </button>
@@ -255,6 +265,7 @@ export default function ApprovalsPage() {
   const page = q.data;
   const local = mode === 'local';
   const waiting = page?.waiting ?? [];
+  const total = Math.max(page?.waitingTotal ?? 0, waiting.length);
   const current = waiting.find((a) => a.id === picked) ?? waiting[0];
 
   const empty = (
@@ -309,7 +320,7 @@ export default function ApprovalsPage() {
             value={view}
             onChange={setView}
             choices={[
-              { value: 'waiting', label: m.waiting, count: waiting.length },
+              { value: 'waiting', label: m.waiting, count: total },
               { value: 'answered', label: m.answeredToday },
               { value: 'expired', label: m.expired },
             ]}
@@ -345,7 +356,7 @@ export default function ApprovalsPage() {
                 value={view === 'expired' ? 'answered' : view}
                 onChange={setView}
                 choices={[
-                  { value: 'waiting', label: m.waiting, count: waiting.length },
+                  { value: 'waiting', label: m.waiting, count: total },
                   { value: 'answered', label: m.answeredToday },
                 ]}
               />
@@ -356,11 +367,14 @@ export default function ApprovalsPage() {
                   {m.empty.title}
                 </p>
               ) : (
-                <ul className="plain-list approval-list">
-                  {waiting.map((a) => (
-                    <ListItem key={a.id} a={a} now={now} on={a.id === current?.id} onPick={() => setPicked(a.id)} />
-                  ))}
-                </ul>
+                <>
+                  {total > waiting.length && <p className="meta m0 pad-row">{m.showing(waiting.length, total)}</p>}
+                  <ul className="plain-list approval-list">
+                    {waiting.map((a) => (
+                      <ListItem key={a.id} a={a} now={now} on={a.id === current?.id} onPick={() => setPicked(a.id)} />
+                    ))}
+                  </ul>
+                </>
               )
             ) : (
               <>

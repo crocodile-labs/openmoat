@@ -129,10 +129,11 @@ section shows the whole embedding):
   `revokeMachines`, `slack`, `teamAllowlist` (the team's MCP allowlist),
   `markMcpApproved` ("Mark as approved for the team"), `rolloutLinks` (Policy rollout),
   `cases`, `approvalSettings`, `machineApprovals`, `policyLibrary`, `evidence`,
-  `auditExport`, `activityLog` and `ciRuns` (each the page of that name). Local mode
+  `auditExport`, `activityLog` and `ciRuns` (each the page of that name), and
+  `openCases` (the host carries out `open-case`: "Open case", "Decline and open case"). Local mode
   starts with all of them off (`openmoat serve` is read-only) and keeps the Cloud-only
   ones off whatever the host passes (`CLOUD_ONLY`, `capabilitiesFor`); Cloud mode starts
-  with all on but Slack and the relay. A host turns a page off until its API serves it.
+  with all on but Slack, the relay and `openCases`. A host turns a page off until its API serves it.
   In Cloud, a control whose capability is off (Export CSV, Mark reviewed,
   New rule, Revoke token…) stays in place, disabled, with a dashed "Planned" tag
   (`PlannedButton`, `PlannedTag`); it does nothing. The local console does not draw them.

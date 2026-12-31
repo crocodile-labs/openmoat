@@ -8,6 +8,7 @@ export const m = {
   settingsAction: 'Approval settings',
   list: 'List',
   waiting: 'Waiting',
+  showing: (shown: number, total: number) => `Showing ${shown} of ${total}, the soonest to expire first.`,
   /** The list's name for screen readers; the count is in its Waiting tab. */
   heldCalls: 'Held calls',
   answeredToday: 'Answered today',
@@ -42,10 +43,11 @@ export const m = {
     recheck: 'The machine re-checks the signature before running',
   },
   history: {
-    title: 'Same call, last 30 days',
+    title: 'Same call in this console, last 30 days',
     approved: 'approved',
     declined: 'declined',
-    none: 'Not seen before.',
+    none: 'Not answered here before.',
+    unknown: 'Not known whether it was answered before.',
   },
   fallback: {
     title: (machine: string) => `Answer on ${machine}`,
