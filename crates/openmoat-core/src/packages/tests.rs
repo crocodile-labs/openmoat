@@ -15,6 +15,7 @@ fn typos_of_popular_names_are_near_misses() {
         (Npm, "axois", "axios"),
         (Npm, "@types/nodee", "@types/node"),
         (Crates, "tokoi", "tokio"),
+        (Crates, "adlre2", "adler2"),
         (Crates, "serde-jsonn", "serde_json"),
         (Rubygems, "nokogri", "nokogiri"),
         (Go, "github.com/spf13/cobar", "github.com/spf13/cobra"),
@@ -57,6 +58,7 @@ fn popular_and_unrelated_names_are_not_near_misses() {
         (Pypi, "PyYAML"),
         (Pypi, "pyaml"),
         (Pypi, "some-company-internal-tool"),
+        (Crates, "adler2"),
         (Npm, "react"),
         (Npm, "react-dom"),
         (Npm, "preact"),
@@ -141,4 +143,21 @@ fn registries_compare_names_their_own_way() {
         Go.normalise("github.com/vishvananda/netlink"),
         "github.com/vishvananda/netlink"
     );
+}
+
+/// The crates OpenMoat itself depends on are reviewed and widely used: none is
+/// a near miss. A popular crate missing from `crates.txt` (`adler2`, which
+/// replaced `adler`) made every `cargo` command in a project that locks it ask
+/// again; `scripts/refresh-top-packages.py crates` rebuilds the list.
+#[test]
+fn no_crate_in_this_workspace_lock_is_a_near_miss() {
+    let lock = include_str!("../../../../Cargo.lock");
+    let flagged: Vec<String> = lock
+        .lines()
+        .filter_map(|line| line.strip_prefix("name = \""))
+        .filter_map(|rest| rest.strip_suffix('"'))
+        .filter(|name| !name.starts_with("openmoat"))
+        .filter_map(|name| near_miss(Crates, name).map(|popular| format!("{name} ~ {popular}")))
+        .collect();
+    assert_eq!(flagged, Vec::<String>::new());
 }

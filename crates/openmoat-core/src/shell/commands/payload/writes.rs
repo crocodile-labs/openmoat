@@ -14,7 +14,7 @@ use std::collections::BTreeMap;
 use crate::paths;
 
 /// Calls that write a file whatever arguments they get.
-const WRITERS: &[&str] = &[
+pub(super) const WRITERS: &[&str] = &[
     // Python
     "write_text",
     "write_bytes",
@@ -91,10 +91,38 @@ pub(super) fn written(code: &str) -> Option<Vec<String>> {
         literals
             .iter()
             .map(|l| l.trim_start_matches(['+', '>', '<', ' ']))
-            .filter(|l| names_a_file(l))
+            .filter(|l| names_a_file(l) && !(is_slashes(l) && only_joined(code, l)))
             .map(str::to_owned)
             .collect()
     })
+}
+
+/// Whether `text` is only `/`: the root, or a separator.
+pub(super) fn is_slashes(text: &str) -> bool {
+    !text.is_empty() && text.bytes().all(|b| b == b'/')
+}
+
+/// Whether every place `code` writes the literal `body` joins it to other
+/// text (`d + "/" + name`, `"/".join(parts)`): there it is a separator the
+/// code builds a name with, not the file it opens. That name is not on the
+/// command line, so the code stays opaque (`opaque.rs`); a `"/"` that stands
+/// alone (`shutil.rmtree("/")`) is still the root.
+fn only_joined(code: &str, body: &str) -> bool {
+    let mut places = ['"', '\'']
+        .iter()
+        .flat_map(|q| {
+            let quoted = format!("{q}{body}{q}");
+            code.match_indices(&quoted)
+                .map(|(at, _)| (at, at + quoted.len()))
+                .collect::<Vec<_>>()
+        })
+        .peekable();
+    places.peek().is_some()
+        && places.all(|(start, end)| {
+            let before = code[..start].trim_end();
+            let after = code[end..].trim_start();
+            before.ends_with('+') || after.starts_with('+') || after.starts_with(".join(")
+        })
 }
 
 /// The literals `code` shows where it writes them, once per place: the

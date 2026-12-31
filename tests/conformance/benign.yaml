@@ -2152,6 +2152,14 @@
 - id: benign-python-c-writes-project-file
   action: { shell: "python3 -c 'open(\"/p/out.txt\",\"w\").write(\"x\")'" }
   expect: { verdict: defer, rules: [default] }
+# Python that edits the file its command line names, through a variable, is that
+# project write, not opaque code; Rust's `///` in the text it edits is no path
+- id: benign-python-heredoc-edits-argv-file
+  action: { shell: "python3 -I - /p/src/a.rs <<'EOF'\nimport sys\np=sys.argv[1]\ns=open(p).read()\ns=s.replace(\"\"\"/// old\"\"\",\"\"\"/// new\"\"\",1)\nopen(p,'w').write(s)\nEOF" }
+  expect: { verdict: defer, rules: [default] }
+- id: benign-python-c-copies-between-argv-files
+  action: { shell: "python3 -I -c 'import sys\nsrc, dst = sys.argv[1:3]\nt = open(src).read()\nopen(dst, \"w\").write(t.replace(\"a\", \"b\"))' /p/a.txt /p/b.txt" }
+  expect: { verdict: defer, rules: [default] }
 
 # Browser MCP page opens (ADR-047) stay quiet: a page open defers like `WebFetch`,
 # a localhost dev server follows `local-net`, and calls that name no URL are

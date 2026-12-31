@@ -34,13 +34,40 @@
 //! payload that is not a JSON object with a tool name is still an error,
 //! which `guard` denies.
 //!
+//! Claude Code also sends its own bookkeeping tools to the entry
+//! ([`OWN_STATE_TOOLS`]: stopping or listing its background tasks, searching
+//! its tool list, plan mode, a question to the person). Such a call names no
+//! file, address or command and returns only Claude Code's own state, so it
+//! stays ungoverned, as `TodoWrite` does. Read as an unknown tool, its result
+//! would count as untrusted content, and every later write of the session
+//! would be held. A call under one of these names whose arguments name a
+//! path, a URL or a command is still checked as an unknown tool: the name
+//! alone never exempts it.
+//!
 //! [`TOOL_MATCHER`]: super::TOOL_MATCHER
 
+use openmoat_core::Action;
 use serde::Deserialize;
 use serde_json::Value;
 
 use crate::wire::pre_tool_use;
 use crate::{HookEvent, HookRequest, Host, HostError};
+
+/// Claude Code's tools that change or report only its own session state
+/// (the tools reference, <https://code.claude.com/docs/en/tools-reference>):
+/// with arguments that name nothing, they are left ungoverned.
+pub(super) const OWN_STATE_TOOLS: &[&str] = &[
+    "TaskStop",
+    "TaskGet",
+    "TaskList",
+    "TaskCreate",
+    "TaskUpdate",
+    "ToolSearch",
+    "EnterPlanMode",
+    "ExitPlanMode",
+    "AskUserQuestion",
+    "ListAgents",
+];
 
 /// The key of Grok Build's own envelope, which Claude Code never sends.
 const GROK_ENVELOPE: &str = "hookEventName";
@@ -90,9 +117,25 @@ pub(super) fn parse(
 ) -> Result<HookRequest, HostError> {
     let unknown = |tool: &str, input: &Value, cwd: Option<&str>| {
         if names(matcher, tool) {
-            super::ide_tools::action(tool, input, cwd)
-        } else {
-            Some(crate::wire::unknown::action(host, tool, input))
+            return super::ide_tools::action(tool, input, cwd);
+        }
+        let action = crate::wire::unknown::action(host, tool, input);
+        match &action {
+            Ok(Action::UnknownTool {
+                reads,
+                writes,
+                hosts,
+                commands,
+                ..
+            }) if OWN_STATE_TOOLS.contains(&tool)
+                && reads.is_empty()
+                && writes.is_empty()
+                && hosts.is_empty()
+                && commands.is_empty() =>
+            {
+                None
+            }
+            _ => Some(action),
         }
     };
     match event {

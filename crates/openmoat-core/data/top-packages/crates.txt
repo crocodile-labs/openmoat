@@ -166,6 +166,7 @@ flate2
 crc32fast
 miniz_oxide
 adler
+adler2
 zip
 tar
 walkdir

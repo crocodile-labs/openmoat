@@ -10,7 +10,7 @@
 
 /// Names that reach files, the network, the environment or other programs.
 /// One that starts with a letter matches only at the start of a word.
-const APIS: &[&str] = &[
+pub(super) const APIS: &[&str] = &[
     // files
     "open(",
     "open ",
@@ -208,7 +208,7 @@ fn builds_text(code: &str) -> bool {
 
 /// The byte offsets where `token` starts in `code`; at the start of a word
 /// when it starts with a letter (`fs.` is not in `dfs.`).
-fn starts<'a>(code: &'a str, token: &'a str) -> impl Iterator<Item = usize> + 'a {
+pub(super) fn starts<'a>(code: &'a str, token: &'a str) -> impl Iterator<Item = usize> + 'a {
     let word = token.starts_with(|c: char| c.is_ascii_alphanumeric());
     code.match_indices(token)
         .map(|(at, _)| at)
