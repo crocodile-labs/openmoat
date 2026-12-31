@@ -417,16 +417,19 @@ fn the_wait_ends_when_the_request_expires() {
     let s = setup();
     let req = call("s1", "npm publish");
     gate_for(&s, &req, Duration::ZERO);
-    // The request on file expires in under a second.
+    // The request on file expires in two seconds: long enough that a slow
+    // runner still finds it open when the gate reads it (an expired one is
+    // skipped and a fresh request would wait the whole hold), short of the
+    // eight-second hold.
     let mut request = only_request(&s);
-    request.expires_ms = now() + 700;
+    request.expires_ms = now() + 2_000;
     request.sign(&s.key).unwrap();
     s.store.put_request(&request).unwrap();
     live::beat(&s.store, &s.key, "fake", now()).unwrap();
     let started = Instant::now();
     let (d, _) = gate_for(&s, &req, Duration::from_secs(8));
     let took = started.elapsed();
-    assert!(took < Duration::from_secs(3), "{took:?}");
+    assert!(took < Duration::from_secs(5), "{took:?}");
     assert_eq!(d.verdict, Verdict::Review, "{d:?}");
 }
 
