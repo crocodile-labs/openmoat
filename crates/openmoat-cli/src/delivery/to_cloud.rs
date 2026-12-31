@@ -10,8 +10,9 @@
 //!   Cloud at 1.0 gets none of 1.1's fields, and one at 1.1 none of 1.2's.
 //! - The v1.1 groups `share:` turns on, each worked out only when it is on
 //!   and Cloud reads 1.1 (ADR-167): taint steps (`taint.rs`), each call's
-//!   repository hash (`identities`, with the sink's `repository_salt`), the
-//!   session starts and ends the guard marked (`sessions`), and Claude
+//!   repository hash (`identities`, with the sink's `repository_salt`) and
+//!   MCP server's keyed name (`identities`; the name itself only with
+//!   `share_names: true` too), the session starts and ends the guard marked (`sessions`), and Claude
 //!   Code's token totals (`usage.rs`, which alone opens a transcript).
 //! - The v1.2 groups (ADR-169), only when Cloud reads 1.2: each call's check
 //!   time, the guard's monotonic decision time the audit log keeps
@@ -35,11 +36,12 @@ use openmoat_protocol::decision::{
 };
 use openmoat_protocol::held::{AnswerChannel, AnswerOutcome, HeldAnswer};
 use openmoat_protocol::ids::{AgentId, EventId, MachineId, RuleId};
+use openmoat_protocol::names::{DisplayName, Names};
 use openmoat_protocol::repository::{RepositoryHash, RepositoryKey};
 use openmoat_protocol::session::{SessionEvent, SessionUsage, TaintStep};
 use openmoat_protocol::{
-    CURRENT, Group, Limit as _, Mask, Message as _, OrgKey, RequestHash, SessionHash, V1_1, V1_2,
-    Version,
+    CURRENT, Group, Limit as _, Mask, McpServerHash, Message as _, OrgKey, RequestHash,
+    SessionHash, V1_1, V1_2, Version,
 };
 
 use super::config::CloudSink;
@@ -82,6 +84,8 @@ pub struct CloudBody {
 struct Added {
     taint: HashMap<AuditId, Vec<TaintStep>>,
     repositories: HashMap<String, Option<RepositoryHash>>,
+    /// The MCP servers a person accepted for each agent that called one.
+    servers: HashMap<Host, Vec<String>>,
 }
 
 impl CloudBody {
@@ -169,6 +173,15 @@ impl CloudBody {
             .cwd
             .as_ref()
             .and_then(|cwd| added.repositories.get(cwd).cloned().flatten());
+        if self.on(Group::Identities)
+            && let Some(Action::McpTool { name, .. }) = &action
+        {
+            let pinned = added
+                .servers
+                .entry(*host)
+                .or_insert_with(|| crate::mcp::pinned_names(&self.home, *host));
+            self.name_server(&mut call, *host, name, pinned);
+        }
         let verdict: Verdict =
             serde_json::from_value(serde_json::Value::String(record.verdict.clone()))
                 .context("reading a recorded verdict")?;
@@ -191,6 +204,30 @@ impl CloudBody {
             check_us: u64::try_from(record.latency_us).ok().filter(|us| *us > 0),
         };
         Ok(Some((event, action)))
+    }
+
+    /// Name in `call` the MCP server `tool` belongs to: the one of `pinned`,
+    /// as `host`'s configuration names it, or the server part of the tool's
+    /// name. Its display name goes only when a policy rule on
+    /// `mcp__<name>__*` matches the call: a rule made from a name the host
+    /// spells otherwise would match nothing.
+    fn name_server(&self, call: &mut CallMetadata, host: Host, tool: &str, pinned: &[String]) {
+        let Some(server) = crate::mcp::owner(host, tool, pinned.iter().map(String::as_str))
+            .or_else(|| crate::mcp::server_in(tool))
+        else {
+            return;
+        };
+        call.mcp_server = McpServerHash::of(&self.key, server).ok();
+        call.names = self
+            .settings
+            .share
+            .names()
+            .filter(|_| tool.starts_with(&format!("mcp__{server}__")))
+            .and_then(|names| DisplayName::masked(names, &Patterns, server))
+            .map(|server| Names {
+                repository: None,
+                mcp_server: Some(server),
+            });
     }
 
     /// Whether `group` is on and Cloud reads what it adds: off, nothing of

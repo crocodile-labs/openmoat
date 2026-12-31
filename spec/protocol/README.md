@@ -334,10 +334,11 @@ These are known gaps and planned changes; each is done in its own change.
   enrolment for now.
 - **The commands.** Built: `openmoat cloud enrol`, `cloud leave` and `cloud status`
   (enrolment and `machine-leave`) and the Cloud sink of `openmoat audit deliver`, with
-  the readers of the `sessions`, `taint`, `identities` (repository hashes) and `usage`
-  groups (ADR-167), at 1.2 `check_time` and `answers` (ADR-169), and at 1.5 the
-  `console` approvals channel (ADR-181). Still to be built: `injected_input` taint steps,
-  MCP server hashes, display names, and shadow matches
+  the readers of the `sessions`, `taint`, `identities` (repository and MCP server
+  hashes, and with `share_names` the MCP server's name) and `usage` groups (ADR-167),
+  at 1.2 `check_time` and `answers` (ADR-169), and at 1.5 the `console` approvals
+  channel (ADR-181). Still to be built: `injected_input` taint steps,
+  a repository's display name, and shadow matches
   ([ADR-155](../../docs/adr/ADR-155-team-bundles-from-cloud.md) decision 6).
 
 ## Version 1.1
