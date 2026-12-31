@@ -7,6 +7,7 @@ mod check;
 mod expands_to;
 mod lazy;
 mod literal;
+mod names;
 mod sequence;
 mod tail;
 mod word;
@@ -119,33 +120,7 @@ impl GlobPattern {
         case_insensitive: bool,
         built: &mut Built,
     ) -> Result<Self, PolicyError> {
-        let (negated, body) = split_negation(raw);
-        if body.is_empty() {
-            return Err(PolicyError::EmptyPattern);
-        }
-        let options = lazy::Options {
-            literal_separator: true,
-            case_insensitive,
-            backslash_escape: None,
-        };
-        let mut glob_of = |glob: &str| -> Result<Arc<LazyGlob>, PolicyError> {
-            built.path(glob, case_insensitive, |defer| {
-                LazyGlob::build(glob, options, defer).map_err(|e| PolicyError::BadGlob {
-                    pattern: raw.to_owned(),
-                    error: e,
-                })
-            })
-        };
-        let dir = match body.strip_suffix("/**") {
-            Some(dir) if !dir.is_empty() => Some(glob_of(dir)?),
-            _ => None,
-        };
-        Ok(Self {
-            source: raw.to_owned(),
-            matcher: glob_of(body)?,
-            dir,
-            negated,
-        })
+        Self::compile_with(raw, case_insensitive, false, built)
     }
 
     #[must_use]
@@ -177,6 +152,10 @@ impl GlobPattern {
             return false;
         }
         let (mine, theirs) = (&self.source, &other.source);
+        // `other`'s wildcards match `/` and these do not (`names.rs`).
+        if other.crosses() && !self.crosses() && theirs.contains(['*', '?', '[']) {
+            return false;
+        }
         if !has_glob_syntax(theirs) {
             return self.is_match(theirs);
         }

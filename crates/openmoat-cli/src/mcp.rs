@@ -213,6 +213,13 @@ pub fn owner<'a>(
         .max_by_key(|name| name.len())
 }
 
+/// The server part of `mcp__<server>__<tool>`; `None` for a name of another
+/// form, which may be a tool's.
+pub fn server_in(tool: &str) -> Option<&str> {
+    let (server, _) = tool.strip_prefix("mcp__")?.split_once("__")?;
+    (!server.is_empty()).then_some(server)
+}
+
 /// The names of the MCP servers the policy lock at `home` pins for `host`:
 /// every server a configuration file of `host` defines that a person
 /// accepted. None when there is no lock or it cannot be read; the guard

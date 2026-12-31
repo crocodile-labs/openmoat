@@ -1,6 +1,7 @@
 //! One outbound HTTP `POST` for live audit delivery (ADR-081) and for a
 //! witness's cosignature on an audit checkpoint (ADR-142), and one `GET` for
-//! OpenMoat Cloud's discovery document (ADR-170).
+//! OpenMoat Cloud's discovery document (ADR-170) and for each file of a team
+//! bundle (ADR-155).
 //!
 //! The person names the endpoint in their delivery configuration, which the
 //! agent cannot write; the request still keeps the proxy's own rules where
@@ -17,7 +18,7 @@
 //!   response's status line and headers are read, up to a limit, and the
 //!   body of an accepted answer or a `409`, up to [`MAX_BODY`]: an OTLP
 //!   collector says there which records it rejected, a witness which size it
-//!   holds.
+//!   holds. A file ([`Poster::get_file`]) has its caller's limit and deadline.
 //!
 //! Plain `std::net` and rustls, one connection per request with deadlines,
 //! as the rest of this crate.
@@ -25,15 +26,15 @@
 use std::io::{self, Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpStream};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use rustls::pki_types::ServerName;
 use rustls::{ClientConfig, ClientConnection, StreamOwned};
 
 mod body;
 
-use body::Framing;
 pub use body::MAX_BODY;
+use body::{Framing, Limits, Unread};
 
 use crate::decide::{self, Forbidden};
 use crate::tls::{Roots, TlsError};
@@ -44,6 +45,12 @@ const MAX_HEAD: usize = 16 * 1024;
 
 /// The most response headers read.
 const MAX_RESPONSE_HEADERS: usize = 64;
+
+/// The limits of every request but a file's.
+const ANSWER: Limits = Limits {
+    max: MAX_BODY,
+    until: None,
+};
 
 /// `409 Conflict`, whose body is read too: a C2SP `tlog-witness` witness
 /// says there which tree size it holds (ADR-142).
@@ -86,6 +93,9 @@ pub enum PostError {
     /// Reading or writing failed, or timed out.
     #[error("{0}")]
     Io(#[from] io::Error),
+    /// The answer's body is longer than the caller takes.
+    #[error("the answer is larger than {0} bytes")]
+    TooLarge(usize),
     /// The answer is not an HTTP/1.x response head within the limits.
     #[error("the answer is not an HTTP response: {0}")]
     Response(String),
@@ -287,6 +297,28 @@ impl Poster {
         self.send(endpoint, &request, &[], timeout)
     }
 
+    /// [`Poster::get`] for a file of at most `max` bytes, all of it read
+    /// before `until`: a server that sends a byte at a time cannot hold the
+    /// caller longer. A longer file is [`PostError::TooLarge`].
+    pub fn get_file(
+        &self,
+        endpoint: &Endpoint,
+        headers: &[(&str, &str)],
+        timeout: Duration,
+        max: usize,
+        until: Instant,
+    ) -> Result<Answer, PostError> {
+        let request = request_head(endpoint, headers, None)?;
+        let limits = Limits {
+            max,
+            until: Some(until),
+        };
+        match self.send_within(endpoint, &request, &[], timeout, limits)? {
+            (_, Some(Unread::TooLarge)) => Err(PostError::TooLarge(max)),
+            (answer, _) => Ok(answer),
+        }
+    }
+
     fn send(
         &self,
         endpoint: &Endpoint,
@@ -294,18 +326,30 @@ impl Poster {
         body: &[u8],
         timeout: Duration,
     ) -> Result<Answer, PostError> {
+        self.send_within(endpoint, request, body, timeout, ANSWER)
+            .map(|(answer, _)| answer)
+    }
+
+    fn send_within(
+        &self,
+        endpoint: &Endpoint,
+        request: &[u8],
+        body: &[u8],
+        timeout: Duration,
+        limits: Limits,
+    ) -> Result<(Answer, Option<Unread>), PostError> {
         let tcp = self.connect(endpoint, timeout)?;
         tcp.set_read_timeout(Some(timeout))?;
         tcp.set_write_timeout(Some(timeout))?;
         match endpoint.scheme {
-            Scheme::Http => exchange(tcp, request, body),
+            Scheme::Http => exchange(tcp, request, body, limits),
             Scheme::Https => {
                 let name = ServerName::try_from(endpoint.host.clone()).map_err(|_| {
                     PostError::Url(format!("{} is not a server name", endpoint.host))
                 })?;
                 let conn = ClientConnection::new(self.tls.clone(), name)
                     .map_err(|e| PostError::Tls(e.to_string()))?;
-                exchange(StreamOwned::new(conn, tcp), request, body)
+                exchange(StreamOwned::new(conn, tcp), request, body, limits)
             }
         }
     }
@@ -399,12 +443,14 @@ fn request_head(
 }
 
 /// Write the request and read the answer's head from `stream`, and the body
-/// of an accepted answer ([`Answer::body`]).
-pub(crate) fn exchange(
+/// of an accepted answer ([`Answer::body`]) within `limits`, or why it was not
+/// read whole.
+fn exchange(
     mut stream: impl Read + Write,
     head: &[u8],
     body: &[u8],
-) -> Result<Answer, PostError> {
+    limits: Limits,
+) -> Result<(Answer, Option<Unread>), PostError> {
     stream.write_all(head)?;
     stream.write_all(body)?;
     stream.flush()?;
@@ -414,14 +460,20 @@ pub(crate) fn exchange(
         if let Some((mut answer, end, framing)) = parse_head(&buf)? {
             if answer.accepted() || answer.status == CONFLICT {
                 let after = buf.split_off(end);
-                answer.body = body::read(&mut stream, after, framing);
+                match body::read(&mut stream, after, framing, limits) {
+                    Ok(body) => answer.body = Some(body),
+                    Err(unread) => return Ok((answer, Some(unread))),
+                }
             }
-            return Ok(answer);
+            return Ok((answer, None));
         }
         if buf.len() >= MAX_HEAD {
             return Err(PostError::Response(format!(
                 "no end of head in {MAX_HEAD} bytes"
             )));
+        }
+        if limits.over() {
+            return Err(io::Error::from(io::ErrorKind::TimedOut).into());
         }
         let n = stream.read(&mut chunk)?;
         if n == 0 {

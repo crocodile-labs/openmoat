@@ -29,7 +29,7 @@ export { BRAND_TOKENS, BrandLogo, defaultBrand, resolveBrand } from './brand';
 export type { BrandColor, BrandLink, BrandLogoImage, ConsoleBrand, ResolvedBrand } from './brand';
 export { externalHref, sameOriginHref } from './lib/href';
 
-export { CONSOLE_ERROR_KINDS, ConsoleDataError, conflictOf, errorKind } from './data/ConsoleData';
+export { CONSOLE_ERROR_KINDS, ConsoleDataError, conflictOf, errorKind, reasonOf } from './data/ConsoleData';
 export type { ConflictDetails, ConsoleData, ConsoleDataErrorKind, CreateOptions, EditOptions, RequestOptions, StreamStatus, Unsubscribe } from './data/ConsoleData';
 export type * from './data/types';
 export { createSampleData, SAMPLE_START } from './data/sample/createSampleData';

@@ -467,8 +467,9 @@
 }
 /* a card whose table or rows run to its edges */
 .card.flush {
+  position: relative;
   padding: 0;
-  overflow: hidden;
+  overflow: auto hidden;
 }
 a.card {
   color: var(--ink);
@@ -924,11 +925,15 @@ button.tg {
 /* ==================================================================================
    Tables and lists (.tbl th td tr.sel, .kv, .tick .xl)
    ================================================================================== */
+/* a wide table scrolls in its frame. The frame is positioned so that it also holds the
+   `.sr-only` words in the table: they are absolute, and would widen the page instead */
 .tbl-wrap {
+  position: relative;
   overflow-x: auto;
 }
 /* a table standing on the page: the card's hairline, 8px corners */
 .tbl-frame {
+  position: relative;
   overflow-x: auto;
   border: 1px solid var(--line);
   border-radius: var(--radius-table);
@@ -1032,6 +1037,7 @@ button.tg {
 .kv dd {
   margin: 0;
   min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--ink);
 }
 .kv .kv-unset {
@@ -2122,6 +2128,21 @@ a.tile {
   gap: 2px;
   margin-left: auto;
 }
+/* on a phone Search is its icon (the button keeps its name) and the page's own actions fit */
+@media (max-width: 600px) {
+  .top-bar {
+    gap: var(--space-2);
+  }
+  .top-search {
+    justify-content: center;
+    width: var(--btn-h);
+    margin-right: 0;
+    padding: 0;
+  }
+  .top-search > span {
+    display: none;
+  }
+}
 .quiet-action {
   display: inline-flex;
   align-items: center;
@@ -2854,6 +2875,22 @@ button.avatar {
 }
 .page-top > .row {
   gap: var(--space-2);
+}
+/* on a phone the controls go under the text they belong to, not over it or beside a
+   one-word column */
+@media (max-width: 600px) {
+  .page-top,
+  .page-top > .row,
+  .card-actions {
+    flex-wrap: wrap;
+  }
+  .page-top > .col,
+  .card-actions > .col {
+    flex-basis: 100%;
+  }
+  .card-actions .meta {
+    overflow-wrap: anywhere;
+  }
 }
 .grid6 {
   display: grid;

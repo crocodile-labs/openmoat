@@ -5,6 +5,7 @@
 use super::{CompiledGroup, CompiledPolicy};
 use crate::kind::Kind;
 use crate::pattern::{GlobPattern, ShellPattern};
+use crate::verdict::Verdict;
 
 /// One of the lists [`CompiledPolicy::evaluate_atomic`] tries, in its order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,6 +26,22 @@ impl Section {
         Self::Review,
         Self::Defer,
     ];
+
+    /// Whether the wildcards of an `mcp` pattern of this list match `/`. A
+    /// server chooses its tools' names, so a `/` must not take a tool out of
+    /// a rule that holds it; but only where matching more cannot decide less
+    /// strictly: `default` is the verdict of a tool no rule matches, and
+    /// `conditional` says the group has `when` conditions, which only add to
+    /// a decision.
+    pub(crate) fn crosses(self, negated: bool, conditional: bool, default: Verdict) -> bool {
+        match self {
+            // A repository's review keeps a stricter verdict (`atomic`).
+            Self::Deny | Self::RepoReview => !negated,
+            Self::Review => !negated && (conditional || default <= Verdict::Review),
+            Self::Defer => !negated && default <= Verdict::Defer,
+            Self::Allow => negated,
+        }
+    }
 }
 
 impl CompiledPolicy<'_> {

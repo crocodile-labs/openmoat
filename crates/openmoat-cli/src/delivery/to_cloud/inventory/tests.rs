@@ -132,6 +132,7 @@ fn inventory(agent: collect::Agent, servers: Vec<collect::McpServer>, error: Str
                 serial: 3,
                 signer: "layer-of-the-administrator".into(),
                 manifest_sha256: "cd".repeat(32),
+                pending_serial: None,
             }),
             packs: Vec::new(),
             deny_rules: 1,

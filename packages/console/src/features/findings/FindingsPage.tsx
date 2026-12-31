@@ -63,7 +63,7 @@ function FindingDrawer({ finding, onClose }: { readonly finding: Finding; readon
           <Link className="btn2" to={to(`sessions/${d.session}`)}>
             {t.openSession}
           </Link>
-          {mode === 'cloud' && capabilities.cases && (
+          {capabilities.openCases && (
             <Button onClick={() => onAction({ type: 'open-case', from: { session: d.session } })}>{t.openCase}</Button>
           )}
         </>

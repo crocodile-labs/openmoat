@@ -15,7 +15,7 @@ use std::collections::BTreeSet;
 use crate::action::AtomicAction;
 use crate::engine::EvalContext;
 use crate::kind::Kind;
-use crate::pattern::{GlobPattern, ShellPattern};
+use crate::pattern::{Built, GlobPattern, ShellPattern};
 use crate::policy::{Policy, PolicyError};
 
 /// The patterns that differ, per kind, compiled for one context.
@@ -70,7 +70,14 @@ impl<'p> Relevant<'p> {
                 _ => false,
             };
             for spelling in ctx.spellings(body) {
-                globs.push((*kind, GlobPattern::compile(&spelling, case_insensitive)?));
+                // An `mcp` pattern as wide as any list reads it: a name it
+                // cannot match either way is decided as before.
+                let glob = if *kind == Kind::Mcp {
+                    GlobPattern::compile_with(&spelling, false, true, &mut Built::default())?
+                } else {
+                    GlobPattern::compile(&spelling, case_insensitive)?
+                };
+                globs.push((*kind, glob));
             }
         }
         Ok(Self {

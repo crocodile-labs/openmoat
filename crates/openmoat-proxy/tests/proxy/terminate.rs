@@ -62,7 +62,7 @@ pub(super) fn https_upstream(config: Arc<ServerConfig>) -> (SocketAddr, Receiver
             let mut tls = StreamOwned::new(ServerConnection::new(config.clone()).unwrap(), stream);
             let mut got = Vec::new();
             let mut chunk = [0u8; 4096];
-            while !got.windows(4).any(|w| w == b"\r\n\r\n") {
+            while !super::post::whole(&got) {
                 match tls.read(&mut chunk) {
                     Ok(0) | Err(_) => break,
                     Ok(n) => got.extend_from_slice(&chunk[..n]),

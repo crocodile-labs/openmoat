@@ -16,12 +16,18 @@ use openmoat_hosts::Host;
 
 /// RFC 6238 Appendix B's SHA-1 secret, base32.
 const RFC_SECRET: &str = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
-const AT_59: &str = "287082";
-const AT_89: &str = "359152";
+pub(crate) const AT_59: &str = "287082";
+pub(crate) const AT_89: &str = "359152";
 
 /// An installed sandbox with the RFC secret enrolled as `gate setup` writes it.
 fn enrolled() -> Sandbox {
     let sb = Sandbox::installed(&[&dir_of(Host::ClaudeCode)]);
+    enrol(&sb);
+    sb
+}
+
+/// Enrol the RFC secret in `sb`.
+pub(crate) fn enrol(sb: &Sandbox) {
     let path = sb.home.join(".moat/audit.key.gate");
     std::fs::write(&path, format!("openmoat-gate-totp-v1\n{RFC_SECRET}\n")).unwrap();
     #[cfg(unix)]
@@ -29,11 +35,10 @@ fn enrolled() -> Sandbox {
         use std::os::unix::fs::PermissionsExt as _;
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
     }
-    sb
 }
 
 /// `args` as a person at `now` seconds, typing `input`.
-fn at(sb: &Sandbox, now: u64, args: &[&str], input: Option<&str>) -> Output {
+pub(crate) fn at(sb: &Sandbox, now: u64, args: &[&str], input: Option<&str>) -> Output {
     output(
         sb.command()
             .args(args)
@@ -44,7 +49,7 @@ fn at(sb: &Sandbox, now: u64, args: &[&str], input: Option<&str>) -> Output {
 }
 
 /// The ledger's rows as JSON: the table `show` prints has no reasons.
-fn ledger(sb: &Sandbox) -> String {
+pub(crate) fn ledger(sb: &Sandbox) -> String {
     text(&sb.moat(&["show", "--session", "policy-changes", "--format", "json"]))
 }
 

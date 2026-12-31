@@ -12,17 +12,20 @@ mod check_diff;
 mod ports;
 mod requests;
 mod secrets;
+mod shadowed;
 mod staging;
 mod taint;
 mod titles;
 
 pub use secrets::{exposed_source, write_denied};
+pub use shadowed::covers;
 
 pub use titles::untitled;
 
+use crate::engine::Section;
 use crate::kind::Kind;
 use crate::paths;
-use crate::pattern::{self, GlobPattern, ShellPattern};
+use crate::pattern::{self, GlobPattern};
 use crate::policy::{Defaults, Policy, RuleGroup};
 
 /// `ask`, the name `review` had before ADR-053: still read, but the person
@@ -84,18 +87,18 @@ pub fn warnings(policy: &Policy) -> Vec<Warning> {
             });
         }
     }
-    shadowed(&policy.review, &policy.allow, "review", "allow", &mut out);
-    shadowed(&policy.defer, &policy.allow, "defer", "allow", &mut out);
-    shadowed(&policy.allow, &policy.deny, "allow", "deny", &mut out);
-    for group in policy
-        .deny
-        .iter()
-        .chain(&policy.allow)
-        .chain(&policy.review)
-        .chain(&policy.defer)
-    {
-        excluded_positives(group, &mut out);
-        fetch_exclusions_net_matches(group, &mut out);
+    shadowed::by_an_earlier_list(policy, &mut out);
+    let lists = [
+        (Section::Deny, &policy.deny),
+        (Section::Allow, &policy.allow),
+        (Section::Review, &policy.review),
+        (Section::Defer, &policy.defer),
+    ];
+    for (section, groups) in lists {
+        for group in groups {
+            shadowed::by_an_exclusion(policy, section, group, &mut out);
+            fetch_exclusions_net_matches(group, &mut out);
+        }
     }
     ports::malformed(policy, &mut out);
     secrets::warn(policy, &mut out);
@@ -204,69 +207,6 @@ fn unknown_default_kinds(defaults: &Defaults) -> Vec<Warning> {
         .collect()
 }
 
-/// Warn for every pattern in `later` that a pattern in `earlier` (evaluated
-/// first) fully covers: one of the same kind, or a `net` pattern for a `fetch`
-/// one (`net` lists match fetches too; a `fetch` pattern never covers a `net`
-/// one). Lists with `!` exclusions are never assumed to cover anything.
-fn shadowed(
-    later: &[RuleGroup],
-    earlier: &[RuleGroup],
-    later_name: &str,
-    earlier_name: &str,
-    out: &mut Vec<Warning>,
-) {
-    for group in later {
-        for kind in Kind::ALL {
-            for pattern in group.patterns(kind) {
-                let hit = earlier.iter().find_map(|e| {
-                    kind.rule_kinds().iter().find_map(|by_kind| {
-                        let list = e.patterns(*by_kind);
-                        if list.iter().any(|p| p.starts_with('!')) {
-                            return None;
-                        }
-                        list.iter()
-                            .find(|by| covers(kind, by, pattern))
-                            .map(|by| (&e.id, *by_kind, by))
-                    })
-                });
-                if let Some((by_rule, by_kind, by_pattern)) = hit {
-                    out.push(Warning {
-                        rule: group.id.clone(),
-                        message: format!(
-                            "{later_name} {kind} pattern `{pattern}` is unreachable: \
-                             {earlier_name} rule `{by_rule}` {by_kind} pattern `{by_pattern}` \
-                             matches everything it matches and {earlier_name} is evaluated first"
-                        ),
-                    });
-                }
-            }
-        }
-    }
-}
-
-/// A positive pattern that an exclusion of the same list fully covers matches
-/// nothing: exclusions apply whatever their place in the list.
-fn excluded_positives(group: &RuleGroup, out: &mut Vec<Warning>) {
-    for kind in Kind::ALL {
-        let list = group.patterns(kind);
-        for target in list.iter().filter(|p| !p.starts_with('!')) {
-            let by = list.iter().find(|p| {
-                let (negated, body) = pattern::split_negation(p);
-                negated && covers(kind, body, target)
-            });
-            if let Some(by) = by {
-                out.push(Warning {
-                    rule: group.id.clone(),
-                    message: format!(
-                        "{kind} pattern `{target}` is unreachable: exclusion `{by}` in the same \
-                         list removes everything it matches, wherever it is placed"
-                    ),
-                });
-            }
-        }
-    }
-}
-
 /// A `fetch` exclusion does not narrow the group's `net` list, which matches
 /// fetches too: a fetch it names still matches a `net` pattern of the group.
 fn fetch_exclusions_net_matches(group: &RuleGroup, out: &mut Vec<Warning>) {
@@ -294,22 +234,7 @@ fn fetch_exclusions_net_matches(group: &RuleGroup, out: &mut Vec<Warning>) {
     }
 }
 
-/// Does pattern `by` of a `kind` list match everything pattern `target` matches?
-/// `~` and `${project}` stand for the same place on both sides. Conservative:
-/// `false` whenever it cannot be shown from the two patterns' text, and for an
-/// exclusion (`!…`) on either side; compare two exclusions without their `!`.
-#[must_use]
-pub fn covers(kind: Kind, by: &str, target: &str) -> bool {
-    if kind == Kind::Shell {
-        match (ShellPattern::compile(by), ShellPattern::compile(target)) {
-            (Ok(by), Ok(target)) => by.covers(&target),
-            _ => false,
-        }
-    } else {
-        matches!((glob(by), glob(target)), (Some(by), Some(target)) if by.covers(&target))
-    }
-}
-
+/// `raw` over a fixed home and project, compared by case.
 fn glob(raw: &str) -> Option<GlobPattern> {
     GlobPattern::compile(&paths::expand_pattern(raw, HOME, Some(PROJECT))?, false).ok()
 }

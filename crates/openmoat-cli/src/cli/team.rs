@@ -11,14 +11,16 @@ pub enum TeamCommand {
     /// make stricter. Refused unless run by a person from an interactive terminal.
     #[command(
         override_usage = "openmoat team join <BUNDLE> --signer \"<name> <key-type> <public-key>\"\n       \
+                          openmoat team join --from <URL> --signer \"...\"\n       \
                           for example: openmoat team join ~/src/acme-openmoat \\\n                \
                           --signer \"security@acme.example ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA...\"",
         after_help = TEAM_HELP
     )]
     Join(TeamJoinArgs),
-    /// Install the newer bundle from the folder `team join` used (or another): its
-    /// signature must verify against the team's key, its serial must be higher, and
-    /// a change that widens your policy waits for your answer.
+    /// Install the newer bundle: the one `--fetch-only` left waiting, else the one in
+    /// the folder `team join` used, or the one you name. Its signature must verify
+    /// against the team's key, its serial must be higher, and a change that widens
+    /// your policy waits for your answer.
     #[command(after_help = TEAM_HELP)]
     Update(TeamUpdateArgs),
     /// Remove the team's layer; shows what that widens and asks first.
@@ -39,6 +41,7 @@ Each person, once:
   openmoat team join ~/src/acme-openmoat --signer \"security@acme.example ssh-ed25519 AAAA...\"
 Later:  git -C ~/src/acme-openmoat pull && openmoat team update
 Check:  openmoat inventory --check ~/src/acme-openmoat
+From OpenMoat Cloud, on an enrolled machine: --from https://api.openmoat.dev/v1/team-bundle/descriptor.json
 Undo:   openmoat team leave
 
 Try it with a throwaway key, and the whole guide: docs/TEAM.md
@@ -47,8 +50,14 @@ Try it with a throwaway key, and the whole guide: docs/TEAM.md
 #[derive(Debug, Args)]
 pub struct TeamJoinArgs {
     /// The bundle's folder: a local clone of the team's repository, or the path an
-    /// MDM tool keeps it at. A URL is refused: clone it first.
-    pub bundle: PathBuf,
+    /// MDM tool keeps it at.
+    #[arg(required_unless_present = "from", conflicts_with = "from")]
+    pub bundle: Option<PathBuf>,
+    /// Fetch the bundle over HTTPS instead: the address of its descriptor, for OpenMoat
+    /// Cloud `https://api.openmoat.dev/v1/team-bundle/descriptor.json`. The team's
+    /// key still comes from you, with `--signer`.
+    #[arg(long, value_name = "URL")]
+    pub from: Option<String>,
     /// The team's signing key as an allowed-signers line, `<name> <type> <base64>`,
     /// as the team publishes it. It is trusted for team bundles only.
     #[arg(long, value_name = "ENTRY")]
@@ -57,8 +66,18 @@ pub struct TeamJoinArgs {
 
 #[derive(Debug, Args)]
 pub struct TeamUpdateArgs {
-    /// The bundle's folder; absent, the one `team join` or the last update used.
+    /// The bundle's folder; absent, the bundle `--fetch-only` left waiting, else the
+    /// folder `team join` or the last update used.
+    #[arg(conflicts_with = "from")]
     pub bundle: Option<PathBuf>,
+    /// Fetch the bundle over HTTPS: the address of its descriptor, for OpenMoat Cloud
+    /// `https://api.openmoat.dev/v1/team-bundle/descriptor.json`.
+    #[arg(long, value_name = "URL")]
+    pub from: Option<String>,
+    /// Fetch and verify only, for a scheduled job: a newer bundle waits until you run
+    /// `openmoat team update` in a terminal, and no rule changes until then.
+    #[arg(long, requires = "from")]
+    pub fetch_only: bool,
 }
 
 /// What `openmoat inventory` prints.

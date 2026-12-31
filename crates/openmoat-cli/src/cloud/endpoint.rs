@@ -14,7 +14,7 @@ use std::time::Duration;
 use openmoat_protocol::enrol::{
     EnrolPoll, EnrolPollResult, EnrolStart, EnrolStarted, MachineToken,
 };
-use openmoat_protocol::report::{CheckDiffReport, MachineLeave};
+use openmoat_protocol::report::{CheckDiffReport, MachineLeave, TeamApplyReport};
 use openmoat_proxy::{Endpoint, PostError, Poster, Roots, SystemResolver};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -25,6 +25,10 @@ const STEP_TIMEOUT: Duration = Duration::from_secs(15);
 /// Where CI sends the merge check's result, after the API's address: the
 /// contract shared with Cloud.
 pub const CHECK_DIFF_PATH: &str = "/v1/ci/check-diff";
+
+/// Where a machine says what became of a team bundle, after the API's
+/// address: the contract shared with Cloud.
+const TEAM_REPORTS_PATH: &str = "/v1/team-reports";
 
 /// Why a request did not get a usable answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -120,6 +124,17 @@ impl HttpEndpoint {
     /// not read.
     pub fn check_diff(&self, token: &str, report: &CheckDiffReport) -> Result<(), Failure> {
         self.exchange(CHECK_DIFF_PATH, Some(token), report)
+            .map(|_| ())
+    }
+
+    /// Say what became of a team bundle (ADR-155 decision 7). Any `2xx` is
+    /// done: the body is not read.
+    pub fn team_report(
+        &self,
+        token: &MachineToken,
+        report: &TeamApplyReport,
+    ) -> Result<(), Failure> {
+        self.exchange(TEAM_REPORTS_PATH, Some(token.as_str()), report)
             .map(|_| ())
     }
 

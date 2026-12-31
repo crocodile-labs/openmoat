@@ -17,7 +17,7 @@ pub(crate) const NAMESPACE: &str = "openmoat-team-bundle";
 pub(crate) const RULES: &str = "version: 1\n\
     deny:\n  - id: no-deploy\n    shell: ['make deploy*']\n";
 
-const MORE_RULES: &str = "version: 1\n\
+pub(crate) const MORE_RULES: &str = "version: 1\n\
     deny:\n  - id: no-deploy\n    shell: ['make deploy*']\n\
     review:\n  - id: release\n    shell: ['make release*']\n";
 

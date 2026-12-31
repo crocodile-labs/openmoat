@@ -11,15 +11,6 @@ import { LOWERS_SECURITY, inboxPriority, rankInbox } from '../src/lib/priority';
 import { ALLOW_LAST, allowCommand, callCode } from '../src/lib/ids';
 import { renderConsole, sample } from './helpers';
 
-/** The text an element's aria-describedby points at. */
-function description(el: Element): string {
-  return (el.getAttribute('aria-describedby') ?? '')
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((id) => document.getElementById(id)?.textContent ?? '')
-    .join(' ');
-}
-
 const base = { priority: 'p3', mine: false } as const;
 const fourEyes = (changeType: 'sso-off' | 'two-factor-off' | 'rule-widen' | 'safeguard-off' | 'other' | undefined): InboxItem => ({
   ...base,
@@ -70,27 +61,28 @@ describe('inbox priority comes from the change’s type', () => {
 });
 
 describe('rollout and publish say what is planned', () => {
-  it('rollout: the page and its stages are tagged Planned, and the stage action is off with its reason', async () => {
+  it('rollout: nothing is tagged Planned, and the next stage is the host’s to open, for a person who may publish', async () => {
     const user = userEvent.setup();
     const onAction = vi.fn();
-    renderConsole({ route: '/policy-rollout', onAction });
-    const title = await screen.findByRole('heading', { level: 1, name: 'Policy rollout' });
-    expect(title.parentElement?.textContent).toContain('Planned');
-    expect((await screen.findByText('Stages')).parentElement?.textContent).toMatch(/Planned.*openmoat team update --from <url>, which is planned\./);
-    const next = screen.getByRole('button', { name: 'Make available to the next stage' });
-    expect(next.getAttribute('aria-disabled')).toBe('true');
-    expect(description(next)).toMatch(/--from <url>, which is planned/);
-    await user.click(next);
-    expect(onAction).not.toHaveBeenCalled();
+    const { unmount } = renderConsole({ route: '/policy-rollout', onAction });
+    await user.click(await screen.findByRole('button', { name: 'Make available to the next stage' }));
+    expect(onAction).toHaveBeenCalledWith({ type: 'rollout-next-stage', serial: 13 });
+    expect(screen.queryByText('Planned')).toBeNull();
+    unmount();
+    renderConsole({ route: '/policy-rollout', grants: ['org.read'] });
+    expect(await screen.findByText('Stages')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Make available to the next stage' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Draft v15/ })).toBeNull();
   });
 
-  it('policies: Download to sign, then Upload signed bundle (Planned), then Publish', async () => {
-    renderConsole({ route: '/policies' });
-    const upload = await screen.findByRole('button', { name: 'Upload signed bundle' });
-    expect(upload.getAttribute('aria-disabled')).toBe('true');
-    expect(description(upload)).toBe('Planned: an upload becomes a draft.');
-    expect(upload.closest('[data-planned="true"]')?.textContent).toContain('Planned');
+  it('policies: Download to sign, then Upload signature, which the host handles, then Publish', async () => {
+    const user = userEvent.setup();
+    const onAction = vi.fn();
+    renderConsole({ route: '/policies', onAction });
+    const upload = await screen.findByRole('button', { name: 'Upload signature' });
     const download = screen.getByRole('button', { name: 'Download to sign' });
+    await user.click(upload);
+    expect(onAction).toHaveBeenCalledWith({ type: 'policy-upload', serial: 14 });
     expect(download.compareDocumentPosition(upload) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

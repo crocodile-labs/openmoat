@@ -90,7 +90,11 @@ fn names(group: &RuleGroup, add: &mut impl FnMut(Case)) {
         }
     }
     for raw in &group.mcp {
-        for name in samples::glob(raw) {
+        // Also with a `/` where the pattern has a wildcard: some lists match it.
+        for name in samples::glob(raw)
+            .into_iter()
+            .chain(samples::glob(&raw.replace('*', "w/w")))
+        {
             add(Case::Atom(AtomicAction::McpTool { name }));
         }
     }

@@ -4,11 +4,14 @@
 //! accepted it, and leaving. Like the delivery tests, these need a sandbox
 //! that lets them bind a port. `cloud/pair.rs` has the onboarding page's way
 //! (`--pair`, ADR-163); `cloud/analytics.rs` the analytics groups (ADR-169);
-//! `cloud/inventory.rs` the inventory snapshot (ADR-172).
+//! `cloud/inventory.rs` the inventory snapshot (ADR-172); `cloud/team_bundle.rs`
+//! team bundles fetched with `--from` (ADR-155).
 
 mod analytics;
 mod inventory;
 mod pair;
+mod request;
+mod team_bundle;
 
 use std::collections::VecDeque;
 use std::io::Write as _;
@@ -23,6 +26,7 @@ use crate::common::{OK, Sandbox, bash_payload, output, stdout, text};
 use crate::hosts::dir_of;
 use openmoat_hosts::Host;
 use openmoat_protocol::CURRENT;
+use request::read;
 
 /// A made-up machine token, built at run time.
 fn machine_token() -> String {
@@ -50,6 +54,7 @@ struct FakeCloud {
     port: u16,
     got: Arc<Mutex<Vec<Got>>>,
     speaks: Arc<Mutex<String>>,
+    files: team_bundle::Files,
 }
 
 impl FakeCloud {
@@ -71,6 +76,8 @@ impl FakeCloud {
         let polls = Arc::new(Mutex::new(VecDeque::from(polls)));
         let speaks = Arc::new(Mutex::new(CURRENT.to_string()));
         let reads = speaks.clone();
+        let files = team_bundle::Files::default();
+        let served = files.clone();
         thread::spawn(move || {
             for stream in listener.incoming() {
                 let Ok(mut stream) = stream else { return };
@@ -91,6 +98,10 @@ impl FakeCloud {
                     authorization,
                     body,
                 });
+                if let Some(answer) = team_bundle::answer(&served, &path) {
+                    let _ = stream.write_all(&answer);
+                    continue;
+                }
                 // The version the fake reads: this build's unless a test
                 // says otherwise, so the sink sends every group.
                 let v = reads.lock().unwrap().clone();
@@ -124,7 +135,12 @@ impl FakeCloud {
                 );
             }
         });
-        Self { port, got, speaks }
+        Self {
+            port,
+            got,
+            speaks,
+            files,
+        }
     }
 
     /// From now on the fake reads `version` (`"1.2"`): its enrolment answers
@@ -146,35 +162,6 @@ impl FakeCloud {
             .cloned()
             .collect()
     }
-}
-
-fn read(stream: &mut impl std::io::Read) -> Option<(String, Vec<u8>)> {
-    let mut buf = Vec::new();
-    let mut chunk = [0u8; 8192];
-    let end = loop {
-        if let Some(at) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
-            break at + 4;
-        }
-        let n = stream.read(&mut chunk).ok()?;
-        if n == 0 {
-            return None;
-        }
-        buf.extend_from_slice(&chunk[..n]);
-    };
-    let head = String::from_utf8_lossy(&buf[..end]).into_owned();
-    let length: usize = head
-        .lines()
-        .find_map(|l| l.strip_prefix("Content-Length: "))
-        .and_then(|v| v.trim().parse().ok())
-        .unwrap_or(0);
-    while buf.len() < end + length {
-        let n = stream.read(&mut chunk).ok()?;
-        if n == 0 {
-            break;
-        }
-        buf.extend_from_slice(&chunk[..n]);
-    }
-    Some((head, buf[end..].to_vec()))
 }
 
 /// A `cloud_held` answer, as a Personal or Teams Cloud sends it (ADR-156).

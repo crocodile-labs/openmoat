@@ -315,7 +315,7 @@ export function createCloudSample(ctx: CloudSampleContext) {
 
   const rollout = (): RolloutPage =>
     empty
-      ? { bundle: null, previous: null, next: 1, stages: null, counts: { accepted: 0, pending: 0, 'not-fetched': 0, drifted: 0, failed: 0 }, machines: [], total: 0 }
+      ? { bundle: null, previous: null, next: 1, stages: null, counts: { accepted: 0, pending: 0, 'not-fetched': 0, 'not-reported': 0, drifted: 0, failed: 0 }, machines: [], total: 0 }
       : {
           bundle: { name: 'acme', serial: 13, keyHint: '…Q3vX', deny: 2, review: 1, loosened: 0 },
           previous: 12,
@@ -325,12 +325,13 @@ export function createCloudSample(ctx: CloudSampleContext) {
             { share: 50, group: null, machines: 107, available: true, accepted: null, since: at(0, '14:10') },
             { share: 100, group: null, machines: 214, available: false, accepted: null, since: null },
           ],
-          counts: { accepted: 141, pending: 52, 'not-fetched': 12, drifted: 6, failed: 3 },
+          counts: { accepted: 141, pending: 52, 'not-fetched': 8, 'not-reported': 4, drifted: 6, failed: 3 },
           total: 214,
           machines: [
             { id: 'ci-runner-02', name: 'ci-runner-02', group: 'CI runners', has: 12, state: 'drifted', at: null, by: null, reason: 'edited' },
             { id: 'sam-thinkpad', name: 'sam-thinkpad', group: 'Mobile', has: 12, state: 'pending', at: at(0, '08:12'), by: 'Sam O.', reason: null },
             { id: 'dev-linux-04', name: 'dev-linux-04', group: 'Data', has: 12, state: 'failed', at: null, by: null, reason: 'key-not-trusted' },
+            { id: 'win-build-03', name: 'win-build-03', group: 'CI runners', has: null, state: 'not-reported', at: null, by: null, reason: null },
             { id: 'lena-air', name: 'lena-air', group: 'Platform', has: 13, state: 'accepted', at: at(0, '14:11'), by: 'Lena W.', reason: null },
             { id: 'maya-mbp', name: 'maya-mbp', group: 'Platform', has: 13, state: 'accepted', at: at(0, '14:10'), by: 'Maya R.', reason: null },
           ],

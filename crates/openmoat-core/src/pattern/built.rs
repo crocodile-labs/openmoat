@@ -20,12 +20,12 @@ use std::sync::Arc;
 use super::LazyGlob;
 use super::lazy::{Defer, Unbuilt};
 
-/// The globs of one compile, by text: path globs per case mode, and shell
-/// words, which are built with their own options.
+/// The globs of one compile, by text: globs of paths and names per mode, and
+/// shell words, which are built with their own options.
 #[derive(Debug, Default)]
 pub(crate) struct Built {
-    /// Path globs, case-sensitive (`[0]`) and case-insensitive (`[1]`).
-    paths: [HashMap<String, Arc<LazyGlob>>; 2],
+    /// Globs of paths and names, by [`mode`].
+    globs: [HashMap<String, Arc<LazyGlob>>; 4],
     /// Shell words, by the word as the pattern spells it.
     words: HashMap<String, Arc<LazyGlob>>,
     defer: Defer,
@@ -50,21 +50,25 @@ impl Built {
         }
     }
 
-    /// The path glob for `glob` in this case mode: the one already built, or
-    /// `build`'s, kept when it succeeds. `build` is told whether it may wait.
-    pub(super) fn path<E>(
+    /// The glob for `glob` in this case mode, whose wildcards match `/` or
+    /// not (`crosses`): the one already built, or `build`'s, kept when it
+    /// succeeds. `build` is told whether it may wait.
+    pub(super) fn glob<E>(
         &mut self,
         glob: &str,
         case_insensitive: bool,
+        crosses: bool,
         build: impl FnOnce(&Defer) -> Result<LazyGlob, E>,
     ) -> Result<Arc<LazyGlob>, E> {
         let defer = &self.defer;
-        get_or_build(&mut self.paths[usize::from(case_insensitive)], glob, || {
-            build(defer)
-        })
+        get_or_build(
+            &mut self.globs[mode(case_insensitive, crosses)],
+            glob,
+            || build(defer),
+        )
     }
 
-    /// The glob for the shell word `word`, as [`Self::path`].
+    /// The glob for the shell word `word`, as [`Self::glob`].
     pub(super) fn word<E>(
         &mut self,
         word: &str,
@@ -73,6 +77,12 @@ impl Built {
         let defer = &self.defer;
         get_or_build(&mut self.words, word, || build(defer))
     }
+}
+
+/// Where [`Built::globs`] keeps the globs of one mode: a glob built for one
+/// is never given to another.
+fn mode(case_insensitive: bool, crosses: bool) -> usize {
+    usize::from(case_insensitive) + 2 * usize::from(crosses)
 }
 
 fn get_or_build<E>(

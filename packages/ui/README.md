@@ -1059,7 +1059,7 @@ The parts the console's screens share, so the local console (`@openmoat/console`
 OpenMoat Cloud's own pages look and work the same. `@openmoat/console` renders them from
 React; a page written by hand uses the same markup.
 
-### Page frame: `.page` `.page-snug` `.page-tight` `.page-top` `.grid6` `.grid-wide` `.grid-detail` `.grid4.wide`
+### Page frame: `.page` `.page-snug` `.page-tight` `.page-top` `.grid6` `.grid-wide` `.grid-detail` `.grid4.wide` `.card-actions`
 
 Used on: every console page.
 
@@ -1080,6 +1080,8 @@ Used on: every console page.
 right. `.grid6` holds six KPI tiles (the overview); `.grid-wide` is the 2.1 : 1 pair of
 the overview and Analytics; `.grid-detail` the 1.5 : 1 pair of
 a session's detail; `.grid4.wide` four cards 16px apart. Under 1100px the pairs stack.
+`.row.card-actions` is a card's text with its buttons beside it. Under 600px both it and
+`.page-top` put the buttons under the text.
 `.app-shell[data-collapsed]` is the sidebar collapsed to its icons, and `.ws-mark.personal`
 the switcher's mark of a personal workspace: round and
 neutral, so it never reads as a team's. A team's mark is `--info` blue, or another

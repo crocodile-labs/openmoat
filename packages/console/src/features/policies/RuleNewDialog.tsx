@@ -1,9 +1,9 @@
 // A new rule for the team bundle's draft, over the Policies page. A rule can
-// narrow an allow, hold a call for review, or deny it: there is no allow, so a draft only
-// gets stricter. It can start as a shadow rule, which records what it would hold and
-// holds nothing (ADR-155 §6). It is sent against the draft's version; if someone saved
+// hold a call for review or deny it: there is no allow, so a draft only gets stricter.
+// Narrowing an allow, matching an AI service and shadow rules (ADR-155 §6) are PLANNED: no
+// bundle carries them yet, so they are shown off. It is sent against the draft's version; if someone saved
 // the draft first, the conflict notice says who and offers Review or Keep mine.
-// Nothing reaches a machine until the draft is signed and rolled out.
+// Nothing reaches a machine until the draft is signed and published.
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -11,14 +11,19 @@ import { Link, useNavigate } from 'react-router';
 import { Button } from '../../components/Button';
 import { ConflictNotice } from '../../components/ConflictNotice';
 import { Callout, Seg, Select } from '../../components/Parts';
-import { conflictOf, errorKind } from '../../data/ConsoleData';
+import { PlannedTag } from '../../components/Planned';
+import { conflictOf, errorKind, reasonOf } from '../../data/ConsoleData';
 import { newIdempotencyKey, useAddDraftRule, useReloadPolicies } from '../../data/hooks';
 import type { DraftRuleInput, Policies, RuleCategory, RuleEffect, RuleMatchKind } from '../../data/types';
 import { useConsoleConfig, useNow, usePath } from '../../lib/config';
 import { RULE_CATEGORIES } from '../../lib/rules';
+import { common } from '../../messages';
 import { m } from './messages';
 
 const f = m.newRuleForm;
+/** What no team bundle carries yet. */
+const PLANNED_MATCH: RuleMatchKind = 'ai-service';
+const PLANNED_EFFECT: RuleEffect = 'narrow';
 const MATCHES: readonly RuleMatchKind[] = ['command', 'path', 'host', 'mcp-tool', 'ai-service'];
 /** What a matching call gets. Deliberately no allow: a draft rule only makes machines stricter. */
 export const EFFECTS: readonly RuleEffect[] = ['narrow', 'review', 'deny'];
@@ -46,7 +51,6 @@ export function RuleNewDialog({ draft, bundle }: { readonly draft: NonNullable<P
   const [patterns, setPatterns] = useState('');
   const [effect, setEffect] = useState<RuleEffect>('deny');
   const [why, setWhy] = useState('');
-  const [shadow, setShadow] = useState(true);
   const [missing, setMissing] = useState<string[]>([]);
   // One key per rule the person means to add, reused by a retry; a send against a newer version is a new request.
   const [key] = useState(newIdempotencyKey);
@@ -89,7 +93,7 @@ export function RuleNewDialog({ draft, bundle }: { readonly draft: NonNullable<P
     const gaps = missingOf(name, list, why);
     setMissing(gaps);
     if (gaps.length > 0) return;
-    const r: DraftRuleInput = { name: name.trim(), category, match: { kind: matchKind, patterns: list }, effect, why: why.trim(), shadow };
+    const r: DraftRuleInput = { name: name.trim(), category, match: { kind: matchKind, patterns: list }, effect, why: why.trim(), shadow: false };
     add.mutate({ rule: r, ifVersion, idempotencyKey: `${key}:${ifVersion}` }, { onSuccess: (res) => void navigate(to('policies'), { state: { added: f.added(r.name, res.serial) } }) });
   };
   const onSubmit = (e: FormEvent): void => {
@@ -126,7 +130,7 @@ export function RuleNewDialog({ draft, bundle }: { readonly draft: NonNullable<P
         </label>
         <div className="field">
           <span className="l">{f.matchBy}</span>
-          <Seg label={f.matchBy} value={matchKind} onChange={setMatchKind} choices={MATCHES.map((x) => ({ value: x, label: f.match[x] }))} />
+          <Seg label={f.matchBy} value={matchKind} onChange={setMatchKind} choices={MATCHES.map((x) => ({ value: x, label: f.match[x], ...(x === PLANNED_MATCH ? { off: common.planned } : {}) }))} />
           <label className="sr-only" htmlFor={`${titleId}-patterns`}>
             {f.patterns}
           </label>
@@ -138,9 +142,11 @@ export function RuleNewDialog({ draft, bundle }: { readonly draft: NonNullable<P
           <div className="cards3">
             {EFFECTS.map((x) => (
               <label key={x} className={effect === x ? 'radio on top' : 'radio top'} aria-label={f.effect[x].title}>
-                <input type="radio" name={`${titleId}-effect`} value={x} checked={effect === x} onChange={() => setEffect(x)} />
+                <input type="radio" name={`${titleId}-effect`} value={x} checked={effect === x} disabled={x === PLANNED_EFFECT} onChange={() => setEffect(x)} />
                 <span className="col g0">
-                  <span className="strong">{f.effect[x].title}</span>
+                  <span className="strong">
+                    {f.effect[x].title} {x === PLANNED_EFFECT && <PlannedTag />}
+                  </span>
                   <span className="meta">{f.effect[x].detail}</span>
                 </span>
               </label>
@@ -153,9 +159,11 @@ export function RuleNewDialog({ draft, bundle }: { readonly draft: NonNullable<P
           {missing.includes(f.whyMissing) && <span className="field-error">{f.whyMissing}</span>}
         </label>
         <label className="row top g10" aria-label={f.shadow}>
-          <input type="checkbox" className="mt4" checked={shadow} onChange={(e) => setShadow(e.target.checked)} />
+          <input type="checkbox" className="mt4" checked={false} disabled readOnly />
           <span className="col g0">
-            <span>{f.shadow}</span>
+            <span>
+              {f.shadow} <PlannedTag />
+            </span>
             <span className="meta">{f.shadowDetail}</span>
           </span>
         </label>
@@ -189,7 +197,7 @@ export function RuleNewDialog({ draft, bundle }: { readonly draft: NonNullable<P
         )}
         {add.isError && !conflict && !signedOut && (
           <Callout tone="deny" role="alert">
-            {f.failed}
+            {f.failed} {reasonOf(add.error)}
           </Callout>
         )}
         <div className="dialog-actions">

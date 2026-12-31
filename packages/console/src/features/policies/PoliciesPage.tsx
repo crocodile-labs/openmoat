@@ -7,7 +7,7 @@
 import { Link, useLocation } from 'react-router';
 import { useProduct } from '../../brand';
 import { Button } from '../../components/Button';
-import { PlannedButton, PlannedTag } from '../../components/Planned';
+import { PlannedButton } from '../../components/Planned';
 import { Callout, CmdInline, CmdText, Kv, LoadingRows, Panel, QuietAction, StateBlock, TopBarActions } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
@@ -81,6 +81,8 @@ export default function PoliciesPage({ newRule = false }: { readonly newRule?: b
   const draft = p?.draft ?? null;
   // The team's signing key is the host's page; no link without one, and none locally.
   const signingKey = local ? null : hostHref(links.signingKey);
+  const publishAt = hostHref(links.teamRules) ?? to('policy-rollout');
+  const stage = p?.bundle?.stage ?? null;
   return (
     <div className="page">
       <TopBarActions>
@@ -107,7 +109,7 @@ export default function PoliciesPage({ newRule = false }: { readonly newRule?: b
             )}
             {!capabilities.policyDrafts && can('policies.edit') && <PlannedButton label={m.newRule} />}
             {canPublish && draft !== null && (
-              <Link className="btn" to={to('policy-rollout')}>
+              <Link className="btn" to={publishAt}>
                 {m.publish(draft.serial)}
               </Link>
             )}
@@ -140,7 +142,20 @@ export default function PoliciesPage({ newRule = false }: { readonly newRule?: b
                     <Kv
                       keyWidth={110}
                       rows={[
-                        [m.bundle, <>{m.bundleValue(p.bundle.name, p.bundle.serial)} <Pill tone="ok">{m.inForceTag}</Pill></>],
+                        [m.bundle, <>{m.bundleValue(p.bundle.name, p.bundle.serial)} {stage === null && <Pill tone="ok">{m.inForceTag}</Pill>}</>],
+                        ...(stage === null
+                          ? []
+                          : [
+                              [
+                                m.offered,
+                                <span key="f" className="col g0">
+                                  <span>
+                                    <Pill tone={stage.paused ? 'warn' : 'info'}>{m.offeredTo(m.stage(stage.share, stage.group), formatCount(stage.machines), formatCount(p.bundle.machines))}</Pill>
+                                  </span>
+                                  <span className="meta">{m.offeredOthers(stage.paused, stage.others)}</span>
+                                </span>,
+                              ] as const,
+                            ]),
                         [
                           m.signedBy,
                           <span key="s">
@@ -156,7 +171,7 @@ export default function PoliciesPage({ newRule = false }: { readonly newRule?: b
                         [
                           m.onMachines,
                           <span key="o">
-                            {m.current(formatCount(p.bundle.current), formatCount(p.bundle.machines))}
+                            {m.current(formatCount(p.bundle.current), formatCount(p.bundle.machines), p.bundle.serial)}
                             {!local && capabilities.rolloutLinks && (
                               <>
                                 {' · '}
@@ -180,15 +195,16 @@ export default function PoliciesPage({ newRule = false }: { readonly newRule?: b
                       <Pill tone={draft.stricterOnly ? 'ok' : 'bad'}>{draft.stricterOnly ? m.stricterOnly : m.widens}</Pill>
                     </div>
                     {capabilities.policyDrafts && (
-                      <div className="row mt10">
+                      <div className="row wrap mt10">
                         <Button variant="secondary" onClick={() => onAction({ type: 'policy-view-diff', serial: draft.serial })}>
                           {m.viewDiff}
                         </Button>
                         <Button variant="secondary" onClick={() => onAction({ type: 'policy-download', serial: draft.serial })}>
                           {m.download}
                         </Button>
-                        {/* Download to sign → Upload (planned) → Publish: no upload step exists yet. */}
-                        <PlannedButton label={m.upload} reason={m.uploadWhy} />
+                        <Button variant="secondary" onClick={() => onAction({ type: 'policy-upload', serial: draft.serial })}>
+                          {m.upload}
+                        </Button>
                       </div>
                     )}
                     <p className="meta note-10">
@@ -208,8 +224,7 @@ export default function PoliciesPage({ newRule = false }: { readonly newRule?: b
             </p>
           ) : (
             <p className="meta m0">
-              {m.fetch.today} <CmdText>{m.fetch.update}</CmdText> {m.fetch.person} <CmdText>{m.fetch.from}</CmdText>{' '}
-              <PlannedTag>{m.fetch.planned}</PlannedTag>
+              {m.fetch.today} <CmdText>{m.fetch.update}</CmdText> {m.fetch.person} <CmdText>{m.fetch.from}</CmdText>.
             </p>
           )}
         </>

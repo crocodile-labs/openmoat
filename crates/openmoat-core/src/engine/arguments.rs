@@ -51,7 +51,13 @@ impl CompiledWhen {
             .iter()
             .filter_map(|p| p.test().map(|t| (p, t)))
             .map(|(predicate, (test, negated, list))| {
-                let mut compile = |p: &str, ci: bool| GlobPattern::compile_in(p, ci, built);
+                // An argument is text the agent chose, so a `/` in it must not
+                // take a call out of the rule. A condition only adds a deny
+                // or a review: a positive test that matches more holds more, a
+                // negated one less, so that one's wildcards stop at `/`.
+                let crosses = !negated && test != Test::Under;
+                let mut compile =
+                    |p: &str, ci: bool| GlobPattern::compile_with(p, ci, crosses, built);
                 let patterns = match test {
                     Test::Under => list
                         .iter()

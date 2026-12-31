@@ -1,39 +1,49 @@
-// Policy rollout (ADR-155: PLANNED): publish a serial, open stages that decide who
-// can fetch it, and watch each machine: accepted, fetched and pending acceptance, not
-// fetched, drifted, failed. A rollback is a new serial ("Publish v15 with v12's rules").
-// Machines fetch with `openmoat team update`; `--from <url>` is PLANNED, and stages decide
-// who can fetch that way, so the page and its stages are tagged Planned and "Make available
-// to the next stage" is off with its reason. The console never runs a command on a
-// machine: a drifted or failed machine gets the command to run there.
+// Policy rollout (ADR-155): the stages that decide which machines are offered a published
+// serial, and what each says became of it: accepted, fetched and pending acceptance, not
+// fetched, drifted, failed, or not reported where it sent no team report. Going back is a
+// new serial ("Draft v15 with v12's rules"), signed and published like any other. The host
+// carries out both. The console never runs a command on a machine: a drifted or failed
+// machine gets the command to run there.
 
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '../../components/Button';
 import { Callout, CmdBox, CmdInline, Dialog, LoadingRows, Panel, QuietAction, StateBlock, TopBarActions, identProps } from '../../components/Parts';
-import { PlannedTag } from '../../components/Planned';
 import { Pill } from '../../components/Pill';
 import type { Tone } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
 import { useRollout } from '../../data/hooks';
 import type { RolloutPage as Rollout, RolloutState } from '../../data/types';
-import { useConsoleConfig, usePath } from '../../lib/config';
+import { hostHref, useCan, useConsoleConfig, usePath } from '../../lib/config';
 import { formatHm } from '../../lib/format';
 import { m as all } from './messages';
 
 const m = all.rollout;
-const STATE_TONE: Record<RolloutState, Tone> = { accepted: 'ok', pending: 'info', 'not-fetched': 'grey', drifted: 'warn', failed: 'bad' };
-const ORDER: readonly RolloutState[] = ['accepted', 'pending', 'not-fetched', 'drifted', 'failed'];
+const STATE_TONE: Record<RolloutState, Tone> = { accepted: 'ok', pending: 'info', 'not-fetched': 'grey', 'not-reported': 'grey', drifted: 'warn', failed: 'bad' };
+const ORDER: readonly RolloutState[] = ['accepted', 'pending', 'not-fetched', 'not-reported', 'drifted', 'failed'];
 
 function detailOf(r: Rollout['machines'][number], serial: number, key: string): string {
   if (r.reason === 'edited') return m.detail.edited(serial);
   if (r.reason === 'key-not-trusted') return m.detail.keyNotTrusted;
-  if (r.state === 'pending') return m.detail.pending(serial, r.at === null ? '' : formatHm(r.at), r.by ?? '');
-  if (r.state === 'accepted') return m.detail.accepted(r.by ?? '', r.at === null ? '' : formatHm(r.at), key);
+  if (r.state === 'pending') return m.detail.pending(serial, r.at === null ? '' : formatHm(r.at), r.by);
+  if (r.state === 'accepted') return m.detail.accepted(r.by, r.at === null ? '' : formatHm(r.at), key);
+  if (r.state === 'failed') return m.detail.failed;
+  if (r.state === 'not-reported') return m.detail.notReported;
+  if (r.has !== null && r.has > serial) return m.detail.newer(r.has, serial);
   return m.detail.notFetched;
 }
 
+/** What a person runs on the machine, and what to know first. */
+function fixOf(r: Rollout['machines'][number]): { readonly lines: readonly string[]; readonly note: string } {
+  if (r.reason === 'key-not-trusted') return { lines: m.changeKey, note: m.fixKey(r.name) };
+  if (r.state === 'drifted') return { lines: [m.seeDrift], note: m.fixDrift(r.name) };
+  return { lines: [m.from], note: m.fixTitle(r.name) };
+}
+
 export default function RolloutPage() {
-  const { onAction } = useConsoleConfig();
+  const { onAction, links } = useConsoleConfig();
+  const teamRules = hostHref(links.teamRules);
+  const can = useCan();
   const to = usePath();
   const q = useRollout();
   const [confirming, setConfirming] = useState(false);
@@ -41,6 +51,7 @@ export default function RolloutPage() {
   const [done, setDone] = useState<string | null>(null);
   const page = q.data;
   const b = page?.bundle ?? null;
+  const fixing = page?.machines.find((r) => r.id === fix);
   return (
     <div className="page">
       <TopBarActions>
@@ -50,10 +61,7 @@ export default function RolloutPage() {
       </TopBarActions>
       <div className="page-top">
         <div className="col grow">
-          <div className="row g8">
-            <h1 className="h1">{m.title}</h1>
-            <PlannedTag />
-          </div>
+          <h1 className="h1">{m.title}</h1>
           <p className="sub">{m.sub}</p>
         </div>
       </div>
@@ -70,12 +78,12 @@ export default function RolloutPage() {
         </div>
       ) : b === null ? (
         <div className="card flush">
-          <StateBlock icon="rollout" title={m.empty.title} body={m.empty.body} action={<Link to={to('policies')}>{m.policies}</Link>} />
+          <StateBlock icon="rollout" title={page.next > 1 ? m.empty.stopped : m.empty.title} body={m.empty.body} action={teamRules === null ? <Link to={to('policies')}>{m.policies}</Link> : <Link to={teamRules}>{m.empty.action}</Link>} />
         </div>
       ) : (
         <>
           <section className="card" aria-label={m.publish(b.name, b.serial)}>
-            <div className="row g12">
+            <div className="row g12 card-actions">
               <span className="col grow g2">
                 <span className="st">{m.publish(b.name, b.serial)}</span>
                 <span className="meta">{m.publishLine(b.serial, b.keyHint, b.deny, b.review, b.loosened)}</span>
@@ -83,35 +91,29 @@ export default function RolloutPage() {
               <Link className="btn2" to={to('policies')}>
                 {m.editRule}
               </Link>
-              {page.previous !== null && (
+              {page.previous !== null && can('policies.edit') && (
                 <Button variant="secondary" onClick={() => setConfirming(true)}>
                   {m.republish(page.next, page.previous)}
                 </Button>
               )}
-              {page.stages !== null && page.stages.some((s) => !s.available) && (
-                // Off: a stage decides who can fetch with `--from <url>`, which is planned.
-                <Button disabled reason={m.plannedWhy}>
-                  {m.nextStage}
-                </Button>
+              {page.stages?.some((s) => !s.available) && can('policies.publish') && (
+                <Button onClick={() => onAction({ type: 'rollout-next-stage', serial: b.serial })}>{m.nextStage}</Button>
               )}
             </div>
             <p className="meta note-10">
               {m.note}
             </p>
           </section>
-          <div className="row g8">
-            <span className="lbl">{m.stage.title}</span>
-            <PlannedTag />
-            <span className="meta">{m.plannedWhy}</span>
-          </div>
+          <span className="lbl">{m.stage.title}</span>
           {page.stages === null ? (
             <section className="card">
               <span className="strong">{m.stage.all}</span>
             </section>
           ) : (
             <div className="cards3">
-              {page.stages.map((s) => (
-                <section key={s.share} className="card" aria-label={m.stage.share(s.share)}>
+              {page.stages.map((s, i) => (
+                // By place: a group's share may equal a later stage's.
+                <section key={i} className="card" aria-label={m.stage.share(s.share)}>
                   <div className="row">
                     <b className="big-num">
                       {m.stage.share(s.share)}
@@ -129,20 +131,19 @@ export default function RolloutPage() {
           <div className="row wrap">
             {ORDER.map((st) => (
               <Pill key={st} tone={STATE_TONE[st]}>
-                {m.counts[st](page.counts[st])}
+                {m.counts[st](page.counts[st], b.serial)}
               </Pill>
             ))}
           </div>
           <section className="card" aria-label={m.fetch}>
             <div className="row g12 wrap">
               <span className="meta">{m.fetch}</span>
+              <CmdInline command={m.from} />
+              <span className="meta">{m.fetchFolder}</span>
               <CmdInline command={m.update} />
-              <span className="meta">{m.fetchToday}</span>
-              <span className="mono small">{m.from}</span>
-              <PlannedTag>{m.planned}</PlannedTag>
             </div>
           </section>
-          <Panel title={m.byMachine(page.total)} flush>
+          <Panel title={m.byMachine(page.total, page.machines.length)} flush>
             <table className="tbl dense">
               <caption className="sr-only">{m.caption}</caption>
               <thead>
@@ -193,12 +194,10 @@ export default function RolloutPage() {
                 ))}
               </tbody>
             </table>
-            {fix !== null && (
+            {fixing !== undefined && (
               <div className="pad16 line-top">
-                <CmdBox lines={page.machines.find((r) => r.id === fix)?.reason === 'key-not-trusted' ? [m.trustKey, m.update] : [m.update]} />
-                <p className="meta note-8">
-                  {m.fixTitle(page.machines.find((r) => r.id === fix)?.name ?? '')}
-                </p>
+                <CmdBox lines={fixOf(fixing).lines} />
+                <p className="meta note-8">{fixOf(fixing).note}</p>
               </div>
             )}
           </Panel>
@@ -215,7 +214,6 @@ export default function RolloutPage() {
                     onClick={() => {
                       onAction({ type: 'rollout-republish', from: page.previous ?? 0 });
                       setConfirming(false);
-                      setDone(m.published(page.next));
                     }}
                   >
                     {m.confirm.yes(page.next)}

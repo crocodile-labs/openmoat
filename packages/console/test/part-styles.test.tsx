@@ -38,6 +38,35 @@ async function firstDecisions(n = 4): Promise<readonly Decision[]> {
   return (await sample().decisions({ filter: {}, cursor: null, limit: n })).items;
 }
 
+describe('a record’s rows', () => {
+  it('break a value without spaces, such as a key’s fingerprint, inside the card', () => {
+    const { container } = render(
+      <dl className="kv">
+        <dd>SHA256:fCgF7OZfyxe5ox</dd>
+      </dl>,
+    );
+    expect(css(one(container, 'dd'), 'overflow-wrap')).toBe('anywhere');
+  });
+});
+
+describe('a wide table', () => {
+  it('scrolls in its frame, which also holds its screen-reader words: they never widen the page', () => {
+    const { container } = render(
+      <>
+        <div className="tbl-frame" />
+        <div className="tbl-wrap" />
+        <div className="card flush" />
+      </>,
+    );
+    expect(container.children).toHaveLength(3);
+    for (const frame of container.children) {
+      // `.sr-only` is absolute: only a positioned frame clips it.
+      expect(css(frame, 'position')).toBe('relative');
+      expect(css(frame, 'overflow-x')).toBe('auto');
+    }
+  });
+});
+
 describe('a page head inside the console’s rows and columns', () => {
   it('keeps its title and line 2px apart, directly in a page and nested in a .col', () => {
     const { container } = render(

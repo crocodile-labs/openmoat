@@ -8,6 +8,7 @@ export const m = {
   settingsAction: 'Approval settings',
   list: 'List',
   waiting: 'Waiting',
+  showing: (shown: number, total: number) => `Showing ${shown} of ${total}, the soonest to expire first.`,
   /** The list's name for screen readers; the count is in its Waiting tab. */
   heldCalls: 'Held calls',
   answeredToday: 'Answered today',
@@ -38,14 +39,15 @@ export const m = {
   check: {
     title: 'The machine’s own check',
     remote: (rule: string) => `Rule ${rule} allows a remote answer on this machine`,
-    bound: (call: string) => `An answer is signed and bound to ${call}, one use`,
+    bound: (call: string) => `An answer is bound to ${call}, one use`,
     recheck: 'The machine re-checks the signature before running',
   },
   history: {
-    title: 'Same call, last 30 days',
+    title: 'Same call in this console, last 30 days',
     approved: 'approved',
     declined: 'declined',
-    none: 'Not seen before.',
+    none: 'Not answered here before.',
+    unknown: 'Not known whether it was answered before.',
   },
   fallback: {
     title: (machine: string) => `Answer on ${machine}`,
@@ -104,7 +106,7 @@ export const m = {
     always: { title: 'Always on', sub: 'Safeguards the console can’t change.' },
     never: [
       { label: 'Nobody approves their own call from the console or Slack', sub: 'At your own terminal, or in your own Telegram chat, you can, for your own machine.' },
-      { label: 'The answer is signed, bound to one call and used once', sub: 'The machine re-checks it before it runs anything.' },
+      { label: 'The answer is bound to one call and used once', sub: 'The machine re-checks it before it runs anything.' },
       { label: 'A deny is never relayed', sub: 'Denied calls never wait for an answer.' },
     ],
     count: {

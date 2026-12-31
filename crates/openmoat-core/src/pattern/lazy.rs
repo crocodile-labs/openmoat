@@ -142,6 +142,11 @@ impl LazyGlob {
         }
     }
 
+    /// Whether `/` ends what a `*` or `?` matches.
+    pub(super) fn separates(&self) -> bool {
+        self.options.literal_separator
+    }
+
     /// Whether the glob was built (or its build tried) yet.
     #[cfg(test)]
     pub(super) fn is_built(&self) -> bool {

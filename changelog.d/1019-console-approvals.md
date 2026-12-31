@@ -1,0 +1,2 @@
+### Fixed
+- Console Approvals: "Decline and open case" and "Open case" show only where the host opens cases (`openCases`), and the case opens after the decline is accepted; a call says how it was answered in this console in the last 30 days, or that this is not known, instead of "Not seen before."; and the list says how many calls wait when it shows only the first of them ([#1019](https://github.com/crocodile-labs/openmoat/pull/1019)).

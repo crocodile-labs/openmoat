@@ -267,7 +267,7 @@ describe('a new rule can only make machines stricter', () => {
     expect([...EFFECTS]).toEqual(['narrow', 'review', 'deny']);
   });
 
-  it('offers narrow, review and deny only, starts as a shadow, and sends against the draft’s version', async () => {
+  it('offers narrow, review and deny only, shows what no bundle carries as planned, and sends against the draft’s version', async () => {
     const user = userEvent.setup();
     const data = sample();
     const add = vi.spyOn(data, 'addDraftRule');
@@ -275,7 +275,10 @@ describe('a new rule can only make machines stricter', () => {
     await user.click(await screen.findByRole('link', { name: 'New rule' }));
     const dialog = await screen.findByRole('dialog', { name: 'New rule' });
     expect(within(dialog).getAllByRole('radio').map((r) => r.getAttribute('value'))).toEqual(['narrow', 'review', 'deny']);
-    expect((within(dialog).getByRole('checkbox', { name: 'Shadow for 7 days first' }) as HTMLInputElement).checked).toBe(true);
+    expect((within(dialog).getByRole('checkbox', { name: 'Shadow for 7 days first' }) as HTMLInputElement).checked).toBe(false);
+    for (const off of [within(dialog).getByRole('checkbox', { name: 'Shadow for 7 days first' }), within(dialog).getByRole('radio', { name: 'Narrow' })])
+      expect((off as HTMLInputElement).disabled).toBe(true);
+    expect(within(dialog).getByRole('button', { name: 'AI service' }).getAttribute('aria-disabled')).toBe('true');
     expect(within(dialog).getByText(/stricter only/)).toBeTruthy();
 
     await user.click(within(dialog).getByRole('button', { name: 'Add to draft v14' }));
@@ -293,7 +296,7 @@ describe('a new rule can only make machines stricter', () => {
       match: { kind: 'host', patterns: ['*.paste.example.dev', 'pastebin.example'] },
       effect: 'deny',
       why: 'Paste sites make code public.',
-      shadow: true,
+      shadow: false,
     });
     expect(add.mock.calls[0]?.[1]).toMatchObject({ ifVersion: 3 });
     expect(await screen.findByText(/No uploads to paste sites is in draft v14/)).toBeTruthy();
@@ -326,17 +329,81 @@ describe('a new rule can only make machines stricter', () => {
   });
 });
 
-describe('rollout: team update today, --from PLANNED', () => {
-  it('names the fetch command, tags --from PLANNED, and a rollback is a new serial after confirming', async () => {
+describe('rollout: stages, what machines say, and the way back', () => {
+  it('names the fetch command, and going back is a draft under a new serial after confirming', async () => {
     const user = userEvent.setup();
     const onAction = vi.fn();
     renderConsole({ route: '/policy-rollout', onAction });
     expect(await screen.findByText('openmoat team update --from <url>')).toBeTruthy();
-    expect(screen.getAllByText('Planned').length).toBeGreaterThan(0);
-    await user.click(screen.getByRole('button', { name: 'Publish v15 with v12’s rules' }));
+    await user.click(screen.getByRole('button', { name: 'Draft v15 with v12’s rules' }));
     expect(onAction).not.toHaveBeenCalled();
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Publish v15' }));
+    expect(screen.getByRole('dialog').textContent).toContain('Nothing changes on a machine until v15 is signed and published');
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Draft v15' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'rollout-republish', from: 12 });
+  });
+
+  it('a machine that sent no report is not reported: neither accepted nor failed, and nobody’s setting is guessed', async () => {
+    renderConsole({ route: '/policy-rollout' });
+    const row = (await screen.findByRole('link', { name: 'win-build-03' })).closest('tr');
+    expect(row?.textContent).toContain('not reported');
+    expect(row?.textContent).toContain('has sent no team report');
+    expect(screen.getByText('4 not reported')).toBeTruthy();
+    expect(screen.getByText('141 accepted v13')).toBeTruthy();
+  });
+
+  it('a list cut short says how many of the machines it shows', async () => {
+    const data = sample();
+    const page = await data.rollout();
+    const rollout = vi.spyOn(data, 'rollout').mockResolvedValue({ ...page, total: 502 });
+    const { unmount } = renderConsole({ route: '/policy-rollout', data });
+    expect(await screen.findByText(`By machine · 502 · showing ${page.machines.length}`)).toBeTruthy();
+    unmount();
+    rollout.mockResolvedValue({ ...page, total: page.machines.length });
+    renderConsole({ route: '/policy-rollout', data });
+    expect(await screen.findByText(`By machine · ${page.machines.length}`)).toBeTruthy();
+  });
+
+  it('a machine with a serial above the one in force is not told to fetch it', async () => {
+    const data = sample();
+    const page = await data.rollout();
+    const first = page.machines[0];
+    if (first === undefined) throw new Error('the sample has machines');
+    vi.spyOn(data, 'rollout').mockResolvedValue({ ...page, machines: [{ ...first, has: 14, state: 'not-fetched', reason: null }] });
+    renderConsole({ route: '/policy-rollout', data });
+    expect(await screen.findByText(/^has v14, which is no longer offered/)).toBeTruthy();
+  });
+
+  it('with no serial offered, the way on is the host’s page that signs and publishes', async () => {
+    const data = sample();
+    const page = await data.rollout();
+    vi.spyOn(data, 'rollout').mockResolvedValue({ ...page, bundle: null, next: 1 });
+    renderConsole({ route: '/policy-rollout', data, links: { teamRules: '/acme/team-rules' } });
+    expect((await screen.findByRole('link', { name: 'Sign and publish the draft' })).getAttribute('href')).toBe('/acme/team-rules');
+    expect(screen.getByText('Nothing published yet')).toBeTruthy();
+  });
+
+  it('a machine that trusts another key: leave, then join, and what that means', async () => {
+    const user = userEvent.setup();
+    renderConsole({ route: '/policy-rollout' });
+    const row = (await screen.findByRole('link', { name: 'dev-linux-04' })).closest('tr') as HTMLElement;
+    await user.click(within(row).getByRole('button', { name: 'Show fix' }));
+    const text = document.body.textContent ?? '';
+    expect(text.indexOf('openmoat team leave')).toBeGreaterThan(-1);
+    expect(text.indexOf('openmoat team join --from <url> --signer "<entry>"')).toBeGreaterThan(text.indexOf('openmoat team leave'));
+    expect(text).toContain('First publish the bundle signed with the team’s new key.');
+    expect(text).toContain('the team’s rules are not in force there');
+    expect(text).not.toContain('trust-key');
+  });
+
+  it('reports without a person’s name say what the machine said', async () => {
+    const data = sample();
+    const page = await data.rollout();
+    const seen = page.machines.map((r) => (r.reason === null ? { ...r, by: null } : { ...r, reason: null }));
+    vi.spyOn(data, 'rollout').mockResolvedValue({ ...page, machines: seen });
+    renderConsole({ route: '/policy-rollout', data });
+    expect(await screen.findByText(/waiting for its person to accept/)).toBeTruthy();
+    expect(screen.getByText('the machine did not apply it')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Remind/ })).toBeNull();
   });
 });
 

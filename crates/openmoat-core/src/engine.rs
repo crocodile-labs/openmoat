@@ -161,17 +161,18 @@ impl<'p> CompiledPolicy<'p> {
         // Each text the policy names is built once (`pattern/built.rs`).
         let unbuilt = Arc::<Unbuilt>::default();
         let mut built = builds.store(&unbuilt);
-        let mut compile_list = |groups: &[RuleGroup], allow: bool| {
+        let mcp_default = policy.defaults.for_kind(Kind::Mcp).0;
+        let mut compile_list = |groups: &[RuleGroup], section: Section| {
             groups
                 .iter()
-                .map(|g| CompiledGroup::compile(g, ctx, allow, &mut built))
+                .map(|g| CompiledGroup::compile(g, ctx, section, mcp_default, &mut built))
                 .collect::<Result<Vec<_>, _>>()
         };
-        let deny = compile_list(&policy.deny, false)?;
-        let repo_review = compile_list(&policy.repo_review, false)?;
-        let allow = compile_list(&policy.allow, true)?;
-        let review = compile_list(&policy.review, false)?;
-        let defer = compile_list(&policy.defer, false)?;
+        let deny = compile_list(&policy.deny, Section::Deny)?;
+        let repo_review = compile_list(&policy.repo_review, Section::RepoReview)?;
+        let allow = compile_list(&policy.allow, Section::Allow)?;
+        let review = compile_list(&policy.review, Section::Review)?;
+        let defer = compile_list(&policy.defer, Section::Defer)?;
         // From the spellings the deny groups were compiled with.
         let folders = contents::ProtectedFolders::compile(&deny, ctx);
         Ok(Self {
@@ -289,12 +290,14 @@ impl<'p> CompiledPolicy<'p> {
 }
 
 impl CompiledGroup {
-    /// `allow` says whether the group is an allow rule ([`Self::bare_hosts`]);
-    /// `built`, the globs this compile built so far.
+    /// `section` is the list the group is in ([`Self::bare_hosts`],
+    /// [`Section::crosses`]), `mcp_default` the verdict of an MCP tool no rule
+    /// matches; `built`, the globs this compile built so far.
     fn compile(
         group: &RuleGroup,
         ctx: &EvalContext,
-        allow: bool,
+        section: Section,
+        mcp_default: Verdict,
         built: &mut Built,
     ) -> Result<Self, PolicyError> {
         let shell = group
@@ -313,7 +316,15 @@ impl CompiledGroup {
             let mut compile = |patterns: &mut dyn Iterator<Item = &String>| {
                 patterns
                     .flat_map(|p| ctx.spellings(p))
-                    .map(|p| GlobPattern::compile_in(&p, case_insensitive, built))
+                    .map(|p| {
+                        if kind == Kind::Mcp {
+                            let conditional = !group.when.is_empty();
+                            let crosses =
+                                section.crosses(p.starts_with('!'), conditional, mcp_default);
+                            return GlobPattern::compile_with(&p, false, crosses, built);
+                        }
+                        GlobPattern::compile_in(&p, case_insensitive, built)
+                    })
                     .collect::<Result<Vec<_>, _>>()
             };
             let patterns = group.patterns(kind);
@@ -327,7 +338,7 @@ impl CompiledGroup {
             reason: group.reason.clone(),
             shell,
             globs,
-            bare_hosts: allow.then_some(bare),
+            bare_hosts: (section == Section::Allow).then_some(bare),
             when: arguments::CompiledWhen::compile(&group.when, ctx, built)?,
         })
     }

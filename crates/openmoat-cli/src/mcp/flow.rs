@@ -159,7 +159,10 @@ pub fn checked(sink: &Sink<'_>, decision: Decision) -> Result<Decision> {
     if ToolEffect::classify(&hints, by_shape) == ToolEffect::Read {
         return Ok(decision);
     }
-    let server = pinned.map_or_else(|| server_of(name).to_owned(), |p| p.server);
+    let server = pinned.map_or_else(
+        || super::server_in(name).unwrap_or(name).to_owned(),
+        |p| p.server,
+    );
     Ok(mcp_flow::cross_server(decision, &sources, &server))
 }
 
@@ -211,14 +214,6 @@ fn hints(annotations: &Value) -> ToolHints {
         destructive: hint("destructiveHint"),
         open_world: hint("openWorldHint"),
     }
-}
-
-/// The server part of `mcp__<server>__<tool>`; the whole name otherwise.
-fn server_of(name: &str) -> &str {
-    name.strip_prefix("mcp__")
-        .and_then(|rest| rest.split("__").next())
-        .filter(|server| !server.is_empty())
-        .unwrap_or(name)
 }
 
 #[cfg(test)]

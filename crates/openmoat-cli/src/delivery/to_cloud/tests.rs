@@ -8,6 +8,8 @@ use serde_json::Value;
 
 use super::*;
 
+mod servers;
+
 const SESSION: &str = "5f2c1a9e-0b7d-4e3f-8a6c-1d2e3f4a5b6c";
 
 /// A state directory with the default policy and an audit log, a project
@@ -104,9 +106,14 @@ fn record(w: &World) -> Vec<Delivered> {
 }
 
 fn body(w: &World, groups: &[&str], salt: bool) -> Value {
+    let share = Share::parse(groups.iter().copied(), false).unwrap();
+    send(w, share, salt, V1_1, &record(w))
+}
+
+fn send(w: &World, share: Share, salt: bool, receiver: Version, records: &[Delivered]) -> Value {
     let settings = CloudSink {
         org: OrgSlug::new("acme-labs").unwrap(),
-        share: Share::parse(groups.iter().copied(), false).unwrap(),
+        share,
         full_text: false,
         repository_salt: salt.then(|| RepositorySalt::new(&"ab".repeat(32)).unwrap()),
         inventory: false,
@@ -116,11 +123,10 @@ fn body(w: &World, groups: &[&str], salt: bool) -> Value {
         settings,
         key: OrgKey::new(&[7; OrgKey::LEN]),
         machine: MachineId::new("m_01hx").unwrap(),
-        receiver: V1_1,
+        receiver,
         home: w.home.clone(),
     };
-    let records = record(w);
-    serde_json::from_slice(&cloud.body(&records, &[], 1_000).unwrap()).unwrap()
+    serde_json::from_slice(&cloud.body(records, &[], 1_000).unwrap()).unwrap()
 }
 
 #[test]

@@ -696,7 +696,7 @@ export interface Approval {
     readonly group: string | null;
     /** The team bundle the rule comes from. */
     readonly bundle: { readonly name: string; readonly serial: number } | null;
-    /** How the same call (by its keyed hash) was answered in the last 30 days. */
+    /** How the same call (by its keyed hash) was answered in this console in the last 30 days; `null`: not known. */
     readonly history: { readonly approved: number; readonly declined: number } | null;
   };
   /**
@@ -727,6 +727,8 @@ export interface AnsweredApproval {
 
 export interface ApprovalsPage {
   readonly waiting: readonly Approval[];
+  /** How many wait, when `waiting` may hold only the first of them; absent: `waiting` holds all. */
+  readonly waitingTotal?: number;
   readonly answered: readonly AnsweredApproval[];
   readonly answeredToday: number;
   readonly expired: number;
@@ -761,6 +763,19 @@ export interface PolicyRule {
   readonly shadow?: boolean;
 }
 
+/** Who is offered a serial that is not offered to every machine yet. */
+export interface BundleStage {
+  /** The share of the machines, in percent; 0 while only `group` is offered it. */
+  readonly share: number;
+  readonly group: string | null;
+  /** The machines in both. */
+  readonly machines: number;
+  /** Offered to no new machine for now. */
+  readonly paused: boolean;
+  /** The serial the other machines are offered; `null` with none. */
+  readonly others: number | null;
+}
+
 export interface Policies {
   readonly bundle: {
     readonly name: string;
@@ -769,6 +784,8 @@ export interface Policies {
     readonly keyHint: string;
     readonly current: number;
     readonly machines: number;
+    /** Set while only some machines are offered it (ADR-155 decision 4); absent once every machine is. */
+    readonly stage?: BundleStage | null;
     readonly settings: readonly string[];
   } | null;
   readonly draft: {
@@ -1250,8 +1267,11 @@ export interface LibraryPage {
 
 // ---- Policy rollout (ADR-155) ----
 
-/** Where a machine is with a published serial: accepted, fetched and waiting for its person, not fetched, drifted or failed. */
-export type RolloutState = 'accepted' | 'pending' | 'not-fetched' | 'drifted' | 'failed';
+/**
+ * Where a machine says it is with a published serial: accepted, fetched and waiting for its
+ * person, not fetched, drifted or failed; `not-reported` where it sent no team report.
+ */
+export type RolloutState = 'accepted' | 'pending' | 'not-fetched' | 'not-reported' | 'drifted' | 'failed';
 
 export interface RolloutPage {
   readonly bundle: { readonly name: string; readonly serial: number; readonly keyHint: string; readonly deny: number; readonly review: number; readonly loosened: number } | null;

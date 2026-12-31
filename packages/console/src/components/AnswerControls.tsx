@@ -64,7 +64,7 @@ export interface AnswerControlsProps {
   readonly compact?: boolean;
   /** A and D open the confirmation (Approvals-Fast). */
   readonly shortcuts?: boolean;
-  /** Told when the confirmation opens, before anything is sent. */
+  /** Told when a confirmation opens, before anything is sent. */
   readonly onAsk?: (choice: 'approve' | 'decline') => void;
   /** Told once an answer is sent, before the machine replies. */
   readonly onSent?: (choice: 'approve' | 'decline') => void;
@@ -119,9 +119,11 @@ export function AnswerControls({ target, now, compact = false, shortcuts = false
     setConfirming(null);
     setSent(choice);
     onSent?.(choice);
-    answer.mutate(
-      { id: target.id, digest: target.digest, answer: choice },
-      { onSuccess: (o) => (choice === 'decline' && o.status === 'accepted' ? onDeclined?.() : undefined) },
+    // The promise, not `mutate`'s callback: an answered call may leave the page, and these
+    // controls with it, before the answer settles. A failure shows by `answer.isError`.
+    answer.mutateAsync({ id: target.id, digest: target.digest, answer: choice }).then(
+      (o) => (choice === 'decline' && o.status === 'accepted' ? onDeclined?.() : undefined),
+      () => undefined,
     );
   };
 

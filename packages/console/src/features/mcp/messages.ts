@@ -44,7 +44,7 @@ export const m = {
   table: {
     titleCloud: 'Allowlist',
     titleLocal: 'Pinned servers',
-    sub: 'pins are checked on every machine',
+    sub: 'each machine checks its own pins',
     subLocal: 'pins are checked on every call',
     server: 'Server',
     pin: 'Pin',
@@ -57,9 +57,9 @@ export const m = {
   state: { matches: 'matches pin', changed: '1 tool changed', 'not-pinned': 'not pinned', blocked: 'blocked', pending: 'pending' },
   confirm: {
     question: (what: string, server: string) => `${what}: ${server}?`,
-    allowOrg: 'Every person in the organisation may use it, pinned to this definition.',
-    allowPerson: 'Only the person who added it may use it, pinned to this definition.',
-    block: 'Agents may not load it; machines hold any call to it.',
+    allowOrg: 'Records that the team allows it. Each machine’s own policy still decides.',
+    allowPerson: 'Records that the team allows it for this person. Each machine’s own policy still decides.',
+    block: 'Records that the team blocks it. A machine blocks its calls only once it accepts team rules that deny it.',
     approveChange: 'The new definition is marked approved for the team. Each machine holds the tool until someone accepts it there.',
     keepBlocked: 'The change is marked refused; machines keep holding the tool.',
     yes: 'Record decision',
@@ -67,8 +67,8 @@ export const m = {
   },
   result: {
     allowed: (server: string, scope: string) => `${server} allowed for ${scope}.`,
-    allowedNote: 'Pinned to this definition.',
-    blocked: (server: string) => `${server} blocked for the team.`,
+    allowedNote: 'Recorded. No machine changes by this.',
+    blocked: (server: string) => `The team’s block of ${server} is recorded.`,
     approvedChange: (server: string) => `The change to ${server} is marked approved for the team.`,
     approvedNote: 'No machine accepted it by this: each holds the tool until someone runs openmoat mcp accept there.',
     keptBlocked: (server: string) => `The change to ${server} stays refused.`,

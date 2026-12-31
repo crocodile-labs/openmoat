@@ -262,7 +262,7 @@ a group without `fs.read` or `fs.write`; `policy compile` lists such groups unde
 | `web.search` | a query a host's own search tool sends to the host's search provider (Claude Code and Cursor `WebSearch`); the agent chooses the words, not the host | none: no rule group lists it, so `defaults.web.search` (else `"*"`) decides it, and session taint (§4.1) tightens it |
 | `tool.unknown` | a host tool the adapter does not map (a pi or OpenClaw extension's, a Gemini CLI subagent's, an unknown Cursor `preToolUse` tool that names no path key OpenMoat reads) | none: `defaults.tool.unknown` (else `"*"`) decides it, and session taint (§4.1) tightens it; `openmoat allow` cannot approve it. What the tool's arguments name is decided with it (§6, "Tools an adapter does not map"), so a path, URL or command among them is checked by its own rules |
 | `env.read`, `env.set` | the variable name | glob |
-| `mcp` | the full MCP tool name `mcp__<server>__<tool>` | glob |
+| `mcp` | the full MCP tool name `mcp__<server>__<tool>`, which the server chooses in part | glob; in a rule that holds a call, `*` and `?` also match `/` (§3.2) |
 
 A `deny` or `review` group may also list argument conditions under `when:` (§2.4).
 
@@ -835,6 +835,12 @@ Without `arg`, `under` and `not_under` read the call's file paths and `host_in` 
 `host_not_in` its hosts, as the engine resolved them (a Write tool's path, a fetch's
 URL); the others read every value.
 
+A value is text, not a path: in `in`, `matches` and `host_in`, `*` and `?` also match `/`,
+so `matches: ["*BEGIN*PRIVATE KEY*"]` holds wherever in the text the key stands. In
+`not_in`, `not_matches` and `host_not_in` they stop at `/`, so the rule still applies to a
+value such as `a/b@example.com` under `not_in: ["*@example.com"]`; list such a value to
+leave it out. In `under` and `not_under` they stop at `/`, as in every path pattern.
+
 The values are the arguments the host sent for an MCP call (strings, numbers and
 booleans, nested up to 8 levels, at most 1024 values of 64 KiB each), and what the action
 names itself: a host tool's `path`, `url`, `command` or `query`, and the paths, URLs and
@@ -895,6 +901,7 @@ Tokenised with the same lexer as commands, so `a|b` and `a | b` are equal.
 
 ### 3.2 Path, host and name globs
 - `*` matches within one path segment; `**` matches across segments: `~/.ssh/**`, `**/.env.*`.
+- In `mcp` patterns a `/` is a character of the tool's name, which its server chooses, not the end of a segment. `*` and `?` match it wherever that can only make a decision stricter: in a `deny` or `review` pattern, and in an `!` pattern of `allow`. `deny: mcp: ["mcp__shell__*"]` denies `mcp__shell__a/b` too. They stop at `/` in an `allow` pattern and in an `!` pattern of `deny`, `review` or `defer`: `allow: mcp: ["mcp__github__get_*"]` does not allow `mcp__github__get_x/delete`; name such a tool in full to allow it. A `review` pattern under a `deny` default, or a `defer` pattern under a `review` or `deny` default, stops at `/` as well, so the default still decides that tool. A repository's `review` rules and groups with `when:` only add to a decision, so theirs always match it.
 - Hosts are matched lowercase without userinfo, port, trailing dot or IPv6 brackets (`http://u@[::1]:8080/` is `::1`). A word with a scheme is always a URL, so `http://localhost`, `http://intranet` and numeric forms such as `http://2130706433/` are network actions; a word without a scheme counts only as a dotted name under a known top-level domain or an IPv4 address.
 - `~` and `${project}` are expanded in patterns before matching; `${project}` is the git root above the call's working directory (or the directory itself when there is no repository). When the project root or the home directory is reached through a symlink (macOS `/tmp` → `/private/tmp`, `~/code` → `/Volumes/dev/code`, a Windows 8.3 short name), each pattern naming it is expanded for both spellings, exclusions included: `${project}/**` matches `/tmp/x/a` and `/private/tmp/x/a`, and `!${project}/.git/**` excludes both. When `MOAT_HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME` or `CURSOR_CONFIG_DIR` moves `~/.moat`, `~/.claude`, `~/.codex` or `~/.cursor`, a pattern naming that directory or a path below it also matches the same path under the moved one (as written and with its symlinks resolved): with `CLAUDE_CONFIG_DIR=/srv/claude`, `~/.claude/settings.json` also matches `/srv/claude/settings.json`. The CLI reads the variables and the directories `openmoat init` recorded (`~/.moat/hosts.json`), and both are covered when they differ; the hook, `openmoat policy check`, `openmoat run` and the Standard-tier settings all see the moved directories. `$HOME` and `${HOME}` are expanded in the *action's* path (so `cat $HOME/.ssh/id_rsa` is seen as `~/.ssh/id_rsa`) but not in patterns: write `~` in rules.
 - A leading `~name` in an action's path is a home directory, as the shell expands it: `~me/x` is `~/x` when `me` is the last component of your home directory. Any **other** `~<otheruser>` cannot be placed from the pure core: homes do not always sit next to each other (root's `/root` on Linux, homes under `/srv`, networked homes, Windows service accounts), so a guessed `/<parent-of-home>/<name>` could judge one path while the OS reads another. `~<otheruser>` is therefore unresolvable: a command naming it gets rule `unparseable` (§4 step 5), as `~-` already does, and `openmoat guard` never claims a cross-user path is allowed from a layout guess (#400). `~+` is the working directory. `~-` (the shell's previous directory) cannot be known, so a command naming it gets rule `unparseable`.
@@ -3361,7 +3368,9 @@ its weaker value, does not parse. The manifest, its signature, the team's key, e
 file and `~/.moat/team.json` are pinned by the lock; a change after `team join` or
 `team update` is drift and every call is denied (`kernel-integrity`). `openmoat team
 update` refuses a bundle whose `serial` is not above the installed one, and waits for
-your answer when the new bundle widens your policy (§8.3). Team deny rules reach the
+your answer when the new bundle widens your policy (§8.3), and for the gate's code when it
+is on. `--from <url>` fetches a bundle over HTTPS and checks it the same way
+([TEAM.md](TEAM.md#fetch-a-bundle-over-https)). Team deny rules reach the
 host sandboxes at the next `openmoat sandbox sync`, as a pack's do; review rules are
 hook only.
 

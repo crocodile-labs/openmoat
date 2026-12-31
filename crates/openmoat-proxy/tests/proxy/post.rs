@@ -81,7 +81,7 @@ fn whole_request_upstream() -> (SocketAddr, Receiver<Vec<u8>>) {
 }
 
 /// Whether `got` holds a request head and all the body its `Content-Length` names.
-fn whole(got: &[u8]) -> bool {
+pub(super) fn whole(got: &[u8]) -> bool {
     let Some(end) = got.windows(4).position(|w| w == b"\r\n\r\n") else {
         return false;
     };
