@@ -9,6 +9,7 @@
 use std::fmt;
 
 mod check_diff;
+mod cover;
 mod ports;
 mod requests;
 mod secrets;
@@ -17,6 +18,7 @@ mod staging;
 mod taint;
 mod titles;
 
+pub use cover::PathCover;
 pub use secrets::{exposed_source, write_denied};
 pub use shadowed::covers;
 

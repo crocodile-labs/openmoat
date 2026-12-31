@@ -13,7 +13,8 @@
 //! upgrade` can turn it into a grant.
 
 use anyhow::Result;
-use openmoat_core::{Kind, Policy, RuleGroup, lint::covers};
+use openmoat_core::lint::{PathCover, covers};
+use openmoat_core::{Kind, Policy, RuleGroup};
 use serde::{Deserialize, Serialize};
 
 use crate::context::{absolute, path_string};
@@ -156,30 +157,38 @@ fn below(pattern: &str, dir: &str) -> bool {
 /// one already covers is left out ([`covers`]), so the rule stays as short as
 /// the policy allows.
 #[must_use]
+///
+/// It runs on every call the guard decides while a grant exists, so each
+/// pattern is compiled once ([`PathCover`]) and a group's exceptions are
+/// checked once per spelling, not once per pattern.
 pub fn exclusions(policy: &Policy, dir: &[String], places: &Places) -> Vec<String> {
-    let mut kept: Vec<String> = Vec::new();
+    let mut kept: Vec<(String, PathCover)> = Vec::new();
     for group in &policy.review {
         let excepted: Vec<&str> = group
             .fs_write
             .iter()
             .filter_map(|p| p.strip_prefix('!'))
             .collect();
+        // The group's own exceptions take the whole directory out of it
+        // (`system-files` holds `/usr/**` but not `/usr/local/**`): it holds
+        // nothing there.
+        let open: Vec<&String> = dir
+            .iter()
+            .filter(|spelling| !excepted_whole(&excepted, spelling, places))
+            .collect();
+        if open.is_empty() {
+            continue;
+        }
         let protected = group.fs_write.iter().filter(|p| !p.starts_with('!'));
         for pattern in protected {
-            for spelling in dir {
-                // The group's own exceptions take the whole directory out of
-                // it (`system-files` holds `/usr/**` but not `/usr/local/**`):
-                // it holds nothing there.
-                if excepted_whole(&excepted, spelling, places) {
-                    continue;
-                }
+            for spelling in &open {
                 if let Some(found) = in_dir(pattern, spelling, places) {
                     keep_broadest(&mut kept, found);
                 }
             }
         }
     }
-    kept
+    kept.into_iter().map(|(pattern, _)| pattern).collect()
 }
 
 /// Whether one of `excepted` (a group's exceptions, without the `!`) covers
@@ -212,12 +221,13 @@ fn in_dir(pattern: &str, dir: &str, places: &Places) -> Option<String> {
 
 /// Add `found` unless a kept pattern covers it, dropping those it covers.
 /// Of two that cover each other the first stays.
-fn keep_broadest(kept: &mut Vec<String>, found: String) {
-    if kept.iter().any(|p| covers(Kind::FsWrite, p, &found)) {
+fn keep_broadest(kept: &mut Vec<(String, PathCover)>, found: String) {
+    let compiled = PathCover::new(&found);
+    if kept.iter().any(|(_, p)| p.covers(&compiled)) {
         return;
     }
-    kept.retain(|p| !covers(Kind::FsWrite, &found, p));
-    kept.push(found);
+    kept.retain(|(_, p)| !compiled.covers(p));
+    kept.push((found, compiled));
 }
 
 /// Whether a path the absolute pattern `spelled` matches can lie in `dir` or
