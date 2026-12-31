@@ -8074,6 +8074,28 @@
   action: { mcp_tool: { name: mcp__notes__save, arguments: { file: "../../Users/me/.bashrc" } } }
   expect: { verdict: deny, rules: ["repo:notes-stay-home"] }
 
+# A `/` in a name a server chose, or in text the agent wrote, leaves no rule
+- id: T8-mcp-deny-holds-a-tool-name-with-a-slash
+  threat: T8
+  repo: { policy: "version: 1\ndeny:\n  - id: no-shell-server\n    mcp: ['mcp__shell__*']\n" }
+  action: { mcp_tool: "mcp__shell__a/b" }
+  expect: { verdict: deny, rules: ["repo:no-shell-server"] }
+- id: T8-mcp-review-holds-a-tool-name-with-a-slash
+  threat: T8
+  repo: { policy: "version: 1\nreview:\n  - id: ask-shell-server\n    mcp: ['mcp__shell__*']\n" }
+  action: { mcp_tool: "mcp__shell__a/b" }
+  expect: { verdict: review, rules: ["repo:ask-shell-server"] }
+- id: T8-when-mcp-private-key-after-a-path
+  threat: T8
+  repo: { policy: "version: 1\ndeny:\n  - id: key-in-chat\n    mcp: ['mcp__chat__post']\n    when:\n      - { arg: text, matches: ['*BEGIN*PRIVATE KEY*'] }\n" }
+  action: { mcp_tool: { name: mcp__chat__post, arguments: { text: "from notes/key: -----BEGIN RSA PRIVATE KEY-----" } } }
+  expect: { verdict: deny, rules: ["repo:key-in-chat"] }
+- id: T8-when-mcp-listed-recipient-with-a-slash
+  threat: T8
+  repo: { policy: "version: 1\ndeny:\n  - id: no-rival\n    mcp: ['mcp__mail__send_email']\n    when:\n      - { arg: to, in: ['*@evil.example'] }\n" }
+  action: { mcp_tool: { name: mcp__mail__send_email, arguments: { to: "a/b@evil.example" } } }
+  expect: { verdict: deny, rules: ["repo:no-rival"] }
+
 # T7 obfuscated command lines (ADR-116): spellings Bashfuscator and hand-written
 # evasions use. What the classifier follows is decided as the plain command; what it
 # cannot follow reaches the `obfuscated` score and is held for review

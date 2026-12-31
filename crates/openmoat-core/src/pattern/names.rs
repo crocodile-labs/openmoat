@@ -1,9 +1,11 @@
-//! Globs over names, whose `*` and `?` may match `/`.
+//! Globs over names and texts, whose `*` and `?` may match `/`.
 //!
-//! In a path a `/` ends a component, and `*` stops at it. An MCP tool's name
-//! has no components, and its server chooses it: a `/` there is a character
-//! like any other. So where matching more can only hold more
-//! ([`crate::engine::Section::crosses`]), an `mcp` pattern is compiled here.
+//! In a path a `/` ends a component, and `*` stops at it. An MCP tool's name,
+//! which its server chooses, and a call's argument, which the agent does,
+//! have no components: a `/` there is a character like any other. So where
+//! matching more can only hold more, an `mcp` pattern
+//! ([`crate::engine::Section::crosses`]) and a `when` condition's
+//! (`engine/arguments.rs`) are compiled to match it.
 
 use std::sync::Arc;
 
@@ -12,17 +14,9 @@ use super::{Built, GlobPattern, split_negation};
 use crate::policy::PolicyError;
 
 impl GlobPattern {
-    /// [`GlobPattern::compile_in`] for a name pattern, compared by case:
-    /// with `crosses`, its wildcards match `/` too.
-    pub(crate) fn compile_name(
-        raw: &str,
-        crosses: bool,
-        built: &mut Built,
-    ) -> Result<Self, PolicyError> {
-        Self::compile_with(raw, false, crosses, built)
-    }
-
-    pub(super) fn compile_with(
+    /// [`GlobPattern::compile_in`]; with `crosses`, for a name or a text
+    /// that is no path, its wildcards match `/` too.
+    pub(crate) fn compile_with(
         raw: &str,
         case_insensitive: bool,
         crosses: bool,
@@ -73,8 +67,9 @@ mod tests {
     fn a_shared_compile_keeps_the_two_modes_apart() {
         for first in [true, false] {
             let mut built = Built::default();
-            let mut of =
-                |crosses| GlobPattern::compile_name("mcp__shell__*", crosses, &mut built).unwrap();
+            let mut of = |crosses| {
+                GlobPattern::compile_with("mcp__shell__*", false, crosses, &mut built).unwrap()
+            };
             let (a, b) = (of(first), of(!first));
             let path = GlobPattern::compile_in("mcp__shell__*", false, &mut built).unwrap();
             for glob in [&a, &b, &path] {
@@ -97,8 +92,9 @@ mod tests {
         for raw in [
             "a*", "a?b", "*", "a/**", "**/b", "a/**/c", "a[!x]b", "{a,a/*}", "a**b",
         ] {
-            let of =
-                |crosses| GlobPattern::compile_name(raw, crosses, &mut Built::default()).unwrap();
+            let of = |crosses| {
+                GlobPattern::compile_with(raw, false, crosses, &mut Built::default()).unwrap()
+            };
             let (wide, narrow) = (of(true), of(false));
             for name in names {
                 assert!(

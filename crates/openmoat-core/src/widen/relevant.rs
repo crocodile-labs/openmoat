@@ -73,7 +73,7 @@ impl<'p> Relevant<'p> {
                 // An `mcp` pattern as wide as any list reads it: a name it
                 // cannot match either way is decided as before.
                 let glob = if *kind == Kind::Mcp {
-                    GlobPattern::compile_name(&spelling, true, &mut Built::default())?
+                    GlobPattern::compile_with(&spelling, false, true, &mut Built::default())?
                 } else {
                     GlobPattern::compile(&spelling, case_insensitive)?
                 };

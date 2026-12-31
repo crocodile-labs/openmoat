@@ -835,6 +835,12 @@ Without `arg`, `under` and `not_under` read the call's file paths and `host_in` 
 `host_not_in` its hosts, as the engine resolved them (a Write tool's path, a fetch's
 URL); the others read every value.
 
+A value is text, not a path: in `in`, `matches` and `host_in`, `*` and `?` also match `/`,
+so `matches: ["*BEGIN*PRIVATE KEY*"]` holds wherever in the text the key stands. In
+`not_in`, `not_matches` and `host_not_in` they stop at `/`, so the rule still applies to a
+value such as `a/b@example.com` under `not_in: ["*@example.com"]`; list such a value to
+leave it out. In `under` and `not_under` they stop at `/`, as in every path pattern.
+
 The values are the arguments the host sent for an MCP call (strings, numbers and
 booleans, nested up to 8 levels, at most 1024 values of 64 KiB each), and what the action
 names itself: a host tool's `path`, `url`, `command` or `query`, and the paths, URLs and

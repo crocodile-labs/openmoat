@@ -133,3 +133,70 @@ fn conditions_lower_to_os_layers_as_a_wider_deny() {
             .any(|d| d.kind == "when" && d.rules == ["notes"])
     );
 }
+
+/// An argument is text the agent chooses: a `/` in it takes a call out of no
+/// condition, positive or negated, whatever the list and the default.
+#[test]
+fn a_slash_in_an_argument_never_loosens_a_condition() {
+    let call = Action::mcp("mcp__s__x");
+    let none = InjectedMap::default();
+    let held = |list: &str, default: &str, test: &str, value: &str| {
+        let yaml = format!(
+            "version: 1\ndefaults: {default}\n{list}:\n  - id: r\n    mcp: ['mcp__s__*']\n    \
+             when:\n      - {{ arg: a, {test} }}\n"
+        );
+        let d = decided(&yaml, &call, &args(&[("a", value)]), &none);
+        d.rules.iter().any(|r| r == "r")
+    };
+    let key = "matches: ['*BEGIN*PRIVATE KEY*']";
+    for (list, default) in [
+        ("deny", "allow"),
+        ("deny", "defer"),
+        ("review", "allow"),
+        ("review", "review"),
+    ] {
+        let held = |test: &str, value: &str| held(list, default, test, value);
+        // A positive test holds for the value with a `/` as for the one without.
+        for (test, plain, slash) in [
+            (
+                key,
+                "x BEGIN RSA PRIVATE KEY y",
+                "a/b BEGIN RSA PRIVATE KEY y/z\n",
+            ),
+            ("matches: ['a?c']", "abc", "a/c"),
+            (
+                "in: ['*@evil.example']",
+                "a@evil.example",
+                "Eve <a/b@EVIL.example>",
+            ),
+            ("host_in: ['intra*']", "intranet", "intranet/x"),
+            (
+                "host_in: ['*.evil.example']",
+                "https://a.evil.example/",
+                "https://a%2fb.evil.example/",
+            ),
+        ] {
+            assert!(held(test, plain), "{list} {test} {plain}");
+            assert!(held(test, slash), "{list} {test} {slash}");
+        }
+        assert!(!held(key, "a/b"), "another value is not held");
+        // A negated test names what may pass: a `/` brings nothing into it.
+        for (test, plain, slash) in [
+            ("not_matches: ['ok *']", "ok x", "ok x/y"),
+            (
+                "not_in: ['*@example.com']",
+                "a@example.com",
+                "a/b@example.com",
+            ),
+            ("host_not_in: ['intra*']", "intranet", "intranet/x"),
+        ] {
+            assert!(!held(test, plain), "{list} {test} {plain}");
+            assert!(held(test, slash), "{list} {test} {slash}");
+        }
+        // A path keeps its components, both ways.
+        assert!(held("under: ['/data/*/x']", "/data/a/x/f"));
+        assert!(!held("under: ['/data/*/x']", "/data/a/b/x/f"));
+        assert!(!held("not_under: ['/data/*/x']", "/data/a/x/f"));
+        assert!(held("not_under: ['/data/*/x']", "/data/a/b/x/f"));
+    }
+}

@@ -321,7 +321,7 @@ impl CompiledGroup {
                             let conditional = !group.when.is_empty();
                             let crosses =
                                 section.crosses(p.starts_with('!'), conditional, mcp_default);
-                            return GlobPattern::compile_name(&p, crosses, built);
+                            return GlobPattern::compile_with(&p, false, crosses, built);
                         }
                         GlobPattern::compile_in(&p, case_insensitive, built)
                     })

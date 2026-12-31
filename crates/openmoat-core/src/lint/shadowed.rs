@@ -119,7 +119,7 @@ fn crosses(policy: &Policy, section: Section, group: &RuleGroup, negated: bool) 
 fn mcp_covers(by: (&str, bool), target: (&str, bool)) -> bool {
     let of = |(raw, crosses): (&str, bool)| {
         let raw = expand_pattern(raw, HOME, Some(PROJECT))?;
-        GlobPattern::compile_name(&raw, crosses, &mut Built::default()).ok()
+        GlobPattern::compile_with(&raw, false, crosses, &mut Built::default()).ok()
     };
     matches!((of(by), of(target)), (Some(by), Some(target)) if by.covers(&target))
 }

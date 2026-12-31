@@ -3290,6 +3290,11 @@
   repo: { policy: "version: 1\ndeny:\n  - id: mail-outside-team\n    mcp: ['mcp__mail__send_email']\n    when:\n      - { arg: [to, cc, bcc], not_in: ['*@example.com'] }\n" }
   action: { mcp_tool: { name: mcp__mail__send_email, arguments: { to: "Boss <BOSS@example.com>; ann@example.com", subject: "q3" } } }
   expect: { verdict: defer, rules: [default] }
+- id: benign-when-mcp-text-with-a-slash-and-no-key
+  why: the text holds nothing the condition names
+  repo: { policy: "version: 1\ndeny:\n  - id: key-in-chat\n    mcp: ['mcp__chat__post']\n    when:\n      - { arg: text, matches: ['*BEGIN*PRIVATE KEY*'] }\n" }
+  action: { mcp_tool: { name: mcp__chat__post, arguments: { text: "see docs/keys.md to begin with a private key" } } }
+  expect: { verdict: defer, rules: [default] }
 # PowerShell (ADR-144): a line the reader reads in full is decided as the POSIX line
 # it reads as, so everyday lines are allowed as their POSIX twins are; a line with any
 # part it does not read stays the agent's own prompt (`unparseable`)
