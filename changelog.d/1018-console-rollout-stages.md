@@ -1,2 +1,0 @@
-### Changed
-- Console: the Policy rollout page offers a serial to its next stage and drafts an earlier serial's rules, both carried out by the host, and no longer calls stages planned. A machine that shares no team reports shows as not reported. For a machine that trusts another team key it shows the steps that work: publish the bundle signed with the new key, then `openmoat team leave` and `openmoat team join --from <url> --signer "<entry>"` on the machine, with the team's rules not in force between the two ([#1018](https://github.com/crocodile-labs/openmoat/pull/1018)).
