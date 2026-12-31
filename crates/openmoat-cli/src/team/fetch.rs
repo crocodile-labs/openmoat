@@ -37,6 +37,12 @@ const FETCH_TIMEOUT: Duration = Duration::from_mins(3);
 const MAY_HAVE_CHANGED: &str = "Nothing was changed. The bundle may have changed during the \
                                 download: run the command again";
 
+/// Said when the manifest is signed with another key. Every file came as its
+/// descriptor states, so running the command again changes nothing.
+const OTHER_KEY: &str = "Nothing was changed. If the team has a new key, get its `--signer` line \
+                         from the team's admin, not from the server, then run `openmoat team leave` \
+                         if this machine has joined, and `openmoat team join` with that line";
+
 /// Whether `source` is an address rather than a folder.
 pub fn is_url(source: &str) -> bool {
     source.contains("://")
@@ -93,8 +99,11 @@ impl Source {
             Ok(bundle)
         })
         .map_err(|e| match e.downcast_ref::<Refused>().map(|r| r.reason) {
-            Some(reason @ (ApplyFailure::DigestMismatch | ApplyFailure::WrongSigner)) => {
+            Some(reason @ ApplyFailure::DigestMismatch) => {
                 refused(reason, format!("{e:#}. {MAY_HAVE_CHANGED}"))
+            }
+            Some(reason @ ApplyFailure::WrongSigner) => {
+                refused(reason, format!("{e:#}. {OTHER_KEY}"))
             }
             _ => e,
         })

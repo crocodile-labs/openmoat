@@ -71,7 +71,7 @@ fn a_hostile_server_installs_nothing() {
         "another key",
         &|| serve(&cloud, &forged, 5),
         Some("wrong_signer"),
-        "does not verify",
+        "get its `--signer` line from the team's admin",
     );
     refuses(
         "an allow rule",
