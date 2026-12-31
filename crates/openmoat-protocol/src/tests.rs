@@ -13,6 +13,7 @@ mod v1_1;
 mod v1_2;
 mod v1_3;
 mod v1_4;
+mod v1_5;
 mod validator;
 mod version;
 mod witness;

@@ -45,6 +45,8 @@ pub const SPEC: Spec = Spec {
     open,
     next_steps,
     revoke: "revoke the bot's token with @BotFather if it may have been seen",
+    relays: false,
+    approvals_needed: 1,
 };
 
 /// The one secret: the bot's token.
@@ -211,6 +213,7 @@ pub fn replies(updates: &Value, offset: i64) -> (Vec<Reply>, i64) {
                 ),
                 text: None,
                 handle: handle.to_owned(),
+                answer: None,
             });
         } else if let Some(message) = update.get("message")
             && let Some((from, name)) = message.get("from").and_then(sender)
@@ -227,6 +230,7 @@ pub fn replies(updates: &Value, offset: i64) -> (Vec<Reply>, i64) {
                         .to_owned(),
                 ),
                 handle: String::new(),
+                answer: None,
             });
         }
     }

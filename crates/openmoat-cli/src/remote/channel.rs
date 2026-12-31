@@ -76,6 +76,12 @@ pub struct Spec {
     /// The name people read (`connect`'s output, help).
     pub title: &'static str,
     pub capabilities: Capabilities,
+    /// The channel's server takes each held call whole, once, through
+    /// [`Channel::relay`] (no prompt text, no buttons, no message per
+    /// approver), and gives each answer back as a [`Relayed`] naming the
+    /// request and the call's digest (ADR-181). The core checks that
+    /// answer against the request it signed instead of a button's tag.
+    pub relays: bool,
     /// What `connect` takes, secret or not, in the order it asks.
     pub fields: &'static [Field],
     /// What a user id on this channel looks like, for errors.
@@ -89,6 +95,11 @@ pub struct Spec {
     pub next_steps: fn(&str) -> String,
     /// How to revoke the credential after `disconnect`.
     pub revoke: &'static str,
+    /// How many different approvers must approve one call when the channel
+    /// is connected, until a person changes it (`openmoat approvals
+    /// require`): 1, or 2 for four eyes (ADR-181). A deny from any one
+    /// approver denies.
+    pub approvals_needed: u8,
 }
 
 impl std::fmt::Debug for Spec {
@@ -131,6 +142,43 @@ pub struct Reply {
     pub text: Option<String>,
     /// The channel's handle for answering this reply (a callback id).
     pub handle: String,
+    /// On a channel that [relays](Spec::relays), the answer its
+    /// server gave; `None` on every other channel.
+    pub answer: Option<Relayed>,
+}
+
+/// An answer a relaying channel's server gave: which request, which call,
+/// and the verdict. Worth nothing until the core finds the request it
+/// signed under that id with that very digest.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Relayed {
+    pub verdict: openmoat_protocol::approval::Verdict,
+    pub id: String,
+    pub digest: String,
+}
+
+/// A held call as the core hands it to a relaying channel (ADR-181): what
+/// the guard signed in its request, and the call's action as the audit log
+/// keeps it (masked), from which the channel makes the call's metadata.
+#[derive(Debug, Clone, Copy)]
+pub struct Held<'a> {
+    pub id: &'a str,
+    pub digest: &'a str,
+    /// The agent's host id.
+    pub host: &'a str,
+    pub session: &'a str,
+    pub rules: &'a [String],
+    pub created_ms: i64,
+    pub expires_ms: i64,
+    /// What an approver is shown of the call, masked and cut by the guard;
+    /// a channel sends it only where the machine sends full text.
+    pub shown: &'a str,
+    pub cut: bool,
+    /// Only a deny counts for this call (the request's `deny_only`).
+    pub deny_only: bool,
+    /// The action, masked as the audit log keeps it; `None` in a request
+    /// written before it was kept.
+    pub action: Option<&'a serde_json::Value>,
 }
 
 /// A way to reach approvers. Only a channel does network I/O; the core
@@ -153,7 +201,16 @@ pub trait Channel: Send {
     fn handled(&mut self) {}
     /// Tell the sender of `reply` what became of it.
     fn settle(&mut self, reply: &Reply, text: &str) -> Result<()>;
+    /// Hand `held` to the channel's server whole, once for every approver:
+    /// only on a channel that [relays](Spec::relays).
+    fn relay(&mut self, _held: &Held<'_>) -> Result<()> {
+        bail!("this channel takes prompts, not whole requests")
+    }
 }
+
+/// The most different approvers one call may need (ADR-181): four eyes is
+/// two; more would wait on people a held call cannot wait for.
+pub const MAX_APPROVALS_NEEDED: u8 = 3;
 
 /// Names a channel folder may not take: the store's own folders.
 const RESERVED: &[&str] = &["requests", "answers", "used"];
@@ -201,6 +258,12 @@ impl Registry {
             }
             if spec.capabilities.max_text < MIN_TEXT {
                 bail!("{name}: messages under {MIN_TEXT} characters cannot hold a prompt");
+            }
+            if !(1..=MAX_APPROVALS_NEEDED).contains(&spec.approvals_needed) {
+                bail!("{name}: a call needs 1 to {MAX_APPROVALS_NEEDED} approvers");
+            }
+            if spec.relays && spec.capabilities.buttons {
+                bail!("{name}: a channel that relays whole requests shows no buttons");
             }
             let keys: std::collections::BTreeSet<_> = spec.fields.iter().map(|f| f.key).collect();
             if keys.len() != spec.fields.len() {

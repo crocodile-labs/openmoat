@@ -36,6 +36,8 @@ static LONG: Spec = Spec {
     open: |_: &Secrets, _: &Options| Ok(Box::new(Watched::default())),
     next_steps: |_| String::new(),
     revoke: "",
+    relays: false,
+    approvals_needed: 1,
 };
 
 #[derive(Clone, Default)]

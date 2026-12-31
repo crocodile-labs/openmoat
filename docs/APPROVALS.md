@@ -106,10 +106,42 @@ Telegram is the first channel. The design and its threat model are in
 
 From now on, every call held for review is also sent to you while the listener runs.
 
+## Answer in the OpenMoat Cloud console
+
+On a machine enrolled in OpenMoat Cloud (`openmoat cloud enrol <org>`, then `openmoat
+doctor --accept` for its sink), held calls can be answered on the console's Approvals page
+instead of a phone. Cloud needs protocol 1.5 or newer.
+
+```bash
+openmoat approvals connect console
+openmoat approvals allow console:<member id>     # once per member who may answer
+openmoat approvals allow console:<member id>
+openmoat approvals install                       # or: openmoat approvals listen
+openmoat approvals test                          # checks that Cloud accepts the machine
+```
+
+- Each held call goes to Cloud once, without its text unless the Cloud sink says
+  `full_text: true`: the agent, the tool kind and keyed hashes of the session and the
+  call. A call the approver cannot read whole can only be denied there.
+- The listener asks Cloud for answers every few seconds while a call it sent waits;
+  nothing listens on this machine.
+- Each call needs two different allowed members by default (four eyes); a deny from any
+  one denies it. `openmoat approvals require 1` lowers it (it asks for the authenticator
+  code when the gate is set up), `require 3` raises it.
+- The machine checks every answer itself: the request it signed, that exact call, an
+  allowed member, before the request expires, used once. Cloud checks who the member is,
+  that they may answer, and that nobody answers a call held on their own machine.
+- When Cloud cannot be reached, the call stays held; you can still allow it at the
+  terminal. `openmoat cloud leave` stops the channel.
+
+The contract Cloud serves and the threat model are in
+[ADR-181](adr/ADR-181-approvals-through-cloud.md).
+
 ## Commands
 
 | Command | What it does | Who can run it |
 |---|---|---|
+| `openmoat approvals require <approvers>` | how many different approvers must approve one call, 1 to 3 (the console's default is 2, Telegram's 1); a deny from any one denies; lowering it asks for the authenticator code when the gate is set up | a person at a terminal |
 | `openmoat approvals connect <channel> [--credential-file FILE] [--set KEY=VALUE] [--expires 5m]` | checks the credential with the channel, stores it, makes the approval key, keeps approvers you already allowed on that channel; `--set` gives a channel's other settings, never a secret (Telegram has none) | a person at a terminal |
 | `openmoat approvals allow <channel>:<user-id>` | lets that user approve (a bare user id means the connected channel) | a person at a terminal |
 | `openmoat approvals remove <channel>:<user-id>` | takes that back; answers they gave that are not used yet stop counting | a person at a terminal |
@@ -232,6 +264,8 @@ they grow until you delete them.
 | A call too long for the channel, approved without being read | the channel is offered Deny only |
 | Something fakes a running listener to hold calls up | the beat must be signed with the approval key and written under `~/.moat`, which agents cannot do; even then it only adds a wait of seconds, never an approval |
 | An approval used twice by a waiting hook and a retry | the same used-once mark as every approval |
+| OpenMoat Cloud, or one member account there, approves a call | Cloud's answer must name a request this machine signed and that exact call; with four eyes one account cannot approve alone; a compromised Cloud can approve a call the machine held, within the allowlist, the expiry and single use, but never one it did not hold (ADR-181) |
+| Cloud's machine token sent somewhere else | it goes only to URLs under the enrolled Cloud's API |
 
 ## Adding a channel
 

@@ -4,6 +4,7 @@
 //! [`run`] runs the two halves, sending and answering, on their own threads.
 
 pub mod run;
+mod tally;
 
 use std::collections::HashSet;
 
@@ -48,8 +49,19 @@ pub struct Listener<'a> {
     settings: Settings,
     /// Requests already sent in this run.
     sent: HashSet<String>,
+    /// Approvals of calls that need more than one approver, until enough
+    /// different ones approved (ADR-181).
+    tally: tally::Tally,
     /// What happened, one line each, for the person's terminal.
     pub log: Vec<String>,
+}
+
+/// What ties an answer to the request it names: a button's tag, or, on a
+/// channel that relays whole requests, the call digest its server repeats.
+#[derive(Clone, Copy)]
+enum Proof<'r> {
+    Tag(&'r str),
+    Digest(&'r str),
 }
 
 fn row(request: &Request, rule: &'static str, verdict: Verdict, reason: String) -> Row {
@@ -90,6 +102,7 @@ impl<'a> Listener<'a> {
             spec,
             settings,
             sent: HashSet::new(),
+            tally: tally::Tally::default(),
             log: Vec::new(),
         }
     }
@@ -250,6 +263,27 @@ impl<'a> Listener<'a> {
     }
 
     fn send(&mut self, channel: &mut dyn Channel, request: &Request) {
+        if self.spec.relays {
+            // Once for every approver: the channel's server shows it to them.
+            match channel.relay(&request.held()) {
+                Ok(()) => {
+                    self.sent.insert(request.id.clone());
+                    self.log.push(format!(
+                        "sent request {} ({} in {}) to {}",
+                        request.code(),
+                        crate::render::clean(&request.tool),
+                        request.host,
+                        self.spec.title
+                    ));
+                }
+                Err(error) => self.log.push(format!(
+                    "could not send request {} to {}: {error:#}",
+                    request.code(),
+                    self.spec.title
+                )),
+            }
+            return;
+        }
         let prompt = super::prompt::prompt(self.key, request, &self.spec.capabilities);
         let mut reached = 0;
         for approver in self.locals() {
@@ -308,8 +342,104 @@ impl<'a> Listener<'a> {
                 .push(format!("request {} expired unanswered", request.code()));
         }
         self.sent.remove(&request.id);
+        self.tally.forget(&request.id);
         self.store.forget(&request.id);
         Ok(())
+    }
+
+    /// Why an answer is not bound to `request`, or `None` when its proof
+    /// holds: a button OpenMoat made for this verdict, or the very digest
+    /// of the call the request holds (the id alone is not enough).
+    fn unbound(
+        &self,
+        proof: Proof<'_>,
+        verdict: answer::Verdict,
+        request: &Request,
+    ) -> Option<&'static str> {
+        match proof {
+            Proof::Tag(tag) => (!answer::button_holds(self.key, verdict, request, tag))
+                .then_some("its button was not one OpenMoat sent"),
+            Proof::Digest(digest) => {
+                (!openmoat_proxy::constant_time_eq(digest.as_bytes(), request.digest.as_bytes()))
+                    .then_some("it names another call than the request holds")
+            }
+        }
+    }
+
+    /// `who`'s approval of `request`, counted: the approvers before them
+    /// once as many different ones as the settings ask for approved, or
+    /// `None` while more must (logged, and the approver told).
+    fn gathered(
+        &mut self,
+        channel: &mut dyn Channel,
+        reply: &Reply,
+        request: &Request,
+        who: &str,
+    ) -> Option<Vec<String>> {
+        let needed = self.settings.approvals_needed();
+        if let Some(also) = self.tally.approve(&request.id, who, needed) {
+            return Some(also);
+        }
+        self.log.push(format!(
+            "request {} approved by {}: {} of {needed} approvers",
+            request.code(),
+            crate::render::clean(who),
+            self.tally.count(&request.id)
+        ));
+        let _ = channel.settle(
+            reply,
+            "Recorded: another approver must approve this call too.",
+        );
+        None
+    }
+
+    /// What `reply` answers, and what ties it to its request; `None` when
+    /// it answers nothing (a plain message, logged; a button not of
+    /// OpenMoat's shape, settled).
+    fn parse<'r>(
+        &mut self,
+        channel: &mut dyn Channel,
+        reply: &'r Reply,
+        who: &str,
+    ) -> Option<(answer::Verdict, &'r str, Proof<'r>)> {
+        if self.spec.relays {
+            let relayed = reply.answer.as_ref()?;
+            return Some((
+                relayed.verdict,
+                relayed.id.as_str(),
+                Proof::Digest(relayed.digest.as_str()),
+            ));
+        }
+        let from = crate::render::clean(who).into_owned();
+        let name = crate::render::clean(&reply.name).into_owned();
+        // Where prompts carry buttons only a press answers; elsewhere the
+        // reply code sent back as a message does, verified the same way.
+        let data = if self.spec.capabilities.uses_buttons() {
+            reply.button.as_deref()
+        } else {
+            reply
+                .text
+                .as_deref()
+                .map(str::trim)
+                .filter(|t| answer::parse_button(t).is_some())
+        };
+        let Some(data) = data else {
+            if self.settings.approver(who) {
+                self.log
+                    .push(format!("message from approver {name} ({from})"));
+            } else {
+                self.log.push(format!(
+                    "message from {name} ({from}), who is not an approver; `openmoat approvals \
+                     allow {from}` would make them one"
+                ));
+            }
+            return None;
+        };
+        let Some((verdict, id, tag)) = answer::parse_button(data) else {
+            let _ = channel.settle(reply, "not an OpenMoat button");
+            return None;
+        };
+        Some((verdict, id, Proof::Tag(tag)))
     }
 
     fn reply(
@@ -324,31 +454,7 @@ impl<'a> Listener<'a> {
         let who = approver_id(self.spec.name, &reply.from);
         let from = crate::render::clean(&who).into_owned();
         let name = crate::render::clean(&reply.name).into_owned();
-        // Where prompts carry buttons only a press answers; elsewhere the
-        // reply code sent back as a message does, verified the same way.
-        let data = if self.spec.capabilities.uses_buttons() {
-            reply.button.as_deref()
-        } else {
-            reply
-                .text
-                .as_deref()
-                .map(str::trim)
-                .filter(|t| answer::parse_button(t).is_some())
-        };
-        let Some(data) = data else {
-            if self.settings.approver(&who) {
-                self.log
-                    .push(format!("message from approver {name} ({from})"));
-            } else {
-                self.log.push(format!(
-                    "message from {name} ({from}), who is not an approver; `openmoat approvals \
-                     allow {from}` would make them one"
-                ));
-            }
-            return Ok(());
-        };
-        let Some((verdict, id, tag)) = answer::parse_button(data) else {
-            let _ = channel.settle(reply, "not an OpenMoat button");
+        let Some((verdict, id, proof)) = self.parse(channel, reply, &who) else {
             return Ok(());
         };
         let Some(request) = self.store.request(id).filter(|r| r.verified(self.key)) else {
@@ -371,8 +477,8 @@ impl<'a> Listener<'a> {
             let _ = channel.settle(reply, "You are not an approver for this machine.");
             return Ok(());
         }
-        if !answer::button_holds(self.key, verdict, &request, tag) {
-            records.record(refuse("its button was not one OpenMoat sent"))?;
+        if let Some(why) = self.unbound(proof, verdict, &request) {
+            records.record(refuse(why))?;
             let _ = channel.settle(reply, "This button is not valid.");
             return Ok(());
         }
@@ -385,7 +491,35 @@ impl<'a> Listener<'a> {
             let _ = channel.settle(reply, "This request was already answered.");
             return Ok(());
         }
-        let answer = Answer::signed(self.key, &request, (verdict, &who, self.spec.name), now_ms)?;
+        // No prompt offers Approve for it; a relayed approval anyway is
+        // refused here, as the guard would refuse to use it.
+        if verdict == answer::Verdict::Approve && request.deny_only().is_some() {
+            records.record(refuse(
+                "part of the call is hidden from the approver, so only a deny counts",
+            ))?;
+            let _ = channel.settle(reply, "Only a deny counts for this call.");
+            return Ok(());
+        }
+        let also = match verdict {
+            answer::Verdict::Approve => match self.gathered(channel, reply, &request, &who) {
+                Some(also) => also,
+                None => return Ok(()),
+            },
+            answer::Verdict::Deny => Vec::new(),
+        };
+        let by = also
+            .iter()
+            .map(|a| crate::render::clean(a).into_owned())
+            .chain(std::iter::once(from))
+            .collect::<Vec<_>>()
+            .join(" and ");
+        let answer = Answer::signed_with(
+            self.key,
+            &request,
+            (verdict, &who, self.spec.name),
+            &also,
+            now_ms,
+        )?;
         let (rule, core, outcome) = match verdict {
             answer::Verdict::Approve => (APPROVED_ROW_RULE, Verdict::Allow, HeldOutcome::Approved),
             answer::Verdict::Deny => (DENIED_RULE, Verdict::Deny, HeldOutcome::Denied),
@@ -401,7 +535,7 @@ impl<'a> Listener<'a> {
                     rule,
                     core,
                     format!(
-                        "request {} {} by {from} on {}",
+                        "request {} {} by {by} on {}",
                         request.code(),
                         verdict.word(),
                         self.spec.name
@@ -432,8 +566,9 @@ impl<'a> Listener<'a> {
                 return Err(error);
             }
         }
+        self.tally.forget(&request.id);
         self.log.push(format!(
-            "request {} {} by {name} ({from})",
+            "request {} {} by {name} ({by})",
             request.code(),
             verdict.word()
         ));

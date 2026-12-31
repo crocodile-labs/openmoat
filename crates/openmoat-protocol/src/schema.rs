@@ -6,7 +6,7 @@
 
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
-use crate::approval::{ApprovalAnswer, ApprovalRequest};
+use crate::approval::{ApprovalAnswer, ApprovalAnswers, ApprovalRequest};
 use crate::decision::DecisionBatch;
 use crate::discovery::Discovery;
 use crate::enrol::{EnrolPoll, EnrolPollResult, EnrolStart, EnrolStarted};
@@ -27,6 +27,7 @@ pub fn messages() -> Vec<(&'static str, Schema)> {
         ("enrol-poll-result", of::<EnrolPollResult>()),
         ("approval-request", of::<ApprovalRequest>()),
         ("approval-answer", of::<ApprovalAnswer>()),
+        ("approval-answers", of::<ApprovalAnswers>()),
         ("team-bundle-descriptor", of::<TeamBundleDescriptor>()),
         ("team-apply-report", of::<TeamApplyReport>()),
         ("check-diff-report", of::<CheckDiffReport>()),

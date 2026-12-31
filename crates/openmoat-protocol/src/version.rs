@@ -44,8 +44,12 @@ pub const V1_3: Version = Version::new(1, 3);
 /// inventory, so the enrolled Cloud can witness the machine's checkpoints.
 pub const V1_4: Version = Version::new(1, 4);
 
-/// The version this build writes and reads: v1.4, reading 1.0 to 1.3 too.
-pub const CURRENT: Version = V1_4;
+/// v1.5 (ADR-181): held calls answered through Cloud: a request's
+/// `deny_only`, and the answers a machine polls for.
+pub const V1_5: Version = Version::new(1, 5);
+
+/// The version this build writes and reads: v1.5, reading 1.0 to 1.4 too.
+pub const CURRENT: Version = V1_5;
 
 /// Why a message's version is not read, or why two sides share none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]

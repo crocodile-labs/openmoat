@@ -616,6 +616,12 @@ there lets that exact call run once: at once when you answer within the hook's w
 seconds by default, `openmoat approvals wait <seconds>`, 0 turns it off), otherwise on
 the agent's next try.
 
+On a machine enrolled in OpenMoat Cloud, `openmoat approvals connect console` sends held
+calls to the console's Approvals page instead, and `openmoat approvals allow
+console:<member id>` names each member who may answer. Each call needs two different
+members by default (`openmoat approvals require <n>` changes it), and the machine checks
+every answer itself ([APPROVALS.md](APPROVALS.md#answer-in-the-openmoat-cloud-console)).
+
 ### Session taint
 
 Earlier calls of a session can make later ones stricter (ADR-020), never looser: an
@@ -2068,7 +2074,7 @@ reads `~`. The file must not exist yet, and an agent cannot run it.
 | `openmoat allow --site <host>` · `--dir <path>` · `--remove <id>` | allow a site or a directory until you remove it · take such a rule out again |
 | `openmoat allow … --for <duration>` · `openmoat allow --prune` | end an `--always`, `--site` or `--dir` rule after `30m`, `2h`, `3d`, `1w` (at most 366 days) · remove the rules whose time is up ([Change the policy](#change-the-policy)) |
 | `openmoat allowed [--format json]` | list what you allowed: standing rules (with when each ends, or `EXPIRED`), session grants still in force, trusted repositories, each with how to take it back |
-| `openmoat approvals connect <channel>` · `allow <channel>:<user-id>` · `listen` · `install` · `uninstall` · `wait <seconds>` · `status` · `test` · `remove <channel>:<user-id>` · `disconnect` | answer reviews from another device: a review is sent to the approvers you allow, and an approval runs that exact call once ([APPROVALS.md](APPROVALS.md)) |
+| `openmoat approvals connect <channel>` · `allow <channel>:<user-id>` · `listen` · `install` · `uninstall` · `wait <seconds>` · `require <approvers>` · `status` · `test` · `remove <channel>:<user-id>` · `disconnect` | answer reviews from another device: a review is sent to the approvers you allow, and an approval runs that exact call once ([APPROVALS.md](APPROVALS.md)) |
 | `openmoat policy edit` | edit the policy in your editor; it is checked and the diff shown before anything changes |
 | `openmoat secret add gh` · `openmoat secret add <id> --host <host> --env <NAME>` | keep a token from the agent: it holds a placeholder, and OpenMoat sends the value to that host only (`--file <path>` reads it from a file, `--header <name>` names the request header) |
 | `openmoat secret add <id> … --tls-terminate [--allow 'METHOD /path']…` | also put the value into HTTPS to the host inside `openmoat run`, which decrypts it with its own CA, and only into the requests the rules name; any other request to the host is refused ([ADR-043](adr/ADR-043-tls-termination-for-brokered-secrets.md)); the standalone `openmoat proxy` does it for Claude Code sessions with `sandbox.proxy_tls_sessions: true` ([Use a token over HTTPS in Claude Code without `openmoat run`](#use-a-token-over-https-in-claude-code-without-openmoat-run)) |

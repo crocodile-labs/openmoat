@@ -14,7 +14,7 @@ use anyhow::{Context as _, Result, bail};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-use super::channel::{Options, local_id};
+use super::channel::{MAX_APPROVALS_NEEDED, Options, local_id};
 use super::{hex, verify_hex};
 use crate::proxy_session::Key;
 
@@ -84,6 +84,11 @@ pub struct Settings {
     /// still verify.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wait_s: Option<u64>,
+    /// How many different approvers must approve one call (ADR-181); `None`
+    /// is one. Left out when `None`, so settings signed before it existed
+    /// still verify.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approvals_needed: Option<u8>,
     #[serde(default)]
     pub mac: String,
 }
@@ -114,8 +119,24 @@ impl Settings {
             approvers: Vec::new(),
             expiry_s,
             wait_s: None,
+            approvals_needed: None,
             mac: String::new(),
         })
+    }
+
+    /// How many different approvers must approve one call: 1 unless set.
+    pub fn approvals_needed(&self) -> u8 {
+        self.approvals_needed.unwrap_or(1)
+    }
+
+    /// Ask for `count` different approvers per call, refused outside
+    /// `1..=`[`MAX_APPROVALS_NEEDED`]. One is kept as `None`.
+    pub fn set_approvals_needed(&mut self, count: u8) -> Result<()> {
+        if !(1..=MAX_APPROVALS_NEEDED).contains(&count) {
+            bail!("a call needs 1 to {MAX_APPROVALS_NEEDED} different approvers");
+        }
+        self.approvals_needed = (count > 1).then_some(count);
+        Ok(())
     }
 
     /// How long the hook may wait for an answer, before the host's and the
@@ -151,6 +172,12 @@ impl Settings {
         }
         if settings.wait_s.is_some_and(|s| s > super::wait::MAX_WAIT_S) {
             bail!("{} sets a wait out of range", path.display());
+        }
+        if settings
+            .approvals_needed
+            .is_some_and(|n| !(2..=MAX_APPROVALS_NEEDED).contains(&n))
+        {
+            bail!("{} sets a number of approvers out of range", path.display());
         }
         settings.check_approvers()?;
         Ok(settings)

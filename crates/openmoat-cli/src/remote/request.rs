@@ -51,6 +51,14 @@ pub struct Request {
     pub redacted: bool,
     pub created_ms: i64,
     pub expires_ms: i64,
+    /// The call's action as the audit log keeps it: masked with the audit
+    /// log's patterns and the policy's known values (ADR-181), so a channel
+    /// that relays the request whole can make the call's metadata (its tool
+    /// kind and the keyed hash a delivered event carries). Signed with the
+    /// rest; left out when `None`, so a record written before it existed
+    /// still verifies.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action: Option<serde_json::Value>,
     /// HMAC of every other field under the approval key, hex.
     #[serde(default)]
     pub mac: String,
@@ -61,7 +69,7 @@ pub const CODE_LEN: usize = 6;
 
 impl Request {
     /// The short code a person reads in the agent's message, on the phone and
-    /// in the console, and gives `openmoat allow <call-id>`.
+    /// on the Approvals page, and gives `openmoat allow <call-id>`.
     pub fn code(&self) -> &str {
         self.id.get(..CODE_LEN).unwrap_or(&self.id)
     }
@@ -83,6 +91,23 @@ impl Request {
             )
         } else {
             None
+        }
+    }
+
+    /// The request as a relaying channel is handed it.
+    pub fn held(&self) -> super::channel::Held<'_> {
+        super::channel::Held {
+            id: &self.id,
+            digest: &self.digest,
+            host: &self.host,
+            session: &self.session,
+            rules: &self.rules,
+            created_ms: self.created_ms,
+            expires_ms: self.expires_ms,
+            shown: &self.shown,
+            cut: self.cut,
+            deny_only: self.deny_only().is_some(),
+            action: self.action.as_ref(),
         }
     }
 

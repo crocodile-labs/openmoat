@@ -14,7 +14,7 @@ use std::io::Write as _;
 
 use anyhow::{Context as _, Result, bail};
 
-use crate::cli::{ApprovalsStatusArgs, ApproverArgs, ConnectArgs, Format, WaitArgs};
+use crate::cli::{ApprovalsStatusArgs, ApproverArgs, ConnectArgs, Format, RequireArgs, WaitArgs};
 use crate::exit::Code;
 use crate::home::Home;
 use crate::proxy_session::Key;
@@ -164,6 +164,13 @@ pub fn connect(args: &ConnectArgs) -> Result<Code> {
         (spec.next_steps)(&account),
         expiry_s / 60
     )?;
+    if spec.approvals_needed > 1 {
+        writeln!(
+            out,
+            "each call needs {} different approvers (`openmoat approvals require 1` lowers it)",
+            spec.approvals_needed
+        )?;
+    }
     out.finish()?;
     Ok(Code::Ok)
 }
@@ -281,6 +288,7 @@ pub fn status(args: &ApprovalsStatusArgs) -> Result<Code> {
                 "channel": s.settings.channel,
                 "account": s.account,
                 "approvers": s.settings.approvers,
+                "approvals_needed": s.settings.approvals_needed(),
                 "expiry_s": s.settings.expiry_s,
                 "wait_s": s.settings.wait().as_secs(),
                 "listening": s.listening,
@@ -312,6 +320,11 @@ pub fn status(args: &ApprovalsStatusArgs) -> Result<Code> {
             } else {
                 writeln!(out, "approvers: {}", s.settings.approvers.join(", "))?;
             }
+            writeln!(
+                out,
+                "approvers per call: {} (`openmoat approvals require <n>`)",
+                s.settings.approvals_needed()
+            )?;
             writeln!(out, "requests wait: {} minute(s)", s.settings.expiry_s / 60)?;
             match s.settings.wait().as_secs() {
                 0 => writeln!(
@@ -367,6 +380,19 @@ pub fn test() -> Result<Code> {
     }
     let (spec, mut channel) = crate::remote::open(&store, &REGISTRY, &key, &settings)?;
     let mut out = Deferred::default();
+    if spec.relays {
+        // No message to an approver: the channel's own page shows held
+        // calls. Asking for its account checks that it can be reached.
+        let account = channel.account()?;
+        writeln!(
+            out,
+            "{} answers as {account}; held calls show there while `openmoat approvals listen` \
+             runs",
+            spec.title
+        )?;
+        out.finish()?;
+        return Ok(Code::Ok);
+    }
     let mut failed = false;
     for approver in &settings.approvers {
         let Some(local) = crate::remote::channel::local_id(spec.name, approver) else {
@@ -409,6 +435,49 @@ pub fn wait(args: &WaitArgs) -> Result<Code> {
             "while `openmoat approvals listen` runs, the hook waits up to {} s for an answer \
              (less where the agent's hook time limit or the guard's own budget leaves less)",
             args.seconds
+        )?;
+    }
+    out.finish()?;
+    Ok(Code::Ok)
+}
+
+/// `openmoat approvals require <approvers>`: how many different approvers
+/// must approve one call (ADR-181). Fewer than now is one more way a held
+/// call runs, so the gate asks (ADR-117); more only narrows.
+pub fn require(args: &RequireArgs) -> Result<Code> {
+    person("openmoat approvals require")?;
+    let (home, store) = store()?;
+    let (key, mut settings) = connected(&store)?;
+    let before = settings.approvals_needed();
+    settings.set_approvals_needed(args.approvers)?;
+    let pass = if args.approvers < before {
+        Some(crate::gate::pass(&home, "openmoat approvals require")?)
+    } else {
+        None
+    };
+    settings.save(&store.settings_path(), &key)?;
+    if let Some(pass) = pass {
+        pass.record(
+            &home,
+            &format!(
+                "held calls need {} approver(s), not {before}",
+                args.approvers
+            ),
+            &[],
+        );
+    }
+    let mut out = Deferred::default();
+    writeln!(
+        out,
+        "a held call now needs {} different approver(s) on {}; a deny from any one denies it",
+        args.approvers, settings.channel
+    )?;
+    if usize::from(args.approvers) > settings.approvers.len() {
+        writeln!(
+            out,
+            "only {} approver(s) are allowed now, so no call can be approved remotely until \
+             `openmoat approvals allow <user id>` adds more",
+            settings.approvers.len()
         )?;
     }
     out.finish()?;

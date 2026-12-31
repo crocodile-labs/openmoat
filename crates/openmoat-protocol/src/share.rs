@@ -5,20 +5,20 @@
 //!
 //! [`Limit::limit`] takes out of a message everything a group that is off
 //! would add, and [`Message::written_for`] writes a message for an older
-//! receiver by taking out everything later minors added (1.4's for a 1.3
-//! receiver, 1.3's and 1.4's for a 1.2 one, and so on): the sink calls both before
+//! receiver by taking out everything later minors added (1.5's for a 1.4
+//! receiver, 1.4's and 1.5's for a 1.3 one, and so on): the sink calls both before
 //! anything is sent, so what leaves is never more than `share:` allows nor
 //! more than the receiver reads.
 
 use std::collections::BTreeSet;
 
 use crate::ProtocolError;
-use crate::approval::ApprovalRequest;
+use crate::approval::{ApprovalAnswers, ApprovalRequest};
 use crate::decision::{CallMetadata, DecisionBatch, Events, MetadataEvent};
 use crate::inventory::InventorySnapshot;
 use crate::names::ShareNames;
 use crate::report::Since;
-use crate::version::{CURRENT, Refusal, V1_1, V1_2, V1_3, V1_4, Version};
+use crate::version::{CURRENT, Refusal, V1_1, V1_2, V1_3, V1_4, V1_5, Version};
 
 /// A group of v1.1 additions one entry of `share:` turns on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -192,6 +192,10 @@ pub trait Limit {
     /// Take out everything v1.4 added (ADR-179), for a receiver at 1.3 or
     /// older. Nothing, for a part v1.4 did not change.
     fn before_1_4(&mut self) {}
+
+    /// Take out everything v1.5 added (ADR-181), for a receiver at 1.4 or
+    /// older. Nothing, for a part v1.5 did not change.
+    fn before_1_5(&mut self) {}
 }
 
 /// A whole message, with its version.
@@ -199,12 +203,16 @@ pub trait Message: Limit + Sized {
     /// Its `v`.
     fn version_mut(&mut self) -> &mut Version;
 
-    /// The message as written for a receiver at `receiver`: at 1.3, without
-    /// anything 1.4 added; at 1.2, without anything 1.3 added either; at
-    /// 1.1, without anything 1.2 added either; at 1.0, without anything 1.1
-    /// added either (a receiver refuses fields it does not know).
+    /// The message as written for a receiver at `receiver`: at 1.4, without
+    /// anything 1.5 added; at 1.3, without anything 1.4 added either; at
+    /// 1.2, without anything 1.3 added either; at 1.1, without anything 1.2
+    /// added either; at 1.0, without anything 1.1 added either (a receiver
+    /// refuses fields it does not know).
     fn written_for(mut self, receiver: Version) -> Result<Self, Refusal> {
         let version = CURRENT.negotiate(receiver)?;
+        if version < V1_5 {
+            self.before_1_5();
+        }
         if version < V1_4 {
             self.before_1_4();
         }
@@ -297,9 +305,28 @@ impl Limit for ApprovalRequest {
     fn limit(&mut self, share: &Share) {
         self.call.limit(share);
     }
+
+    fn before_1_5(&mut self) {
+        // The request refuses fields it does not define, so a 1.4 receiver
+        // would refuse it whole; it learns of a cut or hidden call only
+        // from the text, as before (the machine refuses its approval either way).
+        self.deny_only = false;
+    }
 }
 
 impl Message for ApprovalRequest {
+    fn version_mut(&mut self) -> &mut Version {
+        &mut self.v
+    }
+}
+
+/// No group adds to it; it is a 1.5 message, which only a machine at 1.5
+/// or newer asks for.
+impl Limit for ApprovalAnswers {
+    fn limit(&mut self, _: &Share) {}
+}
+
+impl Message for ApprovalAnswers {
     fn version_mut(&mut self) -> &mut Version {
         &mut self.v
     }

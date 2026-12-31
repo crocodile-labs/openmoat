@@ -38,6 +38,11 @@ pub enum ApprovalsCommand {
     /// call at once: 0 to 25 seconds, 0 never waits; 20 when not set. Refused unless run
     /// from an interactive terminal.
     Wait(WaitArgs),
+    /// How many different approvers must approve one call: 1, or 2 for four eyes (the
+    /// default of a channel whose answers come through a service). A deny from any one
+    /// denies. Lowering it asks for the authenticator code when the gate is set up.
+    /// Refused unless run from an interactive terminal.
+    Require(RequireArgs),
     /// Remove the channel's credential and settings; reviews are answered only where
     /// the agent runs again. Refused unless run from an interactive terminal.
     Disconnect,
@@ -87,6 +92,12 @@ pub struct ApproverArgs {
 pub struct WaitArgs {
     /// Seconds, 0 to 25; 0 turns the wait off.
     pub seconds: u64,
+}
+
+#[derive(Debug, Args)]
+pub struct RequireArgs {
+    /// Different approvers per call, 1 to 3.
+    pub approvers: u8,
 }
 
 #[derive(Debug, Args)]

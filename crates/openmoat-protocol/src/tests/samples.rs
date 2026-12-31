@@ -190,5 +190,6 @@ pub fn approval_request(text: bool) -> ApprovalRequest {
             };
             ShownText::masked(&Masker, command, false)
         }),
+        deny_only: false,
     }
 }

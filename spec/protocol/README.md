@@ -5,10 +5,10 @@ read from it. The decision behind it is
 [ADR-152](../../docs/adr/ADR-152-cloud-protocol-v1.md); the code is the
 `openmoat-protocol` crate (`crates/openmoat-protocol`).
 
-**Status:** the messages of v1.0 to v1.4, their schemas and their tests exist.
+**Status:** the messages of v1.0 to v1.5, their schemas and their tests exist.
 `openmoat cloud enrol`, `cloud leave` and `cloud status` use the enrolment messages and
-`machine-leave`; the Cloud approval channel and `openmoat team update --from <url>` are
-still to be built ([Open items](#open-items) says what each command sends today).
+`machine-leave`; the `console` approvals channel uses the approval messages (ADR-181);
+`openmoat team update --from <url>` is still to be built ([Open items](#open-items) says what each command sends today).
 
 Terms used below:
 
@@ -65,8 +65,8 @@ OPENMOAT_TEST_UPDATE_SCHEMAS=1 cargo test -p openmoat-protocol
 
 ## Versions
 
-Every JSON message has a `v` field, `"major.minor"`; this version is `"1.4"`, and a
-receiver at 1.4 reads `"1.3"`, `"1.2"`, `"1.1"` and `"1.0"` too.
+Every JSON message has a `v` field, `"major.minor"`; this version is `"1.5"`, and a
+receiver at 1.5 reads `"1.4"`, `"1.3"`, `"1.2"`, `"1.1"` and `"1.0"` too.
 
 - Within a major version, a change only adds things: a new optional field or a new
   message. Nothing is removed, renamed or retyped. A change lands in this repository
@@ -279,6 +279,9 @@ Cloud is one more approval channel of ADR-078, with the same rules.
   leaves the machine. The guard then checks that record as for every channel: bound to
   the exact call digest, unexpired, and used once. The machine decides; Cloud only
   relays.
+- **From 1.5** ([Version 1.5](#version-15)): a request says `deny_only` when the machine
+  will use no approval for it, and Cloud returns its answers to a machine's open requests
+  as one `ApprovalAnswers` list, one entry per member, so the machine can count four eyes.
 
 ## Team bundles
 
@@ -311,8 +314,8 @@ These are known gaps and planned changes; each is done in its own change.
   far, because the audit log's `EventId` parses with the audit store's own error.
 - **Local approval records.** The CLI's signed `remote::request::Request` and
   `remote::answer::Answer` are records kept on the machine, not Cloud messages. Only
-  their `Verdict` is shared with the protocol. The Cloud channel will turn an
-  `ApprovalAnswer` into such a record.
+  their `Verdict` is shared with the protocol. The `console` channel turns each
+  `ApprovalAnswer` into such a record through the listener (ADR-181).
 - **The inventory snapshot from `openmoat inventory`.** The CLI's inventory document uses
   the CLI's own types. A conversion to `InventorySnapshot` comes with the Cloud sink of
   `--deliver`.
@@ -323,8 +326,9 @@ These are known gaps and planned changes; each is done in its own change.
 - **The commands.** Built: `openmoat cloud enrol`, `cloud leave` and `cloud status`
   (enrolment and `machine-leave`) and the Cloud sink of `openmoat audit deliver`, with
   the readers of the `sessions`, `taint`, `identities` (repository hashes) and `usage`
-  groups (ADR-167), and at 1.2 `check_time` and `answers` (ADR-169). Still to be built: `injected_input` taint steps, MCP server hashes,
-  display names, shadow matches, the Cloud approval channel, and
+  groups (ADR-167), at 1.2 `check_time` and `answers` (ADR-169), and at 1.5 the
+  `console` approvals channel (ADR-181). Still to be built: `injected_input` taint steps,
+  MCP server hashes, display names, shadow matches, and
   `openmoat team update --from <url>`, whose decision is
   [ADR-155](../../docs/adr/ADR-155-team-bundles-from-cloud.md).
 
@@ -468,3 +472,28 @@ shows it. `compat/v1.3/` freezes 1.3's inventory.
 is on its enrolled Cloud's API: the same scheme, host and port as the API recorded at
 enrolment, and a path under the API's own path, with no dot segment. Every other witness
 receives no token.
+
+## Version 1.5
+
+Version 1.5 ([ADR-181](../../docs/adr/ADR-181-approvals-through-cloud.md)) lets a held
+call be answered in the Cloud console.
+
+- **`deny_only`** in `ApprovalRequest`: `true` when the machine will use no approval for
+  this request, because part of the call's text was masked or cut. Cloud then offers Deny
+  only. Left out when false. It belongs to no group of `share:`.
+- **`ApprovalAnswers`** (`approval-answers`): `{ "v", "answers": [ApprovalAnswer, …] }`,
+  what Cloud returns to `GET <api>/v1/approvals/answers`: the answers to the machine's
+  open requests, one entry per member (`approver` is `console:<member id>`), possibly the
+  same ones again on the next poll. An empty list is `"answers": []`. It carries no text
+  and no group part. The machine counts different approvers itself when it asks for
+  more than one (four eyes).
+
+A request is sent with `POST <api>/v1/approvals/requests`; both requests carry the
+machine token, only to the enrolled API (as for the witness, [Version 1.4](#version-14)).
+
+**Writing for an older receiver.** A 1.5 sender writing for 1.4 or older leaves
+`deny_only` out (`Limit::before_1_5`); a 1.4 receiver refuses `ApprovalAnswers` from its
+`v`. The CLI's console channel refuses to open while Cloud reads a version before 1.5.
+[`v1/examples/approval-request.v1-5.json`](v1/examples/approval-request.v1-5.json) and
+[`v1/examples/approval-answers.json`](v1/examples/approval-answers.json) show them.
+`compat/v1.4/` freezes 1.4's inventory.

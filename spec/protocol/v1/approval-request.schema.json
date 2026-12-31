@@ -13,6 +13,10 @@
       "type": "integer",
       "format": "int64"
     },
+    "deny_only": {
+      "description": "v1.5 (ADR-181): the machine uses no approval for this call, only a\ndeny, because the approver cannot read all of it (ADR-078 Decision\n5: its text was cut or masking hid part of it). Set whether or not\nthe text is sent; a console offers Deny alone. Left out when false.",
+      "type": "boolean"
+    },
     "digest": {
       "description": "The call's digest: an answer answers this call and no other.",
       "$ref": "#/$defs/CallDigest"

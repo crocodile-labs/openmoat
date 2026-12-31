@@ -369,7 +369,8 @@ fn the_verifier_key_goes_only_to_a_cloud_that_reads_1_4() {
     };
 
     let now = sent(CURRENT, &inv);
-    assert_eq!(now.v, V1_4);
+    assert_eq!(now.v, CURRENT);
+    assert!(now.v >= V1_4);
     let key = now.audit.verifier_key.as_ref().unwrap();
     assert_eq!(key.as_str(), vkey);
     assert_eq!(key.origin(), signing.verifier().name());

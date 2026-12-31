@@ -42,7 +42,7 @@ fn read(text: &str) -> Result<AuditVerifierKey, serde_json::Error> {
 fn a_1_4_inventory_carries_the_verifier_key_fits_its_schema_and_round_trips() {
     let snapshot = snapshot_1_4();
     assert_eq!(snapshot.v, V1_4);
-    assert_eq!(CURRENT, V1_4);
+    assert!(CURRENT >= V1_4);
     let key = snapshot.audit.verifier_key.as_ref().unwrap();
     assert_eq!(key.as_str(), VERIFIER_KEY);
     assert_eq!(key.origin(), "openmoat.dev/audit/21fe31dfa154a261");

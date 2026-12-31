@@ -165,6 +165,7 @@ fn settling_answers_the_button_and_tells_the_sender() {
         button: Some("a.x.y".to_owned()),
         text: None,
         handle: "cb1".to_owned(),
+        answer: None,
     };
     telegram.settle(&reply, "Approved").unwrap();
     assert_eq!(api.calls[0].0, "answerCallbackQuery");
