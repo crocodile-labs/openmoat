@@ -13,6 +13,10 @@
 //! the machine; the guard then checks that record as ADR-078 says: bound to
 //! the exact call digest, unexpired, used once. The machine decides; Cloud
 //! only relays.
+//!
+//! v1.5 (ADR-181) adds the request's `deny_only` and [`ApprovalAnswers`],
+//! what the machine reads when it polls Cloud for the answers to its open
+//! requests.
 
 use serde::{Deserialize, Serialize};
 
@@ -116,6 +120,12 @@ pub struct ApprovalRequest {
     /// The call's masked text, when the machine sends full text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<ShownText>,
+    /// v1.5 (ADR-181): the machine uses no approval for this call, only a
+    /// deny, because the approver cannot read all of it (ADR-078 Decision
+    /// 5: its text was cut or masking hid part of it). Set whether or not
+    /// the text is sent; a console offers Deny alone. Left out when false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub deny_only: bool,
 }
 
 /// An approver's answer, relayed by Cloud to the machine.
@@ -157,4 +167,22 @@ impl ApprovalAnswer {
             })
         }
     }
+}
+
+/// v1.5 (ADR-181): the answers Cloud holds for the machine's open requests,
+/// as the machine polls for them with its token. Each one is an
+/// [`ApprovalAnswer`]; where the machine needs two approvers, one call has
+/// one answer from each. Cloud may repeat an answer on every poll until the
+/// request expires; the machine takes each one once. Nothing here is
+/// trusted for more than [`ApprovalAnswer`] is: the machine's listener
+/// checks every answer against the request it signed and its own
+/// approvers, and records what it accepts under its own key.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(any(test, feature = "schema"), derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct ApprovalAnswers {
+    /// The protocol version.
+    pub v: Version,
+    /// The answers, oldest first; empty when nobody answered yet.
+    pub answers: Vec<ApprovalAnswer>,
 }

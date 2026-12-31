@@ -1,6 +1,8 @@
 //! What `openmoat guard` does with a `review` while a channel is connected
 //! (ADR-078): use a valid answer once, or send the call for one and, while
 //! the listener runs, wait a bounded time for it (ADR-093, [`super::wait`]).
+//! An approval counts only with as many different allowed approvers as the
+//! settings ask for (ADR-181).
 //! Every error leaves the `review` as it was (Decision 4); nothing but a
 //! `review` is touched (Decision 1.1).
 
@@ -103,7 +105,7 @@ const SENT: &str = "sent for approval over ";
 const WAITING: &str = "waiting for approval over ";
 
 /// How a held call's reason names its request: by the code the agent, the
-/// approver and the console show ([`Request::code`]).
+/// approver and the Approvals page show ([`Request::code`]).
 fn on_request(request: &Request) -> String {
     format!("as request {}", request.code())
 }
@@ -162,7 +164,14 @@ pub(super) fn answered(
     };
     if !answer.answers(key, open)
         || answer.channel != settings.channel
-        || !settings.approver(&answer.approver)
+        || !answer.approvers().all(|a| settings.approver(a))
+    {
+        return Ok(None);
+    }
+    // An approval counts only with as many different approvers as the
+    // settings ask for now (ADR-181); one approver's deny is enough.
+    if answer.verdict == answer::Verdict::Approve
+        && answer.distinct_approvers() < usize::from(settings.approvals_needed())
     {
         return Ok(None);
     }
@@ -236,6 +245,10 @@ fn decide(
         redacted: shown.redacted,
         created_ms: now_ms,
         expires_ms: now_ms.saturating_add(expiry_ms),
+        // Masked as the audit log keeps it, never the raw call.
+        action: serde_json::to_value(action)
+            .ok()
+            .map(|value| known.redact_value(value)),
         mac: String::new(),
     };
     new.sign(&key)?;
@@ -263,7 +276,7 @@ fn used(store: &Store, open: &Request, answer: &Answer, decision: &Decision) -> 
     let by = format!(
         "{} by {} on {} (request {})",
         answer.verdict.word(),
-        answer.approver,
+        answer.approvers().collect::<Vec<_>>().join(" and "),
         answer.channel,
         open.code()
     );

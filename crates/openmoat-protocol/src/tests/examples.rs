@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use super::schemas::schema;
 use super::validator::Validator;
-use crate::approval::{ApprovalAnswer, ApprovalRequest};
+use crate::approval::{ApprovalAnswer, ApprovalAnswers, ApprovalRequest};
 use crate::decision::DecisionBatch;
 use crate::discovery::Discovery;
 use crate::enrol::{EnrolPoll, EnrolPollResult, EnrolStart, EnrolStarted};
@@ -38,6 +38,7 @@ pub(super) fn through_type(name: &str, value: &Value) -> Result<Value, String> {
         "enrol-poll-result" => round_trip::<EnrolPollResult>(value),
         "approval-request" => round_trip::<ApprovalRequest>(value),
         "approval-answer" => round_trip::<ApprovalAnswer>(value),
+        "approval-answers" => round_trip::<ApprovalAnswers>(value),
         "team-bundle-descriptor" => round_trip::<TeamBundleDescriptor>(value),
         "team-apply-report" => round_trip::<TeamApplyReport>(value),
         "check-diff-report" => round_trip::<CheckDiffReport>(value),

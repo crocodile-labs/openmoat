@@ -24,7 +24,8 @@ mod timeline;
 
 pub use agent_account::AgentAccountCommand;
 pub use approvals::{
-    ApprovalsCommand, ApprovalsStatusArgs, ApproverArgs, ConnectArgs, ListenArgs, WaitArgs,
+    ApprovalsCommand, ApprovalsStatusArgs, ApproverArgs, ConnectArgs, ListenArgs, RequireArgs,
+    WaitArgs,
 };
 pub use audit::{
     AnchorArgs, AuditCommand, CheckpointArgs, DeliverCommand, DeliverFlushArgs, DeliverStatusArgs,

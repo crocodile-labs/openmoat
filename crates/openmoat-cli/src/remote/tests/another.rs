@@ -66,6 +66,8 @@ static PAGER: Spec = Spec {
     },
     next_steps: |account| format!("page {account}"),
     revoke: "rotate the pager key",
+    relays: false,
+    approvals_needed: 1,
 };
 
 struct Pager;

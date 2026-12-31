@@ -1,0 +1,16 @@
+{
+  "v": "1.5",
+  "machine": "m_01hx3k9q",
+  "id": "7d1e3b5a9c0f2e4d6b8a1c3e5f7a9b02",
+  "digest": "0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9",
+  "created_ms": 1764633700900,
+  "expires_ms": 1764634000900,
+  "rules": ["pipe-to-shell"],
+  "call": {
+    "agent": "claude-code",
+    "tool_kind": "shell",
+    "session": "6b1f0a52c3d4e5f60718293a4b5c6d7e8f9011223344556677889900aabbccdd",
+    "command": "1f2e3d4c5b6a79880716253443526170e0f1d2c3b4a5968778695a4b3c2d1e0f"
+  },
+  "deny_only": true
+}

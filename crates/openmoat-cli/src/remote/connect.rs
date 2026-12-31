@@ -54,6 +54,9 @@ pub fn connect(
     check_fields(spec, true, secrets).context("nothing was saved")?;
     check_fields(spec, false, &options).context("nothing was saved")?;
     let mut settings = Settings::new(spec.name, expiry_s)?;
+    // The channel's own number of approvers per call: two for a channel
+    // whose answers come through a service (ADR-181).
+    settings.set_approvals_needed(spec.approvals_needed)?;
     let account = (spec.open)(secrets, &options)?.account().with_context(|| {
         format!(
             "checking the credentials with {}; nothing was saved",
@@ -64,12 +67,14 @@ pub fn connect(
     let files = store.channel(spec);
     files.put_secrets(secrets)?;
     ChannelSettings::new(spec.name, account.clone(), options).save(&files.settings_path(), &key)?;
-    // Approvers, and the hook's wait, stay when the same channel is connected again.
+    // Approvers, the hook's wait and the number of approvers per call stay
+    // when the same channel is connected again.
     if let Ok(old) = Settings::load(&store.settings_path(), &key)
         && old.channel == settings.channel
     {
         settings.approvers = old.approvers;
         settings.wait_s = old.wait_s;
+        settings.approvals_needed = old.approvals_needed;
     }
     settings.save(&store.settings_path(), &key)?;
     Ok(account)

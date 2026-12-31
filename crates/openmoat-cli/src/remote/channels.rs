@@ -6,10 +6,11 @@
 
 use super::channel::Registry;
 
+mod console;
 mod telegram;
 
 /// The channels, in the order `openmoat approvals connect --help` lists them.
-pub const REGISTRY: Registry = Registry(&[&telegram::SPEC]);
+pub const REGISTRY: Registry = Registry(&[&console::SPEC, &telegram::SPEC]);
 
 #[cfg(test)]
 mod tests {

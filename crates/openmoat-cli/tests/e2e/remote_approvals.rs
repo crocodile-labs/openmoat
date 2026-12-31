@@ -155,6 +155,7 @@ fn approvals_commands_need_a_person() {
         &["approvals", "test"],
         &["approvals", "connect", "telegram"],
         &["approvals", "disconnect"],
+        &["approvals", "require", "1"],
     ] {
         let out = sb.moat(args);
         assert_eq!(out.status.code(), Some(USAGE), "{args:?}");

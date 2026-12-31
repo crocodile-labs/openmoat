@@ -18,8 +18,10 @@ use super::*;
 use crate::proxy_session::Key;
 
 mod another;
+mod four_eyes;
 mod held;
 mod listen;
+mod relayed;
 mod run;
 mod text;
 mod wait;
@@ -46,6 +48,8 @@ static FAKE: Spec = Spec {
     open: |_: &Secrets, _: &Options| Ok(Box::new(Fake::default())),
     next_steps: |_| String::new(),
     revoke: "",
+    relays: false,
+    approvals_needed: 1,
 };
 
 /// A channel that records what it sent and hands out queued replies.
@@ -153,6 +157,7 @@ fn press(from: &str, data: &str) -> Reply {
         button: Some(data.to_owned()),
         text: None,
         handle: "cb".to_owned(),
+        answer: None,
     }
 }
 

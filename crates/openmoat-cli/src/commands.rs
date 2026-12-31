@@ -91,6 +91,7 @@ pub fn run(cli: Cli) -> Result<Code> {
             ApprovalsCommand::Install => approvals::install(),
             ApprovalsCommand::Uninstall => approvals::uninstall(),
             ApprovalsCommand::Wait(args) => approvals::wait(&args),
+            ApprovalsCommand::Require(args) => approvals::require(&args),
             ApprovalsCommand::Disconnect => approvals::disconnect(),
         },
         Command::Trust(args) => trust::run(&args),

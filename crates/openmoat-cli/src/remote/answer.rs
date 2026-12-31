@@ -19,7 +19,8 @@ const TAG_BYTES: usize = 8;
 /// The length of every button's data: verdict, dot, 32-digit id, dot, tag.
 pub const BUTTON_LEN: usize = 1 + 1 + 32 + 1 + TAG_BYTES * 2;
 
-/// The two answers, the same on every channel and in Cloud's approvals.
+/// The two answers, the same on every channel and in the protocol's
+/// relayed answers.
 pub use openmoat_protocol::approval::Verdict;
 
 /// The letter a button carries for `verdict`.
@@ -46,16 +47,34 @@ pub struct Answer {
     pub answered_ms: i64,
     /// The request's expiry: the answer holds until then.
     pub expires_ms: i64,
+    /// Where a call needs more than one approver (ADR-181): the others who
+    /// approved it before [`Self::approver`], each qualified the same way.
+    /// Signed with the rest; left out when empty, so an answer of one
+    /// approver reads and verifies as before.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<String>,
     #[serde(default)]
     pub mac: String,
 }
 
 impl Answer {
     /// `approver`'s `verdict` on `request` over `channel` at `now_ms`, signed.
+    #[cfg(test)]
     pub fn signed(
         key: &Key,
         request: &Request,
         (verdict, approver, channel): (Verdict, &str, &str),
+        now_ms: i64,
+    ) -> Result<Self> {
+        Self::signed_with(key, request, (verdict, approver, channel), &[], now_ms)
+    }
+
+    /// [`Self::signed`], approved before by `also` too.
+    pub fn signed_with(
+        key: &Key,
+        request: &Request,
+        (verdict, approver, channel): (Verdict, &str, &str),
+        also: &[String],
         now_ms: i64,
     ) -> Result<Self> {
         let mut answer = Self {
@@ -67,10 +86,23 @@ impl Answer {
             channel: channel.to_owned(),
             answered_ms: now_ms,
             expires_ms: request.expires_ms,
+            also: also.to_vec(),
             mac: String::new(),
         };
         answer.mac = hex(&key.mac(ANSWER_DOMAIN, &answer.signed_bytes()?));
         Ok(answer)
+    }
+
+    /// Everyone who gave this answer: [`Self::approver`], then [`Self::also`].
+    pub fn approvers(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(self.approver.as_str()).chain(self.also.iter().map(String::as_str))
+    }
+
+    /// How many different approvers gave it.
+    pub fn distinct_approvers(&self) -> usize {
+        self.approvers()
+            .collect::<std::collections::BTreeSet<_>>()
+            .len()
     }
 
     fn signed_bytes(&self) -> Result<Vec<u8>> {

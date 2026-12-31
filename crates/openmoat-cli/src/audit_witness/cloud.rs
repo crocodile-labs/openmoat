@@ -59,6 +59,20 @@ impl CloudCredential {
     pub fn covers(&self, endpoint: &Endpoint) -> bool {
         is_under(&self.api, endpoint)
     }
+
+    /// The `Authorization` value for a request to `endpoint`: only when this
+    /// Cloud's API [covers](Self::covers) it. The approvals channel that
+    /// relays held calls to Cloud asks this for every request (ADR-181).
+    #[must_use]
+    pub fn bearer_for(&self, endpoint: &Endpoint) -> Option<&str> {
+        self.covers(endpoint).then_some(self.bearer.as_str())
+    }
+
+    /// The enrolled API.
+    #[must_use]
+    pub fn api(&self) -> &Endpoint {
+        &self.api
+    }
 }
 
 /// The headers a request to `endpoint` carries besides its head: the machine

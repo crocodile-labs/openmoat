@@ -1,9 +1,9 @@
 //! A call held for a remote answer, named at the machine by its request id:
-//! `openmoat allow <call-id>`. The id is the one the console, the agent's
+//! `openmoat allow <call-id>`. The id is the one the Approvals page, the agent's
 //! message and the approver's phone show ([`Request::code`], or all 32 hex
 //! digits), so the person approves the call they read, not whichever review
 //! came last. Only a request signed with this machine's approval key counts,
-//! as for the listener and the console ([`super::pending`]).
+//! as for the listener and the Approvals page ([`super::pending`]).
 
 use anyhow::{Context as _, Result, bail};
 use openmoat_audit::Event;
@@ -49,7 +49,7 @@ pub fn find(store: &Store, id: &str, now_ms: i64) -> Result<(Request, String)> {
         ),
         1 => matching.remove(0),
         _ => bail!(
-            "{} held calls start with {id}; give more of its id (the console's Approvals page \
+            "{} held calls start with {id}; give more of its id (the Approvals page \
              shows all 32 digits)",
             matching.len()
         ),

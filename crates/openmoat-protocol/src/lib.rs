@@ -31,6 +31,9 @@
 //! - v1.4 (ADR-179): the audit log's checkpoint verifier key in the
 //!   inventory ([`witness::AuditVerifierKey`]), a public key only, so the
 //!   enrolled Cloud can witness the machine's checkpoints.
+//! - v1.5 (ADR-181): held calls answered through Cloud: an approval
+//!   request's `deny_only`, and [`approval::ApprovalAnswers`], what a
+//!   machine reads when it polls Cloud for the answers to its requests.
 //!
 //! Every JSON message carries `v`, the protocol version ([`version`]), but
 //! the discovery document, which has its own whole-number `version`. The
@@ -78,7 +81,7 @@ pub mod witness;
 
 pub use keyed::{CommandHash, ConfigDigest, McpServerHash, OrgKey, RequestHash, SessionHash};
 pub use share::{Group, Limit, Message, Share};
-pub use version::{CURRENT, Refusal, V1_0, V1_1, V1_2, V1_3, V1_4, Version};
+pub use version::{CURRENT, Refusal, V1_0, V1_1, V1_2, V1_3, V1_4, V1_5, Version};
 
 /// Masks the secrets in a text before it may leave the machine: the audit
 /// log's redaction and the values the machine knows are secret. The CLI

@@ -1,4 +1,4 @@
-//! The calls held for a remote answer, as the local console lists them
+//! The calls held for a remote answer, as the local web page lists them
 //! (ADR-157): only requests signed with this machine's approval key, as
 //! `openmoat approvals listen` sends only those. Reading changes nothing:
 //! an unsigned or unreadable request is left for the listener to remove.

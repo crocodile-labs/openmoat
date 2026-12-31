@@ -404,7 +404,7 @@ fn enrol_accept_send_and_leave() {
     // The start names the organisation, at this build's protocol version.
     let start = &cloud.got("/v1/enrol/start")[0].body;
     assert_eq!(start["org"], "acme-labs");
-    assert_eq!(start["v"], "1.4");
+    assert_eq!(start["v"], CURRENT.to_string());
     check_kept(&sb);
     accept(&sb);
     send(&sb, &cloud);
