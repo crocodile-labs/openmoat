@@ -3,6 +3,7 @@
 //! only in part (`partial_success`), which its status does not.
 
 use std::io::Read;
+use std::time::Instant;
 
 /// The most bytes of an answer's body read; a longer one is not read.
 pub const MAX_BODY: usize = 64 * 1024;
@@ -20,38 +21,76 @@ pub(super) enum Framing {
     Close,
 }
 
-/// The body after the head, `read` holding what came with it: `None` when it
-/// is longer than [`MAX_BODY`], cut off, badly chunked or not read in time.
-pub(super) fn read(stream: &mut impl Read, mut raw: Vec<u8>, framing: Framing) -> Option<Vec<u8>> {
+/// Why a body was not read whole.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Unread {
+    /// It is longer than the caller takes.
+    TooLarge,
+    /// Cut off, badly chunked or not read in time.
+    Broken,
+}
+
+/// How much of a body is read, and until when.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Limits {
+    /// The most bytes of the body.
+    pub(super) max: usize,
+    /// When reading the answer stops, whatever each read's own timeout.
+    pub(super) until: Option<Instant>,
+}
+
+impl Limits {
+    /// Whether the time is up.
+    pub(super) fn over(self) -> bool {
+        self.until.is_some_and(|until| Instant::now() >= until)
+    }
+}
+
+/// The body after the head, `raw` holding what came with it.
+pub(super) fn read(
+    stream: &mut impl Read,
+    mut raw: Vec<u8>,
+    framing: Framing,
+    limits: Limits,
+) -> Result<Vec<u8>, Unread> {
+    let max = limits.max;
     // The chunk lines and their line ends take room besides the body.
     let limit = match framing {
-        Framing::Empty => return Some(Vec::new()),
-        Framing::Length(n) if n > MAX_BODY => return None,
+        Framing::Empty => return Ok(Vec::new()),
+        Framing::Length(n) if n > max => return Err(Unread::TooLarge),
         Framing::Length(n) => n,
-        Framing::Chunked => 2 * MAX_BODY,
-        Framing::Close => MAX_BODY,
+        Framing::Chunked => 2 * max,
+        Framing::Close => max,
     };
     let mut chunk = [0u8; 4096];
     loop {
         match framing {
             Framing::Length(n) if raw.len() >= n => {
                 raw.truncate(n);
-                return Some(raw);
+                return Ok(raw);
             }
             Framing::Chunked => match dechunk(&raw) {
-                Chunks::Done(body) if body.len() <= MAX_BODY => return Some(body),
-                Chunks::Done(_) | Chunks::Bad => return None,
+                Chunks::Done(body) if body.len() <= max => return Ok(body),
+                Chunks::Done(_) => return Err(Unread::TooLarge),
+                Chunks::Bad => return Err(Unread::Broken),
                 Chunks::More => {}
             },
             _ => {}
         }
         if raw.len() > limit {
-            return None;
+            return Err(Unread::TooLarge);
         }
-        let n = stream.read(&mut chunk).ok()?;
+        if limits.over() {
+            return Err(Unread::Broken);
+        }
+        let n = stream.read(&mut chunk).map_err(|_| Unread::Broken)?;
         if n == 0 {
             // Only a body that ends with the connection may end here.
-            return (framing == Framing::Close).then_some(raw);
+            return if framing == Framing::Close {
+                Ok(raw)
+            } else {
+                Err(Unread::Broken)
+            };
         }
         raw.extend_from_slice(&chunk[..n]);
     }

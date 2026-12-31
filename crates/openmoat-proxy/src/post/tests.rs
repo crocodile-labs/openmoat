@@ -114,7 +114,46 @@ fn answer(reply: &str) -> Result<Answer, PostError> {
         reply: Cursor::new(reply.as_bytes().to_vec()),
         written: Vec::new(),
     };
-    exchange(stream, b"POST / HTTP/1.1\r\n\r\n", b"{}")
+    exchange(stream, b"POST / HTTP/1.1\r\n\r\n", b"{}", ANSWER).map(|(answer, _)| answer)
+}
+
+/// A file has its caller's own limit, told apart from one cut off, and a
+/// deadline that a server sending a byte at a time cannot outlast.
+#[test]
+fn a_file_is_read_up_to_its_limit_and_before_its_deadline() {
+    let get = |reply: &str, max, until| {
+        let stream = Scripted {
+            reply: Cursor::new(reply.as_bytes().to_vec()),
+            written: Vec::new(),
+        };
+        let until = Some(until);
+        exchange(
+            stream,
+            b"GET / HTTP/1.1\r\n\r\n",
+            b"",
+            Limits { max, until },
+        )
+    };
+    let later = Instant::now() + Duration::from_mins(1);
+    let whole = "a".repeat(MAX_BODY + 1);
+    let max = whole.len();
+    for reply in [
+        format!("HTTP/1.1 200 OK\r\nContent-Length: {max}\r\n\r\n{whole}"),
+        format!("HTTP/1.1 200 OK\r\n\r\n{whole}"),
+    ] {
+        let (answer, unread) = get(&reply, max, later).unwrap();
+        assert_eq!((answer.body.map(|b| b.len()), unread), (Some(max), None));
+        let (answer, unread) = get(&reply, max - 1, later).unwrap();
+        assert_eq!((answer.body, unread), (None, Some(Unread::TooLarge)));
+    }
+    let chunked = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n0\r\n\r\n";
+    assert_eq!(get(chunked, 2, later).unwrap().1, Some(Unread::TooLarge));
+    let cut = "HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nabc";
+    assert_eq!(get(cut, 9, later).unwrap().1, Some(Unread::Broken));
+    assert!(matches!(
+        get(cut, 9, Instant::now()),
+        Err(PostError::Io(e)) if e.kind() == io::ErrorKind::TimedOut
+    ));
 }
 
 #[test]

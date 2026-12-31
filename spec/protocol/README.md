@@ -8,7 +8,8 @@ read from it. The decision behind it is
 **Status:** the messages of v1.0 to v1.5, their schemas and their tests exist.
 `openmoat cloud enrol`, `cloud leave` and `cloud status` use the enrolment messages and
 `machine-leave`; the `console` approvals channel uses the approval messages (ADR-181);
-`openmoat team update --from <url>` is still to be built ([Open items](#open-items) says what each command sends today).
+`openmoat team join` and `team update --from <url>` read the team bundle descriptor and send
+`team-apply-report` ([Open items](#open-items) says what each command sends today).
 
 Terms used below:
 
@@ -296,6 +297,14 @@ refuse a lower serial, the never-widen check, and a person's accept. The descrip
 itself is not trusted: a file whose digest the signed manifest does not state is
 refused.
 
+Cloud serves the descriptor at `GET <api>/v1/team-bundle/descriptor.json`, so a file is at
+`GET <api>/v1/team-bundle/<path>`, both with the machine's token. `404` for the descriptor
+means that this machine is offered no bundle. Write the descriptor's `v` as `1.0`, the
+version that defined it: a machine refuses a minor version newer than its own. The machine
+answers with `POST <api>/v1/team-reports`, a `TeamApplyReport`, when its `share:` lists
+`team`. About a bundle that is current it says `accepted` at every fetch, so a report that
+was lost is made good.
+
 ## Formats of live delivery
 
 Live delivery to a person's own sinks (ADR-081, [DELIVERY.md](../../docs/DELIVERY.md))
@@ -328,9 +337,8 @@ These are known gaps and planned changes; each is done in its own change.
   the readers of the `sessions`, `taint`, `identities` (repository hashes) and `usage`
   groups (ADR-167), at 1.2 `check_time` and `answers` (ADR-169), and at 1.5 the
   `console` approvals channel (ADR-181). Still to be built: `injected_input` taint steps,
-  MCP server hashes, display names, shadow matches, and
-  `openmoat team update --from <url>`, whose decision is
-  [ADR-155](../../docs/adr/ADR-155-team-bundles-from-cloud.md).
+  MCP server hashes, display names, and shadow matches
+  ([ADR-155](../../docs/adr/ADR-155-team-bundles-from-cloud.md) decision 6).
 
 ## Version 1.1
 

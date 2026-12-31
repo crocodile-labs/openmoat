@@ -176,8 +176,8 @@ openmoat team join ~/src/acme-openmoat \
 `team join` trusts that key for team bundles only (namespace `openmoat-team-bundle`;
 it signs no pack or repository policy here), verifies the signature and every file,
 shows what the bundle changes, installs a copy of the exact bytes that verified under
-`~/.moat/team/` and re-pins the lock. It refuses a URL: OpenMoat fetches nothing, so you
-clone first.
+`~/.moat/team/` and re-pins the lock. It takes a folder, so clone a repository first; a
+bundle on a web server or in OpenMoat Cloud is [fetched with `--from`](#fetch-a-bundle-over-https).
 
 When the team publishes a newer bundle:
 
@@ -190,13 +190,71 @@ openmoat team update            # reads the folder `team join` used; or give ano
 team's bundle and a serial that is not above the installed one (so an old bundle
 cannot be put back to undo a newer rule), and shows what changes. A bundle that only
 adds rules or raises settings installs at once; one that removes a rule or drops a
-setting widens your policy, and waits for your `y`.
+setting widens your policy, and waits for your `y`, and for a code from your
+authenticator app when the [possession gate](adr/ADR-117-loosening-possession-gate.md) is on.
 
-`openmoat team leave` shows what leaving widens, asks, and removes the layer.
+`openmoat team leave` shows what leaving widens, asks (with the gate, for a code too), and
+removes the layer.
 
 All three must be run by you from a terminal, refuse while the lock shows drift, and
 are denied to agents. The installed files are pinned by the lock, so a change to them
 is drift: every call is denied until you look (`openmoat doctor`).
+
+## Fetch a bundle over HTTPS
+
+`--from` takes the address of the bundle's descriptor instead of a folder. On a machine
+enrolled in OpenMoat Cloud ([ADR-155](adr/ADR-155-team-bundles-from-cloud.md)):
+
+```bash
+openmoat team join --from https://api.openmoat.dev/v1/team-bundle/descriptor.json \
+  --signer "security@acme.example ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA…"
+openmoat team update --from https://api.openmoat.dev/v1/team-bundle/descriptor.json
+```
+
+What is fetched goes through the same checks as a folder. **The team's key never comes from
+the server:** get it from your team another way. A server that is taken over can keep a new
+bundle from you; it cannot sign one, or put an older one back.
+
+- Only `https://` is used and no redirect is followed. A file is at most 1 MiB, a bundle at
+  most 32 rule files, and the whole download at most 3 minutes.
+- The machine's Cloud token goes only to the Cloud it is enrolled with. Any other address gets
+  no token.
+- When a check fails, nothing is installed and the rules in force stay. If the team published
+  while you were downloading, the files do not fit together: run the command again.
+
+**On a schedule.** With `--fetch-only`, a cron job, launchd or an MDM tool can look for a newer
+bundle as you. It needs no terminal and changes no rule:
+
+```bash
+openmoat team update --from https://api.openmoat.dev/v1/team-bundle/descriptor.json --fetch-only
+```
+
+A newer bundle is verified and kept in `~/.moat/team/pending/`. `openmoat inventory` shows its
+serial as `policy.team.pending_serial`. `openmoat team update` in your terminal, with no
+argument, verifies it again, shows what it changes and installs it.
+
+**What Cloud is told.** When the Cloud sink in your accepted `~/.moat/delivery.yaml` lists `team`
+in `share:`, these commands tell Cloud what became of a bundle that Cloud served: the machine's
+id, the time, the team's name, the serial, the manifest's digest, and one of `fetched`,
+`pending_acceptance`, `accepted`, `drifted` or `failed` with a reason code. Never an error's
+text, a path or a rule. Without `team`, and for a bundle from anywhere else, nothing is sent.
+
+**From your own web server.** Any folder served over HTTPS works: put `descriptor.json` beside
+the bundle's files. Each path in it is relative to the descriptor's address:
+
+```json
+{
+  "v": "1.0",
+  "team": "acme",
+  "serial": 3,
+  "manifest": { "path": "openmoat-team.yaml", "sha256": "a1b2…" },
+  "signature": { "path": "openmoat-team.yaml.sig", "sha256": "0f1e…" },
+  "files": [{ "path": "policy.yaml", "sha256": "9f2c…" }]
+}
+```
+
+It must name exactly the files the signed manifest names. A path fetched this way has only
+lowercase letters, digits, `-`, `_` and `.` in its names.
 
 ## Rules for every account, installed as root
 
@@ -412,7 +470,7 @@ It reads files only and prints. What it holds:
 | `foreign_hooks` | `hooks.foreign` in force and the ledger's counts: recorded, waiting for `openmoat hooks accept`, holding calls |
 | `mcp_servers[]` | host, name, file, pinned or not, the pin's digest prefix, the package release it records, protected or not |
 | `mcp_proxied[]` | servers `openmoat mcp proxy` pinned the tools of: tool and held counts |
-| `policy` | SHA-256 of `policy.yaml`, schema version, `source` (`team` or `local`), the team's name, serial, signer and manifest digest, packs, rule counts, why it does not load; `managed`, the same four facts of the administrator's layer, not sent to Cloud |
+| `policy` | SHA-256 of `policy.yaml`, schema version, `source` (`team` or `local`), the team's name, serial, signer, manifest digest and, when a fetched newer bundle waits, `pending_serial`, packs, rule counts, why it does not load; `managed`, the same four facts of the administrator's layer, not sent to Cloud |
 | `lock` | present, intact, pinned and drifted file counts |
 | `audit` | event count, the checkpoint signing key's fingerprint, the latest checkpoint's size and whether the log still holds it |
 

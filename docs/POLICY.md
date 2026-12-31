@@ -3361,7 +3361,9 @@ its weaker value, does not parse. The manifest, its signature, the team's key, e
 file and `~/.moat/team.json` are pinned by the lock; a change after `team join` or
 `team update` is drift and every call is denied (`kernel-integrity`). `openmoat team
 update` refuses a bundle whose `serial` is not above the installed one, and waits for
-your answer when the new bundle widens your policy (§8.3). Team deny rules reach the
+your answer when the new bundle widens your policy (§8.3), and for the gate's code when it
+is on. `--from <url>` fetches a bundle over HTTPS and checks it the same way
+([TEAM.md](TEAM.md#fetch-a-bundle-over-https)). Team deny rules reach the
 host sandboxes at the next `openmoat sandbox sync`, as a pack's do; review rules are
 hook only.
 

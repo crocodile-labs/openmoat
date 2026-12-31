@@ -164,6 +164,10 @@ pub struct Team {
     pub serial: u64,
     pub signer: String,
     pub manifest_sha256: String,
+    /// The serial of a verified newer bundle that waits for `openmoat team
+    /// update` (ADR-155).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pending_serial: Option<u64>,
 }
 
 #[derive(Debug, Serialize)]
@@ -442,6 +446,7 @@ fn policy(home: &Home) -> PolicyState {
         version: loaded.as_ref().ok().map(|p| p.version),
         source: if joined.is_some() { "team" } else { "local" },
         team: joined.map(|j| Team {
+            pending_serial: crate::team::pending::waiting(home, &j).map(|p| p.manifest.serial),
             name: j.name,
             serial: j.serial,
             signer: j.signer,
@@ -464,6 +469,7 @@ fn managed() -> Option<Team> {
         serial: layer.manifest.serial,
         signer: layer.signer_name().to_owned(),
         manifest_sha256: layer.digest(),
+        pending_serial: None,
     })
 }
 

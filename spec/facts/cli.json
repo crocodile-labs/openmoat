@@ -1826,6 +1826,7 @@
     {
       "aliases": [],
       "flags": [
+        "--from",
         "--help",
         "--signer",
         "-h"
@@ -1839,6 +1840,8 @@
     {
       "aliases": [],
       "flags": [
+        "--fetch-only",
+        "--from",
         "--help",
         "-h"
       ],

@@ -917,8 +917,12 @@ so without anything that can act on a machine from outside it.
 
 - **Updates of a joined team wait for a person.** Only `openmoat team update`, from the person's terminal,
   installs a newer bundle: an MDM tool or a script that places one in the folder changes
-  nothing until then, and `openmoat inventory --check` reports that it waits. A rule the
+  nothing until then, and `openmoat inventory --check` reports that it waits. The same holds
+  for a bundle a scheduled `openmoat team update --from <url> --fetch-only` fetched. A rule the
   team adds today reaches a machine when its person updates.
+- **A server can withhold a newer bundle.** A bundle has no expiry, so a machine cannot tell
+  that the address given to `--from` stopped offering new ones. It cannot be given an older
+  or an unsigned one.
 - **The signer is trusted as given.** `openmoat team join --signer` trusts the key it is
   handed, for team bundles only. A wrong key, taken from a place the team does not
   control, trusts someone else's bundle; joining prints the signer and the rules it

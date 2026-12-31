@@ -17,6 +17,7 @@ use std::str::FromStr as _;
 use anyhow::{Context as _, Result, bail, ensure};
 use openmoat_core::RepoPolicy;
 use openmoat_hosts::Host;
+use openmoat_protocol::report::ApplyFailure;
 use serde::{Deserialize, Serialize};
 
 use super::settings::Settings;
@@ -33,9 +34,40 @@ pub use openmoat_protocol::team::{FORMAT, MANIFEST, SIGNATURE};
 pub const POLICY_NAME: &str = "policy";
 
 /// Most rule files one bundle names.
-const MAX_FILES: usize = 32;
+pub(super) const MAX_FILES: usize = 32;
 /// Largest manifest, signature or rule file read.
-const MAX_FILE_BYTES: u64 = 1 << 20;
+pub(super) const MAX_FILE_BYTES: u64 = 1 << 20;
+
+/// Why a bundle is refused: the text a person reads, and the code Cloud may be
+/// told ([`super::report`]), which never carries the text.
+#[derive(Debug)]
+pub struct Refused {
+    pub reason: ApplyFailure,
+    text: String,
+}
+
+impl std::fmt::Display for Refused {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.text)
+    }
+}
+
+impl std::error::Error for Refused {}
+
+/// An error saying `text`, refusing a bundle for `reason`.
+pub fn refused(reason: ApplyFailure, text: impl Into<String>) -> anyhow::Error {
+    let text = text.into();
+    Refused { reason, text }.into()
+}
+
+/// `error` as the refusal of a bundle that does not parse.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "a `map_err` argument, which gives the error itself"
+)]
+pub fn unparsed(error: anyhow::Error) -> anyhow::Error {
+    refused(ApplyFailure::DoesNotParse, format!("{error:#}"))
+}
 
 /// The manifest, `openmoat-team.yaml`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -274,25 +306,38 @@ pub fn verify_with(program: &Path, staging: &Path, signers: &Path, dir: &Path) -
         )
     })?;
     let Some(signer) = signer else {
-        bail!(
-            "refusing the bundle in {}: {SIGNATURE} does not verify against the team's key \
-             (sign {MANIFEST} with `ssh-keygen -Y sign -n {}`)",
-            dir.display(),
-            signing::TEAM_NAMESPACE
-        );
+        return Err(refused(
+            ApplyFailure::WrongSigner,
+            format!(
+                "refusing the bundle in {}: {SIGNATURE} does not verify against the team's key \
+                 (sign {MANIFEST} with `ssh-keygen -Y sign -n {}`)",
+                dir.display(),
+                signing::TEAM_NAMESPACE
+            ),
+        ));
     };
-    let text = std::str::from_utf8(&manifest_bytes).context("the manifest must be UTF-8")?;
-    let manifest = Manifest::parse(text)?;
+    let manifest = std::str::from_utf8(&manifest_bytes)
+        .context("the manifest must be UTF-8")
+        .and_then(Manifest::parse)
+        .map_err(unparsed)?;
     let mut files = Vec::new();
     for (name, path, sha) in manifest.files() {
-        let bytes = read_inside(&dir, path)?;
-        ensure!(
-            sha256_hex(&bytes) == sha,
-            "`{path}` does not match the digest {MANIFEST} gives it: the bundle changed after it \
-             was signed"
-        );
-        let text = String::from_utf8(bytes).with_context(|| format!("`{path}` must be UTF-8"))?;
-        let rules = parse_rules(name, &text)?;
+        // A file the manifest names that is not there does not match either.
+        let bytes = read_inside(&dir, path)
+            .map_err(|e| refused(ApplyFailure::DigestMismatch, format!("{e:#}")))?;
+        if sha256_hex(&bytes) != sha {
+            return Err(refused(
+                ApplyFailure::DigestMismatch,
+                format!(
+                    "`{path}` does not match the digest {MANIFEST} gives it: the bundle changed \
+                     after it was signed"
+                ),
+            ));
+        }
+        let text = String::from_utf8(bytes)
+            .with_context(|| format!("`{path}` must be UTF-8"))
+            .map_err(unparsed)?;
+        let rules = parse_rules(name, &text).map_err(unparsed)?;
         files.push(RuleFile {
             name: name.to_owned(),
             text,

@@ -1,6 +1,7 @@
 # ADR-155: Team bundles from Cloud: pull, accept, stages, rollback
 
-Status: accepted, planned (nothing below is built yet); decision 3's "automatic install"
+Status: accepted; decisions 2, 3, 7 and 8 are built on the machine (2026-12-31), the shadow
+rules of decision 6 are not, and the stages of decision 4 are Cloud's; decision 3's "automatic install"
 is answered by [ADR-177](ADR-177-administrator-managed-policy-layer.md) (proposed) for a
 layer the computer's administrator owns, and stays future work for a joined team · Date:
 2026-12-03 · Decided by the maintainer · Amends ADR-119 §1 ("OpenMoat fetches nothing and refuses a URL") · Is

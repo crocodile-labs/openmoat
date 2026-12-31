@@ -18,6 +18,11 @@
 //! `team join` or `team update` is drift, and the guard denies. Only a
 //! `team.json` the lock pins counts, as for packs.
 //!
+//! A bundle comes from a folder, or over HTTPS from the address the person
+//! gives (ADR-155): [`fetch`] downloads and verifies one, [`pending`] keeps one
+//! a scheduled fetch found until a person installs it, and [`report`] tells the
+//! Cloud it came from what became of it.
+//!
 //! [`TEAM_NAMESPACE`]: crate::signing::TEAM_NAMESPACE
 
 use std::fs;
@@ -31,6 +36,9 @@ use crate::home::{Home, write_private};
 use crate::integrity::{Lock, sha256_hex};
 
 pub mod bundle;
+pub mod fetch;
+pub mod pending;
+pub mod report;
 pub mod settings;
 #[cfg(test)]
 mod tests;
@@ -68,7 +76,8 @@ pub struct Joined {
     /// SHA-256 of the installed manifest.
     pub manifest_sha256: String,
     /// The folder it was joined or last updated from, which `team update`
-    /// reads again unless given another.
+    /// reads again unless given another; or the address it was fetched from,
+    /// which is asked again only with `--from`.
     pub source: String,
     /// When it was joined or last updated (ms since the epoch).
     pub at_ms: i64,
@@ -77,14 +86,14 @@ pub struct Joined {
 impl Joined {
     /// The record of `bundle`, read from `source`.
     #[must_use]
-    pub fn of(bundle: &Bundle, source: &Path) -> Self {
+    pub fn of(bundle: &Bundle, source: &str) -> Self {
         Self {
             version: RECORD_VERSION,
             name: bundle.manifest.name.clone(),
             serial: bundle.manifest.serial,
             signer: bundle.signer.clone(),
             manifest_sha256: bundle.digest(),
-            source: source.to_string_lossy().into_owned(),
+            source: source.to_owned(),
             at_ms: crate::time::now_ms(),
         }
     }

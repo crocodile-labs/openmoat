@@ -238,7 +238,7 @@ fn policy(p: &collect::PolicyState) -> PolicyState {
                 name: PackName::new(&t.name).ok()?,
                 serial: t.serial,
                 manifest_sha256: Sha256Hex::new(&t.manifest_sha256).ok()?,
-                pending_serial: None,
+                pending_serial: t.pending_serial,
             })
         }),
         packs: p
