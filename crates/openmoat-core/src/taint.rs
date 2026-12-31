@@ -30,6 +30,9 @@ const BUILTIN_METADATA_TOOLS: &[(&str, &str)] = &[
     ("claude-in-chrome", "tabs_close_mcp"),
     ("claude-in-chrome", "tabs_context_mcp"),
     ("claude-in-chrome", "tabs_create_mcp"),
+    // Claude Code: the Claude Docs connector's guide, the service's own instructions for
+    // using its tools (a document's text, which people write, still taints)
+    ("claude_ai_Claude_Docs", "guide"),
     // /generated
 ];
 

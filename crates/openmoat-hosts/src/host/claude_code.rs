@@ -337,7 +337,8 @@ pub(crate) static SPEC: HostSpec = HostSpec {
     // Every tool that returns what a page says (`get_page_text`, `read_page`,
     // `find`, `navigate`, `javascript_tool`, the console and network logs,
     // screenshots) is left out (ADR-057 amendment of 2026-11-07).
-    builtin_mcp: Some(crate::contract::BuiltinMcp {
+    builtin_mcp: &[
+        crate::contract::BuiltinMcp {
         server: "claude-in-chrome",
         why: "Claude Code: Claude in Chrome's tab, window, browser and shortcut lists (tab ids,\n\
               titles, URLs), the browser's own bookkeeping",
@@ -351,7 +352,14 @@ pub(crate) static SPEC: HostSpec = HostSpec {
             "tabs_context_mcp",
             "tabs_create_mcp",
         ],
-    }),
+        },
+        crate::contract::BuiltinMcp {
+            server: "claude_ai_Claude_Docs",
+            why: "Claude Code: the Claude Docs connector's guide, the service's own instructions for\n\
+                  using its tools (a document's text, which people write, still taints)",
+            metadata_tools: &["guide"],
+        },
+    ],
     weekly: weekly::WEEKLY,
     hook_off: hook_off::HOOK_OFF,
     plugin: crate::contract::Plugin::Package(&plugin::SPEC),

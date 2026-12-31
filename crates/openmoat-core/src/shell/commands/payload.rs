@@ -4,6 +4,7 @@
 //! (`os.system('…')`, `execSync('…')`) are classified as shell (`calls.rs`).
 
 mod calls;
+mod determined;
 mod environ;
 mod opaque;
 mod writes;
@@ -33,16 +34,31 @@ pub(super) fn classify(
     if inline_interpreter(program).is_none() {
         return Ok(());
     }
+    // what `sys.argv[1:]` holds, for Python given literal arguments (`determined.rs`)
+    let operands = determined::script_args(argv, program);
+    // text the shell expanded may differ from what the scan sees: not trusted
+    let unexpanded =
+        |text: &str, escapes: bool| !(text.contains(['$', '`']) || escapes && text.contains('\\'));
     if in_place::substitution(argv, program).is_none()
         && let Some((_, code)) = inline_code::find(argv, program)
     {
-        scan_payload(code, program, ctx, sink, depth)?;
+        let trusted = operands.as_deref().filter(|_| unexpanded(code, false));
+        scan_payload(code, trusted, program, ctx, sink, depth)?;
     }
     let stage: Vec<&str> = argv.iter().map(String::as_str).collect();
     let runs_stdin = decoders::stdin_interpreter(&stage).is_some();
+    // a quoted here-document is the code as written; an unquoted one or a
+    // here-string only when nothing in it expands; piped text never
+    let expanded = cmd
+        .stdin
+        .iter()
+        .map(|w| (w.text.as_str(), unexpanded(&w.text, true)));
+    let literal = cmd.literal_stdin.iter().map(|t| (t.as_str(), true));
     let piped = cmd.piped.iter().filter_map(Piped::text);
-    for text in cmd.stdin_texts().chain(piped.filter(|_| runs_stdin)) {
-        scan_payload(text, program, ctx, sink, depth)?;
+    let piped = piped.filter(|_| runs_stdin).map(|t| (t, false));
+    for (text, trusted) in expanded.chain(literal).chain(piped) {
+        let given = operands.as_deref().filter(|_| trusted);
+        scan_payload(text, given, program, ctx, sink, depth)?;
     }
     Ok(())
 }
@@ -55,6 +71,7 @@ pub(super) fn classify(
 /// for: what it opens is not on the command line.
 fn scan_payload(
     payload: &str,
+    args: Option<&[String]>,
     program: &str,
     ctx: &ShellContext<'_>,
     sink: &mut Sink,
@@ -82,7 +99,11 @@ fn scan_payload(
         // In code a `~` is an operator or a regex delimiter (`~x`, `=~`, perl's
         // `s~a~b~`, a trailing `~s`), not a login name: only `~/…` is a path.
         let tilde_operator = raw.starts_with('~') && !raw.starts_with("~/");
-        if !tilde_operator && paths::looks_like_path(raw) {
+        // Only slashes is an operator (`a / b`, `a // b`), a comment (`//`, Rust's
+        // `///` in text the code edits) or a separator (`d + "/" + f`), not a file:
+        // a whole `"/"` literal the code writes is still the root (`writes.rs`).
+        let slashes = writes::is_slashes(raw);
+        if !tilde_operator && !slashes && paths::looks_like_path(raw) {
             sink.read(ctx, raw)?;
             if written.is_some() {
                 sink.write(ctx, raw)?;
@@ -118,7 +139,17 @@ fn scan_payload(
     }
     let targets = writes::targets(payload);
     crate::shell::executes::inline(payload, (program, &targets), ctx, sink);
-    if opaque::opaque(payload) {
+    // Python whose every file is a literal argument or string (`determined.rs`):
+    // those reads and writes, which the path rules decide, instead of opaque
+    let opens = args.and_then(|args| determined::opens(payload, args));
+    if let Some(opens) = &opens {
+        for word in &opens.reads {
+            sink.read(ctx, word)?;
+        }
+        for word in &opens.writes {
+            sink.write(ctx, word)?;
+        }
+    } else if opaque::opaque(payload) {
         sink.push(AtomicAction::Shell {
             argv: vec!["@opaque-code".to_owned(), program.to_owned()],
         })?;

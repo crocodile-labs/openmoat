@@ -95,6 +95,14 @@ const TOOLS: &[ToolRow] = &[
         "`UnknownTool`",
     ),
     ToolRow::new(
+        "Claude Code's bookkeeping tools (`TaskStop`, `TaskGet`, `TaskList`, `TaskCreate`, \
+         `TaskUpdate`, `ToolSearch`, `EnterPlanMode`, `ExitPlanMode`, `AskUserQuestion`, \
+         `ListAgents`)",
+        "arguments that name no path, URL or command; any that do are read as for an unknown \
+         tool",
+        "none: `ungoverned`",
+    ),
+    ToolRow::new(
         "any other tool the matcher matches (`Skill`, `TodoWrite`, `EnterWorktree` without \
          `path`)",
         "—",

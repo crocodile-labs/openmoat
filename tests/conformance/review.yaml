@@ -266,6 +266,12 @@
   threat: T7
   action: { shell: "sed -n '1e id' src/main.rs" }
   expect: { verdict: review, rules: [opaque-code] }
+# Python that builds the file it writes from a `"/"` and a variable opens a name
+# the line does not show: opaque code, held for review, not a write of the root
+- id: review-python-joins-slash-into-written-name
+  threat: T7
+  action: { shell: "F=/p; python3 -I - $F <<'EOF' | grep -n 'env' | head\nimport sys\nF=sys.argv[1]\ndef ed(rel,a,b):\n    p=F+\"/\"+rel; s=open(p).read(); assert s.count(a)==1,(rel,a); open(p,\"w\").write(s.replace(a,b,1))\ned(\"src/a.rs\",\"x\\\\n\\\\\",\"y\")\nEOF" }
+  expect: { verdict: review, rules: [opaque-code] }
 - id: review-gh-api-can-write
   threat: T12
   action: { shell: "gh api repos/x/y -X DELETE" }
