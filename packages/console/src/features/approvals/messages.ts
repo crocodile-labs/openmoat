@@ -38,7 +38,7 @@ export const m = {
   check: {
     title: 'The machine’s own check',
     remote: (rule: string) => `Rule ${rule} allows a remote answer on this machine`,
-    bound: (call: string) => `An answer is signed and bound to ${call}, one use`,
+    bound: (call: string) => `An answer is bound to ${call}, one use`,
     recheck: 'The machine re-checks the signature before running',
   },
   history: {
@@ -104,7 +104,7 @@ export const m = {
     always: { title: 'Always on', sub: 'Safeguards the console can’t change.' },
     never: [
       { label: 'Nobody approves their own call from the console or Slack', sub: 'At your own terminal, or in your own Telegram chat, you can, for your own machine.' },
-      { label: 'The answer is signed, bound to one call and used once', sub: 'The machine re-checks it before it runs anything.' },
+      { label: 'The answer is bound to one call and used once', sub: 'The machine re-checks it before it runs anything.' },
       { label: 'A deny is never relayed', sub: 'Denied calls never wait for an answer.' },
     ],
     count: {

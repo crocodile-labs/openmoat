@@ -1273,6 +1273,10 @@ p.sub-2 {
 .day-label {
   width: 52px;
 }
+.wrap-any {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .call-meta {
   max-width: 360px;
 }

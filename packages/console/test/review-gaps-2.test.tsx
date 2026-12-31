@@ -84,13 +84,14 @@ describe('rollout and publish say what is planned', () => {
     expect(onAction).not.toHaveBeenCalled();
   });
 
-  it('policies: Download to sign, then Upload signed bundle (Planned), then Publish', async () => {
-    renderConsole({ route: '/policies' });
-    const upload = await screen.findByRole('button', { name: 'Upload signed bundle' });
-    expect(upload.getAttribute('aria-disabled')).toBe('true');
-    expect(description(upload)).toBe('Planned: an upload becomes a draft.');
-    expect(upload.closest('[data-planned="true"]')?.textContent).toContain('Planned');
+  it('policies: Download to sign, then Upload signature, which the host handles, then Publish', async () => {
+    const user = userEvent.setup();
+    const onAction = vi.fn();
+    renderConsole({ route: '/policies', onAction });
+    const upload = await screen.findByRole('button', { name: 'Upload signature' });
     const download = screen.getByRole('button', { name: 'Download to sign' });
+    await user.click(upload);
+    expect(onAction).toHaveBeenCalledWith({ type: 'policy-upload', serial: 14 });
     expect(download.compareDocumentPosition(upload) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

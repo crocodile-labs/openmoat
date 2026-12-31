@@ -159,6 +159,7 @@ export type ConsoleAction =
   | { readonly type: 'prompt-checks-draft'; readonly serial: number; readonly stage: PromptCheckStage; readonly verdicts: Readonly<Record<PromptCheckRule, 'review' | 'deny'>> }
   | { readonly type: 'policy-view-diff'; readonly serial: number }
   | { readonly type: 'policy-download'; readonly serial: number }
+  | { readonly type: 'policy-upload'; readonly serial: number }
   /** E-mail each affected machine's person their machines and the one fix (Cloud). */
   | { readonly type: 'email-fixes'; readonly issues: readonly FleetIssueKind[] }
   /** Open a case (Cloud, `cases`) about a session or a declined held call. */

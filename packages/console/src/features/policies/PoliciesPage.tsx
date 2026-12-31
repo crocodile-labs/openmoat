@@ -7,7 +7,7 @@
 import { Link, useLocation } from 'react-router';
 import { useProduct } from '../../brand';
 import { Button } from '../../components/Button';
-import { PlannedButton, PlannedTag } from '../../components/Planned';
+import { PlannedButton } from '../../components/Planned';
 import { Callout, CmdInline, CmdText, Kv, LoadingRows, Panel, QuietAction, StateBlock, TopBarActions } from '../../components/Parts';
 import { Pill } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
@@ -187,8 +187,9 @@ export default function PoliciesPage({ newRule = false }: { readonly newRule?: b
                         <Button variant="secondary" onClick={() => onAction({ type: 'policy-download', serial: draft.serial })}>
                           {m.download}
                         </Button>
-                        {/* Download to sign → Upload (planned) → Publish: no upload step exists yet. */}
-                        <PlannedButton label={m.upload} reason={m.uploadWhy} />
+                        <Button variant="secondary" onClick={() => onAction({ type: 'policy-upload', serial: draft.serial })}>
+                          {m.upload}
+                        </Button>
                       </div>
                     )}
                     <p className="meta note-10">
@@ -208,8 +209,7 @@ export default function PoliciesPage({ newRule = false }: { readonly newRule?: b
             </p>
           ) : (
             <p className="meta m0">
-              {m.fetch.today} <CmdText>{m.fetch.update}</CmdText> {m.fetch.person} <CmdText>{m.fetch.from}</CmdText>{' '}
-              <PlannedTag>{m.fetch.planned}</PlannedTag>
+              {m.fetch.today} <CmdText>{m.fetch.update}</CmdText> {m.fetch.person} <CmdText>{m.fetch.from}</CmdText>.
             </p>
           )}
         </>

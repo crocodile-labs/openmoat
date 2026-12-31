@@ -447,7 +447,7 @@ describe('evidence', () => {
     renderConsole({ route: '/evidence', data, onAction });
     await user.click(await screen.findByRole('button', { name: 'Generate PDF' }));
     expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ type: 'evidence-report', kind: 'pdf' }));
-    expect(await screen.findByText('PDF ready · Q4 2026 · 44 pages. Saved under Past reports; the pack verifies offline.')).toBeTruthy();
+    expect(await screen.findByText('PDF ready · Q4 2026 · 44 pages. Saved under Past reports; the steps to check the pack are inside it.')).toBeTruthy();
   });
 
   it('summary only: no pack, a one-page summary, and the note', async () => {
@@ -458,6 +458,20 @@ describe('evidence', () => {
     expect(await screen.findByRole('button', { name: 'Generate one-page summary' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Evidence pack (.zip)' })).toBeNull();
     expect(screen.getByText('This plan includes the one-page summary only.')).toBeTruthy();
+  });
+
+  it('a host with no control mapping promises none, and a small pack has its real size', async () => {
+    const data = sample();
+    const page = await data.evidence();
+    const small = { id: 'rep-1', name: 'Pack', period: 'Q4 2026', by: 'Maya R.', pages: 3, packBytes: 9_400 };
+    const evidence = vi.spyOn(data, 'evidence').mockResolvedValue({ ...page, frameworks: [], controls: [], reports: [small] });
+    const { unmount } = renderConsole({ route: '/evidence', data });
+    expect(await screen.findByText('PDF 3 p · pack 9 KB')).toBeTruthy();
+    expect(screen.queryByText(/Control mapping|Frameworks|No reports yet/)).toBeNull();
+    unmount();
+    evidence.mockResolvedValue({ ...page, frameworks: [], controls: [], reports: [] });
+    renderConsole({ route: '/evidence', data });
+    expect(await screen.findByText('No reports yet')).toBeTruthy();
   });
 });
 

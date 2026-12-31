@@ -267,7 +267,7 @@ describe('a new rule can only make machines stricter', () => {
     expect([...EFFECTS]).toEqual(['narrow', 'review', 'deny']);
   });
 
-  it('offers narrow, review and deny only, starts as a shadow, and sends against the draft’s version', async () => {
+  it('offers narrow, review and deny only, shows what no bundle carries as planned, and sends against the draft’s version', async () => {
     const user = userEvent.setup();
     const data = sample();
     const add = vi.spyOn(data, 'addDraftRule');
@@ -275,7 +275,10 @@ describe('a new rule can only make machines stricter', () => {
     await user.click(await screen.findByRole('link', { name: 'New rule' }));
     const dialog = await screen.findByRole('dialog', { name: 'New rule' });
     expect(within(dialog).getAllByRole('radio').map((r) => r.getAttribute('value'))).toEqual(['narrow', 'review', 'deny']);
-    expect((within(dialog).getByRole('checkbox', { name: 'Shadow for 7 days first' }) as HTMLInputElement).checked).toBe(true);
+    expect((within(dialog).getByRole('checkbox', { name: 'Shadow for 7 days first' }) as HTMLInputElement).checked).toBe(false);
+    for (const off of [within(dialog).getByRole('checkbox', { name: 'Shadow for 7 days first' }), within(dialog).getByRole('radio', { name: 'Narrow' })])
+      expect((off as HTMLInputElement).disabled).toBe(true);
+    expect(within(dialog).getByRole('button', { name: 'AI service' }).getAttribute('aria-disabled')).toBe('true');
     expect(within(dialog).getByText(/stricter only/)).toBeTruthy();
 
     await user.click(within(dialog).getByRole('button', { name: 'Add to draft v14' }));
@@ -293,7 +296,7 @@ describe('a new rule can only make machines stricter', () => {
       match: { kind: 'host', patterns: ['*.paste.example.dev', 'pastebin.example'] },
       effect: 'deny',
       why: 'Paste sites make code public.',
-      shadow: true,
+      shadow: false,
     });
     expect(add.mock.calls[0]?.[1]).toMatchObject({ ifVersion: 3 });
     expect(await screen.findByText(/No uploads to paste sites is in draft v14/)).toBeTruthy();

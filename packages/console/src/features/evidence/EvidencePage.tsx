@@ -1,6 +1,6 @@
 // Evidence: an auditor's report for a period (SOC 2, ISO 27001, OWASP LLM), as a
-// PDF and a pack that verifies offline (`openmoat audit verify pack.zip`), the control
-// mapping with counts, and witnessed checkpoints. Where the plan has only the summary, the
+// PDF and a pack that holds what `openmoat audit verify` checks offline, the control
+// mapping with counts where the host has one, and witnessed checkpoints. Where the plan has only the summary, the
 // pack is absent. Cloud only (`evidence`); needs `evidence.export`.
 
 import { useState } from 'react';
@@ -49,18 +49,22 @@ function Generate({ page, onDone }: { readonly page: Evidence; readonly onDone: 
               </Select>
             </>,
           ],
-          [
-            m.frameworks,
-            <div key="f" className="col g6">
-              {page.frameworks.map((f) => (
-                <label key={f.id} className="row">
-                  <input type="checkbox" checked={frameworks.has(f.id)} onChange={() => toggle(f.id)} />
-                  {f.label}
-                </label>
-              ))}
-            </div>,
-          ],
-          [m.includes, m.includesValue],
+          ...(page.frameworks.length === 0
+            ? []
+            : [
+                [
+                  m.frameworks,
+                  <div key="f" className="col g6">
+                    {page.frameworks.map((f) => (
+                      <label key={f.id} className="row">
+                        <input type="checkbox" checked={frameworks.has(f.id)} onChange={() => toggle(f.id)} />
+                        {f.label}
+                      </label>
+                    ))}
+                  </div>,
+                ] as const,
+              ]),
+          [m.includes, page.frameworks.length === 0 ? m.includesValue : `${m.includesControls} · ${m.includesValue}`],
         ]}
       />
       <div className="row mt16">
@@ -123,10 +127,13 @@ export default function EvidencePage() {
               }}
             />
             {!page.pack && <Callout icon="info">{m.summaryOnly}</Callout>}
-            <Panel title={m.controls} flush>
-              {page.controls.length === 0 ? (
+            {page.controls.length === 0 && page.reports.length === 0 && (
+              <div className="card flush">
                 <StateBlock icon="evidence" title={m.empty.title} body={m.empty.body} />
-              ) : (
+              </div>
+            )}
+            {page.controls.length > 0 && (
+              <Panel title={m.controls} flush>
                 <table className="tbl dense">
                   <caption className="sr-only">{m.controls}</caption>
                   <thead>
@@ -148,8 +155,8 @@ export default function EvidencePage() {
                     ))}
                   </tbody>
                 </table>
-              )}
-            </Panel>
+              </Panel>
+            )}
             {page.reports.length > 0 && (
               <Panel title={m.past} flush>
                 <table className="tbl dense">
@@ -201,8 +208,7 @@ export default function EvidencePage() {
                     <span className="meta day-label">
                       {formatDay(c.at)}
                     </span>
-                    <span className="mono small">{c.root}</span>
-                    <span className="grow" />
+                    <span className="mono small grow wrap-any">{c.root}</span>
                     <Pill tone={c.witnesses > 0 ? 'ok' : 'warn'}>{m.witnesses(c.witnesses)}</Pill>
                   </div>
                 ))
