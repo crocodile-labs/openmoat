@@ -20,3 +20,9 @@ onlyBuiltDependencies: []
 minimumReleaseAge: 10080
 # `pnpm add` writes exact versions, as CONTRIBUTING.md asks.
 saveExact: true
+# Versions raised past a published advisory where a tool's own range still allows the
+# affected ones (eslint, typescript-eslint). Remove an entry once the tool requires the
+# fixed version itself.
+overrides:
+  # A crafted glob makes compiling a pattern take seconds; fixed in 11.0.25.
+  'minimatch@>=11.0.0 <11.0.25': 11.0.25
