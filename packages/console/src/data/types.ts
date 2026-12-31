@@ -763,6 +763,19 @@ export interface PolicyRule {
   readonly shadow?: boolean;
 }
 
+/** Who is offered a serial that is not offered to every machine yet. */
+export interface BundleStage {
+  /** The share of the machines, in percent; 0 while only `group` is offered it. */
+  readonly share: number;
+  readonly group: string | null;
+  /** The machines in both. */
+  readonly machines: number;
+  /** Offered to no new machine for now. */
+  readonly paused: boolean;
+  /** The serial the other machines are offered; `null` with none. */
+  readonly others: number | null;
+}
+
 export interface Policies {
   readonly bundle: {
     readonly name: string;
@@ -771,6 +784,8 @@ export interface Policies {
     readonly keyHint: string;
     readonly current: number;
     readonly machines: number;
+    /** Set while only some machines are offered it (ADR-155 decision 4); absent once every machine is. */
+    readonly stage?: BundleStage | null;
     readonly settings: readonly string[];
   } | null;
   readonly draft: {
@@ -1254,7 +1269,7 @@ export interface LibraryPage {
 
 /**
  * Where a machine says it is with a published serial: accepted, fetched and waiting for its
- * person, not fetched, drifted or failed; `not-reported` where it shares no team reports.
+ * person, not fetched, drifted or failed; `not-reported` where it sent no team report.
  */
 export type RolloutState = 'accepted' | 'pending' | 'not-fetched' | 'not-reported' | 'drifted' | 'failed';
 

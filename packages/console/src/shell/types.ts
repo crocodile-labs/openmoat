@@ -68,6 +68,8 @@ export interface ShellLinks {
   readonly pendingChange?: string;
   /** The team's signing key, for the Policies page's "Signing key" link. */
   readonly signingKey?: string;
+  /** Where a draft is signed and published: Policies' "Publish vN" and an empty Policy rollout open it. */
+  readonly teamRules?: string;
   /** Tokens and enrol keys, a quiet action on Machines. */
   readonly machineTokens?: string;
   /** Slack approvals, named on Approvals. */

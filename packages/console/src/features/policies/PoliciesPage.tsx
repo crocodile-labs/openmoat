@@ -81,6 +81,8 @@ export default function PoliciesPage({ newRule = false }: { readonly newRule?: b
   const draft = p?.draft ?? null;
   // The team's signing key is the host's page; no link without one, and none locally.
   const signingKey = local ? null : hostHref(links.signingKey);
+  const publishAt = hostHref(links.teamRules) ?? to('policy-rollout');
+  const stage = p?.bundle?.stage ?? null;
   return (
     <div className="page">
       <TopBarActions>
@@ -107,7 +109,7 @@ export default function PoliciesPage({ newRule = false }: { readonly newRule?: b
             )}
             {!capabilities.policyDrafts && can('policies.edit') && <PlannedButton label={m.newRule} />}
             {canPublish && draft !== null && (
-              <Link className="btn" to={to('policy-rollout')}>
+              <Link className="btn" to={publishAt}>
                 {m.publish(draft.serial)}
               </Link>
             )}
@@ -140,7 +142,20 @@ export default function PoliciesPage({ newRule = false }: { readonly newRule?: b
                     <Kv
                       keyWidth={110}
                       rows={[
-                        [m.bundle, <>{m.bundleValue(p.bundle.name, p.bundle.serial)} <Pill tone="ok">{m.inForceTag}</Pill></>],
+                        [m.bundle, <>{m.bundleValue(p.bundle.name, p.bundle.serial)} {stage === null && <Pill tone="ok">{m.inForceTag}</Pill>}</>],
+                        ...(stage === null
+                          ? []
+                          : [
+                              [
+                                m.offered,
+                                <span key="f" className="col g0">
+                                  <span>
+                                    <Pill tone={stage.paused ? 'warn' : 'info'}>{m.offeredTo(m.stage(stage.share, stage.group), formatCount(stage.machines), formatCount(p.bundle.machines))}</Pill>
+                                  </span>
+                                  <span className="meta">{m.offeredOthers(stage.paused, stage.others)}</span>
+                                </span>,
+                              ] as const,
+                            ]),
                         [
                           m.signedBy,
                           <span key="s">
@@ -156,7 +171,7 @@ export default function PoliciesPage({ newRule = false }: { readonly newRule?: b
                         [
                           m.onMachines,
                           <span key="o">
-                            {m.current(formatCount(p.bundle.current), formatCount(p.bundle.machines))}
+                            {m.current(formatCount(p.bundle.current), formatCount(p.bundle.machines), p.bundle.serial)}
                             {!local && capabilities.rolloutLinks && (
                               <>
                                 {' · '}
@@ -180,7 +195,7 @@ export default function PoliciesPage({ newRule = false }: { readonly newRule?: b
                       <Pill tone={draft.stricterOnly ? 'ok' : 'bad'}>{draft.stricterOnly ? m.stricterOnly : m.widens}</Pill>
                     </div>
                     {capabilities.policyDrafts && (
-                      <div className="row mt10">
+                      <div className="row wrap mt10">
                         <Button variant="secondary" onClick={() => onAction({ type: 'policy-view-diff', serial: draft.serial })}>
                           {m.viewDiff}
                         </Button>

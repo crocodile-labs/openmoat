@@ -233,18 +233,26 @@ export class ConsoleDataError extends Error {
   readonly kind: ConsoleDataErrorKind;
   /** Set for `conflict`. */
   readonly conflict: ConflictDetails | undefined;
+  /** Why the change was refused, as the host says it to the person; the screen shows it beside what was refused. */
+  readonly reason: string | undefined;
 
-  constructor(kind: ConsoleDataErrorKind, message?: string, conflict?: ConflictDetails) {
+  constructor(kind: ConsoleDataErrorKind, message?: string, conflict?: ConflictDetails, reason?: string) {
     super(message ?? kind);
     this.name = 'ConsoleDataError';
     this.kind = kind;
     this.conflict = conflict;
+    this.reason = reason;
   }
 }
 
 /** The kind of any thrown value: a `ConsoleDataError`'s own, `server` otherwise. */
 export function errorKind(error: unknown): ConsoleDataErrorKind {
   return error instanceof ConsoleDataError ? error.kind : 'server';
+}
+
+/** The host's sentence for a refused change, or `null` when it gave none. */
+export function reasonOf(error: unknown): string | null {
+  return error instanceof ConsoleDataError ? (error.reason ?? null) : null;
 }
 
 /** The conflict a refused edit reports, or `null` for any other error. */

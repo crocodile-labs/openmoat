@@ -12,7 +12,7 @@ import { Button } from '../../components/Button';
 import { ConflictNotice } from '../../components/ConflictNotice';
 import { Callout, Seg, Select } from '../../components/Parts';
 import { PlannedTag } from '../../components/Planned';
-import { conflictOf, errorKind } from '../../data/ConsoleData';
+import { conflictOf, errorKind, reasonOf } from '../../data/ConsoleData';
 import { newIdempotencyKey, useAddDraftRule, useReloadPolicies } from '../../data/hooks';
 import type { DraftRuleInput, Policies, RuleCategory, RuleEffect, RuleMatchKind } from '../../data/types';
 import { useConsoleConfig, useNow, usePath } from '../../lib/config';
@@ -197,7 +197,7 @@ export function RuleNewDialog({ draft, bundle }: { readonly draft: NonNullable<P
         )}
         {add.isError && !conflict && !signedOut && (
           <Callout tone="deny" role="alert">
-            {f.failed}
+            {f.failed} {reasonOf(add.error)}
           </Callout>
         )}
         <div className="dialog-actions">

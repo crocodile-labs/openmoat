@@ -342,13 +342,44 @@ describe('rollout: stages, what machines say, and the way back', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'rollout-republish', from: 12 });
   });
 
-  it('a machine that shares no reports is not reported: neither accepted nor failed', async () => {
+  it('a machine that sent no report is not reported: neither accepted nor failed, and nobody’s setting is guessed', async () => {
     renderConsole({ route: '/policy-rollout' });
     const row = (await screen.findByRole('link', { name: 'win-build-03' })).closest('tr');
     expect(row?.textContent).toContain('not reported');
-    expect(row?.textContent).toContain('shares no team reports');
+    expect(row?.textContent).toContain('has sent no team report');
     expect(screen.getByText('4 not reported')).toBeTruthy();
-    expect(screen.getByText('141 accepted')).toBeTruthy();
+    expect(screen.getByText('141 accepted v13')).toBeTruthy();
+  });
+
+  it('a list cut short says how many of the machines it shows', async () => {
+    const data = sample();
+    const page = await data.rollout();
+    const rollout = vi.spyOn(data, 'rollout').mockResolvedValue({ ...page, total: 502 });
+    const { unmount } = renderConsole({ route: '/policy-rollout', data });
+    expect(await screen.findByText(`By machine · 502 · showing ${page.machines.length}`)).toBeTruthy();
+    unmount();
+    rollout.mockResolvedValue({ ...page, total: page.machines.length });
+    renderConsole({ route: '/policy-rollout', data });
+    expect(await screen.findByText(`By machine · ${page.machines.length}`)).toBeTruthy();
+  });
+
+  it('a machine with a serial above the one in force is not told to fetch it', async () => {
+    const data = sample();
+    const page = await data.rollout();
+    const first = page.machines[0];
+    if (first === undefined) throw new Error('the sample has machines');
+    vi.spyOn(data, 'rollout').mockResolvedValue({ ...page, machines: [{ ...first, has: 14, state: 'not-fetched', reason: null }] });
+    renderConsole({ route: '/policy-rollout', data });
+    expect(await screen.findByText(/^has v14, which is no longer offered/)).toBeTruthy();
+  });
+
+  it('with no serial offered, the way on is the host’s page that signs and publishes', async () => {
+    const data = sample();
+    const page = await data.rollout();
+    vi.spyOn(data, 'rollout').mockResolvedValue({ ...page, bundle: null, next: 1 });
+    renderConsole({ route: '/policy-rollout', data, links: { teamRules: '/acme/team-rules' } });
+    expect((await screen.findByRole('link', { name: 'Sign and publish the draft' })).getAttribute('href')).toBe('/acme/team-rules');
+    expect(screen.getByText('Nothing published yet')).toBeTruthy();
   });
 
   it('a machine that trusts another key: leave, then join, and what that means', async () => {

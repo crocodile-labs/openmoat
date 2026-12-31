@@ -370,6 +370,27 @@ describe('policies: the signing key and rollout', () => {
     expect(hrefOf('Rollout ›')).toBe('/policy-rollout');
   });
 
+  it('“Publish vN” opens the page that publishes; without one, the rollout', async () => {
+    const { unmount } = renderConsole({ route: '/policies', links: { teamRules: '/acme/team-rules' } });
+    expect((await screen.findByRole('link', { name: /^Publish v/ })).getAttribute('href')).toBe('/acme/team-rules');
+    unmount();
+    renderConsole({ route: '/policies' });
+    expect((await screen.findByRole('link', { name: /^Publish v/ })).getAttribute('href')).toBe('/policy-rollout');
+  });
+
+  it('a serial offered to some machines names its share, and is not called in force', async () => {
+    const data = sample();
+    const page = await data.policies();
+    if (page.bundle === null) throw new Error('the sample has a bundle');
+    const stage = { share: 10, group: null, machines: 3, paused: false, others: 2 };
+    vi.spyOn(data, 'policies').mockResolvedValue({ ...page, bundle: { ...page.bundle, serial: 3, current: 1, machines: 20, stage } });
+    renderConsole({ route: '/policies', data });
+    expect(await screen.findByText('offered to 10% (3 of 20)')).toBeTruthy();
+    expect(screen.getByText('The other machines are offered v2.')).toBeTruthy();
+    expect(screen.getByText(/^1 of 20 accepted v3/)).toBeTruthy();
+    expect(screen.queryByText('in force')).toBeNull();
+  });
+
   it('without the host’s link there is no signing-key link', async () => {
     renderConsole({ route: '/policies' });
     await screen.findByText('In force');
@@ -378,6 +399,19 @@ describe('policies: the signing key and rollout', () => {
 });
 
 describe('policy library and new rule', () => {
+  it('a refused rule says why, in the host’s words, beside the rule', async () => {
+    const user = userEvent.setup();
+    const data = sample();
+    vi.spyOn(data, 'addDraftRule').mockRejectedValue(new ConsoleDataError('server', 'invalid_input', undefined, 'The draft already has a rule that does this.'));
+    renderConsole({ route: '/policies/new', data });
+    const dialog = await screen.findByRole('dialog');
+    for (const [at, text] of ['No uploads', 'paste.example.com', 'Paste sites are public'].entries()) {
+      await user.type(within(dialog).getAllByRole('textbox')[at] as HTMLElement, text);
+    }
+    await user.click(within(dialog).getByRole('button', { name: /^Add/ }));
+    expect((await within(dialog).findByRole('alert')).textContent).toBe('The rule was not added. Nothing changed in the draft. The draft already has a rule that does this.');
+  });
+
   it('the library: no rule matches the search', async () => {
     const user = userEvent.setup();
     renderConsole({ route: '/policy-library' });

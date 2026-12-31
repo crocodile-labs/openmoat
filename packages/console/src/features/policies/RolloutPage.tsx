@@ -1,6 +1,6 @@
 // Policy rollout (ADR-155): the stages that decide which machines are offered a published
 // serial, and what each says became of it: accepted, fetched and pending acceptance, not
-// fetched, drifted, failed, or not reported where it shares no team reports. Going back is a
+// fetched, drifted, failed, or not reported where it sent no team report. Going back is a
 // new serial ("Draft v15 with v12's rules"), signed and published like any other. The host
 // carries out both. The console never runs a command on a machine: a drifted or failed
 // machine gets the command to run there.
@@ -14,7 +14,7 @@ import type { Tone } from '../../components/Pill';
 import { ErrorState } from '../../components/States';
 import { useRollout } from '../../data/hooks';
 import type { RolloutPage as Rollout, RolloutState } from '../../data/types';
-import { useCan, useConsoleConfig, usePath } from '../../lib/config';
+import { hostHref, useCan, useConsoleConfig, usePath } from '../../lib/config';
 import { formatHm } from '../../lib/format';
 import { m as all } from './messages';
 
@@ -29,6 +29,7 @@ function detailOf(r: Rollout['machines'][number], serial: number, key: string): 
   if (r.state === 'accepted') return m.detail.accepted(r.by, r.at === null ? '' : formatHm(r.at), key);
   if (r.state === 'failed') return m.detail.failed;
   if (r.state === 'not-reported') return m.detail.notReported;
+  if (r.has !== null && r.has > serial) return m.detail.newer(r.has, serial);
   return m.detail.notFetched;
 }
 
@@ -40,7 +41,8 @@ function fixOf(r: Rollout['machines'][number]): { readonly lines: readonly strin
 }
 
 export default function RolloutPage() {
-  const { onAction } = useConsoleConfig();
+  const { onAction, links } = useConsoleConfig();
+  const teamRules = hostHref(links.teamRules);
   const can = useCan();
   const to = usePath();
   const q = useRollout();
@@ -76,12 +78,12 @@ export default function RolloutPage() {
         </div>
       ) : b === null ? (
         <div className="card flush">
-          <StateBlock icon="rollout" title={m.empty.title} body={m.empty.body} action={<Link to={to('policies')}>{m.policies}</Link>} />
+          <StateBlock icon="rollout" title={page.next > 1 ? m.empty.stopped : m.empty.title} body={m.empty.body} action={teamRules === null ? <Link to={to('policies')}>{m.policies}</Link> : <Link to={teamRules}>{m.empty.action}</Link>} />
         </div>
       ) : (
         <>
           <section className="card" aria-label={m.publish(b.name, b.serial)}>
-            <div className="row g12">
+            <div className="row g12 card-actions">
               <span className="col grow g2">
                 <span className="st">{m.publish(b.name, b.serial)}</span>
                 <span className="meta">{m.publishLine(b.serial, b.keyHint, b.deny, b.review, b.loosened)}</span>
@@ -129,7 +131,7 @@ export default function RolloutPage() {
           <div className="row wrap">
             {ORDER.map((st) => (
               <Pill key={st} tone={STATE_TONE[st]}>
-                {m.counts[st](page.counts[st])}
+                {m.counts[st](page.counts[st], b.serial)}
               </Pill>
             ))}
           </div>
@@ -141,7 +143,7 @@ export default function RolloutPage() {
               <CmdInline command={m.update} />
             </div>
           </section>
-          <Panel title={m.byMachine(page.total)} flush>
+          <Panel title={m.byMachine(page.total, page.machines.length)} flush>
             <table className="tbl dense">
               <caption className="sr-only">{m.caption}</caption>
               <thead>
