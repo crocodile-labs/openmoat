@@ -1,2 +1,0 @@
-### Added
-- `openmoat audit witness add <name> --cloud` adds the witness key of the OpenMoat Cloud this machine is enrolled in, asked of that Cloud with the machine's token, so nobody copies a key by hand; `openmoat audit checkpoint --witness cloud` then asks that witness to cosign, at `<your API>/v1/witness`. The key is pinned when added, as any witness key is ([#0](https://github.com/crocodile-labs/openmoat/pull/0)).
