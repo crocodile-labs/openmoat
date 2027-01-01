@@ -17,15 +17,17 @@ Sources (public, no account needed):
             the candidates
   go        no download counts exist; the file is kept as it is
 
-Only the standard library is used. Each list keeps at most --limit names
-(default 1000), most-downloaded first, under a header saying where and when
-it came from.
+Only the standard library is used. Each list holds the --limit (default
+1000) most-downloaded names first, then the names it already held that the
+ranking left out, each name once as its registry compares names, at most
+2000 in all, under a header saying where and when it came from.
 """
 
 import argparse
 import datetime
 import json
 import pathlib
+import re
 import sys
 import time
 import urllib.parse
@@ -38,6 +40,8 @@ HEADER = """\
 # Popular {what}, most-{how} first, one per line (ADR-030).
 #
 # Source: {source}, fetched on {date} by scripts/refresh-top-packages.py.
+# The ranked names come first; names an earlier list held that the ranking
+# left out follow them, so a refresh never drops a popular name.
 # An install of a name that is not on this list but is one typo or a common
 # trick away from one that is, needs review (`package-near-miss`). For a
 # package runner (`npx`, `uvx`, `pipx run`) this list and <ecosystem>-tools.txt,
@@ -50,6 +54,42 @@ def get_json(url):
     request = urllib.request.Request(url, headers={"User-Agent": AGENT})
     with urllib.request.urlopen(request, timeout=60) as response:
         return json.load(response)
+
+
+def key(ecosystem, name):
+    """The name as its registry compares names (PEP 503 for PyPI; case and
+    `-`/`_` do not matter on crates.io; npm, RubyGems and Go compare case
+    only)."""
+    if ecosystem == "pypi":
+        return re.sub(r"[-_.]+", "-", name).lower()
+    if ecosystem == "crates":
+        return name.lower().replace("_", "-")
+    return name.lower()
+
+
+def tools(ecosystem):
+    """The names of <ecosystem>-tools.txt, which this script does not touch."""
+    path = DATA / f"{ecosystem}-tools.txt"
+    if not path.exists():
+        return []
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return [line.strip() for line in lines if line.strip() and not line.startswith("#")]
+
+
+def merged(ecosystem, fetched, previous, limit):
+    """`fetched` (most-downloaded first), then each name of `previous` it does
+    not hold: a popular name outside this ranking's top `limit` stays, so a
+    refresh never makes a name it dropped look like a typo of its neighbour.
+    Each name once, as the registry compares names, and none that
+    <ecosystem>-tools.txt holds, which is loaded with it; at most 2000."""
+    seen = {key(ecosystem, name) for name in tools(ecosystem)}
+    out = []
+    for name in list(fetched) + list(previous):
+        k = key(ecosystem, name)
+        if k not in seen:
+            seen.add(k)
+            out.append(name)
+    return out[:2000]
 
 
 def listed(ecosystem):
@@ -132,9 +172,10 @@ def main():
             print("go: no download counts exist; go.txt is kept as it is", file=sys.stderr)
             continue
         fetch, what, how = SOURCES[ecosystem]
-        names, source = fetch(min(args.limit, 2000), candidates)
-        if len(names) < 100:
-            sys.exit(f"{ecosystem}: only {len(names)} names fetched; the file is kept")
+        fetched, source = fetch(min(args.limit, 2000), candidates)
+        if len(fetched) < 100:
+            sys.exit(f"{ecosystem}: only {len(fetched)} names fetched; the file is kept")
+        names = merged(ecosystem, fetched, listed(ecosystem), args.limit)
         text = HEADER.format(what=what, how=how, source=source, date=today)
         (DATA / f"{ecosystem}.txt").write_text(text + "\n".join(names) + "\n", encoding="utf-8")
         print(f"{ecosystem}: {len(names)} names", file=sys.stderr)

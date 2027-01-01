@@ -165,6 +165,8 @@ mod tests {
         let host = flagged();
         assert!(!host.spec().bundled.is_empty());
         assert_ne!(host.spec().process.names, &[] as &[&str]);
+        // Release builds do not have the test variable.
+        #[cfg(debug_assertions)]
         assert_eq!(version_variable(host), "MOAT_CLAUDE_CODE_VERSION");
     }
 }
