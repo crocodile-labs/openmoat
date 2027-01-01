@@ -172,6 +172,13 @@ The machine checks each line against the witness keys a person configured. Neith
 message carries an event of the log, only sizes, hashes and the signed checkpoint. The
 request's head carries the machine token only for the enrolled Cloud's own witness
 ([Version 1.4](#version-14)).
+
+Cloud's witness is at `<API>/v1/witness`, and `GET <API>/v1/witness/key`, with the machine
+token, answers its public key as one `text/plain` line, the C2SP verifier key a person
+adds (`<name>+<key id>+<base64(0x04 || key)>`), or `404` when that Cloud runs no witness.
+`openmoat audit witness add <name> --cloud` adds it, pinned from then on, and
+`openmoat audit checkpoint --witness cloud` asks that witness
+([ADR-182](../../docs/adr/ADR-182-the-cloud-witness-key-from-the-enrolled-cloud.md)).
 Examples: [`witness-request.txt`](v1/examples/witness-request.txt),
 [`witness-response.txt`](v1/examples/witness-response.txt).
 

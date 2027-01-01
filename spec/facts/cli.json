@@ -812,6 +812,7 @@
     {
       "aliases": [],
       "flags": [
+        "--cloud",
         "--help",
         "-h"
       ],

@@ -4,7 +4,7 @@
 
 use std::io::Write as _;
 
-use anyhow::{Result, bail};
+use anyhow::{Context as _, Result, bail};
 use openmoat_audit::{Checkpoint, CheckpointCheck, Cosignature, SigningKey, Store, WitnessKey};
 use openmoat_proxy::{Poster, Roots, SystemResolver};
 use serde::Serialize;
@@ -28,13 +28,51 @@ fn person_only(command: &str) -> Result<()> {
     Ok(())
 }
 
+/// What `--witness` takes for the enrolled Cloud's own witness (ADR-182).
+pub const CLOUD: &str = "cloud";
+
+/// The witness URL `--witness` names: [`CLOUD`] is the enrolled Cloud's
+/// witness, anything else the URL as written.
+pub fn url(home: &Home, named: &str) -> Result<String> {
+    if named == CLOUD {
+        audit_witness::witness_url(home)
+    } else {
+        Ok(named.to_owned())
+    }
+}
+
+/// The enrolled Cloud's witness key, asked with the machine token.
+fn cloud_key(home: &Home) -> Result<WitnessKey> {
+    let cloud = audit_witness::CloudCredential::load(home).context(
+        "this machine is not enrolled in OpenMoat Cloud, or its enrolment does not read: \
+         `openmoat cloud status`",
+    )?;
+    let poster = Poster::new(&Roots::System, Box::new(SystemResolver))
+        .map_err(|e| anyhow::Error::msg(e.to_string()))?;
+    audit_witness::witness_key(&cloud, &mut |endpoint, headers| {
+        poster
+            .get(endpoint, headers, KEY_TIMEOUT)
+            .map_err(|e| anyhow::Error::msg(e.to_string()))
+    })
+}
+
+/// Each step of the key request gets this long, as Cloud's other requests.
+const KEY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
+
 /// Person-only: a witness key decides what `audit verify` reports as
 /// cosigned, so adding one goes through the gate (ADR-117) as re-pins do.
+/// With `--cloud` the key comes from the enrolled Cloud, over the connection
+/// and token enrolment set up, and is pinned as any other key is.
 pub fn add(args: &WitnessAddArgs) -> Result<Code> {
     person_only("openmoat audit witness add")?;
     let home = Home::locate()?;
+    let text = match (&args.key, args.cloud) {
+        (Some(key), false) => key.clone(),
+        (None, true) => cloud_key(&home)?.to_string(),
+        _ => bail!("give the witness's key, or --cloud for your Cloud's"),
+    };
     let pass = crate::gate::pass(&home, "openmoat audit witness add")?;
-    let key = audit_witness::add(&home, &args.name, &args.key)?;
+    let key = audit_witness::add(&home, &args.name, &text)?;
     pass.record(
         &home,
         &format!("witness `{}` added: {}", args.name, key.fingerprint()),
@@ -48,11 +86,19 @@ pub fn add(args: &WitnessAddArgs) -> Result<Code> {
         key.name(),
         key.fingerprint()
     )?;
-    writeln!(
-        out,
-        "  compare the fingerprint with the one its operator publishes; then\n  openmoat \
-         audit checkpoint --witness <its URL>"
-    )?;
+    if args.cloud {
+        writeln!(
+            out,
+            "  from your Cloud; its admin can compare the fingerprint with the witness key \
+             Cloud logs at start. Then\n  openmoat audit checkpoint --witness {CLOUD}"
+        )?;
+    } else {
+        writeln!(
+            out,
+            "  compare the fingerprint with the one its operator publishes; then\n  openmoat \
+             audit checkpoint --witness <its URL>"
+        )?;
+    }
     out.finish()?;
     Ok(Code::Ok)
 }
