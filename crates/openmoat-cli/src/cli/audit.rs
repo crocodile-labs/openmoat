@@ -221,10 +221,11 @@ pub struct CheckpointArgs {
 
     /// Ask the witness at this URL (its C2SP tlog-witness submission prefix,
     /// https) to cosign the checkpoint, and keep the cosignature in the
-    /// checkpoint's file. Sent: the checkpoint (origin, tree size, root hash,
-    /// signature) and a consistency proof of hashes; never an event. Nothing is
-    /// sent without this option.
-    #[arg(long, value_name = "URL")]
+    /// checkpoint's file; `cloud` is the witness of the OpenMoat Cloud this
+    /// machine is enrolled in. Sent: the checkpoint (origin, tree size, root
+    /// hash, signature) and a consistency proof of hashes; never an event.
+    /// Nothing is sent without this option.
+    #[arg(long, value_name = "URL|cloud")]
     pub witness: Option<String>,
 
     /// Output format.
@@ -235,7 +236,8 @@ pub struct CheckpointArgs {
 #[derive(Debug, Subcommand)]
 pub enum WitnessCommand {
     /// Add a witness's public key, as its operator gives it
-    /// (`<name>+<key id>+<key>`, signature type 0x04).
+    /// (`<name>+<key id>+<key>`, signature type 0x04), or with `--cloud` the
+    /// key of the OpenMoat Cloud this machine is enrolled in.
     Add(WitnessAddArgs),
     /// Remove a witness by the name you gave it.
     Remove(WitnessRemoveArgs),
@@ -248,7 +250,12 @@ pub struct WitnessAddArgs {
     /// Your name for the witness, shown by `audit verify`.
     pub name: String,
     /// Its verifier key.
-    pub key: String,
+    #[arg(required_unless_present = "cloud")]
+    pub key: Option<String>,
+    /// Ask the enrolled OpenMoat Cloud for its witness's key instead, with
+    /// this machine's token.
+    #[arg(long, conflicts_with = "key")]
+    pub cloud: bool,
 }
 
 #[derive(Debug, Args)]

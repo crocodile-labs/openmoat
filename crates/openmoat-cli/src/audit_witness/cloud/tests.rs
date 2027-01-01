@@ -125,3 +125,84 @@ fn no_enrolment_is_no_credential() {
     std::fs::create_dir_all(home.root()).unwrap();
     assert!(CloudCredential::load(&home).is_none());
 }
+
+#[test]
+fn no_enrolment_has_no_cloud_witness() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = Home::at(dir.path().join("state"));
+    std::fs::create_dir_all(home.root()).unwrap();
+    let why = witness_url(&home).unwrap_err().to_string();
+    assert!(why.contains("openmoat cloud enrol"), "{why}");
+}
+
+/// A witness key as Cloud's witness shows it.
+fn cloud_witness_key() -> WitnessKey {
+    openmoat_audit::WitnessSigner::from_seed("cloud.example/witness", &[9; 32])
+        .unwrap()
+        .key()
+        .clone()
+}
+
+fn answer(status: u16, body: Option<&str>) -> Answer {
+    Answer {
+        status,
+        retry_after_s: None,
+        body: body.map(|b| b.as_bytes().to_vec()),
+    }
+}
+
+/// Asks `api` for its witness key, answered by `reply`; where the request
+/// went and the `Authorization` it carried.
+fn ask(api: &str, reply: Answer) -> (Result<WitnessKey>, Vec<(String, Option<String>)>) {
+    let cloud = cloud(api);
+    let mut seen = Vec::new();
+    let mut reply = Some(reply);
+    let found = witness_key(&cloud, &mut |endpoint, headers| {
+        let auth = headers
+            .iter()
+            .find(|(name, _)| *name == "Authorization")
+            .map(|(_, value)| (*value).to_owned());
+        seen.push((format!("{}{}", endpoint.host, endpoint.path), auth));
+        Ok(reply.take().unwrap())
+    });
+    (found, seen)
+}
+
+#[test]
+fn the_cloud_witness_key_is_asked_of_the_enrolled_api_with_the_token() {
+    let key = cloud_witness_key();
+    let body = format!("{key}\n");
+    let (found, seen) = ask(
+        "https://cloud.example/openmoat/api",
+        answer(200, Some(&body)),
+    );
+    assert_eq!(found.unwrap(), key);
+    assert_eq!(
+        seen,
+        [(
+            "cloud.example/openmoat/api/v1/witness/key".to_owned(),
+            Some(format!("Bearer {}", token()))
+        )]
+    );
+}
+
+#[test]
+fn a_cloud_with_no_witness_or_an_answer_that_is_not_a_key_adds_nothing() {
+    let (found, _) = ask("https://cloud.example", answer(404, None));
+    let why = found.unwrap_err().to_string();
+    assert!(why.contains("runs no checkpoint witness"), "{why}");
+    let (found, _) = ask("https://cloud.example", answer(401, None));
+    assert!(found.unwrap_err().to_string().contains("token"));
+    let signing = format!("{}\n{}\n", "PRIVATE+KEY", "ab".repeat(32));
+    for body in ["<html>", "", signing.as_str()] {
+        let (found, _) = ask("https://cloud.example", answer(200, Some(body)));
+        let why = found.unwrap_err().to_string();
+        assert!(
+            why.contains("not a witness key") || why.contains("not read"),
+            "{body}: {why}"
+        );
+        assert!(!why.contains(&token()), "{why}");
+    }
+    let (found, _) = ask("https://cloud.example", answer(200, None));
+    assert!(found.unwrap_err().to_string().contains("not read whole"));
+}

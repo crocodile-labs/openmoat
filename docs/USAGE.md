@@ -1027,12 +1027,22 @@ witness carries this machine's Cloud token only when the witness URL is on the e
 Cloud's own API: the same scheme, host and port as the API you enrolled with, and a path
 under it. Every other witness, your own included, receives no token.
 
+Your Cloud's witness key needs no copying either. `openmoat audit witness add <name>
+--cloud` asks the Cloud this machine is enrolled in for its witness's public key, with
+this machine's token, and adds it as any other key; `--witness cloud` then asks that
+witness, at `<your API>/v1/witness`
+([ADR-182](adr/ADR-182-the-cloud-witness-key-from-the-enrolled-cloud.md)). The key is
+pinned when you add it: if your Cloud's witness key changes later, its cosignatures stop
+verifying until you add the new one.
+
 **Try it**, in your own terminal (agents are refused):
 
 ```bash
 openmoat audit witness add home-server 'witness.example/w1+3c1a…+BB…'  # its key, from its operator
 openmoat audit witness list                                            # compare the fingerprint
 openmoat audit checkpoint --witness https://witness.example/           # signs, asks it to cosign
+openmoat audit witness add my-cloud --cloud                            # your Cloud's key, asked of it
+openmoat audit checkpoint --witness cloud                              # your Cloud cosigns
 openmoat audit verify --checkpoint ~/.moat/checkpoints/<file>.txt --pubkey '<public key>'
 ```
 

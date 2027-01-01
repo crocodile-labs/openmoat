@@ -37,7 +37,7 @@ use crate::home::Home;
 
 mod cloud;
 
-pub use cloud::{CloudCredential, is_under};
+pub use cloud::{CloudCredential, is_under, witness_key, witness_url};
 
 /// The witness keys file in OpenMoat's state directory.
 const FILE: &str = "witnesses.json";

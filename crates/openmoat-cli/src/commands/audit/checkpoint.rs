@@ -73,11 +73,17 @@ pub fn run(args: &CheckpointArgs) -> Result<Code> {
         }
         key
     };
+    // Read before signing, so a `--witness cloud` on a machine with no
+    // enrolment stops with nothing written.
+    let witness_url = args
+        .witness
+        .as_deref()
+        .map(|named| witness::url(&home, named))
+        .transpose()?;
     let mut written = audit_signing::sign_now(&home, &store, &key)?;
     // Opt-in only (ADR-142): the checkpoint leaves the machine when a person
     // names a witness, never otherwise.
-    let sent = args
-        .witness
+    let sent = witness_url
         .as_deref()
         .map(|url| witness::send(&home, &store, &key, &mut written, url))
         .transpose()?;
