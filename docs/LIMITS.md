@@ -994,11 +994,12 @@ removed, changed or turned off by an account without administrator rights. It do
   administrator's check sees a macOS profile and no server's settings.
 - **A person's own hook, plugin or mod that rewrites a call after it was checked: not known.**
   `allowManagedHooksOnly` in the administrator's settings stops such hooks.
-- **A variable that loads code into the guard on macOS.** The macOS release is not yet signed
-  with the hardened runtime, so a `DYLD_*` variable set for the hook can load other code into it.
-  Signed as docs/SANDBOX.md shows (`codesign --options runtime`), macOS ignores `DYLD_*`, which
-  it does only with System Integrity Protection on (turning that off takes an administrator, in
-  recovery mode). The Linux release is static. Copilot CLI starts hooks through
+- **A variable that loads code into the guard on macOS.** The macOS release binaries are signed
+  with the hardened runtime from the release after 0.33.0, so macOS ignores `DYLD_*` for them,
+  which it does only with System Integrity Protection on (turning that off takes an
+  administrator, in recovery mode). 0.33.0 and earlier, and a build you make yourself, are not
+  signed this way: a `DYLD_*` variable set for the hook can load other code into it until you
+  sign it as docs/SANDBOX.md shows (`codesign --options runtime`). The Linux release is static. Copilot CLI starts hooks through
   `bash`: OpenMoat's entries, an account's own too, set the three variables that can end it early (`BASH_ENV`, `SHELLOPTS`,
   `SHLVL`), and which `bash` it starts is not documented.
 - **Windows and every other agent.** There is no such hook there.

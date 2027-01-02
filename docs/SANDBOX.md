@@ -973,7 +973,9 @@ memory, with only the `--write` paths below it shared (`--write ~/.claude` bring
 agent's settings and its OpenMoat hook, kept read-only as on Linux); where your hook
 settings name the host's `openmoat` by its path, that path leads to the guest's build.
 The macOS binary must carry the `com.apple.security.virtualization` entitlement. The
-release binaries do not carry it yet, so sign the binary you run yourself:
+release workflow signs the macOS release binaries with it, and with the hardened
+runtime, from the release after 0.33.0 (`scripts/ci/sign-macos-vm.sh`); 0.33.0 and
+earlier, and a binary you build yourself, do not carry it, so sign the binary you run:
 `codesign --force --sign - --options runtime --entitlements
 crates/openmoat-cli/macos/openmoat.entitlements <binary>` (the same step
 `scripts/ci/sign-macos-vm.sh` runs).
@@ -1324,29 +1326,20 @@ guard reads them there. The tool-shell wrapper and MCP servers lose those names 
 `Needs your attention` (ADR-108): `hook only: no OS boundary`, with that one command as
 the fix. A warning: the status stays healthy. Its `Agents` row carries the protection
 score as the agent starts here (`protection 0/100`, or `N/100 with sandboxed start`).
-`openmoat init` asks per agent, with the score it has and would have, whether typing the
-agent's name should start it confined (ADR-106, ADR-108 §8), and `openmoat confine
-<agent>` or `--off <agent>` turns that on or off later. The answer on Enter is no, unless
-both hold (ADR-136): `openmoat run` scores 100/100 here, and the real agent passed
-OpenMoat's weekly run under `openmoat run` on this system (Linux or macOS), as its host
-spec records (`weekly.confined_run_checked`, with the run). One line before each question
-says which default applies and why:
-
-```text
-                   default no: the real pi has not yet passed OpenMoat's weekly run under `openmoat run` on Linux
-  pi               hook only 0/100 → openmoat run 100/100: typing `pi` starts it confined?  [y/N/d]
-```
-
-goose and GitHub Copilot CLI have that evidence on Linux and macOS, and Gemini CLI on
-Linux, where the weekly job runs it
+`openmoat init` does not ask about it (ADR-151): typing an agent's name starts it
+confined only after you turn that on, with `openmoat init --sandboxed-start` for every
+such agent or `openmoat confine <agent>` for one (`--off <agent>` turns it off again,
+ADR-106, ADR-108 §8). Typing the flag is the yes, so a script, an agent or `--yes` alone
+never turns it on. `openmoat confine` prints, on each agent's line, the evidence ADR-136
+asks for before recommending it: `openmoat run` scores 100/100 here, and the real agent
+passed OpenMoat's weekly run under `openmoat run` on this system (Linux or macOS), as
+its host spec records (`weekly.confined_run_checked`, with the run). goose and GitHub
+Copilot CLI have that evidence on Linux and macOS, and Gemini CLI on Linux, where the
+weekly job runs it
 ([run 46683097482](https://github.com/crocodile-labs/openmoat/actions/runs/46683097482));
-every other agent's default is no. The default is yes only where the score is also 100:
-on GitHub's Ubuntu runner the score was 85, because that kernel lacks the newest Landlock
-features, so there the default stays no. With a default of yes the
-question reads `[Y/n/d]` and Enter is a yes; `--yes`, `--hooks-only`, `--format json`, a dry
-run and a run with no person at a terminal still ask nothing and write no shim. `openmoat
-confine` prints the same evidence on each agent's line, and `openmoat status` in its `hook
-only: no OS boundary` row (`score.confined_run_checked` in `--format json`).
+on GitHub's Ubuntu runner the score was 85, because that kernel lacks the newest
+Landlock features. `openmoat status` shows the same evidence in its `hook only: no OS
+boundary` row (`score.confined_run_checked` in `--format json`).
 
 #### The weekly run of the real agents under `openmoat run`
 
