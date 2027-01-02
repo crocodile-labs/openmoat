@@ -123,6 +123,14 @@ from reading secrets, exfiltrating data, poisoning the environment, running remo
 code, destroying work, or disabling the kernel, and to leave a trustworthy record of
 every attempt. Full version: `docs/THREAT_MODEL.md`.
 
+## Acknowledgements
+
+Thank you to the people who reported a security issue privately and helped fix it:
+
+- **Marlon Costa** ([@marlon-costa-dc](https://github.com/marlon-costa-dc)): a Codex MCP
+  call could take another session's allow when its arguments matched; fixed in 0.26.0 by
+  taking only the decision with the same `threadId` and `callId` (ADR-107, #851).
+
 ## Verifying a release
 
 Every release carries SHA-256 checksums (`sha256.sum`) and GitHub build provenance

@@ -222,14 +222,9 @@ carries its protection score as it starts when you type its name: `hook only ·
 protection 0/100`, or `protection 100/100 with sandboxed start` once this shell finds
 its shim first (`score` in `--format json`).
 
-`openmoat init` asks, per such agent, whether typing its name should start it confined,
-with the score it has and would have here, after one line saying what Enter answers and
-why:
-
-```text
-                   default no: the real pi has not yet passed OpenMoat's weekly run under `openmoat run` on Linux
-  pi               hook only 0/100 → openmoat run 100/100: typing `pi` starts it confined?  [y/N/d]
-```
+`openmoat init` does not ask about it: sandboxed start stays off until you turn it on,
+with `openmoat init --sandboxed-start` for every such agent or `openmoat confine <agent>`
+for one (`openmoat confine --off <agent>` turns it off again).
 
 Enter answers yes (`[Y/n/d]`) only when `openmoat run` scores 100/100 here and the real
 agent passed OpenMoat's weekly run under `openmoat run` on this system, which its host
