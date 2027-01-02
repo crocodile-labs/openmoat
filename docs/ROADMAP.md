@@ -15,7 +15,7 @@ marks a feature that works but may still change.
 
 ## Where it is today
 
-The latest release is `0.32.0`, from GitHub Releases, the Homebrew tap and crates.io
+The latest release is `0.33.0`, from GitHub Releases, the Homebrew tap and crates.io
 ([INSTALL.md](INSTALL.md)).
 
 **Release stage:** 0.x, usable daily, before 1.0. ADR-013's first two stages are
@@ -29,7 +29,7 @@ policy migrate` (ADR-103) and `openmoat serve` (ADR-066) are built; MoatBench me
 bundled scenario decided as expected, with no false positive, on every platform), and
 the threshold 1.0 asks beyond that is not yet set.
 
-What 0.32.0 has, by group:
+What 0.33.0 has, by group:
 
 **Agents and setup**
 - **Fourteen agents, one policy,** each through its own hooks: Claude Code, Codex,
@@ -49,7 +49,9 @@ What 0.32.0 has, by group:
   (Windows): they check the release archive's SHA-256 and, with `gh` installed and signed
   in, its build attestation from the release workflow, and install nothing when either
   fails; `--require-attestation` (`OPENMOAT_REQUIRE_ATTESTATION=1`) refuses to install
-  without the attestation.
+  without the attestation. Each release attaches copies that install that release, with
+  a `SHA256SUMS`, so an install can be pinned and checked
+  ([INSTALL.md](INSTALL.md#a-pinned-verified-install)).
 - **Health:** the home screen (`openmoat`), `openmoat status` with a protection level and
   score per agent, `openmoat doctor` (`--accept`, `--bundle`), hook liveness for the
   agents whose session files are known (ADR-104). `doctor --accept` shows the diff of a
@@ -62,18 +64,25 @@ What 0.32.0 has, by group:
   `env.set`, `mcp`, `web.search` and `tool.unknown` (`openmoat policy check --kind`
   takes `shell`, `fs-read`, `fs-write`, `net`, `fetch` and `mcp`); verdicts `allow`,
   `defer` (ADR-025), `review` and `deny`; schema version 1 with a JSON Schema (ADR-103);
-  argument conditions (`when:`, ADR-113).
+  argument conditions (`when:`, ADR-113); a severity and a category for every rule,
+  published in the rule facts (ADR-171).
 - **Shell parsing:** OpenMoat's own POSIX lexer and classifier, executable pins (ADR-008),
   symlink resolution (ADR-009), the `obfuscated` rule for lines built to hide what they
   run, and a PowerShell reader (preview, ADR-116); a PowerShell line it reads in full is
   decided as its POSIX twin, and inline Python and Node code that runs a command through
-  a literal call has that command decided (ADR-144).
+  a literal call has that command decided (ADR-144). Code handed to an interpreter is
+  read in every spelling, and on Windows a path is decided as the file it opens however
+  it is spelled; a shell line of Codex or Cursor there is also read as PowerShell and
+  `cmd`, the strictest reading deciding.
 - **Block messages** that say what was stopped, why and the next step (ADR-059);
   `openmoat why` and `openmoat watch`.
 - **Approvals:** `openmoat allow` for a command, a site or a directory, for a time with
-  `--for`, and `openmoat allowed` (ADR-007); reviews answered from a phone over Telegram,
-  `openmoat approvals` (ADR-078, ADR-093, ADR-094); a second factor before anything is
-  loosened, `openmoat gate` (ADR-117).
+  `--for`, or for exactly one held call by its id (`openmoat allow <call-id>`), and
+  `openmoat allowed` (ADR-007); reviews answered from a phone over Telegram, `openmoat
+  approvals` (ADR-078, ADR-093, ADR-094), or in the OpenMoat Cloud console, where the
+  machine checks every answer itself and `openmoat approvals require` asks for one to
+  three different approvers (ADR-181); a second factor before anything is loosened,
+  `openmoat gate` (ADR-117).
 - **Session rules:** session taint (ADR-020, ADR-029), `encoded-egress` (ADR-047),
   `card-egress` (ADR-052), injected input (ADR-057), staging (ADR-061, ADR-113), the
   lethal trifecta (ADR-113), secrets hidden by an encoding and data in host names
@@ -105,8 +114,15 @@ What 0.32.0 has, by group:
   request rather than sampling them (ADR-143).
 - **Repository policy** that only tightens until `openmoat trust` (ADR-022); **signed
   policy packs** (`policy trust-key`, `install`, `remove`, ADR-031); **team mode**
-  (`openmoat team join`, `update`, `leave`) and **`openmoat inventory`** with `--check`
-  and OCSF output (ADR-119, [TEAM.md](TEAM.md)); a required protection level (ADR-064).
+  (`openmoat team join`, `update`, `leave`), with a bundle fetched over HTTPS (`--from
+  <url>`, ADR-155), and **`openmoat inventory`** with `--check`, OCSF output and each
+  agent's hook state and config files (ADR-119, ADR-172, [TEAM.md](TEAM.md)); a required
+  protection level (ADR-064), including `openmoat-run`, which only `openmoat run` meets
+  (ADR-175).
+- **An administrator's layer** for every account on macOS and Linux, `openmoat managed
+  install`, run as root: a team's signed bundle that no account's own policy, approval,
+  pack or trusted repository can lift (ADR-177), and with `--hooks` OpenMoat's hook for
+  every account in Claude Code and GitHub Copilot CLI (ADR-178).
 
 **OS sandboxes**
 - **Standard tier:** Claude Code's, Codex's and Cursor's own sandboxes written and pinned
@@ -152,14 +168,21 @@ What 0.32.0 has, by group:
   another's acting tool (ADR-032, ADR-045, ADR-058, ADR-069); MCP 2026-07-28, sampling and
   sign-in link checks (ADR-114); remote (HTTP) servers through `openmoat mcp wrap` and
   `openmoat mcp login` (preview, ADR-127), which `openmoat init` and `mcp wrap` now put
-  behind the gateway by default, as they do local servers (ADR-137).
+  behind the gateway by default, as they do local servers (ADR-137); `openmoat mcp
+  serve`, OpenMoat's own MCP server, with which an agent asks what the policy decides
+  before it acts (ADR-166).
 
 **Audit and evidence**
-- **A local, redacted, hash-chained log** with `show`, `replay`, `report`, `openmoat
-  serve` in a browser (ADR-066), `audit export`, `verify` and `report`, anchors
-  (`audit anchor`, ADR-031) and signed checkpoints (`audit checkpoint`, ADR-110), which a
-  witness on another machine can cosign (`audit checkpoint --witness <url>`, `audit
-  witness add`, `remove`, `list`, ADR-142).
+- **A local, redacted, hash-chained log** with `show`, `replay`, `report`, `audit
+  export`, `verify` and `report`, anchors (`audit anchor`, ADR-031) and signed
+  checkpoints (`audit checkpoint`, ADR-110), which a witness on another machine can
+  cosign (`audit checkpoint --witness <url>`, `audit witness add`, `remove`, `list`,
+  ADR-142), the enrolled OpenMoat Cloud among them (`audit witness add <name> --cloud`,
+  ADR-179).
+- **The local console,** `openmoat serve` (ADR-066, ADR-157): the same screens as
+  OpenMoat Cloud (Inbox, Findings, Analytics, Sessions, Live activity, Agents,
+  Approvals, Policies, MCP servers, Secrets) for this machine only, on loopback, metadata
+  only unless started with `--full-text`, with its API under `/api/v1/`.
 - **Live delivery** to OTLP/HTTP or a signed webhook (`audit deliver`, ADR-081,
   [DELIVERY.md](DELIVERY.md)); **compliance evidence** (`audit evidence`, ADR-051,
   [COMPLIANCE.md](COMPLIANCE.md)); **time cost** per guard phase (`audit stats`,
@@ -167,10 +190,28 @@ What 0.32.0 has, by group:
 - **Provenance:** `openmoat provenance` attributes a commit's files and lines to agent
   sessions (ADR-056, [PROVENANCE.md](PROVENANCE.md)).
 
+**OpenMoat Cloud, the machine's side**
+- **Enrolment:** `openmoat cloud enrol <org>` signs a machine in to an organisation's
+  OpenMoat Cloud, with a code confirmed in the browser or, with `--pair`, the command
+  Cloud's onboarding page shows; `cloud status` and `cloud leave`; both `enrol` and
+  `leave` are person-only ([DELIVERY.md](DELIVERY.md#openmoat-cloud)).
+- **What is sent:** metadata only by default, with the command and the session as keyed
+  hashes; sessions, taint, repository identities, usage, decision times and answers
+  only when a group of the Cloud sink's `share:` turns them on, and the machine's
+  inventory without a path or a file's content. The messages are the open protocol
+  crate `openmoat-protocol`, with JSON Schemas under `spec/protocol/` (ADR-152, ADR-153).
+- **Also through Cloud:** held calls answered in its console, a witness for the audit
+  checkpoints, a team's signed bundle (`openmoat team join --from <url>`), the merge
+  check's counts from CI (`openmoat policy check-diff --deliver`) and its Hosted MCP in
+  the agents (`openmoat cloud mcp connect`, ADR-170). The service itself is outside this
+  repository; the machine needs none of it to decide a call.
+
 **CI, tests and the SDK**
 - **Merge check:** `openmoat policy check-diff` and a GitHub Action: protected files,
   added tokens, supply chain and lockfiles, CI takeover, decoded or downloaded code,
-  keys and new hosts (ADR-050, ADR-055, ADR-125, [MERGE_CHECK.md](MERGE_CHECK.md)).
+  keys and new hosts (ADR-050, ADR-055, ADR-125, [MERGE_CHECK.md](MERGE_CHECK.md));
+  `openmoat policy check-repo`, the same checks over what a repository already holds
+  before an agent opens it (ADR-165).
 - **Evidence:** a conformance suite tagged by threat ([COVERAGE.md](COVERAGE.md)), a
   differential suite across the hook and the host sandboxes ([EVIDENCE.md](EVIDENCE.md)),
   MoatBench with a proof report per layer (`openmoat bench --report`, ADR-065,
@@ -187,7 +228,7 @@ your permissions and the hook's decision is the only check
 
 ## On main, in the next release
 
-Nothing has been merged after 0.32.0 yet; [`changelog.d/`](../changelog.d/) holds each
+Nothing has been merged after 0.33.0 yet; [`changelog.d/`](../changelog.d/) holds each
 entry until the release folds them into the CHANGELOG.
 
 ## In progress
@@ -227,29 +268,22 @@ Making what exists solid in daily use, in the order of
   them too (ADR-136).
 - A console and an optional service for teams, in this order (ADR-148, ADR-151,
   ADR-152). Team mode without a service ([TEAM.md](TEAM.md)) stays complete throughout.
-  1. **Foundation.** A pnpm workspace in this repository with shared design and screen
-     packages, and the openmoat.dev site moved in, so a change and its documentation
-     land in one pull request.
-  2. **A simpler `init`, then a local console (0.33.0).** First, `openmoat init` asks one
-     question for every agent it found ("Protect them? [Y/n]", `d` for the diff,
-     `--hosts` to pick) and uses the Standard policy; today it asks per agent, then
-     about decoys and sandboxed start, which become flags, `openmoat policy edit` or
-     later tips. Then `openmoat serve` shows this machine through the new console
-     screens, still on loopback only, free and open source.
-  3. **The client side of Cloud (0.34.0).** The open protocol crate with its schemas,
-     metadata-only delivery, `openmoat cloud enrol <org>` (run on its own, never inside
-     `init`), and `openmoat team update --from
-     <url>`, all usable with any compatible server.
-  4. **Cloud's first version.** A service run by Crocodile Labs that a person can enrol a
+  0.33.0 has the first steps: a pnpm workspace in this repository with the shared design
+  and console packages, the one-question `openmoat init`, the local console in `openmoat
+  serve`, and the machine's side of Cloud (the open protocol crate with its schemas,
+  metadata-only delivery, `openmoat cloud enrol <org>` run on its own and never inside
+  `init`, `openmoat team update --from <url>`, held calls answered in the Cloud console,
+  bound to the one call and used once, and one to three approvers per call). Next:
+  1. **The openmoat.dev site moved in,** so a change and its documentation land in one
+     pull request.
+  2. **Cloud's first version.** A service run by Crocodile Labs that a person can enrol a
      machine in, to see every enrolled machine and search their decisions in one place.
      It receives only what the client already sends, can make a machine stricter and
      never looser, and never decides a call.
-  5. **Teams.** Held calls routed to a teammate through Cloud or Slack, bound to the one
-     call and used once, and team bundles kept in Cloud, still signed by the team's own
-     key.
-  6. **Business.** Two different approvers for a call where the team asks for it, and
-     what design partners ask for next.
-  7. **Enterprise and self-hosting.** Later, when customers ask for them.
+  3. **Teams.** Held calls routed to a teammate through Slack as well, and team bundles
+     kept in Cloud, still signed by the team's own key.
+  4. **Business.** What design partners ask for next.
+  5. **Enterprise and self-hosting.** Later, when customers ask for them.
 
 ## Later
 
@@ -305,9 +339,9 @@ safe choices an adapter would make.
   control plane run by Crocodile Labs, outside this repository, is planned
   ([Next](#next), ADR-148); the client stays open source and needs no service.
 - A model runtime. OpenMoat runs no model. Which model an agent uses, and its token
-  counts, are planned as opt-in Cloud data, read only where the agent's hook payload
-  (Cursor, Codex) or its transcript's metadata (Claude Code) states them; nothing of a
-  prompt is kept for it (ADR-153).
+  counts, are opt-in Cloud data (`usage` in the Cloud sink's `share:`), read only where
+  the agent states them: Claude Code's transcript numbers today, and the hook payloads of
+  Cursor and Codex as planned; nothing of a prompt is kept for it (ADR-153, ADR-167).
 - A new tool protocol. MCP is the protocol.
 - A replacement for VM or container isolation of whole workloads. OpenMoat works alongside them.
 - Model-based decisions or intent detection. Decisions are deterministic rules over actions.

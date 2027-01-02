@@ -1,2 +1,0 @@
-### Security
-- GitHub Copilot CLI's hook entries that `openmoat init` and `init --managed` write, and the plugin's, set `BASH_ENV`, `SHELLOPTS` and `SHLVL`, as the entries for every account do, so the shell the hook starts in cannot end before the hook runs. An entry from before still decides; `openmoat status` and `doctor` report it as out of date, and `openmoat init`, `policy upgrade` or `sandbox sync` renews it (`openmoat init --managed` for a managed file) ([#1015](https://github.com/crocodile-labs/openmoat/pull/1015)).

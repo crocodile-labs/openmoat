@@ -1,2 +1,0 @@
-### Security
-- Beside an administrator's hook in Claude Code, an account's own gives way only once the administrator's has decided and recorded the call. It decides itself when that guard was stopped before, repeats its deny or review in case it is stopped before the agent has the answer, and always keeps a deny of its own. Claude Code may show the reason of a deny twice (ADR-178) ([#1015](https://github.com/crocodile-labs/openmoat/pull/1015)).

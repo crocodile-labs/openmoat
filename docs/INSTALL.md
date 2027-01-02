@@ -673,6 +673,100 @@ Then, in a terminal of your own:
    configuration, the agents' plugin folders), so nothing you already had is held
    ([POLICY.md §5.5](POLICY.md#55-other-hooks-the-agents-run-hooksforeign), ADR-138).
 
+### From 0.32.0 to 0.33.0
+
+What you will see, and what to run:
+
+- **Update every `openmoat` on the machine together.** The audit log moves from schema
+  version 14 to 17: the commits a `git push` sends (15), each session's start, end and
+  strict mode (16), and how a held call was answered on the machine (17). The new
+  `openmoat` adds them the first time it opens the log; an older `openmoat` then refuses
+  to open it, and its hook denies every call. Restart a running `openmoat proxy`,
+  `openmoat approvals listen` and any agent with a wrapped MCP server, so that no process
+  of the older build is left ([Upgrading](#upgrading)).
+- **Run `openmoat init` again, in your own terminal, for four agents' hooks.** The
+  Antigravity CLI on Linux and macOS: its hook command now answers a deny itself when
+  OpenMoat's hook crashes, is killed or is missing, because Antigravity CLI 1.5.31 and
+  later run such a call. Codex on Windows: the hook starts Windows PowerShell by its full
+  path instead of the bare name `powershell.exe`, which `cmd.exe` looks for in the current
+  folder first; afterwards open Codex, run `/hooks` and trust both OpenMoat hooks again,
+  because Codex skips a changed hook until you do. Gemini CLI and Qwen Code on Windows: a
+  killed hook now says why it blocks, instead of exiting without a word, which Gemini CLI
+  reads as no answer. GitHub Copilot CLI: its entries set `BASH_ENV`, `SHELLOPTS` and
+  `SHLVL`, so the shell the hook starts in cannot end before the hook runs (`openmoat init
+  --managed` renews a managed file). An older entry still decides every call; `openmoat
+  status` and `openmoat doctor` report GitHub Copilot CLI's as out of date.
+- **`openmoat policy upgrade` offers the new default rules**, under "New protections":
+  `secret-output` (commands that print a stored secret, such as `aws secretsmanager
+  get-secret-value` or `kubectl get secret -o yaml`, and a `.env` handed over with
+  `--env-file`), `tunnels` (ngrok, cloudflared and localtunnel), `hidden-reads` (a search
+  told to open ignored and hidden files, or whose name filter may match a secret's file,
+  such as `rg -g '.e*'`), `tool-options` (options that make an allowed tool load other
+  code or publish its output, such as `prettier --plugin=./x.js`) and `org-key-windows`.
+  `kernel-self` also denies agents `openmoat cloud enrol`, `cloud leave`, `managed
+  install` and `managed remove`, and reading the organisation key an administrator
+  installs for OpenMoat Cloud; `env-dump`, `secrets-paths` and the shell start-up rules
+  name more commands and files; and writing more CI, editor and package manager files
+  needs review in every session.
+- **Some calls are decided more strictly:** on Windows, a path is decided as the file
+  it opens however it is spelled (`/c/Users/…`, `\\?\C:\…`, trailing dots, `::$DATA`),
+  and a shell line of Codex or Cursor is also read as PowerShell and as `cmd` would run it, the
+  strictest reading deciding, so a line PowerShell cannot run (`ls -la`) goes to the
+  agent's own prompt; Codex starting `powershell` or `pwsh` without a command needs
+  review, as `bash` does; code handed to an interpreter in any spelling (`python3 -Ic`,
+  `node --eval=…`, `echo CODE | python3`), a file glued to an option (`git blame
+  --contents=~/.ssh/id_rsa`), the command `poetry run`, `bundle exec` or `op run` starts,
+  and a command line or SQL text given to an MCP tool are decided as the plain spelling
+  is. In the `mcp` patterns of `deny` and `review` rules and in `when:` tests, `*` and
+  `?` now match `/`. With the authenticator gate on, `openmoat team join` and `team
+  update` ask for your code when a bundle widens your policy, and `team leave` always
+  asks (ADR-155). Nothing to run.
+- **Strict mode on Windows refuses two more agents** (ADR-176). With `sandbox.strict:
+  true`, every call of the Antigravity CLI outside `openmoat run`, and of Claude Code
+  before 2.1.310, is denied there, because their hooks can let a call through without an
+  answer. `openmoat status` and `openmoat doctor` say so. Without strict mode nothing
+  changes.
+- **Changed output and a replaced API:** errors start with `openmoat:` instead of `moat:`
+  (the rule line of a block message keeps `moat: <verdict> [rule]`); `openmoat` alone
+  asks `Allow? [s]ession (24 h) / [a]lways / [n]o` for a held call, and `o` and `once`
+  still answer it for this release only; `openmoat init` asks one question for every
+  agent it finds (`[Y/n/d]`, `d` for the diff) and no longer asks about decoy keys or
+  sandboxed start, which stay off until `openmoat init --decoys` or `openmoat init
+  --sandboxed-start`. `openmoat serve` now opens the new local console, and its earlier
+  pages and `/api/status`, `/api/show`, `/api/report` and `/api/why` are gone: read
+  `/api/v1/` ([USAGE.md](USAGE.md#in-a-browser)) or the commands' `--format json`, which
+  prints the same JSON as before. Change scripts that match `moat:` errors or call the
+  old API.
+- **Fewer false holds and denies:** a call on a busy machine is no longer denied
+  (`kernel-error`) because other guards were writing to the audit log at the same moment;
+  Claude Code's own bookkeeping tools (`TaskStop`, `ToolSearch`, …) no longer taint the
+  session; Python that edits the files its command line names is decided as a read and a
+  write of them instead of held as `opaque-code`; a directory grant no longer slows every
+  decision; and a delivery sink paused by a refusal is tried again once an hour instead of
+  staying paused (ADR-168). Nothing to run.
+- **New, all optional:** `openmoat serve`, the local console in your browser
+  ([USAGE.md](USAGE.md#in-a-browser), ADR-157); `openmoat allow <call-id>` for exactly one
+  held call ([USAGE.md](USAGE.md#a-call-needs-review)); OpenMoat Cloud, the optional
+  service for teams: `openmoat cloud enrol <org>` signs a machine in, metadata only
+  ([DELIVERY.md](DELIVERY.md#openmoat-cloud)), held calls can be answered in its console
+  by one to three approvers (`openmoat approvals connect console`, `approvals require`,
+  ADR-181, [APPROVALS.md](APPROVALS.md#answer-in-the-openmoat-cloud-console)), it can
+  witness the audit checkpoints (`openmoat audit witness add <name> --cloud`, ADR-179,
+  [USAGE.md](USAGE.md#have-a-witness-cosign-a-checkpoint)), serve the team's signed
+  bundle (`openmoat team join --from <url>`, [TEAM.md](TEAM.md#fetch-a-bundle-over-https))
+  and receive the merge check's counts from CI (`openmoat policy check-diff --deliver`,
+  [MERGE_CHECK.md](MERGE_CHECK.md#sending-the-result-to-openmoat-cloud)); `openmoat
+  policy check-repo` for a repository before an agent opens it (ADR-165,
+  [MERGE_CHECK.md](MERGE_CHECK.md#checking-a-whole-repository)); `openmoat mcp serve`,
+  which lets an agent ask what the policy decides (ADR-166,
+  [USAGE.md](USAGE.md#ask-openmoat-from-the-agent)); an administrator's policy and hook
+  for every account, `openmoat managed install` (ADR-177, ADR-178,
+  [TEAM.md](TEAM.md#rules-for-every-account-installed-as-root)); the `openmoat-run` level
+  under `require:` (ADR-175, [POLICY.md](POLICY.md#92-required-protection-level-require)),
+  which an older release does not load, so update every machine before a policy names
+  it; and installers attached to each release, which install that release and can be
+  pinned ([A pinned, verified install](#a-pinned-verified-install)).
+
 ### From 0.31.0 to 0.32.0
 
 What you will see, and what to run:

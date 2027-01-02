@@ -1,2 +1,0 @@
-### Security
-- A search told to open ignored and hidden files alike (`rg -uu`, `rg --no-ignore --hidden`) or files a name filter such as `.e*` matches, and `git cat-file --batch`, need review (`hidden-reads`) unless a file type or name narrows them. So do options that make an allowed tool load other code or publish its output (`tool-options`): `npm test --node-options=…`, `go test -ldflags=-extld=…`, `prettier --plugin=./x.js`, `eslint --rulesdir`, `pytest --pastebin`, `gradle --scan` ([#1010](https://github.com/crocodile-labs/openmoat/pull/1010)).
