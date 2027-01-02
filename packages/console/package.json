@@ -47,7 +47,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "@fontsource/inter": "5.3.2",
+    "@fontsource/inter": "6.0.0",
     "@fontsource/jetbrains-mono": "5.3.1",
     "@openmoat/facts": "workspace:*",
     "@openmoat/ui": "workspace:*",
