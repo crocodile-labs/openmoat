@@ -1,2 +1,0 @@
-### Security
-- `env-dump` covers a jq filter that reads the environment (`jq -n env`, `gh … --jq env`) and a package manager's own `env` (`npm run env`), and `secrets-paths` more commands that print a stored credential: git and Docker credential helpers, `gh config get … oauth_token`, `gcloud config config-helper`, `gpg --export-secret-keys`, `security export`, `secret-tool search`, Bitwarden, LastPass and rbw ([#1009](https://github.com/crocodile-labs/openmoat/pull/1009)).

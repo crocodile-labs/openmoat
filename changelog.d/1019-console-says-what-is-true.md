@@ -1,2 +1,0 @@
-### Changed
-- Console: Policies uploads the team's signature and names `openmoat team update --from <url>` as it works now; the new-rule form shows shadow, narrowing and AI-service rules as planned, since no team bundle carries them yet. The Evidence page shows a control mapping only when the host has one, and its check command is one that exists ([#1019](https://github.com/crocodile-labs/openmoat/pull/1019)).

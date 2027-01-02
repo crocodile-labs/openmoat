@@ -1,3 +1,0 @@
-### Security
-- The files an SQL text names are checked for a tool OpenMoat does not know, as they are for MCP tools: `{"sql": "COPY t FROM '~/.ssh/id_rsa'"}` is denied, in the hooks and the JavaScript SDK. A `query` that starts with a comment, a parenthesis, `EXPLAIN` or `VACUUM` is read as SQL too ([#1015](https://github.com/crocodile-labs/openmoat/pull/1015)).
-- The JavaScript SDK's Claude Agent SDK adapter checks the files an MCP tool may write (`mcp__fs__write_file {"path": "~/.zshrc"}`, `destination`, `target`) as writes, as `openmoat guard` does, so deny rules for writes apply to them, and every adapter does so for a tool you did not describe ([#1015](https://github.com/crocodile-labs/openmoat/pull/1015)).

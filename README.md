@@ -62,7 +62,7 @@ question for all of them (`d` shows the full diff, `n` changes nothing). Yes wri
 default policy and sets each agent up; each file is backed up before it changes:
 
 ```
-OpenMoat 0.32.0 · protecting the agents on this machine
+OpenMoat 0.33.0 · protecting the agents on this machine
 
   OpenMoat found 3 agents: Claude Code, Codex, Cursor
   Protect them? Each file is backed up first.  [Y/n/d] y
@@ -243,10 +243,10 @@ The full list: [docs/LIMITS.md](docs/LIMITS.md).
 
 ## Status
 
-**Usable daily.** The latest release is `0.32.0`. The policy format and the commands can
+**Usable daily.** The latest release is `0.33.0`. The policy format and the commands can
 still change before 1.0; every such change has a CHANGELOG line. To upgrade, update the
 binary the way you installed it, then run `openmoat doctor` and `openmoat policy upgrade`
-in your own terminal ([what 0.32.0 changes](docs/INSTALL.md#from-0310-to-0320)). What
+in your own terminal ([what 0.33.0 changes](docs/INSTALL.md#from-0320-to-0330)). What
 comes next: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Documentation

@@ -1,2 +1,0 @@
-### Security
-- Codex: a call that starts `powershell` or `pwsh` without a command, and on Windows `cmd` or a program by its `.exe` name or a `\` path, now needs review like `bash` and `python3` do: Codex types later input into it with `write_stdin`, which runs no hook. `pwsh -File x.ps1`, `pwsh -c …` and `cmd /c …` are decided as before ([#997](https://github.com/crocodile-labs/openmoat/pull/997)).
